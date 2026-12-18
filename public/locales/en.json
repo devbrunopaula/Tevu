@@ -1,0 +1,16 @@
+{
+    "dashboard": "Dashboard",
+    "loads": "Loads",
+    "fuel_ifta": "Fuel & IFTA",
+    "maintenance": "Maintenance",
+    "settlements": "Settlements",
+    "settings": "Settings",
+    "search": "Search",
+    "notifications": "Notifications",
+    "no_notifications": "No notifications yet.",
+    "account": "Account",
+    "not_signed_in": "Not signed in",
+    "sign_in": "Sign in",
+    "sign_out": "Sign out",
+    "appearance": "Appearance"
+}
