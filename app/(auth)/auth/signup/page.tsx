@@ -16,7 +16,7 @@ const SignupPage = () => {
             subtitleKey="sign_up_subtitle"
             illustration="/assets/images/auth/register.svg"
             illustrationAlt=""
-            watermark="none"
+            watermark="panel"
             footer={<AuthFooterLink prefixKey="have_account" linkKey="sign_in" href="/auth/login" />}
         >
             <SignupForm />

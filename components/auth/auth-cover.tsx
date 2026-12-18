@@ -48,7 +48,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
     const year = new Date().getFullYear();
     const showPanelWatermark = watermark !== 'none';
     const showCompactWatermark = watermark === 'default';
-    const watermarkOpacity = watermark === 'panel' ? 'opacity-[0.16] xl:opacity-[0.112]' : 'opacity-20';
+    const watermarkOpacity = watermark === 'panel' ? 'opacity-[0.136] xl:opacity-[0.0952]' : 'opacity-20';
 
     return (
         <div className="relative min-h-dvh w-full max-w-full overflow-x-clip">
