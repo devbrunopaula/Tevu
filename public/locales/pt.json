@@ -5,6 +5,9 @@
     "maintenance": "Manutenção",
     "settlements": "Acertos",
     "settings": "Configurações",
+    "admin": "Administração",
+    "role_test": "Visão de papéis",
+    "onboarding": "Primeiros passos",
     "search": "Buscar",
     "notifications": "Notificações",
     "no_notifications": "Nenhuma notificação ainda.",
@@ -12,5 +15,6 @@
     "not_signed_in": "Sessão não iniciada",
     "sign_in": "Entrar",
     "sign_out": "Sair",
+    "signing_out": "Saindo...",
     "appearance": "Aparência"
 }

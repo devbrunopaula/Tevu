@@ -5,6 +5,9 @@
     "maintenance": "Maintenance",
     "settlements": "Settlements",
     "settings": "Settings",
+    "admin": "Admin",
+    "role_test": "Role Test View",
+    "onboarding": "Getting started",
     "search": "Search",
     "notifications": "Notifications",
     "no_notifications": "No notifications yet.",
@@ -12,5 +15,6 @@
     "not_signed_in": "Not signed in",
     "sign_in": "Sign in",
     "sign_out": "Sign out",
+    "signing_out": "Signing out...",
     "appearance": "Appearance"
 }

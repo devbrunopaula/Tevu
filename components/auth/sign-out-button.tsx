@@ -1,0 +1,36 @@
+'use client';
+
+import IconLogout from '@/components/icon/icon-logout';
+import { getTranslation } from '@/i18n';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+
+type SignOutButtonProps = {
+    className?: string;
+};
+
+const SignOutButton = ({ className }: SignOutButtonProps) => {
+    const router = useRouter();
+    const { t } = getTranslation();
+    const [pending, setPending] = useState(false);
+
+    const signOut = async () => {
+        setPending(true);
+        const supabase = createBrowserSupabaseClient();
+        if (supabase) {
+            await supabase.auth.signOut();
+        }
+        router.push('/auth/login');
+        router.refresh();
+    };
+
+    return (
+        <button type="button" className={className ?? 'w-full'} onClick={signOut} disabled={pending}>
+            <IconLogout className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+            {pending ? t('signing_out') : t('sign_out')}
+        </button>
+    );
+};
+
+export default SignOutButton;

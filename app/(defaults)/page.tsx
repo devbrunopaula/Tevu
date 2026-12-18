@@ -1,4 +1,5 @@
 import PlaceholderPage from '@/components/placeholder-page';
+import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
 import React from 'react';
 
@@ -25,7 +26,9 @@ const kpis = [
     },
 ];
 
-const Dashboard = () => {
+const Dashboard = async () => {
+    await requireAccess('/');
+
     return (
         <PlaceholderPage
             eyebrow="Placeholder"

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
         template: '%s | Dashve — Multi-Tenant TMS',
         default: 'Dashve — Multi-Tenant TMS',
     },
-    description: 'Independent multi-tenant TMS built for owner-operators and BCOs.',
+    description: 'Dashve — built for Landstar BCOs. Independent multi-tenant TMS for owner-operators and BCOs.',
 };
 const nunito = Nunito({
     weight: ['400', '500', '600', '700', '800'],

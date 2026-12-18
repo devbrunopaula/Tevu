@@ -30,6 +30,7 @@ const AuthCover = ({ title, subtitle, illustration, illustrationAlt, children, f
                                 <img src="/assets/images/logo.svg" alt="" className="h-12 w-12" />
                                 <span className="text-4xl font-extrabold tracking-tight">Dashve</span>
                             </Link>
+                            <p className="ms-10 mt-4 max-w-sm text-lg font-semibold leading-snug text-white">Dashve — built for Landstar BCOs</p>
                             <div className="mt-24 hidden w-full max-w-[430px] lg:block">
                                 <img src={illustration} alt={illustrationAlt} className="w-full" />
                             </div>
@@ -45,6 +46,7 @@ const AuthCover = ({ title, subtitle, illustration, illustrationAlt, children, f
                         </div>
                         <div className="w-full max-w-[440px] lg:mt-16">
                             <div className="mb-10">
+                                <p className="mb-2 text-sm font-semibold text-primary lg:hidden">Dashve — built for Landstar BCOs</p>
                                 <h1 className="text-3xl font-extrabold uppercase !leading-snug text-primary md:text-4xl">{title}</h1>
                                 <p className="text-base font-bold leading-normal text-white-dark">{subtitle}</p>
                             </div>

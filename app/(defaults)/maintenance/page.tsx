@@ -1,4 +1,5 @@
 import PlaceholderPage from '@/components/placeholder-page';
+import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
 import React from 'react';
 
@@ -6,7 +7,9 @@ export const metadata: Metadata = {
     title: 'Maintenance & Compliance',
 };
 
-const MaintenancePage = () => {
+const MaintenancePage = async () => {
+    await requireAccess('/maintenance');
+
     return (
         <PlaceholderPage
             eyebrow="Placeholder"

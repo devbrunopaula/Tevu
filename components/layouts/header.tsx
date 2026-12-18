@@ -1,4 +1,6 @@
 'use client';
+import RoleBadge from '@/components/auth/role-badge';
+import SignOutButton from '@/components/auth/sign-out-button';
 import Dropdown from '@/components/dropdown';
 import IconBell from '@/components/icon/icon-bell';
 import IconInfoCircle from '@/components/icon/icon-info-circle';
@@ -12,6 +14,7 @@ import IconSun from '@/components/icon/icon-sun';
 import IconUser from '@/components/icon/icon-user';
 import IconXCircle from '@/components/icon/icon-x-circle';
 import { navItems } from '@/components/layouts/nav-items';
+import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { getTranslation } from '@/i18n';
 import { IRootState } from '@/store';
 import { toggleSidebar, toggleTheme } from '@/store/themeConfigSlice';
@@ -20,7 +23,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
-const Header = () => {
+const Header = ({ account }: { account: AccountSummary | null }) => {
     const pathname = usePathname();
     const dispatch = useDispatch();
     const router = useRouter();
@@ -49,6 +52,8 @@ const Header = () => {
         setSearch(false);
     };
 
+    const visibleNav = navItems.filter((item) => account && canAccessPath(account.role, item.href));
+
     return (
         <header className={`z-40 ${themeConfig.semidark && themeConfig.menu === 'horizontal' ? 'dark' : ''}`}>
             <div className="shadow-sm">
@@ -70,7 +75,10 @@ const Header = () => {
 
                     <div className="flex items-center space-x-1.5 ltr:ml-auto rtl:mr-auto rtl:space-x-reverse dark:text-[#d0d2d6] sm:flex-1 ltr:sm:ml-0 sm:rtl:mr-0 lg:space-x-2">
                         <div className="sm:ltr:mr-auto sm:rtl:ml-auto">
-                            <form className={`${search && '!block'} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:translate-y-0`} onSubmit={onSearch}>
+                            <form
+                                className={`${search && '!block'} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:translate-y-0`}
+                                onSubmit={onSearch}
+                            >
                                 <div className="relative">
                                     <input
                                         type="text"
@@ -129,13 +137,23 @@ const Header = () => {
                                 offset={[0, 8]}
                                 placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
                                 btnClassName="block p-2 rounded-full bg-white-light/40 dark:bg-dark/40 hover:text-primary hover:bg-white-light/90 dark:hover:bg-dark/60"
-                                button={i18n.language ? <img className="h-5 w-5 rounded-full object-cover" src={`/assets/images/flags/${i18n.language.toUpperCase()}.svg`} alt={i18n.language} /> : <span className="text-xs font-bold">EN</span>}
+                                button={
+                                    i18n.language ? (
+                                        <img className="h-5 w-5 rounded-full object-cover" src={`/assets/images/flags/${i18n.language.toUpperCase()}.svg`} alt={i18n.language} />
+                                    ) : (
+                                        <span className="text-xs font-bold">EN</span>
+                                    )
+                                }
                             >
                                 <ul className="grid w-[280px] grid-cols-2 gap-2 !px-2 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
                                     {themeConfig.languageList.map((item: { code: string; name: string }) => {
                                         return (
                                             <li key={item.code}>
-                                                <button type="button" className={`flex w-full hover:text-primary ${i18n.language === item.code ? 'bg-primary/10 text-primary' : ''}`} onClick={() => setLocale(item.code)}>
+                                                <button
+                                                    type="button"
+                                                    className={`flex w-full hover:text-primary ${i18n.language === item.code ? 'bg-primary/10 text-primary' : ''}`}
+                                                    onClick={() => setLocale(item.code)}
+                                                >
                                                     <img src={`/assets/images/flags/${item.code.toUpperCase()}.svg`} alt="" className="h-5 w-5 rounded-full object-cover" />
                                                     <span className="ltr:ml-3 rtl:mr-3">{item.name}</span>
                                                 </button>
@@ -175,34 +193,48 @@ const Header = () => {
                                 placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
                                 btnClassName="relative group block"
                                 button={
-                                    <span className="grid h-9 w-9 place-content-center rounded-full bg-white-light text-primary dark:bg-dark/40">
-                                        <IconUser className="h-5 w-5" />
+                                    <span className="flex items-center gap-2">
+                                        {account ? <span className="hidden max-w-[9rem] truncate text-sm font-semibold sm:block">{account.name}</span> : null}
+                                        <span className="grid h-9 w-9 place-content-center rounded-full bg-white-light text-primary dark:bg-dark/40">
+                                            <IconUser className="h-5 w-5" />
+                                        </span>
                                     </span>
                                 }
                             >
-                                <ul className="w-[230px] !py-0 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
+                                <ul className="w-[260px] !py-0 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
                                     <li>
                                         <div className="flex items-center px-4 py-4">
-                                            <span className="grid h-10 w-10 place-content-center rounded-md bg-primary/10 text-primary">
+                                            <span className="grid h-10 w-10 shrink-0 place-content-center rounded-md bg-primary/10 text-primary">
                                                 <IconUser className="h-5 w-5" />
                                             </span>
-                                            <div className="truncate ltr:pl-4 rtl:pr-4">
-                                                <h4 className="text-base">{t('account')}</h4>
-                                                <p className="text-xs font-normal text-black/60 dark:text-dark-light/60">{t('not_signed_in')}</p>
+                                            <div className="min-w-0 ltr:pl-4 rtl:pr-4">
+                                                <h4 className="truncate text-base">{account?.name ?? t('account')}</h4>
+                                                <p className="truncate text-xs font-normal text-black/60 dark:text-dark-light/60">{account?.email ?? t('not_signed_in')}</p>
+                                                {account ? (
+                                                    <div className="mt-2">
+                                                        <RoleBadge label={account.roleLabel} />
+                                                    </div>
+                                                ) : null}
                                             </div>
                                         </div>
                                     </li>
-                                    <li>
-                                        <Link href="/settings" className="dark:hover:text-white">
-                                            <IconSettings className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                            {t('settings')}
-                                        </Link>
-                                    </li>
+                                    {account && canAccessPath(account.role, '/settings') ? (
+                                        <li>
+                                            <Link href="/settings" className="dark:hover:text-white">
+                                                <IconSettings className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                {t('settings')}
+                                            </Link>
+                                        </li>
+                                    ) : null}
                                     <li className="border-t border-white-light dark:border-white-light/10">
-                                        <Link href="/auth/login" className="!py-3 text-primary">
-                                            <IconLogin className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                            {t('sign_in')}
-                                        </Link>
+                                        {account ? (
+                                            <SignOutButton className="!py-3 text-primary" />
+                                        ) : (
+                                            <Link href="/auth/login" className="!py-3 text-primary">
+                                                <IconLogin className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                {t('sign_in')}
+                                            </Link>
+                                        )}
                                     </li>
                                 </ul>
                             </Dropdown>
@@ -211,7 +243,7 @@ const Header = () => {
                 </div>
 
                 <ul className="horizontal-menu hidden border-t border-[#ebedf2] bg-white px-6 py-1.5 font-semibold text-black rtl:space-x-reverse dark:border-[#191e3a] dark:bg-black dark:text-white-dark lg:space-x-1.5 xl:space-x-8">
-                    {navItems.map((item) => (
+                    {visibleNav.map((item) => (
                         <li key={item.href} className="menu nav-item relative">
                             <Link href={item.href} className="nav-link">
                                 <div className="flex items-center">
