@@ -1,0 +1,22 @@
+import IconBox from '@/components/icon/icon-box';
+import IconCashBanknotes from '@/components/icon/icon-cash-banknotes';
+import IconDroplet from '@/components/icon/icon-droplet';
+import IconSettings from '@/components/icon/icon-settings';
+import IconWheel from '@/components/icon/icon-wheel';
+import IconMenuDashboard from '@/components/icon/menu/icon-menu-dashboard';
+import { ComponentType } from 'react';
+
+export type NavItem = {
+    href: string;
+    key: string;
+    Icon: ComponentType<{ className?: string }>;
+};
+
+export const navItems: NavItem[] = [
+    { href: '/', key: 'dashboard', Icon: IconMenuDashboard },
+    { href: '/loads', key: 'loads', Icon: IconBox },
+    { href: '/fuel', key: 'fuel_ifta', Icon: IconDroplet },
+    { href: '/maintenance', key: 'maintenance', Icon: IconWheel },
+    { href: '/settlements', key: 'settlements', Icon: IconCashBanknotes },
+    { href: '/settings', key: 'settings', Icon: IconSettings },
+];

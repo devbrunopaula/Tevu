@@ -1,0 +1,16 @@
+{
+    "dashboard": "Panel",
+    "loads": "Cargas",
+    "fuel_ifta": "Combustible e IFTA",
+    "maintenance": "Mantenimiento",
+    "settlements": "Liquidaciones",
+    "settings": "Configuración",
+    "search": "Buscar",
+    "notifications": "Notificaciones",
+    "no_notifications": "Aún no hay notificaciones.",
+    "account": "Cuenta",
+    "not_signed_in": "Sesión no iniciada",
+    "sign_in": "Iniciar sesión",
+    "sign_out": "Cerrar sesión",
+    "appearance": "Apariencia"
+}
