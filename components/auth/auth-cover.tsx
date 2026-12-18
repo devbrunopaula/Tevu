@@ -51,18 +51,18 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
     const watermarkOpacity = watermark === 'panel' ? 'opacity-[0.16] xl:opacity-[0.112]' : 'opacity-20';
 
     return (
-        <div className="relative min-h-screen w-full max-w-full overflow-x-clip lg:h-dvh lg:max-h-dvh lg:min-h-0 lg:overflow-hidden xl:h-auto xl:max-h-none xl:min-h-screen xl:overflow-x-clip xl:overflow-y-visible">
+        <div className="relative min-h-dvh w-full max-w-full overflow-x-clip">
             <div className="absolute inset-0">
                 <img src="/assets/images/auth/bg-gradient.png" alt="" className="h-full w-full object-cover" />
             </div>
-            <div className="relative flex min-h-screen w-full max-w-full items-center justify-center bg-[url(/assets/images/auth/map.png)] bg-cover bg-center bg-no-repeat px-6 py-10 dark:bg-[#060818] sm:px-16">
+            <div className="relative flex min-h-dvh w-full max-w-full items-center justify-center bg-[url(/assets/images/auth/map.png)] bg-cover bg-center bg-no-repeat px-6 py-10 dark:bg-[#060818] sm:px-16 lg:py-4 xl:py-10">
                 <div className="pointer-events-none absolute inset-0 overflow-hidden">
                     <img src="/assets/images/auth/coming-soon-object1.png" alt="" className="absolute left-0 top-1/2 h-full max-h-[893px] w-auto max-w-[40vw] -translate-y-1/2" />
                     <img src="/assets/images/auth/coming-soon-object2.png" alt="" className="absolute left-24 top-0 h-40 w-auto max-w-[30vw] md:left-[30%]" />
                     <img src="/assets/images/auth/coming-soon-object3.png" alt="" className="absolute right-0 top-0 h-[300px] w-auto max-w-[45vw]" />
                     <img src="/assets/images/auth/polygon-object.svg" alt="" className="absolute bottom-0 end-[28%] max-w-[40vw]" />
                 </div>
-                <div className="relative flex w-full min-w-0 max-w-[1502px] flex-col justify-between overflow-hidden rounded-md bg-white/60 backdrop-blur-lg dark:bg-black/50 lg:min-h-[758px] lg:flex-row lg:gap-10 xl:gap-0">
+                <div className="relative flex w-full min-w-0 max-w-[1502px] flex-col justify-between overflow-hidden rounded-md bg-white/60 backdrop-blur-lg dark:bg-black/50 lg:h-[calc(100dvh-2rem)] lg:max-h-[calc(100dvh-2rem)] lg:min-h-0 lg:flex-row lg:gap-10 xl:h-auto xl:max-h-none xl:min-h-[758px] xl:gap-0">
                     <div className="relative hidden w-full min-w-0 items-center justify-center overflow-hidden bg-[linear-gradient(225deg,rgba(239,18,98,1)_0%,rgba(67,97,238,1)_100%)] p-5 lg:inline-flex lg:max-w-[835px] xl:-ms-28 ltr:xl:skew-x-[14deg] rtl:xl:skew-x-[-14deg]">
                         <div className="pointer-events-none absolute inset-0 ltr:xl:-skew-x-[14deg] rtl:xl:skew-x-[14deg]">
                             {showPanelWatermark ? (
@@ -95,7 +95,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                             {children}
                             <div className="mt-8 text-center dark:text-white">{footer}</div>
                         </div>
-                        <p className="absolute bottom-6 z-10 w-full text-center dark:text-white lg:bottom-[72px] xl:bottom-6">
+                        <p className="absolute bottom-6 z-10 w-full text-center dark:text-white">
                             © {year} Tevu. {t('all_rights_reserved')}
                         </p>
                     </div>
