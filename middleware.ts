@@ -1,5 +1,6 @@
 import { loadAccount } from '@/lib/auth/account';
 import { decideAccess, type AppRole } from '@/lib/auth/access';
+import { avatarUrlFromMetadata, encodeForwardedSession, FORWARDED_SESSION_HEADER } from '@/lib/auth/forwarded-session';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { createMiddlewareClient } from '@/lib/supabase/middleware';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -31,6 +32,7 @@ export async function middleware(request: NextRequest) {
     }
 
     const requestHeaders = new Headers(request.headers);
+    requestHeaders.delete(FORWARDED_SESSION_HEADER);
     requestHeaders.set('x-dashve-pathname', pathWithSearch);
     const client = createMiddlewareClient(request, requestHeaders);
     if (!client) {
@@ -50,6 +52,14 @@ export async function middleware(request: NextRequest) {
         try {
             const account = await loadAccount(client.supabase, user);
             role = account.role;
+            requestHeaders.set(
+                FORWARDED_SESSION_HEADER,
+                encodeForwardedSession({
+                    userId: user.id,
+                    account,
+                    avatarUrl: avatarUrlFromMetadata(user.user_metadata),
+                }),
+            );
         } catch {
             role = 'unassigned';
         }
@@ -69,7 +79,7 @@ export async function middleware(request: NextRequest) {
         return withSessionCookies(client.getResponse(), NextResponse.redirect(url));
     }
 
-    return client.getResponse();
+    return withSessionCookies(client.getResponse(), NextResponse.next({ request: { headers: requestHeaders } }));
 }
 
 export const config = {

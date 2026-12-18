@@ -108,6 +108,19 @@ export function homeForRole(role: AppRole): string {
     return '/';
 }
 
+/**
+ * After sign-in, an explicit next path wins. A missing next path, or the generic
+ * home, uses the role home so a platform admin does not stop on `/`.
+ */
+export function signInDestination(nextPath: string | null | undefined, role: AppRole): string {
+    const requested = safeNextPath(nextPath);
+    const genericHome = nextPath == null || nextPath.trim() === '' || requested === '/';
+    if (genericHome) {
+        return homeForRole(role);
+    }
+    return requested;
+}
+
 export function normalizePath(pathname: string): string {
     const withoutHash = pathname.split('#')[0] ?? '/';
     const withoutQuery = withoutHash.split('?')[0] ?? '/';

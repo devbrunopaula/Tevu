@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activeNavHref, canAccessPath, decideAccess, homeForRole, pickActiveMembership, resolveRoleTier, roleLabel, safeNextPath, visibleNavHrefs, type AppRole } from '../lib/auth/access';
+import {
+    activeNavHref,
+    canAccessPath,
+    decideAccess,
+    homeForRole,
+    pickActiveMembership,
+    resolveRoleTier,
+    roleLabel,
+    safeNextPath,
+    signInDestination,
+    visibleNavHrefs,
+    type AppRole,
+} from '../lib/auth/access';
+import { decodeForwardedSession, encodeForwardedSession } from '../lib/auth/forwarded-session';
 
 const protectedPaths = ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/admin', '/onboarding', '/bco-driver-test'] as const;
 
@@ -57,6 +70,43 @@ test('role homes and labels', () => {
     assert.equal(roleLabel('tenant_owner'), 'BCO Tenant Owner');
     assert.equal(roleLabel('driver'), 'Driver');
     assert.equal(roleLabel('platform_super_admin'), 'Platform Super Admin');
+});
+
+test('sign-in destination uses the role home unless a specific next path was requested', () => {
+    assert.equal(signInDestination(null, 'tenant_owner'), '/');
+    assert.equal(signInDestination(undefined, 'driver'), '/');
+    assert.equal(signInDestination('', 'dispatcher'), '/');
+    assert.equal(signInDestination('/', 'tenant_owner'), '/');
+    assert.equal(signInDestination(null, 'platform_super_admin'), '/admin');
+    assert.equal(signInDestination('/', 'platform_super_admin'), '/admin');
+    assert.equal(signInDestination(null, 'unassigned'), '/onboarding');
+    assert.equal(signInDestination('/loads', 'driver'), '/loads');
+    assert.equal(signInDestination('/admin', 'platform_super_admin'), '/admin');
+    assert.equal(signInDestination('https://evil.example', 'tenant_owner'), '/');
+});
+
+test('a forwarded session round-trips and rejects a forged role', () => {
+    const encoded = encodeForwardedSession({
+        userId: 'user-1',
+        avatarUrl: 'https://cdn.example/a.png',
+        account: {
+            role: 'tenant_owner',
+            name: 'Demo BCO Owner',
+            email: 'o@tevu.app',
+            tenant: { id: 'tenant-1', name: 'Demo', slug: 'demo' },
+            theme: 'dark',
+        },
+    });
+    const decoded = decodeForwardedSession(encoded);
+    assert.equal(decoded?.account.role, 'tenant_owner');
+    assert.equal(decoded?.account.theme, 'dark');
+    assert.equal(decoded?.avatarUrl, 'https://cdn.example/a.png');
+    assert.equal(
+        decodeForwardedSession(encodeURIComponent(JSON.stringify({ userId: 'user-1', avatarUrl: null, account: { role: 'superuser', name: 'A', email: 'a@tevu.app', tenant: null, theme: null } }))),
+        null,
+    );
+    assert.equal(decodeForwardedSession('not-json'), null);
+    assert.equal(decodeForwardedSession(null), null);
 });
 
 test('route access matrix for every role and the BCO/driver test page', () => {

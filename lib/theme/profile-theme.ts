@@ -15,6 +15,23 @@ export function takeStagedProfileTheme(): ThemePreference | null {
     return theme;
 }
 
+export async function loadSignInProfile(userId: string): Promise<{ theme: ThemePreference; isPlatformSuperAdmin: boolean }> {
+    const supabase = createBrowserSupabaseClient();
+    if (!supabase) {
+        return { theme: 'light', isPlatformSuperAdmin: false };
+    }
+
+    const { data, error } = await supabase.from('user_profiles').select('theme, is_platform_super_admin').eq('id', userId).maybeSingle();
+    if (error) {
+        return { theme: 'light', isPlatformSuperAdmin: false };
+    }
+
+    return {
+        theme: effectiveTheme(data?.theme),
+        isPlatformSuperAdmin: data?.is_platform_super_admin === true,
+    };
+}
+
 export async function loadProfileTheme(): Promise<ThemePreference> {
     const supabase = createBrowserSupabaseClient();
     if (!supabase) {

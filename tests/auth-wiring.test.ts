@@ -90,6 +90,13 @@ test('sign-in shows the button spinner only after credentials are accepted', () 
     assert.match(source, /pendingLabel=\{t\('sign_in'\)\}/);
     assert.doesNotMatch(source, /pending=\{false\}/);
     assert.doesNotMatch(source, /SigningInOverlay|screen_loader/);
+    const replaceAt = source.indexOf('router.replace(');
+    assert.ok(spinnerAt < replaceAt);
+    assert.equal(source.includes('router.refresh('), false);
+    assert.equal(source.includes('router.push('), false);
+    assert.match(source, /signInDestination\(/);
+    assert.match(read('middleware.ts'), /requestHeaders\.delete\(FORWARDED_SESSION_HEADER\)/);
+    assert.match(read('lib/auth/session.ts'), /decodeForwardedSession\(headers\(\)\.get\(FORWARDED_SESSION_HEADER\)\)/);
 });
 
 test('the auth copyright line stays centered', () => {

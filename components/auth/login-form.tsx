@@ -2,14 +2,14 @@
 
 import { AuthAlert, AuthField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
 import { useTranslation } from '@/components/i18n/use-translation';
-import { safeNextPath } from '@/lib/auth/access';
+import { signInDestination } from '@/lib/auth/access';
 import { devSignInAliasesEnabled, resolveDevSignInEmail, type DevSignInContext } from '@/lib/auth/dev-sign-in';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { loadProfileTheme, stageProfileTheme } from '@/lib/theme/profile-theme';
+import { loadSignInProfile, stageProfileTheme } from '@/lib/theme/profile-theme';
 
 type LoginFormProps = {
     nextPath: string | null;
@@ -56,12 +56,14 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
         setError(null);
         const signInEmail = resolveDevSignInEmail(email, signInContext);
         let signInError: { message: string } | null = null;
+        let signedInUserId: string | null = null;
         try {
             const result = await supabase.auth.signInWithPassword({
                 email: signInEmail,
                 password,
             });
             signInError = result.error;
+            signedInUserId = result.data.user?.id ?? null;
         } catch (caught) {
             submitting.current = false;
             setError(localize(caught instanceof Error ? caught.message : 'Failed to fetch'));
@@ -79,9 +81,18 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
         flushSync(() => {
             setAccepted(true);
         });
-        stageProfileTheme(await loadProfileTheme());
-        router.push(safeNextPath(nextPath));
-        router.refresh();
+        let profile: { theme: 'light' | 'dark' | 'system'; isPlatformSuperAdmin: boolean } = { theme: 'light', isPlatformSuperAdmin: false };
+        if (signedInUserId) {
+            try {
+                profile = await loadSignInProfile(signedInUserId);
+            } catch {
+                profile = { theme: 'light', isPlatformSuperAdmin: false };
+            }
+        }
+        stageProfileTheme(profile.theme);
+        // One navigation. Refreshing the login URL lets the middleware redirect paint
+        // the destination without changing the address, and fetches the home page twice.
+        router.replace(signInDestination(nextPath, profile.isPlatformSuperAdmin ? 'platform_super_admin' : 'tenant_owner'));
     };
 
     return (

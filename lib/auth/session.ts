@@ -1,7 +1,9 @@
 import { cache } from 'react';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { decideAccess, loginRedirect, roleLabel, safeNextPath, type AccountSummary, type AppRole } from '@/lib/auth/access';
 import { loadAccount } from '@/lib/auth/account';
+import { avatarUrlFromMetadata, decodeForwardedSession, FORWARDED_SESSION_HEADER, type ForwardedSession } from '@/lib/auth/forwarded-session';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
 import type { ThemePreference } from '@/lib/theme/preference';
@@ -24,17 +26,22 @@ export type ResolvedAccess = {
     theme: ThemePreference | null;
 };
 
-function avatarUrl(metadata: unknown): string | null {
-    if (!metadata || typeof metadata !== 'object') {
-        return null;
-    }
-    const record = metadata as Record<string, unknown>;
-    const candidate = record.avatar_url ?? record.picture;
-    if (typeof candidate !== 'string') {
-        return null;
-    }
-    const trimmed = candidate.trim();
-    return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+function accessFromForwarded(forwarded: ForwardedSession): AccessContext {
+    const { account } = forwarded;
+    return {
+        configured: true,
+        user: { id: forwarded.userId, email: account.email },
+        role: account.role,
+        account: {
+            name: account.name,
+            email: account.email,
+            role: account.role,
+            roleLabel: roleLabel(account.role),
+            avatarUrl: forwarded.avatarUrl,
+        },
+        tenant: account.tenant,
+        theme: account.theme,
+    };
 }
 
 const signedOut = (): AccessContext => ({
@@ -58,6 +65,11 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
         };
     }
 
+    const forwarded = decodeForwardedSession(headers().get(FORWARDED_SESSION_HEADER));
+    if (forwarded) {
+        return accessFromForwarded(forwarded);
+    }
+
     try {
         const supabase = createClient();
         const { data, error } = await supabase.auth.getUser();
@@ -66,20 +78,11 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
         }
 
         const loaded = await loadAccount(supabase, data.user);
-        return {
-            configured: true,
-            user: { id: data.user.id, email: loaded.email },
-            role: loaded.role,
-            account: {
-                name: loaded.name,
-                email: loaded.email,
-                role: loaded.role,
-                roleLabel: roleLabel(loaded.role),
-                avatarUrl: avatarUrl(data.user.user_metadata),
-            },
-            tenant: loaded.tenant,
-            theme: loaded.theme,
-        };
+        return accessFromForwarded({
+            userId: data.user.id,
+            account: loaded,
+            avatarUrl: avatarUrlFromMetadata(data.user.user_metadata),
+        });
     } catch {
         return signedOut();
     }

@@ -57,7 +57,10 @@ function savedTheme(profile: ProfileRow | null): ThemePreference | null {
 }
 
 export async function loadAccount(supabase: SupabaseClient, user: User): Promise<LoadedAccount> {
-    const profileResult = await supabase.from('user_profiles').select('email, full_name, is_platform_super_admin, theme').eq('id', user.id).maybeSingle();
+    const [profileResult, membershipResult] = await Promise.all([
+        supabase.from('user_profiles').select('email, full_name, is_platform_super_admin, theme').eq('id', user.id).maybeSingle(),
+        supabase.from('tenant_memberships').select('tenant_id, role, status').eq('user_id', user.id).eq('status', 'active'),
+    ]);
 
     if (profileResult.error) {
         return unassignedAccount(user);
@@ -75,8 +78,6 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
             theme: savedTheme(profile),
         };
     }
-
-    const membershipResult = await supabase.from('tenant_memberships').select('tenant_id, role, status').eq('user_id', user.id).eq('status', 'active');
 
     if (membershipResult.error) {
         return unassignedAccount(user);
