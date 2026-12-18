@@ -1,6 +1,7 @@
 'use client';
 import RoleBadge from '@/components/auth/role-badge';
 import SignOutButton from '@/components/auth/sign-out-button';
+import { TevuIcon, TevuWordmark } from '@/components/brand/tevu-mark';
 import IconCaretsDown from '@/components/icon/icon-carets-down';
 import { navItems } from '@/components/layouts/nav-items';
 import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
@@ -44,8 +45,10 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                 <div className="flex h-full flex-col bg-white dark:bg-black">
                     <div className="flex items-center justify-between px-4 py-3">
                         <Link href="/" className="main-logo flex shrink-0 items-center">
-                            <img className="ml-[5px] w-8 flex-none" src="/assets/images/logo.svg" alt="" />
-                            <span className="align-middle text-2xl font-semibold ltr:ml-1.5 rtl:mr-1.5 dark:text-white-light lg:inline">Dashve</span>
+                            <TevuIcon className="ml-[5px] w-8 flex-none" />
+                            <span className="align-middle ltr:ml-1.5 rtl:mr-1.5 lg:inline">
+                                <TevuWordmark className="h-9" />
+                            </span>
                         </Link>
 
                         <button

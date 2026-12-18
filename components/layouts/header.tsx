@@ -1,6 +1,7 @@
 'use client';
 import RoleBadge from '@/components/auth/role-badge';
 import SignOutButton from '@/components/auth/sign-out-button';
+import { TevuIcon, TevuWordmark } from '@/components/brand/tevu-mark';
 import Dropdown from '@/components/dropdown';
 import IconBell from '@/components/icon/icon-bell';
 import IconInfoCircle from '@/components/icon/icon-info-circle';
@@ -60,8 +61,10 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                 <div className="relative flex w-full items-center bg-white px-5 py-2.5 dark:bg-black">
                     <div className="horizontal-logo flex items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
                         <Link href="/" className="main-logo flex shrink-0 items-center">
-                            <img className="inline w-8 ltr:-ml-1 rtl:-mr-1" src="/assets/images/logo.svg" alt="" />
-                            <span className="hidden align-middle text-2xl font-semibold transition-all duration-300 ltr:ml-1.5 rtl:mr-1.5 dark:text-white-light md:inline">Dashve</span>
+                            <TevuIcon className="inline w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
+                            <span className="hidden align-middle transition-all duration-300 ltr:ml-1.5 rtl:mr-1.5 md:inline">
+                                <TevuWordmark className="h-9" />
+                            </span>
                         </Link>
                         <button
                             type="button"

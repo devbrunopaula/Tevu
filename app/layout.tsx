@@ -10,6 +10,17 @@ export const metadata: Metadata = {
         default: 'Dashve — Multi-Tenant TMS',
     },
     description: 'Dashve — built for Landstar BCOs. Independent multi-tenant TMS for owner-operators and BCOs.',
+    icons: {
+        icon: [
+            { url: '/favicon.ico', sizes: 'any' },
+            { url: '/brand/tevu-logo/tevu-favicon-dark-16.png', sizes: '16x16', type: 'image/png' },
+            { url: '/brand/tevu-logo/tevu-favicon-dark-32.png', sizes: '32x32', type: 'image/png' },
+            { url: '/brand/tevu-logo/tevu-favicon-dark-48.png', sizes: '48x48', type: 'image/png' },
+            { url: '/brand/tevu-logo/tevu-favicon-dark-64.png', sizes: '64x64', type: 'image/png' },
+            { url: '/brand/tevu-logo/tevu-favicon-dark-192.png', sizes: '192x192', type: 'image/png' },
+        ],
+        apple: [{ url: '/brand/tevu-logo/tevu-apple-touch-icon-light-180.png', sizes: '180x180', type: 'image/png' }],
+    },
 };
 const nunito = Nunito({
     weight: ['400', '500', '600', '700', '800'],
