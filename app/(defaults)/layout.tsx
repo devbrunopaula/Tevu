@@ -1,3 +1,4 @@
+import SetupNotice from '@/components/auth/setup-notice';
 import ContentAnimation from '@/components/layouts/content-animation';
 import Footer from '@/components/layouts/footer';
 import Header from '@/components/layouts/header';
@@ -7,8 +8,21 @@ import ScrollToTop from '@/components/layouts/scroll-to-top';
 import Setting from '@/components/layouts/setting';
 import Sidebar from '@/components/layouts/sidebar';
 import Portals from '@/components/portals';
+import { loginRedirect, safeNextPath } from '@/lib/auth/access';
+import { getAccessContext } from '@/lib/auth/session';
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 
-export default function DefaultLayout({ children }: { children: React.ReactNode }) {
+export const dynamic = 'force-dynamic';
+
+export default async function DefaultLayout({ children }: { children: React.ReactNode }) {
+    const access = await getAccessContext();
+    if (!access.configured) {
+        return <SetupNotice />;
+    }
+    if (!access.user || !access.account) {
+        redirect(loginRedirect(safeNextPath(headers().get('x-dashve-pathname'))));
+    }
     return (
         <>
             {/* BEGIN MAIN CONTAINER */}
@@ -22,11 +36,11 @@ export default function DefaultLayout({ children }: { children: React.ReactNode 
 
                 <MainContainer>
                     {/* BEGIN SIDEBAR */}
-                    <Sidebar />
+                    <Sidebar account={access.account} />
                     {/* END SIDEBAR */}
                     <div className="main-content flex min-h-screen flex-col">
                         {/* BEGIN TOP NAVBAR */}
-                        <Header />
+                        <Header account={access.account} />
                         {/* END TOP NAVBAR */}
 
                         {/* BEGIN CONTENT AREA */}

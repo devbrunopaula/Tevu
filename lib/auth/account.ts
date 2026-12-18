@@ -1,0 +1,109 @@
+import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { pickActiveMembership, resolveRoleTier, type AppRole } from '@/lib/auth/access';
+
+export type LoadedAccount = {
+    role: AppRole;
+    name: string;
+    email: string;
+    tenant: { id: string; name: string; slug: string } | null;
+};
+
+type ProfileRow = {
+    email: string | null;
+    full_name: string | null;
+    is_platform_super_admin: boolean;
+};
+
+type MembershipRow = {
+    tenant_id: string;
+    role: string;
+    status: string;
+};
+
+type TenantRow = {
+    id: string;
+    name: string;
+    slug: string;
+};
+
+function displayName(user: User, profile: ProfileRow | null, email: string): string {
+    const profileName = profile?.full_name?.trim() ?? '';
+    if (profileName) {
+        return profileName;
+    }
+    const metadataName = user.user_metadata?.full_name;
+    if (typeof metadataName === 'string' && metadataName.trim()) {
+        return metadataName.trim();
+    }
+    return email;
+}
+
+function unassignedAccount(user: User): LoadedAccount {
+    const email = user.email?.trim() || 'Signed in';
+    return {
+        role: 'unassigned',
+        name: displayName(user, null, email),
+        email,
+        tenant: null,
+    };
+}
+
+export async function loadAccount(supabase: SupabaseClient, user: User): Promise<LoadedAccount> {
+    const profileResult = await supabase.from('user_profiles').select('email, full_name, is_platform_super_admin').eq('id', user.id).maybeSingle();
+
+    if (profileResult.error) {
+        return unassignedAccount(user);
+    }
+
+    const profile = (profileResult.data as ProfileRow | null) ?? null;
+    const email = profile?.email?.trim() || user.email?.trim() || 'Signed in';
+
+    if (profile?.is_platform_super_admin) {
+        return {
+            role: resolveRoleTier({ isPlatformSuperAdmin: true, activeRoles: [] }),
+            name: displayName(user, profile, email),
+            email,
+            tenant: null,
+        };
+    }
+
+    const membershipResult = await supabase.from('tenant_memberships').select('tenant_id, role, status').eq('user_id', user.id).eq('status', 'active');
+
+    if (membershipResult.error) {
+        return unassignedAccount(user);
+    }
+
+    const memberships = ((membershipResult.data as MembershipRow[] | null) ?? []).map((row) => ({
+        tenantId: row.tenant_id,
+        role: row.role,
+        status: row.status,
+    }));
+    const chosen = pickActiveMembership(memberships);
+    const role = resolveRoleTier({
+        isPlatformSuperAdmin: false,
+        activeRoles: chosen ? [chosen.role] : [],
+    });
+
+    if (!chosen) {
+        return {
+            role,
+            name: displayName(user, profile, email),
+            email,
+            tenant: null,
+        };
+    }
+
+    const tenantResult = await supabase.from('tenants').select('id, name, slug').eq('id', chosen.tenantId).maybeSingle();
+    const tenant = (tenantResult.data as TenantRow | null) ?? null;
+
+    return {
+        role,
+        name: displayName(user, profile, email),
+        email,
+        tenant: {
+            id: chosen.tenantId,
+            name: tenant?.name ?? 'Unavailable',
+            slug: tenant?.slug ?? '',
+        },
+    };
+}

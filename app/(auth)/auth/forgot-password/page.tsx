@@ -1,5 +1,5 @@
 import AuthCover from '@/components/auth/auth-cover';
-import AuthPlaceholderForm from '@/components/auth/auth-placeholder-form';
+import ForgotPasswordForm from '@/components/auth/forgot-password-form';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import React from 'react';
@@ -8,13 +8,11 @@ export const metadata: Metadata = {
     title: 'Forgot password',
 };
 
-const notice = 'Auth is not wired yet. Submitting this form does not send a reset email. Supabase Auth will replace this placeholder in a later change.';
-
 const ForgotPasswordPage = () => {
     return (
         <AuthCover
             title="Forgot password"
-            subtitle="Enter your email and we will send reset instructions once auth is connected"
+            subtitle="Enter your email and we will send a reset link"
             illustration="/assets/images/auth/reset-password.svg"
             illustrationAlt=""
             footer={
@@ -23,11 +21,7 @@ const ForgotPasswordPage = () => {
                 </Link>
             }
         >
-            <AuthPlaceholderForm
-                notice={notice}
-                submitLabel="Recover"
-                fields={[{ id: 'email', label: 'Email', type: 'email', placeholder: 'Enter Email', autoComplete: 'email', icon: 'mail' }]}
-            />
+            <ForgotPasswordForm />
         </AuthCover>
     );
 };

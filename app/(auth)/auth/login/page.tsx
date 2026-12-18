@@ -1,5 +1,5 @@
 import AuthCover from '@/components/auth/auth-cover';
-import AuthPlaceholderForm from '@/components/auth/auth-placeholder-form';
+import LoginForm from '@/components/auth/login-form';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import React from 'react';
@@ -8,9 +8,11 @@ export const metadata: Metadata = {
     title: 'Sign in',
 };
 
-const notice = 'Auth is not wired yet. Submitting this form does not sign you in. Supabase Auth will replace this placeholder in a later change.';
+function singleParam(value: string | string[] | undefined) {
+    return typeof value === 'string' ? value : null;
+}
 
-const LoginPage = () => {
+const LoginPage = ({ searchParams }: { searchParams: { next?: string | string[]; error?: string | string[] } }) => {
     return (
         <AuthCover
             title="Sign in"
@@ -26,19 +28,7 @@ const LoginPage = () => {
                 </>
             }
         >
-            <AuthPlaceholderForm
-                notice={notice}
-                submitLabel="Sign in"
-                fields={[
-                    { id: 'email', label: 'Email', type: 'email', placeholder: 'Enter Email', autoComplete: 'email', icon: 'mail' },
-                    { id: 'password', label: 'Password', type: 'password', placeholder: 'Enter Password', autoComplete: 'current-password', icon: 'lock' },
-                ]}
-            />
-            <div className="mt-4 text-center">
-                <Link href="/auth/forgot-password" className="text-sm font-semibold text-primary underline">
-                    Forgot password?
-                </Link>
-            </div>
+            <LoginForm nextPath={singleParam(searchParams.next)} callbackError={singleParam(searchParams.error)} />
         </AuthCover>
     );
 };

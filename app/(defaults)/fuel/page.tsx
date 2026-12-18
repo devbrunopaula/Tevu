@@ -1,4 +1,5 @@
 import PlaceholderPage from '@/components/placeholder-page';
+import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
 import React from 'react';
 
@@ -6,7 +7,9 @@ export const metadata: Metadata = {
     title: 'Fuel & IFTA',
 };
 
-const FuelPage = () => {
+const FuelPage = async () => {
+    await requireAccess('/fuel');
+
     return (
         <PlaceholderPage
             eyebrow="Placeholder"

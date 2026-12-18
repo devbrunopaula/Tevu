@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { canAccessPath, decideAccess, homeForRole, pickActiveMembership, resolveRoleTier, roleLabel, safeNextPath, visibleNavHrefs, type AppRole } from '../lib/auth/access';
+
+const protectedPaths = ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/admin', '/onboarding', '/bco-driver-test'] as const;
+
+const roles: AppRole[] = ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver', 'unassigned'];
+
+function decisionFor(role: AppRole | 'unauthenticated', pathname: string) {
+    if (role === 'unauthenticated') {
+        return decideAccess({ authenticated: false, role: null, pathname });
+    }
+    return decideAccess({ authenticated: true, role, pathname });
+}
+
+test('safeNextPath accepts same-origin relative paths and rejects open redirects', () => {
+    assert.equal(safeNextPath(null), '/');
+    assert.equal(safeNextPath(''), '/');
+    assert.equal(safeNextPath('/loads'), '/loads');
+    assert.equal(safeNextPath('/loads?tab=1'), '/loads?tab=1');
+    assert.equal(safeNextPath('/bco-driver-test'), '/bco-driver-test');
+    assert.equal(safeNextPath('https://evil.example/phish'), '/');
+    assert.equal(safeNextPath('//evil.example'), '/');
+    assert.equal(safeNextPath('/\\evil.example'), '/');
+    assert.equal(safeNextPath('/%2F%2Fevil.example'), '/');
+    assert.equal(safeNextPath('javascript:alert(1)'), '/');
+    assert.equal(safeNextPath('/loads\n/evil'), '/');
+    assert.equal(safeNextPath('https://dashve.example.evil.com'), '/');
+    assert.equal(safeNextPath('/%68%74%74%70%73%3A%2F%2Fevil.example'), '/');
+});
+
+test('resolveRoleTier prefers platform admin, then the highest active membership', () => {
+    assert.equal(resolveRoleTier({ isPlatformSuperAdmin: true, activeRoles: ['driver'] }), 'platform_super_admin');
+    assert.equal(resolveRoleTier({ isPlatformSuperAdmin: false, activeRoles: ['driver', 'tenant_owner'] }), 'tenant_owner');
+    assert.equal(resolveRoleTier({ isPlatformSuperAdmin: false, activeRoles: ['dispatcher'] }), 'dispatcher');
+    assert.equal(resolveRoleTier({ isPlatformSuperAdmin: false, activeRoles: ['driver'] }), 'driver');
+    assert.equal(resolveRoleTier({ isPlatformSuperAdmin: false, activeRoles: [] }), 'unassigned');
+    assert.equal(resolveRoleTier({ isPlatformSuperAdmin: false, activeRoles: ['platform_super_admin'] }), 'unassigned');
+});
+
+test('pickActiveMembership ignores invited rows and picks the highest role', () => {
+    const chosen = pickActiveMembership([
+        { tenantId: 'tenant-b', role: 'driver', status: 'active' },
+        { tenantId: 'tenant-a', role: 'tenant_owner', status: 'invited' },
+        { tenantId: 'tenant-a', role: 'dispatcher', status: 'active' },
+    ]);
+    assert.deepEqual(chosen, { tenantId: 'tenant-a', role: 'dispatcher', status: 'active' });
+    assert.equal(pickActiveMembership([{ tenantId: 'tenant-a', role: 'driver', status: 'suspended' }]), null);
+});
+
+test('role homes and labels', () => {
+    assert.equal(homeForRole('platform_super_admin'), '/admin');
+    assert.equal(homeForRole('unassigned'), '/onboarding');
+    assert.equal(homeForRole('tenant_owner'), '/');
+    assert.equal(homeForRole('dispatcher'), '/');
+    assert.equal(homeForRole('driver'), '/');
+    assert.equal(roleLabel('tenant_owner'), 'BCO Tenant Owner');
+    assert.equal(roleLabel('driver'), 'Driver');
+    assert.equal(roleLabel('platform_super_admin'), 'Platform Super Admin');
+});
+
+test('route access matrix for every role and the BCO/driver test page', () => {
+    const expected: Record<AppRole | 'unauthenticated', Record<(typeof protectedPaths)[number], string | null>> = {
+        unauthenticated: {
+            '/': '/auth/login?next=%2F',
+            '/loads': '/auth/login?next=%2Floads',
+            '/fuel': '/auth/login?next=%2Ffuel',
+            '/maintenance': '/auth/login?next=%2Fmaintenance',
+            '/settlements': '/auth/login?next=%2Fsettlements',
+            '/settings': '/auth/login?next=%2Fsettings',
+            '/admin': '/auth/login?next=%2Fadmin',
+            '/onboarding': '/auth/login?next=%2Fonboarding',
+            '/bco-driver-test': '/auth/login?next=%2Fbco-driver-test',
+        },
+        platform_super_admin: {
+            '/': null,
+            '/loads': null,
+            '/fuel': null,
+            '/maintenance': null,
+            '/settlements': null,
+            '/settings': null,
+            '/admin': null,
+            '/onboarding': '/admin',
+            '/bco-driver-test': '/admin',
+        },
+        tenant_owner: {
+            '/': null,
+            '/loads': null,
+            '/fuel': null,
+            '/maintenance': null,
+            '/settlements': null,
+            '/settings': null,
+            '/admin': '/',
+            '/onboarding': '/',
+            '/bco-driver-test': null,
+        },
+        dispatcher: {
+            '/': null,
+            '/loads': null,
+            '/fuel': null,
+            '/maintenance': null,
+            '/settlements': '/',
+            '/settings': null,
+            '/admin': '/',
+            '/onboarding': '/',
+            '/bco-driver-test': '/',
+        },
+        driver: {
+            '/': null,
+            '/loads': null,
+            '/fuel': null,
+            '/maintenance': null,
+            '/settlements': '/',
+            '/settings': '/',
+            '/admin': '/',
+            '/onboarding': '/',
+            '/bco-driver-test': null,
+        },
+        unassigned: {
+            '/': '/onboarding',
+            '/loads': '/onboarding',
+            '/fuel': '/onboarding',
+            '/maintenance': '/onboarding',
+            '/settlements': '/onboarding',
+            '/settings': '/onboarding',
+            '/admin': '/onboarding',
+            '/onboarding': null,
+            '/bco-driver-test': '/onboarding',
+        },
+    };
+
+    for (const role of ['unauthenticated', ...roles] as const) {
+        for (const pathname of protectedPaths) {
+            const decision = decisionFor(role, pathname);
+            const redirectTo = expected[role][pathname];
+            if (redirectTo === null) {
+                assert.equal(decision.allow, true, `${role} should open ${pathname}`);
+            } else {
+                assert.equal(decision.allow, false, `${role} should leave ${pathname}`);
+                if (!decision.allow) {
+                    assert.equal(decision.redirectTo, redirectTo, `${role} ${pathname}`);
+                }
+            }
+        }
+    }
+});
+
+test('public auth routes stay reachable and signed-in users leave the login screen', () => {
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/auth/login' }).allow, true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/auth/signup' }).allow, true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/auth/forgot-password' }).allow, true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/auth/reset-password' }).allow, true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/auth/callback' }).allow, true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/setup' }).allow, true);
+
+    const signedInLogin = decideAccess({ authenticated: true, role: 'driver', pathname: '/auth/login' });
+    assert.equal(signedInLogin.allow, false);
+    if (!signedInLogin.allow) {
+        assert.equal(signedInLogin.redirectTo, '/');
+    }
+
+    assert.equal(decideAccess({ authenticated: true, role: 'tenant_owner', pathname: '/auth/reset-password' }).allow, true);
+    assert.equal(decideAccess({ authenticated: true, role: 'platform_super_admin', pathname: '/auth/callback' }).allow, true);
+});
+
+test('nested routes follow the parent rule, including the BCO/driver page', () => {
+    assert.equal(canAccessPath('driver', '/loads/42'), true);
+    assert.equal(canAccessPath('driver', '/bco-driver-test/detail'), true);
+    assert.equal(canAccessPath('platform_super_admin', '/bco-driver-test/detail'), false);
+    assert.equal(canAccessPath('dispatcher', '/bco-driver-test'), false);
+    assert.equal(canAccessPath('tenant_owner', '/admin/teams'), false);
+    assert.equal(canAccessPath('platform_super_admin', '/admin/teams'), true);
+    assert.equal(canAccessPath('unassigned', '/reports'), false);
+    assert.equal(canAccessPath('driver', '/reports'), true);
+
+    const superAdminDetail = decideAccess({ authenticated: true, role: 'platform_super_admin', pathname: '/bco-driver-test/detail' });
+    assert.equal(superAdminDetail.allow, false);
+    if (!superAdminDetail.allow) {
+        assert.equal(superAdminDetail.redirectTo, '/admin');
+    }
+});
+
+test('sidebar hrefs match the role matrix and hide the role test from platform admins and dispatchers', () => {
+    assert.deepEqual(visibleNavHrefs('platform_super_admin'), ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/admin']);
+    assert.deepEqual(visibleNavHrefs('tenant_owner'), ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/bco-driver-test']);
+    assert.deepEqual(visibleNavHrefs('dispatcher'), ['/', '/loads', '/fuel', '/maintenance', '/settings']);
+    assert.deepEqual(visibleNavHrefs('driver'), ['/', '/loads', '/fuel', '/maintenance', '/bco-driver-test']);
+    assert.deepEqual(visibleNavHrefs('unassigned'), ['/onboarding']);
+    assert.equal(visibleNavHrefs('platform_super_admin').includes('/bco-driver-test'), false);
+    assert.equal(visibleNavHrefs('dispatcher').includes('/bco-driver-test'), false);
+    assert.equal(visibleNavHrefs('tenant_owner').includes('/bco-driver-test'), true);
+    assert.equal(visibleNavHrefs('driver').includes('/bco-driver-test'), true);
+});

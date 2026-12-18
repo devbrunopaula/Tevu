@@ -1,4 +1,5 @@
 import PlaceholderPage from '@/components/placeholder-page';
+import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
 import React from 'react';
 
@@ -6,7 +7,9 @@ export const metadata: Metadata = {
     title: 'Loads',
 };
 
-const LoadsPage = () => {
+const LoadsPage = async () => {
+    await requireAccess('/loads');
+
     return (
         <PlaceholderPage eyebrow="Placeholder" title="Loads" description="Load planning for an independent carrier. This screen is an empty shell until dispatch records are connected.">
             <div className="panel">

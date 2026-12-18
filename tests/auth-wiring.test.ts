@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { formatAuthError } from '../components/auth/auth-field';
+
+const root = process.cwd();
+
+function read(relativePath: string) {
+    return readFileSync(path.join(root, relativePath), 'utf8');
+}
+
+test('auth screens call Supabase and no longer describe a placeholder submit', () => {
+    assert.equal(existsSync(path.join(root, 'components/auth/auth-placeholder-form.tsx')), false);
+    assert.match(read('components/auth/login-form.tsx'), /signInWithPassword/);
+    assert.match(read('components/auth/signup-form.tsx'), /signUp/);
+    assert.match(read('components/auth/forgot-password-form.tsx'), /resetPasswordForEmail/);
+    assert.match(read('components/auth/sign-out-button.tsx'), /signOut/);
+    assert.doesNotMatch(read('app/(auth)/auth/login/page.tsx'), /not wired/i);
+    assert.doesNotMatch(read('app/(auth)/auth/signup/page.tsx'), /not wired/i);
+    assert.doesNotMatch(read('app/(auth)/auth/forgot-password/page.tsx'), /not wired/i);
+});
+
+test('protected pages enforce access on the server with a literal path', () => {
+    const pages: Array<[string, string]> = [
+        ['app/(defaults)/page.tsx', "requireAccess('/')"],
+        ['app/(defaults)/loads/page.tsx', "requireAccess('/loads')"],
+        ['app/(defaults)/fuel/page.tsx', "requireAccess('/fuel')"],
+        ['app/(defaults)/maintenance/page.tsx', "requireAccess('/maintenance')"],
+        ['app/(defaults)/settlements/page.tsx', "requireAccess('/settlements')"],
+        ['app/(defaults)/settings/page.tsx', "requireAccess('/settings')"],
+        ['app/(defaults)/admin/page.tsx', "requireAccess('/admin')"],
+        ['app/(defaults)/onboarding/page.tsx', "requireAccess('/onboarding')"],
+        ['app/(defaults)/bco-driver-test/page.tsx', "requireAccess('/bco-driver-test')"],
+    ];
+
+    for (const [file, call] of pages) {
+        assert.match(read(file), new RegExp(call.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), file);
+    }
+
+    const roleTest = read('app/(defaults)/bco-driver-test/page.tsx');
+    assert.match(roleTest, /platform_super_admin/);
+    assert.match(roleTest, /redirect\(access\.role === 'platform_super_admin' \? '\/admin'/);
+    assert.match(roleTest, /BCO and Driver roles only/);
+});
+
+test('network failures become a readable Supabase message', () => {
+    assert.equal(formatAuthError('Failed to fetch'), 'Could not reach Supabase. Check the project URL and try again.');
+    assert.equal(formatAuthError('Invalid login credentials'), 'Invalid login credentials');
+});
+
+test('env example names the public keys and does not contain a real secret', () => {
+    const example = read('.env.example');
+    assert.match(example, /NEXT_PUBLIC_SUPABASE_URL/);
+    assert.match(example, /NEXT_PUBLIC_SUPABASE_ANON_KEY/);
+    assert.match(example, /SUPABASE_SERVICE_ROLE_KEY/);
+    assert.match(example, /SEED_TEST_PASSWORD/);
+    assert.doesNotMatch(example, /eyJ[A-Za-z0-9_-]{20,}/);
+});
