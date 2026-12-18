@@ -27,3 +27,45 @@ test('RLS keeps Tenant A from Tenant B and blocks admin self-promotion', async (
         await db.close();
     }
 });
+
+test('loads migration applies without the storage schema', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
+
+        const forced = await db.query<{ n: number }>(
+            `SELECT count(*)::int AS n
+             FROM pg_catalog.pg_class AS relation
+             JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+             WHERE namespace.nspname = 'public'
+               AND relation.relname IN ('loads', 'load_documents')
+               AND relation.relrowsecurity
+               AND relation.relforcerowsecurity`,
+        );
+        const storage = await db.query<{ bucket: string | null }>("SELECT to_regclass('storage.buckets')::text AS bucket");
+        assert.equal(forced.rows[0]?.n, 2);
+        assert.equal(storage.rows[0]?.bucket, null);
+    } finally {
+        await db.close();
+    }
+});
+
+test('RLS isolates loads, documents, and storage between tenants', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/tests/storage_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
+        await db.exec(readSql('supabase/tests/rls_loads.sql'));
+
+        const loads = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.loads');
+        assert.equal(loads.rows[0]?.n, 0);
+    } finally {
+        await db.close();
+    }
+});
