@@ -7,7 +7,7 @@
         "build": "next build",
         "start": "next start",
         "lint": "next lint",
-        "test": "node --import tsx --test tests/access.test.ts tests/rls.test.ts tests/auth-wiring.test.ts tests/seed-guard.test.ts",
+        "test": "node --import tsx --test tests/access.test.ts tests/rls.test.ts tests/auth-wiring.test.ts tests/seed-guard.test.ts tests/ratecon-parser.test.ts tests/load-files.test.ts tests/ratecon-pdf.test.ts",
         "seed:test-accounts": "node scripts/seed-test-accounts.mjs"
     },
     "dependencies": {
@@ -20,7 +20,8 @@
         "react-perfect-scrollbar": "^1.5.8",
         "react-popper": "^2.3.0",
         "react-redux": "^9.1.2",
-        "universal-cookie": "^7.2.0"
+        "universal-cookie": "^7.2.0",
+        "unpdf": "^1.4.0"
     },
     "devDependencies": {
         "@electric-sql/pglite": "^0.6.3",

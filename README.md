@@ -16,7 +16,8 @@ Open [http://localhost:3000](http://localhost:3000).
 | Route                   | Purpose                                                |
 | ----------------------- | ------------------------------------------------------ |
 | `/`                     | Dashboard overview (placeholder KPIs, no live figures) |
-| `/loads`                | Loads                                                  |
+| `/loads`                | Saved loads and rate-confirmation import               |
+| `/loads/import`         | Upload a rate confirmation and compare extracted text  |
 | `/fuel`                 | Fuel & IFTA                                            |
 | `/maintenance`          | Maintenance & Compliance                               |
 | `/settlements`          | Settlements                                            |
@@ -47,6 +48,8 @@ Set `SUPABASE_SERVICE_ROLE_KEY` in the environment. Set `SEED_TEST_PASSWORD` to 
 ## Database
 
 Supabase migrations live in `supabase/migrations/`. Apply them to a dev or staging project. This repo does not deploy them to production.
+
+`20261218060000_create_loads_and_documents.sql` adds tenant-scoped `loads` and `load_documents` with forced RLS, plus a private `load-documents` storage bucket. Money is stored in integer cents. PDF links are signed for 120 seconds.
 
 ## Tests
 

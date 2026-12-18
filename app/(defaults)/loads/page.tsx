@@ -1,4 +1,7 @@
-import PlaceholderPage from '@/components/placeholder-page';
+import LoadList from '@/components/loads/load-list';
+import LoadsHeader from '@/components/loads/loads-header';
+import LoadsTabs from '@/components/loads/loads-tabs';
+import { listTenantLoads } from '@/lib/loads/queries';
 import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
 import React from 'react';
@@ -8,15 +11,22 @@ export const metadata: Metadata = {
 };
 
 const LoadsPage = async () => {
-    await requireAccess('/loads');
+    const access = await requireAccess('/loads');
+    const listed = access.tenant ? await listTenantLoads(access.tenant.id) : { loads: [], error: null };
 
     return (
-        <PlaceholderPage eyebrow="Placeholder" title="Loads" description="Load planning for an independent carrier. This screen is an empty shell until dispatch records are connected.">
-            <div className="panel">
-                <h2 className="text-lg font-semibold">No loads yet</h2>
-                <p className="mt-2 text-white-dark">Active, delivered, and planned loads will be listed here. Nothing is stored on this page.</p>
-            </div>
-        </PlaceholderPage>
+        <div>
+            <LoadsHeader title="Loads" description="Rate confirmations saved for your carrier. Dashve is independent software built for Landstar BCOs and is not affiliated with Landstar." />
+            <LoadsTabs current="list" />
+            {access.tenant ? (
+                <LoadList loads={listed.loads} error={listed.error} />
+            ) : (
+                <div className="panel">
+                    <h2 className="text-lg font-semibold text-black dark:text-white-light">No active carrier tenant</h2>
+                    <p className="mt-2 text-white-dark">Loads are stored on a carrier tenant. This account does not have an active membership, so nothing is listed here.</p>
+                </div>
+            )}
+        </div>
     );
 };
 
