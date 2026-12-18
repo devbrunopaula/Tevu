@@ -1,6 +1,6 @@
 import { createSlice } from '@reduxjs/toolkit';
 import themeConfig from '@/theme.config';
-import { isDarkAppearance, isThemePreference } from '@/lib/theme/preference';
+import { effectiveTheme, isDarkAppearance, isThemePreference } from '@/lib/theme/preference';
 
 const initialState = {
     isDarkMode: false,
@@ -25,7 +25,7 @@ const themeConfigSlice = createSlice({
     initialState: initialState,
     reducers: {
         toggleTheme(state, { payload }) {
-            const next = isThemePreference(payload) ? payload : state.theme;
+            const next = isThemePreference(payload) ? payload : effectiveTheme(state.theme);
             const systemDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : false;
             state.theme = next;
             state.isDarkMode = isDarkAppearance(next, systemDark);
