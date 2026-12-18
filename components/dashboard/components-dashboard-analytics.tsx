@@ -146,7 +146,7 @@ function DemoChart({
     return <ReactApexChart key={chartKey} series={series} options={options} type={type} height={height} width="100%" />;
 }
 
-const ComponentsDashboardAnalytics = () => {
+const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrumb?: boolean }) => {
     const [isMounted, setIsMounted] = useState(false);
     const isDark = useSelector((state: IRootState) => state.themeConfig.theme === 'dark' || state.themeConfig.isDarkMode);
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
@@ -305,7 +305,7 @@ const ComponentsDashboardAnalytics = () => {
 
     return (
         <div>
-            <ul className="flex space-x-2 rtl:space-x-reverse">
+            <ul className={`flex space-x-2 rtl:space-x-reverse ${showBreadcrumb ? '' : 'invisible'}`} aria-hidden={showBreadcrumb ? undefined : true}>
                 <li>
                     <Link href="/" className="text-primary hover:underline">
                         Dashboard

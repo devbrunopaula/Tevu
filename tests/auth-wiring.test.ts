@@ -68,10 +68,14 @@ test('analytics keeps the Vristo sample data in the page component', () => {
 test('the home dashboard shows the same Vristo analytics sample', () => {
     const home = read('app/(defaults)/page.tsx');
     assert.match(home, /ComponentsDashboardAnalytics/);
+    assert.match(home, /showBreadcrumb=\{false\}/);
     assert.match(home, /requireAccess\('\/'\)/);
     assert.doesNotMatch(home, /PlaceholderPage/);
     assert.doesNotMatch(home, /supabase/i);
-    assert.match(read('app/(defaults)/analytics/page.tsx'), /ComponentsDashboardAnalytics/);
+    const analytics = read('app/(defaults)/analytics/page.tsx');
+    assert.match(analytics, /ComponentsDashboardAnalytics/);
+    assert.doesNotMatch(analytics, /showBreadcrumb=\{false\}/);
+    assert.match(read('components/dashboard/components-dashboard-analytics.tsx'), /showBreadcrumb \? '' : 'invisible'/);
     assert.doesNotMatch(read('components/layouts/nav-items.tsx'), /\/analytics/);
 });
 

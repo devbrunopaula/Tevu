@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 const Dashboard = async () => {
     await requireAccess('/');
 
-    return <ComponentsDashboardAnalytics />;
+    return <ComponentsDashboardAnalytics showBreadcrumb={false} />;
 };
 
 export default Dashboard;
