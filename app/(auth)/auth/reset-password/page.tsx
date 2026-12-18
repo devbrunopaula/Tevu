@@ -16,7 +16,7 @@ const ResetPasswordPage = () => {
             subtitleKey="reset_password_subtitle"
             illustration="/assets/images/auth/reset-password.svg"
             illustrationAlt=""
-            watermark="none"
+            watermark="panel"
             footer={<AuthFooterLink linkKey="back_to_sign_in" href="/auth/login" />}
         >
             <ResetPasswordForm />
