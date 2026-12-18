@@ -163,10 +163,21 @@ export function formatIsoDate(value: string | null): string {
 
 export function parseRateConfirmation(rawText: string): ParsedRateConfirmation {
     const original = typeof rawText === 'string' ? rawText : '';
-    const normalized = original
-        .replace(/\u00a0/g, ' ')
-        .replace(/\r\n/g, '\n')
-        .replace(/\r/g, '\n');
+    const normalized = normalizeRateconText(original);
+    if (detectLandstarBcoLoadDetail(normalized)) {
+        return parseLandstarBcoLoadDetail(original, normalized);
+    }
+    if (detectLandstarCustomerAgreement(normalized)) {
+        return parseLandstarCustomerAgreement(original, normalized);
+    }
+    return parseGenericRateConfirmation(original, normalized);
+}
+
+function normalizeRateconText(original: string): string {
+    return original.replace(/\u00a0/g, ' ').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+}
+
+function parseGenericRateConfirmation(original: string, normalized: string): ParsedRateConfirmation {
     const lines = normalized
         .split('\n')
         .map((line) => line.trim())
@@ -454,4 +465,391 @@ function calendarDate(year: number, month: number, day: number): string | null {
     const monthText = String(month).padStart(2, '0');
     const dayText = String(day).padStart(2, '0');
     return `${year}-${monthText}-${dayText}`;
+}
+
+function detectLandstarBcoLoadDetail(text: string): boolean {
+    const flat = text.replace(/\s+/g, ' ');
+    return (
+        /BCO\s+Load\s+Detail/i.test(flat) ||
+        /Capacity\s+Line\s+Haul/i.test(flat) ||
+        (/Stop\s*#\s*\d+/i.test(flat) && /Actual\s+Customer\s+Charges/i.test(flat))
+    );
+}
+
+function detectLandstarCustomerAgreement(text: string): boolean {
+    const flat = text.replace(/\s+/g, ' ');
+    return (
+        /Customer\s+Rate\s+Confirmation\s+Agreement/i.test(flat) ||
+        (/Agency\s+Information/i.test(flat) && /Rate\s+Summary/i.test(flat)) ||
+        (/Load\s+Origin/i.test(flat) && /Load\s+Destination/i.test(flat))
+    );
+}
+
+function titleCaseCityName(raw: string | null): string | null {
+    const cleaned = cleanPlain(raw, 80);
+    if (!cleaned) {
+        return null;
+    }
+    return cleaned
+        .split(/\s+/)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .join(' ');
+}
+
+function parseCityStZipBlock(block: string): { city: string | null; state: string | null } {
+    const match = block.match(/City\s*ST\s*Zip\s+([^,]+),\s*([A-Za-z]{2})\b/i);
+    if (!match) {
+        return { city: null, state: null };
+    }
+    return { city: titleCaseCityName(match[1] ?? null), state: (match[2] ?? '').toUpperCase() };
+}
+
+function parseStopScheduleDate(block: string): string | null {
+    const appointment = block.match(/Appointment(?:\s*Time)?(?:\s*-\s*Appointment\s*#)?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i);
+    if (appointment?.[1]) {
+        return parseDateToken(appointment[1]);
+    }
+    const target = block.match(/Target(?:\s*Time)?(?:\s*-\s*Target\s*#)?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i);
+    if (target?.[1]) {
+        return parseDateToken(target[1]);
+    }
+    return null;
+}
+
+type BcoStop = { kind: 'pickup' | 'drop'; body: string };
+
+function splitBcoStops(text: string): BcoStop[] {
+    const pattern = /Stop\s*#\s*\d+\s*(Pickup|Drop)\b/gi;
+    const anchors: { kind: 'pickup' | 'drop'; contentStart: number; index: number }[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(text)) !== null) {
+        anchors.push({
+            kind: (match[1] ?? '').toLowerCase() === 'pickup' ? 'pickup' : 'drop',
+            contentStart: match.index + match[0].length,
+            index: match.index,
+        });
+    }
+    const stops: BcoStop[] = [];
+    for (let i = 0; i < anchors.length; i += 1) {
+        const end = i + 1 < anchors.length ? anchors[i + 1].index : text.length;
+        stops.push({ kind: anchors[i].kind, body: text.slice(anchors[i].contentStart, end) });
+    }
+    return stops;
+}
+
+function lastDollarOnLineHaulSegment(segment: string): number | null {
+    const amounts = Array.from(segment.matchAll(/\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/g));
+    const last = amounts.at(-1);
+    return last?.[1] ? parseMoneyToken(`$${last[1]}`) : null;
+}
+
+function parseBcoLinehaulCents(text: string): number | null {
+    const section = text.match(/Capacity\s+Line\s+Haul([\s\S]*?)(?:Capacity\s+Accessorials|Vendor\s+Charges|Actual\s+Customer\s+Charges|$)/i);
+    const chunk = section?.[1] ?? '';
+    const totalLh = chunk.match(/Total\s+Line\s+Haul\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/i);
+    if (totalLh?.[1]) {
+        return parseMoneyToken(`$${totalLh[1]}`);
+    }
+    const lineHaulSegments = Array.from(chunk.matchAll(/Line\s+Haul[\s\S]*?(?=Line\s+Haul|Capacity\s+Accessorials|Vendor\s+Charges|$)/gi));
+    for (const segment of lineHaulSegments) {
+        const value = lastDollarOnLineHaulSegment(segment[0]);
+        if (value != null) {
+            return value;
+        }
+    }
+    const flatLineHaul = chunk.match(/Line\s+Haul[\s\S]*/i);
+    if (flatLineHaul?.[0]) {
+        const value = lastDollarOnLineHaulSegment(flatLineHaul[0]);
+        if (value != null) {
+            return value;
+        }
+    }
+
+    const customer = text.match(/Actual\s+Customer\s+Charges([\s\S]*?)(?:Capacity\s+Accessorials|Vendor\s+Charges|$)/i);
+    if (customer?.[1]) {
+        for (const line of customer[1].split('\n')) {
+            if (!/Line\s+Haul/i.test(line)) {
+                continue;
+            }
+            const amounts = Array.from(line.matchAll(/\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/g));
+            const last = amounts.at(-1);
+            if (last?.[1]) {
+                return parseMoneyToken(`$${last[1]}`);
+            }
+        }
+        const flatLine = customer[1].replace(/\s+/g, ' ');
+        if (/Line\s+Haul/i.test(flatLine)) {
+            const amounts = Array.from(flatLine.matchAll(/\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/g));
+            const last = amounts.at(-1);
+            if (last?.[1]) {
+                return parseMoneyToken(`$${last[1]}`);
+            }
+        }
+    }
+    return null;
+}
+
+function parseBcoAccessorials(text: string): { fscCents: number | null; accessorialsCents: number | null; accessorialsIsZero: boolean } {
+    const section = text.match(/Capacity\s+Accessorials([\s\S]*?)(?:Vendor\s+Charges|Total\s+Price|$)/i);
+    if (!section?.[1]) {
+        return { fscCents: null, accessorialsCents: null, accessorialsIsZero: false };
+    }
+    const body = section[1];
+    let fscCents: number | null = null;
+    let otherCents = 0;
+    let hasOther = false;
+
+    const chargePattern = /([A-Za-z][A-Za-z0-9\s(),-]*?)\s+\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/g;
+    let chargeMatch: RegExpExecArray | null;
+    while ((chargeMatch = chargePattern.exec(body)) !== null) {
+        const label = (chargeMatch[1] ?? '').trim();
+        const cents = parseMoneyToken(`$${chargeMatch[2]}`);
+        if (cents == null || /^(Total|Vendor)\b/i.test(label)) {
+            continue;
+        }
+        if (/^Fuel\s+Surcharge/i.test(label)) {
+            fscCents = cents;
+            continue;
+        }
+        hasOther = true;
+        otherCents += cents;
+    }
+
+    const totalPrice = text.match(/Total\s+Price\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/i);
+    const totalPriceCents = totalPrice?.[1] ? parseMoneyToken(`$${totalPrice[1]}`) : null;
+    if (totalPriceCents != null && fscCents != null && !hasOther) {
+        const impliedOther = totalPriceCents - fscCents;
+        if (impliedOther === 0) {
+            return { fscCents, accessorialsCents: 0, accessorialsIsZero: true };
+        }
+    }
+
+    if (!hasOther && fscCents != null) {
+        return { fscCents, accessorialsCents: 0, accessorialsIsZero: true };
+    }
+    if (hasOther) {
+        return { fscCents, accessorialsCents: otherCents, accessorialsIsZero: otherCents === 0 };
+    }
+    return { fscCents, accessorialsCents: null, accessorialsIsZero: false };
+}
+
+function parseLandstarBcoLoadDetail(original: string, normalized: string): ParsedRateConfirmation {
+    const warnings: string[] = [];
+    const flat = normalized.replace(/\s+/g, ' ');
+
+    const freightBill = flat.match(/Freight\s+Bill\s*#\s*(\d+)/i);
+    const loadAlt = flat.match(/Load\s*#\s*([A-Za-z0-9]+)/i);
+    const loadNumber = cleanLoadNumber(freightBill?.[1] ?? loadAlt?.[1] ?? null);
+    if (!loadNumber) {
+        warnings.push('Freight bill number was not found.');
+    }
+
+    const agency = normalized.match(/Agency\s+Name:\s*(.+?)(?=\s+Contact\s+Name:|\s+Stop\s*#|\n|$)/i);
+    const brokerOrAgent = cleanPlain(agency?.[1] ?? null, 120);
+
+    const stops = splitBcoStops(normalized);
+    const pickups = stops.filter((stop) => stop.kind === 'pickup');
+    const drops = stops.filter((stop) => stop.kind === 'drop');
+    const firstPickup = pickups[0];
+    const lastDrop = drops.at(-1);
+
+    const originParts = firstPickup ? parseCityStZipBlock(firstPickup.body) : { city: null, state: null };
+    const destinationParts = lastDrop ? parseCityStZipBlock(lastDrop.body) : { city: null, state: null };
+    const pickupDate = firstPickup ? parseStopScheduleDate(firstPickup.body) : null;
+    const deliveryDate = lastDrop ? parseStopScheduleDate(lastDrop.body) : null;
+
+    const milesMatch = flat.match(/Total\s+Distance:\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*Miles/i);
+    const loadedMiles = milesMatch?.[1] ? parseMilesToken(milesMatch[1]) : null;
+    if (loadedMiles == null) {
+        warnings.push('Loaded miles were not found, so RPM stays blank.');
+    }
+
+    const linehaulCents = parseBcoLinehaulCents(normalized);
+    if (linehaulCents == null) {
+        warnings.push('Linehaul was not found, so BCO gross stays blank.');
+    }
+
+    const { fscCents, accessorialsCents, accessorialsIsZero } = parseBcoAccessorials(normalized);
+    const bcoSharePercent: ParsedField<number> = { value: DEFAULT_BCO_SHARE_PERCENT, source: 'defaulted' };
+    warnings.push('BCO share was not on the PDF. Using 65%.');
+
+    const pay = computeBcoPay({
+        linehaulCents,
+        fscCents,
+        accessorialsCents: accessorialsIsZero ? 0 : accessorialsCents,
+        bcoSharePercent: bcoSharePercent.value,
+        loadedMiles,
+    });
+
+    return {
+        loadNumber: field(loadNumber),
+        originCity: field(originParts.city),
+        originState: field(originParts.state),
+        destinationCity: field(destinationParts.city),
+        destinationState: field(destinationParts.state),
+        pickupDate: field(pickupDate),
+        deliveryDate: field(deliveryDate),
+        loadedMiles: field(loadedMiles),
+        linehaulCents: field(linehaulCents),
+        fscCents: field(fscCents),
+        accessorialsCents: accessorialsIsZero ? { value: 0, source: 'extracted' } : field(accessorialsCents),
+        bcoSharePercent,
+        brokerOrAgent: field(brokerOrAgent),
+        bcoGrossCents: pay.bcoGrossCents,
+        rpm: pay.rpm,
+        rawText: original,
+        warnings,
+    };
+}
+
+function parseLandstarCustomerAgreement(original: string, normalized: string): ParsedRateConfirmation {
+    const warnings: string[] = [];
+    const flat = normalized.replace(/\s+/g, ' ');
+
+    const footerBill = flat.match(/FREIGHT\s+BILL\s+NUMBER:\s*(\d+)/i);
+    const headerBill = flat.match(/Load\s+Number:\s*(\d+)/i);
+    const loadNumber = cleanLoadNumber(footerBill?.[1] ?? headerBill?.[1] ?? null);
+    if (!loadNumber) {
+        warnings.push('Freight bill number was not found.');
+    }
+
+    const agency = normalized.match(/Agency\s+Information[\s\S]*?Name:\s*([^\n:]+?)(?=\s+Address:|\n|$)/i);
+    const brokerOrAgent = cleanPlain(agency?.[1] ?? null, 120);
+
+    let originCity: string | null = null;
+    let originState: string | null = null;
+    let destinationCity: string | null = null;
+    let destinationState: string | null = null;
+
+    const twoColumn = flat.match(
+        /City,\s*State\s+ZIP:\s*([^,]+),\s*([A-Za-z]{2})\s+\d{5}(?:-\d{4})?\s+City,\s*State\s+ZIP:\s*([^,]+),\s*([A-Za-z]{2})\s+\d{5}/i,
+    );
+    if (twoColumn) {
+        originCity = titleCaseCityName(twoColumn[1] ?? null);
+        originState = (twoColumn[2] ?? '').toUpperCase();
+        destinationCity = titleCaseCityName(twoColumn[3] ?? null);
+        destinationState = (twoColumn[4] ?? '').toUpperCase();
+    } else {
+        const originRow = normalized.match(/Load\s+Origin[\s\S]*?City,\s*State\s+ZIP:\s*([^,]+),\s*([A-Za-z]{2})/i);
+        const destRow = normalized.match(/Load\s+Destination[\s\S]*?City,\s*State\s+ZIP:\s*([^,]+),\s*([A-Za-z]{2})/i);
+        if (originRow) {
+            originCity = titleCaseCityName(originRow[1] ?? null);
+            originState = (originRow[2] ?? '').toUpperCase();
+        }
+        if (destRow) {
+            destinationCity = titleCaseCityName(destRow[1] ?? null);
+            destinationState = (destRow[2] ?? '').toUpperCase();
+        }
+        const stopTableOrigin = normalized.match(/Stops[\s\S]*?Pick\s*[- ]?up[\s\S]*?([^,\n]+),\s*([A-Za-z]{2})\s+\d{5}/i);
+        const stopTableDest = Array.from(normalized.matchAll(/Stops[\s\S]*?Deliver[y]?[\s\S]*?([^,\n]+),\s*([A-Za-z]{2})\s+\d{5}/gi)).at(-1);
+        if (!originCity && stopTableOrigin) {
+            originCity = titleCaseCityName(stopTableOrigin[1] ?? null);
+            originState = (stopTableOrigin[2] ?? '').toUpperCase();
+        }
+        if (!destinationCity && stopTableDest) {
+            destinationCity = titleCaseCityName(stopTableDest[1] ?? null);
+            destinationState = (stopTableDest[2] ?? '').toUpperCase();
+        }
+    }
+
+    const schedule = flat.match(/Pickup\s+Date\/Time:\s*(\d{1,2}\/\d{1,2}\/\d{4})[\s\S]*?Dropoff\s+Date\/Time:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i);
+    const pickupDate = schedule?.[1] ? parseDateToken(schedule[1]) : null;
+    const deliveryDate = schedule?.[2] ? parseDateToken(schedule[2]) : null;
+
+    const milesMatch = flat.match(/Total\s+Miles:\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]+)?)/i);
+    const loadedMiles = milesMatch?.[1] ? parseMilesToken(milesMatch[1]) : null;
+    if (loadedMiles == null) {
+        warnings.push('Loaded miles were not found, so RPM stays blank.');
+    }
+
+    let linehaulCents: number | null = null;
+    let invoiceAccessorialCents: number | null = null;
+    const rateSummary = flat.match(
+        /Invoice\s+Line\s+Haul\s+Invoice\s+Accessorial\s+Total\s+Revenue\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/i,
+    );
+    if (rateSummary?.[1]) {
+        linehaulCents = parseMoneyToken(`$${rateSummary[1]}`);
+        invoiceAccessorialCents = rateSummary[2] ? parseMoneyToken(`$${rateSummary[2]}`) : null;
+    }
+    if (linehaulCents == null) {
+        warnings.push('Linehaul was not found, so BCO gross stays blank.');
+    }
+
+    let fscCents: number | null = null;
+    const fscRow = normalized.match(/FUEL\s+SURCHARGE\s+[\d.,]+\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/i);
+    if (fscRow?.[1]) {
+        fscCents = parseMoneyToken(`$${fscRow[1]}`);
+    }
+
+    let accessorialsCents: number | null = null;
+    let accessorialsIsZero = false;
+    let otherAccessorialSum = 0;
+    let hasOtherAccessorial = false;
+    const accessorialSection = normalized.match(/Accessorials([\s\S]*?)(?:Rate\s+Summary|Total\s+Miles|$)/i);
+    if (accessorialSection?.[1]) {
+        const rows = Array.from(accessorialSection[1].matchAll(/([A-Z][A-Z\s]+?)\s+[\d.,]+\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/g));
+        for (const row of rows) {
+            const label = (row[1] ?? '').trim();
+            const cents = parseMoneyToken(`$${row[2]}`);
+            if (cents == null) {
+                continue;
+            }
+            if (/^FUEL\s+SURCHARGE$/i.test(label) || /^FUEL\s+SURCHARGE\s/.test(label)) {
+                fscCents = cents;
+                continue;
+            }
+            hasOtherAccessorial = true;
+            otherAccessorialSum += cents;
+        }
+    }
+
+    if (invoiceAccessorialCents != null && fscCents != null) {
+        const derived = invoiceAccessorialCents - fscCents;
+        if (derived >= 0) {
+            if (!hasOtherAccessorial) {
+                accessorialsCents = derived;
+                accessorialsIsZero = derived === 0;
+            } else {
+                accessorialsCents = Math.max(derived, otherAccessorialSum);
+                accessorialsIsZero = accessorialsCents === 0;
+            }
+        }
+    } else if (hasOtherAccessorial) {
+        accessorialsCents = otherAccessorialSum;
+        accessorialsIsZero = otherAccessorialSum === 0;
+    } else if (fscCents != null && invoiceAccessorialCents != null && invoiceAccessorialCents === fscCents) {
+        accessorialsCents = 0;
+        accessorialsIsZero = true;
+    }
+
+    const bcoSharePercent: ParsedField<number> = { value: DEFAULT_BCO_SHARE_PERCENT, source: 'defaulted' };
+    warnings.push('BCO share was not on the PDF. Using 65%.');
+
+    const pay = computeBcoPay({
+        linehaulCents,
+        fscCents,
+        accessorialsCents: accessorialsIsZero ? 0 : accessorialsCents,
+        bcoSharePercent: bcoSharePercent.value,
+        loadedMiles,
+    });
+
+    return {
+        loadNumber: field(loadNumber),
+        originCity: field(originCity),
+        originState: field(originState),
+        destinationCity: field(destinationCity),
+        destinationState: field(destinationState),
+        pickupDate: field(pickupDate),
+        deliveryDate: field(deliveryDate),
+        loadedMiles: field(loadedMiles),
+        linehaulCents: field(linehaulCents),
+        fscCents: field(fscCents),
+        accessorialsCents: accessorialsIsZero ? { value: 0, source: 'extracted' } : field(accessorialsCents),
+        bcoSharePercent,
+        brokerOrAgent: field(brokerOrAgent),
+        bcoGrossCents: pay.bcoGrossCents,
+        rpm: pay.rpm,
+        rawText: original,
+        warnings,
+    };
 }

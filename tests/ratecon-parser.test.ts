@@ -167,3 +167,136 @@ test('does not treat Loaded Miles as a load number', () => {
     assert.equal(parsed.loadedMiles.value, 918);
     assert.equal(parsed.linehaulCents.value, 10000);
 });
+
+const BCO_MULTI_NEWLINE = `BCO Load Detail
+Freight Bill # 8800123
+Agency Name: Redwood Synthetic Agency Contact Name: Desk One
+Stop # 1 Pickup
+City ST Zip Maple Grove, MN 55311
+Appointment Time 04/10/2026 08:00
+Stop # 2 Pickup
+City ST Zip Cedar Rapids, IA 52401
+Appointment Time 04/11/2026 06:30
+Stop # 3 Drop
+City ST Zip Silver Peak, NV 89010
+Appointment 04/13/2026 14:00
+Total Distance: 1,294 Miles
+Capacity Line Haul
+Total Line Haul $5,176.00
+Capacity Accessorials
+Fuel Surcharge (Miles) $828.16
+Stop Of $50.00
+Stop Of $75.00
+Stop Of $100.00
+Vendor Charges
+Total Price $6,229.16
+`;
+
+const BCO_MULTI_FLAT = BCO_MULTI_NEWLINE.replace(/\n/g, ' ');
+
+const BCO_SINGLE_NEWLINE = `BCO Load Detail
+Freight Bill # 7700456
+Load # EL10023456
+Agency Name: Horizon Test Logistics
+Stop # 1 Pickup
+City ST Zip Billings, MT 59101
+Appointment Time - Appointment #
+Target Time 05/02/2026 09:00
+Stop # 1 Drop
+City ST Zip Mesa, AZ 85201
+Appointment -
+Target 05/04/2026 16:00
+Total Distance: 985 Miles
+Capacity Line Haul
+Line Haul $4.00 Per Mile 985.0 $3,940.00
+Capacity Accessorials
+Fuel Surcharge $312.50
+Loading $100.00
+`;
+
+const BCO_SINGLE_FLAT = BCO_SINGLE_NEWLINE.replace(/\n/g, ' ');
+
+const CUSTOMER_AGREEMENT_NEWLINE = `Customer Rate Confirmation Agreement
+Load Number: 99001122
+Agency Information
+Name: Pinnacle Demo Brokerage Address: 100 Sample Way
+Load Origin Load Destination
+City, State ZIP: UNION CY, GA 30349 City, State ZIP: HENDERSON, NV 89011
+Pickup Date/Time: 06/01/2026 07:00 Dropoff Date/Time 06/03/2026 15:00
+Total Miles: 1,842
+Accessorials
+FUEL SURCHARGE 1842.0 $412.75
+Rate Summary
+Invoice Line Haul Invoice Accessorial Total Revenue
+$6,318.00 $412.75 $6,730.75
+FREIGHT BILL NUMBER: 88007766
+`;
+
+const CUSTOMER_AGREEMENT_FLAT = CUSTOMER_AGREEMENT_NEWLINE.replace(/\n/g, ' ');
+
+function assertBcoMulti(parsed: ReturnType<typeof parseRateConfirmation>) {
+    assert.equal(parsed.loadNumber.value, '8800123');
+    assert.equal(parsed.originCity.value, 'Maple Grove');
+    assert.equal(parsed.originState.value, 'MN');
+    assert.equal(parsed.destinationCity.value, 'Silver Peak');
+    assert.equal(parsed.destinationState.value, 'NV');
+    assert.equal(parsed.pickupDate.value, '2026-04-10');
+    assert.equal(parsed.deliveryDate.value, '2026-04-13');
+    assert.equal(parsed.loadedMiles.value, 1294);
+    assert.equal(parsed.linehaulCents.value, 517600);
+    assert.equal(parsed.fscCents.value, 82816);
+    assert.equal(parsed.accessorialsCents.value, 22500);
+    assert.equal(parsed.accessorialsCents.source, 'extracted');
+    assert.equal(parsed.bcoSharePercent.value, 65);
+    assert.equal(parsed.bcoSharePercent.source, 'defaulted');
+    assert.equal(parsed.brokerOrAgent.value, 'Redwood Synthetic Agency');
+}
+
+function assertBcoSingle(parsed: ReturnType<typeof parseRateConfirmation>) {
+    assert.equal(parsed.loadNumber.value, '7700456');
+    assert.equal(parsed.originCity.value, 'Billings');
+    assert.equal(parsed.originState.value, 'MT');
+    assert.equal(parsed.destinationCity.value, 'Mesa');
+    assert.equal(parsed.destinationState.value, 'AZ');
+    assert.equal(parsed.pickupDate.value, '2026-05-02');
+    assert.equal(parsed.deliveryDate.value, '2026-05-04');
+    assert.equal(parsed.loadedMiles.value, 985);
+    assert.equal(parsed.linehaulCents.value, 394000);
+    assert.equal(parsed.fscCents.value, 31250);
+    assert.equal(parsed.accessorialsCents.value, 10000);
+    assert.equal(parsed.brokerOrAgent.value, 'Horizon Test Logistics');
+}
+
+function assertCustomerAgreement(parsed: ReturnType<typeof parseRateConfirmation>) {
+    assert.equal(parsed.loadNumber.value, '88007766');
+    assert.equal(parsed.originCity.value, 'Union Cy');
+    assert.equal(parsed.originState.value, 'GA');
+    assert.equal(parsed.destinationCity.value, 'Henderson');
+    assert.equal(parsed.destinationState.value, 'NV');
+    assert.equal(parsed.pickupDate.value, '2026-06-01');
+    assert.equal(parsed.deliveryDate.value, '2026-06-03');
+    assert.equal(parsed.loadedMiles.value, 1842);
+    assert.equal(parsed.linehaulCents.value, 631800);
+    assert.equal(parsed.fscCents.value, 41275);
+    assert.equal(parsed.accessorialsCents.value, 0);
+    assert.equal(parsed.accessorialsCents.source, 'extracted');
+    assert.equal(parsed.brokerOrAgent.value, 'Pinnacle Demo Brokerage');
+}
+
+test('parses Landstar BCO Load Detail multi-stop with newline-separated text', () => {
+    assertBcoMulti(parseRateConfirmation(BCO_MULTI_NEWLINE));
+});
+
+test('parses Landstar BCO Load Detail multi-stop with space-flattened text', () => {
+    assertBcoMulti(parseRateConfirmation(BCO_MULTI_FLAT));
+});
+
+test('parses Landstar BCO Load Detail single-stop with target date fallback in both text shapes', () => {
+    assertBcoSingle(parseRateConfirmation(BCO_SINGLE_NEWLINE));
+    assertBcoSingle(parseRateConfirmation(BCO_SINGLE_FLAT));
+});
+
+test('parses Landstar Customer Rate Confirmation Agreement without double-counting fuel in accessorials', () => {
+    assertCustomerAgreement(parseRateConfirmation(CUSTOMER_AGREEMENT_NEWLINE));
+    assertCustomerAgreement(parseRateConfirmation(CUSTOMER_AGREEMENT_FLAT));
+});
