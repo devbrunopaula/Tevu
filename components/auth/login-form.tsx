@@ -3,6 +3,7 @@
 import { AuthAlert, AuthField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { safeNextPath } from '@/lib/auth/access';
+import { devSignInAliasesEnabled, resolveDevSignInEmail, type DevSignInContext } from '@/lib/auth/dev-sign-in';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,13 +14,15 @@ import { loadProfileTheme, stageProfileTheme } from '@/lib/theme/profile-theme';
 type LoginFormProps = {
     nextPath: string | null;
     callbackError: string | null;
+    signInContext?: DevSignInContext;
 };
 
 const networkMessage = formatAuthError('Failed to fetch');
 
-const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
+const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormProps) => {
     const router = useRouter();
     const { t } = useTranslation();
+    const aliasesEnabled = devSignInAliasesEnabled(signInContext);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -51,10 +54,11 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
 
         submitting.current = true;
         setError(null);
+        const signInEmail = resolveDevSignInEmail(email, signInContext);
         let signInError: { message: string } | null = null;
         try {
             const result = await supabase.auth.signInWithPassword({
-                email: email.trim(),
+                email: signInEmail,
                 password,
             });
             signInError = result.error;
@@ -100,7 +104,7 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
             <AuthField
                 id="email"
                 label={t('email')}
-                type="email"
+                type={aliasesEnabled ? 'text' : 'email'}
                 placeholder={t('enter_email')}
                 autoComplete="email"
                 icon="mail"
