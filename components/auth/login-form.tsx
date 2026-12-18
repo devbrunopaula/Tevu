@@ -51,8 +51,25 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
     return (
         <form className="space-y-5 dark:text-white" onSubmit={submitForm} noValidate>
             {!supabase ? <AuthAlert tone="error">Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.</AuthAlert> : null}
-            {error ? <AuthAlert tone="error">{error}</AuthAlert> : null}
-            <AuthField id="email" label="Email" type="email" placeholder="Enter Email" autoComplete="email" icon="mail" value={email} onChange={setEmail} disabled={pending} />
+            {error ? (
+                <AuthAlert tone="error" onDismiss={() => setError(null)}>
+                    {error}
+                </AuthAlert>
+            ) : null}
+            <AuthField
+                id="email"
+                label="Email"
+                type="email"
+                placeholder="Enter Email"
+                autoComplete="email"
+                icon="mail"
+                value={email}
+                onChange={(value) => {
+                    setEmail(value);
+                    setError(null);
+                }}
+                disabled={pending}
+            />
             <AuthField
                 id="password"
                 label="Password"
@@ -61,7 +78,10 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
                 autoComplete="current-password"
                 icon="lock"
                 value={password}
-                onChange={setPassword}
+                onChange={(value) => {
+                    setPassword(value);
+                    setError(null);
+                }}
                 disabled={pending}
             />
             <AuthSubmit label="Sign in" pendingLabel="Signing in..." pending={pending} />

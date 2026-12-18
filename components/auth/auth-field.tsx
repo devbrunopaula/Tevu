@@ -54,22 +54,44 @@ export function formatAuthError(message: string) {
     return message;
 }
 
-export function AuthAlert({ tone, children }: { tone: 'error' | 'success'; children: ReactNode }) {
+export function AuthAlert({ tone, children, onDismiss }: { tone: 'error' | 'success'; children: ReactNode; onDismiss?: () => void }) {
     const className =
         tone === 'error'
             ? 'rounded-md border border-danger/40 bg-danger-light px-3 py-2 text-sm font-semibold text-danger'
             : 'rounded-md border border-success/40 bg-success-light px-3 py-2 text-sm font-semibold text-success';
     return (
-        <p role={tone === 'error' ? 'alert' : 'status'} className={className}>
-            {children}
-        </p>
+        <div role={tone === 'error' ? 'alert' : 'status'} className={`${className} flex items-start justify-between gap-3`}>
+            <span className="flex-1">{children}</span>
+            {onDismiss ? (
+                <button
+                    type="button"
+                    className="shrink-0 rounded p-0.5 text-lg leading-none opacity-70 transition hover:opacity-100"
+                    aria-label="Dismiss message"
+                    onClick={onDismiss}
+                >
+                    ×
+                </button>
+            ) : null}
+        </div>
     );
 }
 
 export function AuthSubmit({ label, pendingLabel, pending }: { label: string; pendingLabel: string; pending: boolean }) {
     return (
-        <button type="submit" className="btn btn-gradient !mt-6 w-full border-0 uppercase shadow-[0_10px_20px_-10px_rgba(67,97,238,0.44)]" disabled={pending}>
-            {pending ? pendingLabel : label}
+        <button
+            type="submit"
+            className="btn btn-gradient !mt-6 flex w-full items-center justify-center gap-2 border-0 uppercase shadow-[0_10px_20px_-10px_rgba(67,97,238,0.44)] disabled:cursor-not-allowed disabled:opacity-80"
+            disabled={pending}
+            aria-busy={pending}
+        >
+            {pending ? (
+                <>
+                    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden />
+                    <span>{pendingLabel}</span>
+                </>
+            ) : (
+                label
+            )}
         </button>
     );
 }

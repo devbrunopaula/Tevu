@@ -126,6 +126,9 @@ const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; 
     const onDrop = (event: DragEvent<HTMLLabelElement>) => {
         event.preventDefault();
         setDragOver(false);
+        if (pending === 'parse') {
+            return;
+        }
         const nextFile = event.dataTransfer.files?.[0];
         if (nextFile) {
             void acceptFile(nextFile);
@@ -177,22 +180,40 @@ const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; 
                 <label
                     htmlFor="ratecon-file"
                     onDragOver={(event) => {
+                        if (pending === 'parse') {
+                            return;
+                        }
                         event.preventDefault();
                         setDragOver(true);
                     }}
                     onDragLeave={() => setDragOver(false)}
                     onDrop={onDrop}
-                    className={`mt-4 flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed px-4 py-8 text-center ${
-                        dragOver ? 'border-primary bg-primary/10' : 'border-white-light dark:border-[#17263c]'
+                    aria-busy={pending === 'parse'}
+                    className={`mt-4 flex min-h-36 flex-col items-center justify-center rounded-md border-2 border-dashed px-4 py-8 text-center ${
+                        pending === 'parse' ? 'cursor-wait border-primary bg-primary/5' : dragOver ? 'cursor-pointer border-primary bg-primary/10' : 'cursor-pointer border-white-light dark:border-[#17263c]'
                     }`}
                 >
-                    <span className="text-base font-semibold text-black dark:text-white-light">{pending === 'parse' ? 'Reading PDF…' : 'Tap or drop a PDF here'}</span>
-                    <span className="mt-1 text-sm text-white-dark">{file ? file.name : 'Freight bill, rate confirmation'}</span>
+                    {pending === 'parse' ? (
+                        <div className="flex w-full max-w-md flex-col items-center gap-3" role="status">
+                            <span className="inline-block h-10 w-10 animate-spin rounded-full border-4 border-primary/20 border-t-primary" aria-hidden />
+                            <span className="text-base font-semibold text-black dark:text-white-light">Uploading &amp; parsing Landstar PDF…</span>
+                            <div className="h-2 w-full overflow-hidden rounded-full bg-white-light dark:bg-[#17263c]">
+                                <div className="h-full w-full animate-pulse rounded-full bg-primary/70" />
+                            </div>
+                            <span className="text-sm text-white-dark">This may take a few seconds while we read the rate confirmation.</span>
+                        </div>
+                    ) : (
+                        <>
+                            <span className="text-base font-semibold text-black dark:text-white-light">Tap or drop a PDF here</span>
+                            <span className="mt-1 text-sm text-white-dark">{file ? file.name : 'Freight bill, rate confirmation'}</span>
+                        </>
+                    )}
                     <input
                         id="ratecon-file"
                         type="file"
                         accept="application/pdf,.pdf"
                         className="sr-only"
+                        disabled={pending === 'parse'}
                         onChange={(event) => {
                             const nextFile = event.target.files?.[0];
                             if (nextFile) {
