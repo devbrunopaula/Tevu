@@ -14,8 +14,8 @@ type AuthCoverProps = {
     children: ReactNode;
     footer: ReactNode;
     /**
-     * `panel` keeps the large mark on desktop, iPad landscape, and iPad portrait.
-     * Phone widths stay clear. `none` removes it on every viewport.
+     * `panel` keeps the large mark on desktop and iPad landscape.
+     * iPad portrait and phone stay clear. `none` removes it on every viewport.
      * `default` keeps the previous mark.
      */
     watermark?: 'default' | 'panel' | 'none';
@@ -81,12 +81,6 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                         </div>
                     </div>
                     <div className="relative flex w-full min-w-0 flex-col items-center justify-center gap-6 overflow-hidden px-4 pb-16 pt-6 sm:px-6 lg:max-w-[667px]">
-                        {watermark === 'panel' ? (
-                            <TevuWatermark
-                                opacityClassName="opacity-[0.136]"
-                                className="absolute left-1/2 top-1/2 z-0 hidden w-[min(62%,22rem)] -translate-x-1/2 -translate-y-1/2 md:block lg:hidden"
-                            />
-                        ) : null}
                         {showCompactWatermark ? <TevuWatermark opacityClassName={watermarkOpacity} className="absolute left-0 top-1/2 w-[min(70vw,18rem)] -translate-y-1/2 lg:hidden" /> : null}
                         <div className="relative z-50 flex w-full max-w-[440px] items-center gap-2 lg:absolute lg:end-6 lg:top-6 lg:max-w-full">
                             <Link href="/" className="block w-max max-w-[calc(100%-4.5rem)] lg:hidden">
