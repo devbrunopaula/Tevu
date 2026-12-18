@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { canAccessPath, decideAccess, homeForRole, pickActiveMembership, resolveRoleTier, roleLabel, safeNextPath, visibleNavHrefs, type AppRole } from '../lib/auth/access';
 
-const protectedPaths = ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/admin', '/onboarding', '/bco-driver-test'] as const;
+const protectedPaths = ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/admin', '/onboarding', '/bco-driver-test'] as const;
 
 const roles: AppRole[] = ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver', 'unassigned'];
 
@@ -63,6 +63,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
     const expected: Record<AppRole | 'unauthenticated', Record<(typeof protectedPaths)[number], string | null>> = {
         unauthenticated: {
             '/': '/auth/login?next=%2F',
+            '/analytics': '/auth/login?next=%2Fanalytics',
             '/loads': '/auth/login?next=%2Floads',
             '/fuel': '/auth/login?next=%2Ffuel',
             '/maintenance': '/auth/login?next=%2Fmaintenance',
@@ -74,6 +75,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
         },
         platform_super_admin: {
             '/': null,
+            '/analytics': null,
             '/loads': null,
             '/fuel': null,
             '/maintenance': null,
@@ -85,6 +87,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
         },
         tenant_owner: {
             '/': null,
+            '/analytics': null,
             '/loads': null,
             '/fuel': null,
             '/maintenance': null,
@@ -96,6 +99,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
         },
         dispatcher: {
             '/': null,
+            '/analytics': null,
             '/loads': null,
             '/fuel': null,
             '/maintenance': null,
@@ -107,6 +111,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
         },
         driver: {
             '/': null,
+            '/analytics': null,
             '/loads': null,
             '/fuel': null,
             '/maintenance': null,
@@ -118,6 +123,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
         },
         unassigned: {
             '/': '/onboarding',
+            '/analytics': '/onboarding',
             '/loads': '/onboarding',
             '/fuel': '/onboarding',
             '/maintenance': '/onboarding',
@@ -185,10 +191,10 @@ test('nested routes follow the parent rule, including the BCO/driver page', () =
 });
 
 test('sidebar hrefs match the role matrix and hide the role test from platform admins and dispatchers', () => {
-    assert.deepEqual(visibleNavHrefs('platform_super_admin'), ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/admin']);
-    assert.deepEqual(visibleNavHrefs('tenant_owner'), ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/bco-driver-test']);
-    assert.deepEqual(visibleNavHrefs('dispatcher'), ['/', '/loads', '/fuel', '/maintenance', '/settings']);
-    assert.deepEqual(visibleNavHrefs('driver'), ['/', '/loads', '/fuel', '/maintenance', '/bco-driver-test']);
+    assert.deepEqual(visibleNavHrefs('platform_super_admin'), ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/admin']);
+    assert.deepEqual(visibleNavHrefs('tenant_owner'), ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/bco-driver-test']);
+    assert.deepEqual(visibleNavHrefs('dispatcher'), ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/settings']);
+    assert.deepEqual(visibleNavHrefs('driver'), ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/bco-driver-test']);
     assert.deepEqual(visibleNavHrefs('unassigned'), ['/onboarding']);
     assert.equal(visibleNavHrefs('platform_super_admin').includes('/bco-driver-test'), false);
     assert.equal(visibleNavHrefs('dispatcher').includes('/bco-driver-test'), false);

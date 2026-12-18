@@ -24,6 +24,7 @@ test('auth screens call Supabase and no longer describe a placeholder submit', (
 test('protected pages enforce access on the server with a literal path', () => {
     const pages: Array<[string, string]> = [
         ['app/(defaults)/page.tsx', "requireAccess('/')"],
+        ['app/(defaults)/analytics/page.tsx', "requireAccess('/analytics')"],
         ['app/(defaults)/loads/page.tsx', "requireAccess('/loads')"],
         ['app/(defaults)/loads/[id]/page.tsx', "requireAccess('/loads')"],
         ['app/(defaults)/loads/import/page.tsx', "requireAccess('/loads/import')"],
@@ -44,6 +45,24 @@ test('protected pages enforce access on the server with a literal path', () => {
     assert.match(roleTest, /platform_super_admin/);
     assert.match(roleTest, /redirect\(access\.role === 'platform_super_admin' \? '\/admin'/);
     assert.match(roleTest, /BCO and Driver roles only/);
+});
+
+test('analytics keeps the Vristo sample data in the page component', () => {
+    const source = read('components/dashboard/components-dashboard-analytics.tsx');
+    assert.match(source, /423,964/);
+    assert.match(source, /7,929/);
+    assert.match(source, /\$ 45,141/);
+    assert.match(source, /41,741\.42/);
+    assert.match(source, /Direct/);
+    assert.match(source, /Organic/);
+    assert.match(source, /31\.6K/);
+    assert.match(source, /1,900/);
+    assert.match(source, /18\.2%/);
+    assert.match(source, /Jimmy Turner/);
+    assert.match(source, /Dev Summit - New York/);
+    assert.match(source, /Figma Design/);
+    assert.doesNotMatch(source, /supabase/i);
+    assert.doesNotMatch(read('app/(defaults)/analytics/page.tsx'), /supabase/i);
 });
 
 test('network failures become a readable Supabase message', () => {
