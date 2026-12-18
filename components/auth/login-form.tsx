@@ -1,13 +1,12 @@
 'use client';
 
 import { AuthAlert, AuthField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
-import SigningInOverlay from '@/components/auth/signing-in-overlay';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { safeNextPath } from '@/lib/auth/access';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 
 type LoginFormProps = {
     nextPath: string | null;
@@ -23,7 +22,7 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [dismissedCallback, setDismissedCallback] = useState(false);
-    const [pending, setPending] = useState(false);
+    const submitting = useRef(false);
     const supabase = createBrowserSupabaseClient();
     const callbackMessage = !dismissedCallback && callbackError === 'auth_callback' ? t('invalid_sign_in_link') : null;
     const visibleError = error ?? callbackMessage;
@@ -35,7 +34,7 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
 
     const submitForm = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (pending) {
+        if (submitting.current) {
             return;
         }
         if (!supabase) {
@@ -47,15 +46,15 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
             return;
         }
 
-        setPending(true);
+        submitting.current = true;
         setError(null);
         const { error: signInError } = await supabase.auth.signInWithPassword({
             email: email.trim(),
             password,
         });
+        submitting.current = false;
 
         if (signInError) {
-            setPending(false);
             setError(localize(signInError.message));
             return;
         }
@@ -65,8 +64,7 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
     };
 
     return (
-        <form className="space-y-5 dark:text-white" onSubmit={submitForm} noValidate aria-busy={pending}>
-            {pending ? <SigningInOverlay /> : null}
+        <form className="space-y-5 dark:text-white" onSubmit={submitForm} noValidate>
             {!supabase ? <AuthAlert tone="error">{t('supabase_env_missing')}</AuthAlert> : null}
             {visibleError ? (
                 <AuthAlert
@@ -94,7 +92,6 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
                     setEmail(value);
                     setError(null);
                 }}
-                disabled={pending}
             />
             <AuthField
                 id="password"
@@ -108,9 +105,8 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
                     setPassword(value);
                     setError(null);
                 }}
-                disabled={pending}
             />
-            <AuthSubmit label={t('sign_in')} pendingLabel={t('signing_in')} pending={pending} />
+            <AuthSubmit label={t('sign_in')} pendingLabel={t('sign_in')} pending={false} />
             <div className="text-center">
                 <Link href="/auth/forgot-password" className="text-sm font-semibold text-primary underline">
                     {t('forgot_password')}
