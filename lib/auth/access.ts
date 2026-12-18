@@ -54,7 +54,7 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
 ];
 
-export const NAV_HREFS = ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/bco-driver-test', '/admin', '/onboarding'] as const;
+export const NAV_HREFS = ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/bco-driver-test', '/admin', '/onboarding'] as const;
 
 const ROLE_RANK: Record<TenantRole, number> = {
     tenant_owner: 3,
@@ -85,6 +85,17 @@ export function roleLabel(role: AppRole): string {
             return exhaustive;
         }
     }
+}
+
+/**
+ * `/analytics` still opens the same dashboard, so that address highlights Dashboard.
+ */
+export function activeNavHref(pathname: string): string {
+    const path = normalizePath(pathname);
+    if (path === '/analytics') {
+        return '/';
+    }
+    return path;
 }
 
 export function homeForRole(role: AppRole): string {

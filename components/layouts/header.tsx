@@ -21,7 +21,7 @@ import IconUser from '@/components/icon/icon-user';
 import IconXCircle from '@/components/icon/icon-x-circle';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { navItems } from '@/components/layouts/nav-items';
-import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
+import { activeNavHref, canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { saveProfileTheme } from '@/lib/theme/profile-theme';
 import type { ThemePreference } from '@/lib/theme/preference';
 import { IRootState } from '@/store';
@@ -91,7 +91,7 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
     const [notifications, setNotifications] = useState(() => SAMPLE_NOTIFICATIONS.map((item) => ({ ...item })));
 
     useEffect(() => {
-        const selector = document.querySelector('ul.horizontal-menu a[href="' + window.location.pathname + '"]');
+        const selector = document.querySelector('ul.horizontal-menu a[href="' + activeNavHref(window.location.pathname) + '"]');
         if (!selector) {
             return;
         }

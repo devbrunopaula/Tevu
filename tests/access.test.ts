@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canAccessPath, decideAccess, homeForRole, pickActiveMembership, resolveRoleTier, roleLabel, safeNextPath, visibleNavHrefs, type AppRole } from '../lib/auth/access';
+import { activeNavHref, canAccessPath, decideAccess, homeForRole, pickActiveMembership, resolveRoleTier, roleLabel, safeNextPath, visibleNavHrefs, type AppRole } from '../lib/auth/access';
 
 const protectedPaths = ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/admin', '/onboarding', '/bco-driver-test'] as const;
 
@@ -190,11 +190,22 @@ test('nested routes follow the parent rule, including the BCO/driver page', () =
     }
 });
 
+test('the analytics address highlights the dashboard and keeps the same role access', () => {
+    assert.equal(activeNavHref('/analytics'), '/');
+    assert.equal(activeNavHref('/analytics/'), '/');
+    assert.equal(activeNavHref('/'), '/');
+    assert.equal(activeNavHref('/loads'), '/loads');
+    assert.equal(canAccessPath('tenant_owner', '/analytics'), true);
+    assert.equal(canAccessPath('dispatcher', '/analytics'), true);
+    assert.equal(canAccessPath('driver', '/analytics'), true);
+    assert.equal(canAccessPath('unassigned', '/analytics'), false);
+});
+
 test('sidebar hrefs match the role matrix and hide the role test from platform admins and dispatchers', () => {
-    assert.deepEqual(visibleNavHrefs('platform_super_admin'), ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/admin']);
-    assert.deepEqual(visibleNavHrefs('tenant_owner'), ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/bco-driver-test']);
-    assert.deepEqual(visibleNavHrefs('dispatcher'), ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/settings']);
-    assert.deepEqual(visibleNavHrefs('driver'), ['/', '/analytics', '/loads', '/fuel', '/maintenance', '/bco-driver-test']);
+    assert.deepEqual(visibleNavHrefs('platform_super_admin'), ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/admin']);
+    assert.deepEqual(visibleNavHrefs('tenant_owner'), ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/bco-driver-test']);
+    assert.deepEqual(visibleNavHrefs('dispatcher'), ['/', '/loads', '/fuel', '/maintenance', '/settings']);
+    assert.deepEqual(visibleNavHrefs('driver'), ['/', '/loads', '/fuel', '/maintenance', '/bco-driver-test']);
     assert.deepEqual(visibleNavHrefs('unassigned'), ['/onboarding']);
     assert.equal(visibleNavHrefs('platform_super_admin').includes('/bco-driver-test'), false);
     assert.equal(visibleNavHrefs('dispatcher').includes('/bco-driver-test'), false);

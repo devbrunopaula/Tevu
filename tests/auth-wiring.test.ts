@@ -65,6 +65,16 @@ test('analytics keeps the Vristo sample data in the page component', () => {
     assert.doesNotMatch(read('app/(defaults)/analytics/page.tsx'), /supabase/i);
 });
 
+test('the home dashboard shows the same Vristo analytics sample', () => {
+    const home = read('app/(defaults)/page.tsx');
+    assert.match(home, /ComponentsDashboardAnalytics/);
+    assert.match(home, /requireAccess\('\/'\)/);
+    assert.doesNotMatch(home, /PlaceholderPage/);
+    assert.doesNotMatch(home, /supabase/i);
+    assert.match(read('app/(defaults)/analytics/page.tsx'), /ComponentsDashboardAnalytics/);
+    assert.doesNotMatch(read('components/layouts/nav-items.tsx'), /\/analytics/);
+});
+
 test('sign-in shows the button spinner only after credentials are accepted', () => {
     const source = read('components/auth/login-form.tsx');
     const requestAt = source.indexOf('signInWithPassword');

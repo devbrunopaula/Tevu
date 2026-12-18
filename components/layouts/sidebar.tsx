@@ -4,7 +4,7 @@ import SignOutButton from '@/components/auth/sign-out-button';
 import { TevuIcon, TevuWordmark } from '@/components/brand/tevu-mark';
 import IconCaretsDown from '@/components/icon/icon-carets-down';
 import { navItems } from '@/components/layouts/nav-items';
-import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
+import { activeNavHref, canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { IRootState } from '@/store';
 import { toggleSidebar } from '@/store/themeConfigSlice';
@@ -24,7 +24,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
     useEffect(() => {
         const allLinks = document.querySelectorAll('.sidebar ul a.active');
         allLinks.forEach((element) => element.classList.remove('active'));
-        const selector = document.querySelector('.sidebar ul a[href="' + window.location.pathname + '"]');
+        const selector = document.querySelector('.sidebar ul a[href="' + activeNavHref(window.location.pathname) + '"]');
         selector?.classList.add('active');
     }, [pathname]);
 
