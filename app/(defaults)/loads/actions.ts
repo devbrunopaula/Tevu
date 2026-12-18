@@ -2,7 +2,8 @@
 
 import { canAccessPath } from '@/lib/auth/access';
 import { getAccessContext } from '@/lib/auth/session';
-import { LOAD_DOCUMENTS_BUCKET, SIGNED_URL_TTL_SECONDS, buildRateConfirmationPath, isTenantStoragePath, isUuid, validatePdfUpload } from '@/lib/loads/files';
+import { isDispatchStatus, isLoadStatus, type DispatchStatus, type LoadStatus } from '@/lib/loads/dispatch';
+import { LOAD_DOCUMENTS_BUCKET, SIGNED_URL_TTL_SECONDS, buildLoadDocumentPath, buildRateConfirmationPath, isTenantStoragePath, isUuid, validatePdfUpload } from '@/lib/loads/files';
 import { parserPayload, parseReviewedFields } from '@/lib/loads/fields';
 import { parseRateConfirmation, type ParsedRateConfirmation } from '@/lib/ratecon-parser';
 import { extractPdfText } from '@/lib/ratecon-pdf';
@@ -105,6 +106,7 @@ export async function saveImportedLoad(formData: FormData): Promise<SaveLoadResu
         return { ok: false, error: 'Choose a PDF or try the sample rate confirmation.' };
     }
 
+    const agentCode = parsed.agentCode.value && /^[A-Za-z]{3}$/.test(parsed.agentCode.value) ? parsed.agentCode.value.toUpperCase() : null;
     const { data, error } = await supabase.rpc('save_imported_load', {
         p_tenant_id: access.tenantId,
         p_load: {
@@ -115,7 +117,10 @@ export async function saveImportedLoad(formData: FormData): Promise<SaveLoadResu
             destination_state: reviewed.fields.destinationState,
             pickup_date: reviewed.fields.pickupDate,
             delivery_date: reviewed.fields.deliveryDate,
+            pickup_at: timestampForDate(reviewed.fields.pickupDate, parsed.pickupAt.value),
+            delivery_at: timestampForDate(reviewed.fields.deliveryDate, parsed.deliveryAt.value),
             broker_or_agent: reviewed.fields.brokerOrAgent,
+            agent_code: agentCode,
             loaded_miles: reviewed.fields.loadedMiles,
             linehaul_cents: reviewed.fields.linehaulCents,
             fsc_cents: reviewed.fields.fscCents,
@@ -172,6 +177,119 @@ export async function createLoadDocumentUrl(documentId: string): Promise<SignedU
     }
 
     return { ok: true, url: signed.data.signedUrl, expiresIn: SIGNED_URL_TTL_SECONDS };
+}
+
+export type WorkflowResult = { ok: true; status: LoadStatus; dispatchStatus: DispatchStatus } | { ok: false; error: string };
+
+export async function updateLoadWorkflow(loadId: string, patch: { status?: string; dispatchStatus?: string }): Promise<WorkflowResult> {
+    const access = await requireLoadAccess();
+    if (!access.ok) {
+        return access;
+    }
+    if (!isUuid(loadId)) {
+        return { ok: false, error: 'That load is not available.' };
+    }
+    const nextStatus = patch.status == null ? null : patch.status;
+    const nextDispatch = patch.dispatchStatus == null ? null : patch.dispatchStatus;
+    if (nextStatus == null && nextDispatch == null) {
+        return { ok: false, error: 'Choose a status to save.' };
+    }
+    if (nextStatus != null && !isLoadStatus(nextStatus)) {
+        return { ok: false, error: 'That load status is not part of the dispatch workflow.' };
+    }
+    if (nextDispatch != null && !isDispatchStatus(nextDispatch)) {
+        return { ok: false, error: 'Dispatch is either Not Sent or Confirmed.' };
+    }
+
+    const update: { status?: LoadStatus; dispatch_status?: DispatchStatus } = {};
+    if (nextStatus && isLoadStatus(nextStatus)) {
+        update.status = nextStatus;
+    }
+    if (nextDispatch && isDispatchStatus(nextDispatch)) {
+        update.dispatch_status = nextDispatch;
+    }
+
+    const supabase = createClient();
+    const { data, error } = await supabase.from('loads').update(update).eq('id', loadId).select('status, dispatch_status').maybeSingle();
+    if (error || !data) {
+        return { ok: false, error: 'Could not update that load. Your carrier access may have changed.' };
+    }
+    const row = data as { status: string; dispatch_status: string };
+    if (!isLoadStatus(row.status) || !isDispatchStatus(row.dispatch_status)) {
+        return { ok: false, error: 'Could not update that load. Your carrier access may have changed.' };
+    }
+    return { ok: true, status: row.status, dispatchStatus: row.dispatch_status };
+}
+
+export async function uploadLoadPod(loadId: string, formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+    const access = await requireLoadAccess();
+    if (!access.ok) {
+        return access;
+    }
+    if (!isUuid(loadId)) {
+        return { ok: false, error: 'That load is not available.' };
+    }
+
+    const upload = await readPdf(formData);
+    if (!upload.ok) {
+        return upload;
+    }
+
+    const supabase = createClient();
+    const { data, error } = await supabase.from('loads').select('id, tenant_id').eq('id', loadId).maybeSingle();
+    if (error || !data) {
+        return { ok: false, error: 'That load is not available.' };
+    }
+    const load = data as { id: string; tenant_id: string };
+    if (access.role !== 'platform_super_admin' && access.tenantId !== load.tenant_id) {
+        return { ok: false, error: 'That load is not available.' };
+    }
+
+    const storagePath = buildLoadDocumentPath(load.tenant_id, 'pod', upload.fileName);
+    const uploaded = await supabase.storage.from(LOAD_DOCUMENTS_BUCKET).upload(storagePath, upload.bytes, {
+        contentType: 'application/pdf',
+        upsert: false,
+    });
+    if (uploaded.error || !isTenantStoragePath(load.tenant_id, storagePath)) {
+        return { ok: false, error: 'Could not store that POD in your carrier folder.' };
+    }
+
+    const inserted = await supabase.from('load_documents').insert({
+        tenant_id: load.tenant_id,
+        load_id: load.id,
+        doc_type: 'pod',
+        storage_path: storagePath,
+        file_name: upload.fileName,
+        mime_type: 'application/pdf',
+        file_size_bytes: upload.bytes.byteLength,
+        uploaded_by: access.userId,
+    });
+    if (inserted.error) {
+        await supabase.storage.from(LOAD_DOCUMENTS_BUCKET).remove([storagePath]);
+        return { ok: false, error: 'Could not attach that POD to the load.' };
+    }
+    return { ok: true };
+}
+
+function timestampForDate(date: string | null, timestamp: string | null): string | null {
+    if (!date || !timestamp || !timestamp.startsWith(date)) {
+        return null;
+    }
+    return timestamp;
+}
+
+async function requireLoadAccess(): Promise<{ ok: true; tenantId: string | null; role: string; userId: string } | { ok: false; error: string }> {
+    const access = await getAccessContext();
+    if (!access.configured) {
+        return { ok: false, error: 'Supabase is not configured.' };
+    }
+    if (!access.user || !access.role) {
+        return { ok: false, error: 'Sign in to update a load.' };
+    }
+    if (!canAccessPath(access.role, '/loads')) {
+        return { ok: false, error: 'Your role cannot update loads.' };
+    }
+    return { ok: true, tenantId: access.tenant?.id ?? null, role: access.role, userId: access.user.id };
 }
 
 async function requireImporter(): Promise<{ ok: true; tenantId: string | null; role: string } | { ok: false; error: string }> {

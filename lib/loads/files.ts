@@ -23,14 +23,18 @@ export function sanitizePdfFileName(fileName: string): string {
     return `${cleaned || 'rate-confirmation'}.pdf`;
 }
 
-export function buildRateConfirmationPath(tenantId: string, fileName: string, id = crypto.randomUUID()): string {
+export function buildLoadDocumentPath(tenantId: string, folder: 'rate-confirmations' | 'pod', fileName: string, id = crypto.randomUUID()): string {
     if (!isUuid(tenantId)) {
         throw new Error('Invalid tenant id');
     }
     if (!isUuid(id)) {
         throw new Error('Invalid document id');
     }
-    return `${tenantId}/rate-confirmations/${id}-${sanitizePdfFileName(fileName)}`;
+    return `${tenantId}/${folder}/${id}-${sanitizePdfFileName(fileName)}`;
+}
+
+export function buildRateConfirmationPath(tenantId: string, fileName: string, id = crypto.randomUUID()): string {
+    return buildLoadDocumentPath(tenantId, 'rate-confirmations', fileName, id);
 }
 
 export function isTenantStoragePath(tenantId: string, storagePath: string): boolean {

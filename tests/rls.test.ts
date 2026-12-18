@@ -35,6 +35,8 @@ test('loads migration applies without the storage schema', async () => {
         await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
         await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
         await db.exec(readSql('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
+        await db.exec(readSql('supabase/migrations/20261218103000_dispatch_load_fields.sql'));
+        await db.exec(readSql('supabase/migrations/20261218103000_dispatch_load_fields.sql'));
 
         const forced = await db.query<{ n: number }>(
             `SELECT count(*)::int AS n
@@ -46,7 +48,15 @@ test('loads migration applies without the storage schema', async () => {
                AND relation.relforcerowsecurity`,
         );
         const storage = await db.query<{ bucket: string | null }>("SELECT to_regclass('storage.buckets')::text AS bucket");
+        const dispatch = await db.query<{ n: number }>(
+            `SELECT count(*)::int AS n
+             FROM information_schema.columns
+             WHERE table_schema = 'public'
+               AND table_name = 'loads'
+               AND column_name IN ('agent_code', 'driver_name', 'dispatch_status', 'pickup_at', 'delivery_at')`,
+        );
         assert.equal(forced.rows[0]?.n, 2);
+        assert.equal(dispatch.rows[0]?.n, 5);
         assert.equal(storage.rows[0]?.bucket, null);
     } finally {
         await db.close();
@@ -61,6 +71,7 @@ test('RLS isolates loads, documents, and storage between tenants', async () => {
         await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
         await db.exec(readSql('supabase/tests/storage_stub.sql'));
         await db.exec(readSql('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
+        await db.exec(readSql('supabase/migrations/20261218103000_dispatch_load_fields.sql'));
         await db.exec(readSql('supabase/tests/rls_loads.sql'));
 
         const loads = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.loads');

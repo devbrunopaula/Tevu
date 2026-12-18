@@ -9,7 +9,9 @@
  *                   + (accessorialsCents ?? 0)
  *   rpm           = round((bcoGrossCents / 100) / loadedMiles, 4)
  *
- * The same formula is enforced by public.set_load_pay_fields(). When the PDF
+ * The database keeps four decimal places. Screens show that rate rounded to
+ * two decimals as `$3.06 / mi`. The same formula is enforced by
+ * public.set_load_pay_fields(). When the PDF
  * does not state a BCO share, the value is 65 and the source is "defaulted".
  * Missing fuel or accessorials stay null on the field and count as zero in
  * the gross. Missing linehaul leaves the gross and RPM null.
@@ -24,6 +26,14 @@ export type ParsedField<T> = {
     source: FieldSource;
 };
 
+export type ParsedStop = {
+    kind: 'pickup' | 'drop';
+    city: string | null;
+    state: string | null;
+    date: string | null;
+    time: string | null;
+};
+
 export type ParsedRateConfirmation = {
     loadNumber: ParsedField<string>;
     originCity: ParsedField<string>;
@@ -32,12 +42,17 @@ export type ParsedRateConfirmation = {
     destinationState: ParsedField<string>;
     pickupDate: ParsedField<string>;
     deliveryDate: ParsedField<string>;
+    pickupAt: ParsedField<string>;
+    deliveryAt: ParsedField<string>;
     loadedMiles: ParsedField<number>;
     linehaulCents: ParsedField<number>;
     fscCents: ParsedField<number>;
     accessorialsCents: ParsedField<number>;
     bcoSharePercent: ParsedField<number>;
     brokerOrAgent: ParsedField<string>;
+    agentCode: ParsedField<string>;
+    stopCount: number | null;
+    stops: ParsedStop[];
     bcoGrossCents: number | null;
     rpm: number | null;
     rawText: string;
@@ -143,11 +158,16 @@ export function formatCents(cents: number | null): string {
     return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
 }
 
+/** Display rounding. The stored rpm value stays at 4 decimal places. */
+export function roundRpm(rpm: number): number {
+    return Number(rpm.toFixed(2));
+}
+
 export function formatRpm(rpm: number | null): string {
     if (rpm == null || !Number.isFinite(rpm)) {
         return '—';
     }
-    return `$${rpm.toFixed(4)} / mi`;
+    return `$${roundRpm(rpm).toFixed(2)} / mi`;
 }
 
 export function formatIsoDate(value: string | null): string {
@@ -174,7 +194,10 @@ export function parseRateConfirmation(rawText: string): ParsedRateConfirmation {
 }
 
 function normalizeRateconText(original: string): string {
-    return original.replace(/\u00a0/g, ' ').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    return original
+        .replace(/\u00a0/g, ' ')
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n');
 }
 
 function parseGenericRateConfirmation(original: string, normalized: string): ParsedRateConfirmation {
@@ -210,12 +233,14 @@ function parseGenericRateConfirmation(original: string, normalized: string): Par
 
     const pickupRaw = takeFirst(lines, PICKUP_DATE_PATTERNS);
     const pickupDate = parseDateToken(pickupRaw?.raw ?? null);
+    const pickupTime = parseClock(pickupRaw?.raw ?? null);
     if (pickupRaw && !pickupDate) {
         warnings.push('Pickup date was present but could not be read.');
     }
 
     const deliveryRaw = takeFirst(lines, DELIVERY_DATE_PATTERNS);
     const deliveryDate = parseDateToken(deliveryRaw?.raw ?? null);
+    const deliveryTime = parseClock(deliveryRaw?.raw ?? null);
     if (deliveryRaw && !deliveryDate) {
         warnings.push('Delivery date was present but could not be read.');
     }
@@ -263,6 +288,17 @@ function parseGenericRateConfirmation(original: string, normalized: string): Par
 
     const brokerRaw = takeFirst(lines, BROKER_PATTERNS);
     const brokerOrAgent = cleanPlain(brokerRaw?.raw ?? null, 120);
+    const agentCode = extractAgencyCode(normalized, brokerOrAgent);
+    const stops = buildLaneStops({
+        originCity,
+        originState,
+        destinationCity,
+        destinationState,
+        pickupDate,
+        pickupTime,
+        deliveryDate,
+        deliveryTime,
+    });
 
     const pay = computeBcoPay({
         linehaulCents,
@@ -280,12 +316,17 @@ function parseGenericRateConfirmation(original: string, normalized: string): Par
         destinationState: field(destinationState),
         pickupDate: field(pickupDate),
         deliveryDate: field(deliveryDate),
+        pickupAt: field(appointmentTimestamp(pickupDate, pickupTime)),
+        deliveryAt: field(appointmentTimestamp(deliveryDate, deliveryTime)),
         loadedMiles: field(loadedMiles),
         linehaulCents: field(linehaulCents),
         fscCents: field(fscCents),
         accessorialsCents: field(accessorialsCents),
         bcoSharePercent,
         brokerOrAgent: field(brokerOrAgent),
+        agentCode: field(agentCode),
+        stopCount: stops.length > 0 ? stops.length : null,
+        stops,
         bcoGrossCents: pay.bcoGrossCents,
         rpm: pay.rpm,
         rawText: original,
@@ -295,6 +336,88 @@ function parseGenericRateConfirmation(original: string, normalized: string): Par
 
 function field<T>(value: T | null): ParsedField<T> {
     return value == null ? { value: null, source: 'missing' } : { value, source: 'extracted' };
+}
+
+const LABELED_AGENCY_CODE = /(?:agency|agent)\s+code\s*[:#-]?\s*([A-Za-z]{3})\b/i;
+
+/**
+ * Landstar agency codes are three letters (KCH, BDR, SBL). A labeled
+ * "Agency Code" wins. Otherwise the agency name itself may be the code,
+ * or an all-caps code followed by the agency name.
+ */
+export function extractAgencyCode(documentText: string | null | undefined, agencyName: string | null | undefined): string | null {
+    const labeled = `${documentText ?? ''}\n${agencyName ?? ''}`.match(LABELED_AGENCY_CODE);
+    if (labeled?.[1]) {
+        return labeled[1].toUpperCase();
+    }
+    if (!agencyName) {
+        return null;
+    }
+    const trimmed = agencyName.trim();
+    const exact = trimmed.match(/^([A-Za-z]{3})$/);
+    if (exact?.[1]) {
+        return exact[1].toUpperCase();
+    }
+    const lead = trimmed.match(/^([A-Z]{3})(?:\s*[-–—/|]\s*|\s+)(?=\S)/);
+    if (lead?.[1]) {
+        return lead[1];
+    }
+    return null;
+}
+
+export function buildLaneStops(input: {
+    originCity: string | null;
+    originState: string | null;
+    destinationCity: string | null;
+    destinationState: string | null;
+    pickupDate: string | null;
+    pickupTime: string | null;
+    deliveryDate: string | null;
+    deliveryTime: string | null;
+}): ParsedStop[] {
+    const stops: ParsedStop[] = [];
+    if (input.originCity || input.originState || input.pickupDate) {
+        stops.push({
+            kind: 'pickup',
+            city: input.originCity,
+            state: input.originState,
+            date: input.pickupDate,
+            time: input.pickupTime,
+        });
+    }
+    if (input.destinationCity || input.destinationState || input.deliveryDate) {
+        stops.push({
+            kind: 'drop',
+            city: input.destinationCity,
+            state: input.destinationState,
+            date: input.deliveryDate,
+            time: input.deliveryTime,
+        });
+    }
+    return stops;
+}
+
+function parseClock(value: string | null | undefined): string | null {
+    if (!value) {
+        return null;
+    }
+    const match = value.match(/\b(\d{1,2}):(\d{2})\b/);
+    if (!match) {
+        return null;
+    }
+    const hour = Number(match[1]);
+    const minute = Number(match[2]);
+    if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour > 23 || minute > 59) {
+        return null;
+    }
+    return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+function appointmentTimestamp(date: string | null, time: string | null): string | null {
+    if (!date || !time) {
+        return null;
+    }
+    return `${date}T${time}:00`;
 }
 
 function takeFirst(lines: string[], patterns: RegExp[]): { raw: string } | null {
@@ -469,11 +592,7 @@ function calendarDate(year: number, month: number, day: number): string | null {
 
 function detectLandstarBcoLoadDetail(text: string): boolean {
     const flat = text.replace(/\s+/g, ' ');
-    return (
-        /BCO\s+Load\s+Detail/i.test(flat) ||
-        /Capacity\s+Line\s+Haul/i.test(flat) ||
-        (/Stop\s*#\s*\d+/i.test(flat) && /Actual\s+Customer\s+Charges/i.test(flat))
-    );
+    return /BCO\s+Load\s+Detail/i.test(flat) || /Capacity\s+Line\s+Haul/i.test(flat) || (/Stop\s*#\s*\d+/i.test(flat) && /Actual\s+Customer\s+Charges/i.test(flat));
 }
 
 function detectLandstarCustomerAgreement(text: string): boolean {
@@ -504,16 +623,22 @@ function parseCityStZipBlock(block: string): { city: string | null; state: strin
     return { city: titleCaseCityName(match[1] ?? null), state: (match[2] ?? '').toUpperCase() };
 }
 
-function parseStopScheduleDate(block: string): string | null {
-    const appointment = block.match(/Appointment(?:\s*Time)?(?:\s*-\s*Appointment\s*#)?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i);
+function parseStopSchedule(block: string): { date: string | null; time: string | null } {
+    const appointment = block.match(/Appointment(?:\s*Time)?(?:\s*-\s*Appointment\s*#)?\s*(\d{1,2}\/\d{1,2}\/\d{4})(?:[ T]+(\d{1,2}:\d{2}))?/i);
     if (appointment?.[1]) {
-        return parseDateToken(appointment[1]);
+        return { date: parseDateToken(appointment[1]), time: parseClock(appointment[2] ?? null) };
     }
-    const target = block.match(/Target(?:\s*Time)?(?:\s*-\s*Target\s*#)?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i);
+    const target = block.match(/Target(?:\s*Time)?(?:\s*-\s*Target\s*#)?\s*(\d{1,2}\/\d{1,2}\/\d{4})(?:[ T]+(\d{1,2}:\d{2}))?/i);
     if (target?.[1]) {
-        return parseDateToken(target[1]);
+        return { date: parseDateToken(target[1]), time: parseClock(target[2] ?? null) };
     }
-    return null;
+    return { date: null, time: null };
+}
+
+function stopFromBco(stop: BcoStop): ParsedStop {
+    const place = parseCityStZipBlock(stop.body);
+    const schedule = parseStopSchedule(stop.body);
+    return { kind: stop.kind, city: place.city, state: place.state, date: schedule.date, time: schedule.time };
 }
 
 type BcoStop = { kind: 'pickup' | 'drop'; body: string };
@@ -590,7 +715,10 @@ function parseBcoLinehaulCents(text: string): number | null {
 }
 
 function stripLandstarTableHeaders(fragment: string): string {
-    return fragment.replace(/Description\s+(?:Charge|Quantity\s+Revenue)/gi, ' ').replace(/\s+/g, ' ').trim();
+    return fragment
+        .replace(/Description\s+(?:Charge|Quantity\s+Revenue)/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
 }
 
 function parseBcoAccessorials(text: string): { fscCents: number | null; accessorialsCents: number | null; accessorialsIsZero: boolean } {
@@ -650,17 +778,20 @@ function parseLandstarBcoLoadDetail(original: string, normalized: string): Parse
 
     const agency = normalized.match(/Agency\s+Name:\s*(.+?)(?=\s+Contact\s+Name:|\s+Stop\s*#|\n|$)/i);
     const brokerOrAgent = cleanPlain(agency?.[1] ?? null, 120);
+    const agentCode = extractAgencyCode(normalized, brokerOrAgent);
 
-    const stops = splitBcoStops(normalized);
-    const pickups = stops.filter((stop) => stop.kind === 'pickup');
-    const drops = stops.filter((stop) => stop.kind === 'drop');
+    const bcoStops = splitBcoStops(normalized).map(stopFromBco);
+    const pickups = bcoStops.filter((stop) => stop.kind === 'pickup');
+    const drops = bcoStops.filter((stop) => stop.kind === 'drop');
     const firstPickup = pickups[0];
     const lastDrop = drops.at(-1);
 
-    const originParts = firstPickup ? parseCityStZipBlock(firstPickup.body) : { city: null, state: null };
-    const destinationParts = lastDrop ? parseCityStZipBlock(lastDrop.body) : { city: null, state: null };
-    const pickupDate = firstPickup ? parseStopScheduleDate(firstPickup.body) : null;
-    const deliveryDate = lastDrop ? parseStopScheduleDate(lastDrop.body) : null;
+    const originParts = { city: firstPickup?.city ?? null, state: firstPickup?.state ?? null };
+    const destinationParts = { city: lastDrop?.city ?? null, state: lastDrop?.state ?? null };
+    const pickupDate = firstPickup?.date ?? null;
+    const deliveryDate = lastDrop?.date ?? null;
+    const pickupTime = firstPickup?.time ?? null;
+    const deliveryTime = lastDrop?.time ?? null;
 
     const milesMatch = flat.match(/Total\s+Distance:\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*Miles/i);
     const loadedMiles = milesMatch?.[1] ? parseMilesToken(milesMatch[1]) : null;
@@ -693,12 +824,17 @@ function parseLandstarBcoLoadDetail(original: string, normalized: string): Parse
         destinationState: field(destinationParts.state),
         pickupDate: field(pickupDate),
         deliveryDate: field(deliveryDate),
+        pickupAt: field(appointmentTimestamp(pickupDate, pickupTime)),
+        deliveryAt: field(appointmentTimestamp(deliveryDate, deliveryTime)),
         loadedMiles: field(loadedMiles),
         linehaulCents: field(linehaulCents),
         fscCents: field(fscCents),
         accessorialsCents: accessorialsIsZero ? { value: 0, source: 'extracted' } : field(accessorialsCents),
         bcoSharePercent,
         brokerOrAgent: field(brokerOrAgent),
+        agentCode: field(agentCode),
+        stopCount: bcoStops.length > 0 ? bcoStops.length : null,
+        stops: bcoStops,
         bcoGrossCents: pay.bcoGrossCents,
         rpm: pay.rpm,
         rawText: original,
@@ -719,15 +855,14 @@ function parseLandstarCustomerAgreement(original: string, normalized: string): P
 
     const agency = normalized.match(/Agency\s+Information[\s\S]*?Name:\s*([^\n:]+?)(?=\s+Address:|\n|$)/i);
     const brokerOrAgent = cleanPlain(agency?.[1] ?? null, 120);
+    const agentCode = extractAgencyCode(normalized, brokerOrAgent);
 
     let originCity: string | null = null;
     let originState: string | null = null;
     let destinationCity: string | null = null;
     let destinationState: string | null = null;
 
-    const twoColumn = flat.match(
-        /City,\s*State\s+ZIP:\s*([^,]+),\s*([A-Za-z]{2})\s+\d{5}(?:-\d{4})?\s+City,\s*State\s+ZIP:\s*([^,]+),\s*([A-Za-z]{2})\s+\d{5}/i,
-    );
+    const twoColumn = flat.match(/City,\s*State\s+ZIP:\s*([^,]+),\s*([A-Za-z]{2})\s+\d{5}(?:-\d{4})?\s+City,\s*State\s+ZIP:\s*([^,]+),\s*([A-Za-z]{2})\s+\d{5}/i);
     if (twoColumn) {
         originCity = titleCaseCityName(twoColumn[1] ?? null);
         originState = (twoColumn[2] ?? '').toUpperCase();
@@ -756,9 +891,21 @@ function parseLandstarCustomerAgreement(original: string, normalized: string): P
         }
     }
 
-    const schedule = flat.match(/Pickup\s+Date\/Time:\s*(\d{1,2}\/\d{1,2}\/\d{4})[\s\S]*?Dropoff\s+Date\/Time:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i);
+    const schedule = flat.match(/Pickup\s+Date\/Time:\s*(\d{1,2}\/\d{1,2}\/\d{4})(?:\s+(\d{1,2}:\d{2}))?[\s\S]*?Dropoff\s+Date\/Time:?\s*(\d{1,2}\/\d{1,2}\/\d{4})(?:\s+(\d{1,2}:\d{2}))?/i);
     const pickupDate = schedule?.[1] ? parseDateToken(schedule[1]) : null;
-    const deliveryDate = schedule?.[2] ? parseDateToken(schedule[2]) : null;
+    const deliveryDate = schedule?.[3] ? parseDateToken(schedule[3]) : null;
+    const pickupTime = parseClock(schedule?.[2] ?? null);
+    const deliveryTime = parseClock(schedule?.[4] ?? null);
+    const agreementStops = buildLaneStops({
+        originCity,
+        originState,
+        destinationCity,
+        destinationState,
+        pickupDate,
+        pickupTime,
+        deliveryDate,
+        deliveryTime,
+    });
 
     const milesMatch = flat.match(/Total\s+Miles:\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]+)?)/i);
     const loadedMiles = milesMatch?.[1] ? parseMilesToken(milesMatch[1]) : null;
@@ -768,9 +915,7 @@ function parseLandstarCustomerAgreement(original: string, normalized: string): P
 
     let linehaulCents: number | null = null;
     let invoiceAccessorialCents: number | null = null;
-    const rateSummary = flat.match(
-        /Invoice\s+Line\s+Haul\s+Invoice\s+Accessorial\s+Total\s+Revenue\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/i,
-    );
+    const rateSummary = flat.match(/Invoice\s+Line\s+Haul\s+Invoice\s+Accessorial\s+Total\s+Revenue\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/i);
     if (rateSummary?.[1]) {
         linehaulCents = parseMoneyToken(`$${rateSummary[1]}`);
         invoiceAccessorialCents = rateSummary[2] ? parseMoneyToken(`$${rateSummary[2]}`) : null;
@@ -846,12 +991,17 @@ function parseLandstarCustomerAgreement(original: string, normalized: string): P
         destinationState: field(destinationState),
         pickupDate: field(pickupDate),
         deliveryDate: field(deliveryDate),
+        pickupAt: field(appointmentTimestamp(pickupDate, pickupTime)),
+        deliveryAt: field(appointmentTimestamp(deliveryDate, deliveryTime)),
         loadedMiles: field(loadedMiles),
         linehaulCents: field(linehaulCents),
         fscCents: field(fscCents),
         accessorialsCents: accessorialsIsZero ? { value: 0, source: 'extracted' } : field(accessorialsCents),
         bcoSharePercent,
         brokerOrAgent: field(brokerOrAgent),
+        agentCode: field(agentCode),
+        stopCount: agreementStops.length > 0 ? agreementStops.length : null,
+        stops: agreementStops,
         bcoGrossCents: pay.bcoGrossCents,
         rpm: pay.rpm,
         rawText: original,

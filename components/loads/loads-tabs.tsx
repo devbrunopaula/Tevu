@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 const tabs = [
-    { href: '/loads', id: 'list', label: 'Saved loads' },
+    { href: '/loads', id: 'list', label: 'Dispatch' },
     { href: '/loads/import', id: 'import', label: 'Import rate confirmation' },
 ] as const;
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { AuthAlert, AuthField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
+import SigningInOverlay from '@/components/auth/signing-in-overlay';
 import { safeNextPath } from '@/lib/auth/access';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
@@ -22,6 +23,9 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
 
     const submitForm = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        if (pending) {
+            return;
+        }
         if (!supabase) {
             setError('Supabase is not configured. Add the public URL and anon key, then try again.');
             return;
@@ -37,9 +41,9 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
             email: email.trim(),
             password,
         });
-        setPending(false);
 
         if (signInError) {
+            setPending(false);
             setError(formatAuthError(signInError.message));
             return;
         }
@@ -49,7 +53,8 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
     };
 
     return (
-        <form className="space-y-5 dark:text-white" onSubmit={submitForm} noValidate>
+        <form className="space-y-5 dark:text-white" onSubmit={submitForm} noValidate aria-busy={pending}>
+            {pending ? <SigningInOverlay /> : null}
             {!supabase ? <AuthAlert tone="error">Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.</AuthAlert> : null}
             {error ? (
                 <AuthAlert tone="error" onDismiss={() => setError(null)}>
