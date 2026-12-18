@@ -50,6 +50,12 @@ SELECT public._dashve_test_expect(
   5
 );
 
+SELECT public._dashve_test_expect(
+  'new profiles leave theme unset',
+  (SELECT count(*) FROM public.user_profiles WHERE theme IS NULL),
+  5
+);
+
 UPDATE public.user_profiles
 SET is_platform_super_admin = true
 WHERE id = '00000000-0000-4000-8000-0000000000a5';
@@ -142,6 +148,33 @@ SELECT public._dashve_test_expect(
   1
 );
 
+UPDATE public.user_profiles
+SET theme = 'dark'
+WHERE id = auth.uid();
+
+SELECT public._dashve_test_expect(
+  'owner A can save their own theme',
+  (SELECT count(*) FROM public.user_profiles WHERE id = auth.uid() AND theme = 'dark'),
+  1
+);
+
+WITH updated AS (
+  UPDATE public.user_profiles SET theme = 'light' WHERE id = '00000000-0000-4000-8000-0000000000a4' RETURNING 1
+)
+SELECT public._dashve_test_expect('owner A cannot change owner B theme', (SELECT count(*) FROM updated), 0);
+
+DO $theme$
+BEGIN
+  UPDATE public.user_profiles
+  SET theme = 'blue'
+  WHERE id = auth.uid();
+  RAISE EXCEPTION 'invalid theme unexpectedly succeeded';
+EXCEPTION
+  WHEN check_violation THEN
+    NULL;
+END
+$theme$;
+
 DO $promote$
 BEGIN
   INSERT INTO public.tenant_memberships (tenant_id, user_id, role)
@@ -227,6 +260,12 @@ SELECT public._dashve_test_expect_text(
   'Owner B'
 );
 
+SELECT public._dashve_test_expect(
+  'owner B theme stays unset',
+  (SELECT count(*) FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000000a4' AND theme IS NULL),
+  1
+);
+
 -- Driver A.
 SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a2', 'role', 'authenticated')::text, true);
 SET LOCAL ROLE authenticated;
@@ -234,6 +273,16 @@ SET LOCAL ROLE authenticated;
 SELECT public._dashve_test_expect('driver A reads only their tenant', (SELECT count(*) FROM public.tenants), 1);
 SELECT public._dashve_test_expect('driver A reads only their profile', (SELECT count(*) FROM public.user_profiles), 1);
 SELECT public._dashve_test_expect('driver A cannot read the owner profile', (SELECT count(*) FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000000a1'), 0);
+
+UPDATE public.user_profiles
+SET theme = 'system'
+WHERE id = auth.uid();
+
+SELECT public._dashve_test_expect(
+  'driver A can save their own theme',
+  (SELECT count(*) FROM public.user_profiles WHERE id = auth.uid() AND theme = 'system'),
+  1
+);
 
 DO $driver$
 BEGIN

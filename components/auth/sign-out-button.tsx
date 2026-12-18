@@ -18,6 +18,11 @@ const SignOutButton = ({ className, iconClassName }: SignOutButtonProps) => {
 
     const signOut = async () => {
         setPending(true);
+        try {
+            localStorage.removeItem('theme');
+        } catch {
+            // Storage can be unavailable. The signed-out pages still follow the device.
+        }
         const supabase = createBrowserSupabaseClient();
         if (supabase) {
             await supabase.auth.signOut();

@@ -7,6 +7,8 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { loadProfileTheme, stageProfileTheme } from '@/lib/theme/profile-theme';
 
 type LoginFormProps = {
     nextPath: string | null;
@@ -22,6 +24,7 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [dismissedCallback, setDismissedCallback] = useState(false);
+    const [accepted, setAccepted] = useState(false);
     const submitting = useRef(false);
     const supabase = createBrowserSupabaseClient();
     const callbackMessage = !dismissedCallback && callbackError === 'auth_callback' ? t('invalid_sign_in_link') : null;
@@ -34,7 +37,7 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
 
     const submitForm = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (submitting.current) {
+        if (submitting.current || accepted) {
             return;
         }
         if (!supabase) {
@@ -48,17 +51,31 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
 
         submitting.current = true;
         setError(null);
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-            email: email.trim(),
-            password,
-        });
-        submitting.current = false;
+        let signInError: { message: string } | null = null;
+        try {
+            const result = await supabase.auth.signInWithPassword({
+                email: email.trim(),
+                password,
+            });
+            signInError = result.error;
+        } catch (caught) {
+            submitting.current = false;
+            setError(localize(caught instanceof Error ? caught.message : 'Failed to fetch'));
+            return;
+        }
 
         if (signInError) {
+            submitting.current = false;
             setError(localize(signInError.message));
             return;
         }
 
+        // The spinner stays off until the credentials are accepted, so a rejected
+        // attempt never flashes it. Paint it before the signed-in page replaces this one.
+        flushSync(() => {
+            setAccepted(true);
+        });
+        stageProfileTheme(await loadProfileTheme());
         router.push(safeNextPath(nextPath));
         router.refresh();
     };
@@ -106,7 +123,7 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
                     setError(null);
                 }}
             />
-            <AuthSubmit label={t('sign_in')} pendingLabel={t('sign_in')} pending={false} />
+            <AuthSubmit label={t('sign_in')} pendingLabel={t('sign_in')} pending={accepted} />
             <div className="text-center">
                 <Link href="/auth/forgot-password" className="text-sm font-semibold text-primary underline">
                     {t('forgot_password')}

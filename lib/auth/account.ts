@@ -1,17 +1,20 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { pickActiveMembership, resolveRoleTier, type AppRole } from '@/lib/auth/access';
+import { isThemePreference, type ThemePreference } from '@/lib/theme/preference';
 
 export type LoadedAccount = {
     role: AppRole;
     name: string;
     email: string;
     tenant: { id: string; name: string; slug: string } | null;
+    theme: ThemePreference | null;
 };
 
 type ProfileRow = {
     email: string | null;
     full_name: string | null;
     is_platform_super_admin: boolean;
+    theme: string | null;
 };
 
 type MembershipRow = {
@@ -45,11 +48,16 @@ function unassignedAccount(user: User): LoadedAccount {
         name: displayName(user, null, email),
         email,
         tenant: null,
+        theme: null,
     };
 }
 
+function savedTheme(profile: ProfileRow | null): ThemePreference | null {
+    return isThemePreference(profile?.theme) ? profile.theme : null;
+}
+
 export async function loadAccount(supabase: SupabaseClient, user: User): Promise<LoadedAccount> {
-    const profileResult = await supabase.from('user_profiles').select('email, full_name, is_platform_super_admin').eq('id', user.id).maybeSingle();
+    const profileResult = await supabase.from('user_profiles').select('email, full_name, is_platform_super_admin, theme').eq('id', user.id).maybeSingle();
 
     if (profileResult.error) {
         return unassignedAccount(user);
@@ -64,6 +72,7 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
             name: displayName(user, profile, email),
             email,
             tenant: null,
+            theme: savedTheme(profile),
         };
     }
 
@@ -90,6 +99,7 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
             name: displayName(user, profile, email),
             email,
             tenant: null,
+            theme: savedTheme(profile),
         };
     }
 
@@ -105,5 +115,6 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
             name: tenant?.name ?? 'Unavailable',
             slug: tenant?.slug ?? '',
         },
+        theme: savedTheme(profile),
     };
 }

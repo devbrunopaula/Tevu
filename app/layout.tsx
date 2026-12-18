@@ -1,10 +1,12 @@
 import ProviderComponent from '@/components/layouts/provider-component';
 import { supportedLocales, type Locale } from '@/i18n';
+import { getAccessContext } from '@/lib/auth/session';
+import { COLOR_SCHEME_BOOT, usesDeviceTheme, type ThemePreference } from '@/lib/theme/preference';
 import 'react-perfect-scrollbar/dist/css/styles.css';
 import '../styles/tailwind.css';
 import { Metadata } from 'next';
 import { Nunito } from 'next/font/google';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
 export const metadata: Metadata = {
     title: {
@@ -34,12 +36,31 @@ const nunito = Nunito({
     variable: '--font-nunito',
 });
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+async function documentColorScheme(pathname: string): Promise<'device' | ThemePreference> {
+    if (usesDeviceTheme(pathname)) {
+        return 'device';
+    }
+
+    try {
+        const access = await getAccessContext();
+        if (!access.user) {
+            return 'device';
+        }
+        return access.theme ?? 'light';
+    } catch {
+        return 'light';
+    }
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
     const locale = documentLocale();
+    const colorScheme = await documentColorScheme(headers().get('x-dashve-pathname') ?? '');
+    const initialProfileTheme = colorScheme === 'device' ? null : colorScheme;
     return (
         <html lang={locale}>
-            <body className={nunito.variable}>
-                <ProviderComponent>{children}</ProviderComponent>
+            <body className={`${nunito.variable}${colorScheme === 'dark' ? ' dark' : ''}`} data-color-scheme={colorScheme} suppressHydrationWarning>
+                <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_BOOT }} />
+                <ProviderComponent initialProfileTheme={initialProfileTheme}>{children}</ProviderComponent>
             </body>
         </html>
     );

@@ -1,5 +1,6 @@
 import { createSlice } from '@reduxjs/toolkit';
 import themeConfig from '@/theme.config';
+import { isDarkAppearance, isThemePreference } from '@/lib/theme/preference';
 
 const initialState = {
     isDarkMode: false,
@@ -24,26 +25,11 @@ const themeConfigSlice = createSlice({
     initialState: initialState,
     reducers: {
         toggleTheme(state, { payload }) {
-            payload = payload || state.theme; // light | dark | system
-            localStorage.setItem('theme', payload);
-            state.theme = payload;
-            if (payload === 'light') {
-                state.isDarkMode = false;
-            } else if (payload === 'dark') {
-                state.isDarkMode = true;
-            } else if (payload === 'system') {
-                if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-                    state.isDarkMode = true;
-                } else {
-                    state.isDarkMode = false;
-                }
-            }
-
-            if (state.isDarkMode) {
-                document.querySelector('body')?.classList.add('dark');
-            } else {
-                document.querySelector('body')?.classList.remove('dark');
-            }
+            const next = isThemePreference(payload) ? payload : state.theme;
+            const systemDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : false;
+            state.theme = next;
+            state.isDarkMode = isDarkAppearance(next, systemDark);
+            document.querySelector('body')?.classList.toggle('dark', state.isDarkMode);
         },
         toggleMenu(state, { payload }) {
             payload = payload || state.menu; // vertical, collapsible-vertical, horizontal

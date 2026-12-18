@@ -22,6 +22,8 @@ import IconXCircle from '@/components/icon/icon-x-circle';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { navItems } from '@/components/layouts/nav-items';
 import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
+import { saveProfileTheme } from '@/lib/theme/profile-theme';
+import type { ThemePreference } from '@/lib/theme/preference';
 import { IRootState } from '@/store';
 import { toggleSidebar, toggleTheme } from '@/store/themeConfigSlice';
 import Link from 'next/link';
@@ -112,6 +114,11 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
 
     const visibleNav = navItems.filter((item) => account && canAccessPath(account.role, item.href));
 
+    const chooseTheme = (theme: ThemePreference) => {
+        dispatch(toggleTheme(theme));
+        void saveProfileTheme(theme);
+    };
+
     return (
         <header className={`z-40 ${themeConfig.semidark && themeConfig.menu === 'horizontal' ? 'dark' : ''}`}>
             <div className="shadow-sm">
@@ -187,17 +194,17 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                         </div>
                         <div>
                             {themeConfig.theme === 'light' ? (
-                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => dispatch(toggleTheme('dark'))} aria-label="Use dark mode" data-topbar-item="theme">
+                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => chooseTheme('dark')} aria-label="Use dark mode" data-topbar-item="theme">
                                     <IconSun />
                                 </button>
                             ) : null}
                             {themeConfig.theme === 'dark' && (
-                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => dispatch(toggleTheme('system'))} aria-label="Use system theme" data-topbar-item="theme">
+                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => chooseTheme('system')} aria-label="Use system theme" data-topbar-item="theme">
                                     <IconMoon />
                                 </button>
                             )}
                             {themeConfig.theme === 'system' && (
-                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => dispatch(toggleTheme('light'))} aria-label="Use light mode" data-topbar-item="theme">
+                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => chooseTheme('light')} aria-label="Use light mode" data-topbar-item="theme">
                                     <IconLaptop />
                                 </button>
                             )}

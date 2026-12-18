@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { IRootState } from '@/store';
+import { saveProfileTheme } from '@/lib/theme/profile-theme';
+import type { ThemePreference } from '@/lib/theme/preference';
 import { toggleAnimation, toggleLayout, toggleMenu, toggleNavbar, toggleRTL, toggleTheme, toggleSemidark, resetToggleSidebar } from '@/store/themeConfigSlice';
 import IconSettings from '@/components/icon/icon-settings';
 import IconX from '@/components/icon/icon-x';
@@ -16,6 +18,11 @@ const Setting = () => {
     const { t } = useTranslation();
 
     const [showCustomizer, setShowCustomizer] = useState(false);
+
+    const chooseTheme = (theme: ThemePreference) => {
+        dispatch(toggleTheme(theme));
+        void saveProfileTheme(theme);
+    };
 
     return (
         <div>
@@ -48,17 +55,17 @@ const Setting = () => {
                         <h5 className="mb-1 text-base leading-none dark:text-white">Color Scheme</h5>
                         <p className="text-xs text-white-dark">Overall light or dark presentation.</p>
                         <div className="mt-3 grid grid-cols-3 gap-2">
-                            <button type="button" className={`${themeConfig.theme === 'light' ? 'btn-primary' : 'btn-outline-primary'} btn`} onClick={() => dispatch(toggleTheme('light'))}>
+                            <button type="button" className={`${themeConfig.theme === 'light' ? 'btn-primary' : 'btn-outline-primary'} btn`} onClick={() => chooseTheme('light')}>
                                 <IconSun className="h-5 w-5 shrink-0 ltr:mr-2 rtl:ml-2" />
                                 Light
                             </button>
 
-                            <button type="button" className={`${themeConfig.theme === 'dark' ? 'btn-primary' : 'btn-outline-primary'} btn`} onClick={() => dispatch(toggleTheme('dark'))}>
+                            <button type="button" className={`${themeConfig.theme === 'dark' ? 'btn-primary' : 'btn-outline-primary'} btn`} onClick={() => chooseTheme('dark')}>
                                 <IconMoon className="h-5 w-5 shrink-0 ltr:mr-2 rtl:ml-2" />
                                 Dark
                             </button>
 
-                            <button type="button" className={`${themeConfig.theme === 'system' ? 'btn-primary' : 'btn-outline-primary'} btn`} onClick={() => dispatch(toggleTheme('system'))}>
+                            <button type="button" className={`${themeConfig.theme === 'system' ? 'btn-primary' : 'btn-outline-primary'} btn`} onClick={() => chooseTheme('system')}>
                                 <IconLaptop className="h-5 w-5 shrink-0 ltr:mr-2 rtl:ml-2" />
                                 System
                             </button>

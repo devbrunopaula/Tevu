@@ -65,6 +65,23 @@ test('analytics keeps the Vristo sample data in the page component', () => {
     assert.doesNotMatch(read('app/(defaults)/analytics/page.tsx'), /supabase/i);
 });
 
+test('sign-in shows the button spinner only after credentials are accepted', () => {
+    const source = read('components/auth/login-form.tsx');
+    const requestAt = source.indexOf('signInWithPassword');
+    const failureAt = source.indexOf('if (signInError)');
+    const spinnerAt = source.indexOf('setAccepted(true)');
+    assert.ok(requestAt > -1 && failureAt > requestAt && spinnerAt > failureAt);
+    assert.equal(source.slice(0, failureAt).includes('setAccepted(true)'), false);
+    assert.match(source, /pending=\{accepted\}/);
+    assert.match(source, /pendingLabel=\{t\('sign_in'\)\}/);
+    assert.doesNotMatch(source, /pending=\{false\}/);
+    assert.doesNotMatch(source, /SigningInOverlay|screen_loader/);
+});
+
+test('the auth copyright line stays centered', () => {
+    assert.match(read('components/auth/auth-cover.tsx'), /absolute bottom-6 z-10 w-full text-center/);
+});
+
 test('network failures become a readable Supabase message', () => {
     assert.equal(formatAuthError('Failed to fetch'), 'Could not reach Supabase. Check the project URL and try again.');
     assert.equal(formatAuthError('Invalid login credentials'), 'Invalid login credentials');

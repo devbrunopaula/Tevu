@@ -4,6 +4,7 @@ import { decideAccess, loginRedirect, roleLabel, safeNextPath, type AccountSumma
 import { loadAccount } from '@/lib/auth/account';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
+import type { ThemePreference } from '@/lib/theme/preference';
 
 export type AccessContext = {
     configured: boolean;
@@ -11,6 +12,7 @@ export type AccessContext = {
     role: AppRole | null;
     account: AccountSummary | null;
     tenant: { id: string; name: string; slug: string } | null;
+    theme: ThemePreference | null;
 };
 
 export type ResolvedAccess = {
@@ -19,6 +21,7 @@ export type ResolvedAccess = {
     role: AppRole;
     account: AccountSummary;
     tenant: { id: string; name: string; slug: string } | null;
+    theme: ThemePreference | null;
 };
 
 function avatarUrl(metadata: unknown): string | null {
@@ -40,6 +43,7 @@ const signedOut = (): AccessContext => ({
     role: null,
     account: null,
     tenant: null,
+    theme: null,
 });
 
 export const getAccessContext = cache(async (): Promise<AccessContext> => {
@@ -50,6 +54,7 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
             role: null,
             account: null,
             tenant: null,
+            theme: null,
         };
     }
 
@@ -73,6 +78,7 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
                 avatarUrl: avatarUrl(data.user.user_metadata),
             },
             tenant: loaded.tenant,
+            theme: loaded.theme,
         };
     } catch {
         return signedOut();
@@ -105,5 +111,6 @@ export async function requireAccess(pathname: string): Promise<ResolvedAccess> {
         role: access.role,
         account: access.account,
         tenant: access.tenant,
+        theme: access.theme,
     };
 }

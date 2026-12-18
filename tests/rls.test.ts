@@ -17,6 +17,7 @@ test('RLS keeps Tenant A from Tenant B and blocks admin self-promotion', async (
         await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
         await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
         await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261218210000_user_profile_theme.sql'));
         await db.exec(readSql('supabase/tests/rls_user_access.sql'));
 
         const tenants = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.tenants');
