@@ -82,12 +82,10 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                     </div>
                     <div className="relative flex w-full min-w-0 flex-col items-center justify-center gap-6 overflow-hidden px-4 pb-16 pt-6 sm:px-6 lg:max-w-[667px]">
                         {showCompactWatermark ? <TevuWatermark opacityClassName={watermarkOpacity} className="absolute left-0 top-1/2 w-[min(70vw,18rem)] -translate-y-1/2 lg:hidden" /> : null}
-                        <div className="relative z-50 flex w-full max-w-[440px] items-center gap-2 lg:absolute lg:end-6 lg:top-6 lg:max-w-full">
-                            <Link href="/" className="block w-max max-w-[calc(100%-4.5rem)] lg:hidden">
-                                <TevuLockup className="h-16 max-w-full md:h-32 md:max-w-none md:-ml-[12.8px]" />
-                            </Link>
-                            <LanguageDropdown className="ms-auto w-max shrink-0" />
-                        </div>
+                        <LanguageDropdown className="absolute end-4 top-4 z-50 sm:end-6 sm:top-6" />
+                        <Link href="/" className="mx-auto mt-12 block w-max sm:mt-14 lg:hidden">
+                            <TevuLockup className="h-16 max-w-full translate-x-[1.49px] md:h-32 md:max-w-none md:translate-x-[2.99px]" />
+                        </Link>
                         <div className="relative z-10 w-full max-w-[440px] lg:mt-16">
                             <div className="mb-10">
                                 <h1 className="text-3xl font-extrabold uppercase !leading-snug text-primary md:text-4xl">{t(titleKey)}</h1>
