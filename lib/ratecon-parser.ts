@@ -589,25 +589,29 @@ function parseBcoLinehaulCents(text: string): number | null {
     return null;
 }
 
+function stripLandstarTableHeaders(fragment: string): string {
+    return fragment.replace(/Description\s+(?:Charge|Quantity\s+Revenue)/gi, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function parseBcoAccessorials(text: string): { fscCents: number | null; accessorialsCents: number | null; accessorialsIsZero: boolean } {
     const section = text.match(/Capacity\s+Accessorials([\s\S]*?)(?:Vendor\s+Charges|Total\s+Price|$)/i);
     if (!section?.[1]) {
         return { fscCents: null, accessorialsCents: null, accessorialsIsZero: false };
     }
-    const body = section[1];
+    const body = stripLandstarTableHeaders(section[1]);
     let fscCents: number | null = null;
     let otherCents = 0;
     let hasOther = false;
 
-    const chargePattern = /([A-Za-z][A-Za-z0-9\s(),-]*?)\s+\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/g;
+    const chargePattern = /([^\n$]+?)\s+\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/g;
     let chargeMatch: RegExpExecArray | null;
     while ((chargeMatch = chargePattern.exec(body)) !== null) {
-        const label = (chargeMatch[1] ?? '').trim();
+        const label = stripLandstarTableHeaders(chargeMatch[1] ?? '');
         const cents = parseMoneyToken(`$${chargeMatch[2]}`);
         if (cents == null || /^(Total|Vendor)\b/i.test(label)) {
             continue;
         }
-        if (/^Fuel\s+Surcharge/i.test(label)) {
+        if (/\bFuel\s+Surcharge\b/i.test(label)) {
             fscCents = cents;
             continue;
         }
@@ -787,14 +791,15 @@ function parseLandstarCustomerAgreement(original: string, normalized: string): P
     let hasOtherAccessorial = false;
     const accessorialSection = normalized.match(/Accessorials([\s\S]*?)(?:Rate\s+Summary|Total\s+Miles|$)/i);
     if (accessorialSection?.[1]) {
-        const rows = Array.from(accessorialSection[1].matchAll(/([A-Z][A-Z\s]+?)\s+[\d.,]+\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/g));
+        const accessorialBody = stripLandstarTableHeaders(accessorialSection[1]);
+        const rows = Array.from(accessorialBody.matchAll(/([A-Z][A-Z\s]+?)\s+[\d.,]+\s*\$([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/g));
         for (const row of rows) {
-            const label = (row[1] ?? '').trim();
+            const label = stripLandstarTableHeaders(row[1] ?? '');
             const cents = parseMoneyToken(`$${row[2]}`);
             if (cents == null) {
                 continue;
             }
-            if (/^FUEL\s+SURCHARGE$/i.test(label) || /^FUEL\s+SURCHARGE\s/.test(label)) {
+            if (/\bFUEL\s+SURCHARGE\b/i.test(label)) {
                 fscCents = cents;
                 continue;
             }
