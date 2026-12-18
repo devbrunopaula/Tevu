@@ -7,9 +7,6 @@ const nextConfig = {
             bodySizeLimit: '12mb',
         },
     },
-    async rewrites() {
-        return [{ source: '/favicon.ico', destination: '/icon.svg' }];
-    },
 };
 
 module.exports = nextConfig;
