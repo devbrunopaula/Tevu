@@ -67,12 +67,7 @@ export function AuthAlert({ tone, children, onDismiss }: { tone: 'error' | 'succ
         <div role={tone === 'error' ? 'alert' : 'status'} className={`${className} flex items-start justify-between gap-3`}>
             <span className="flex-1">{children}</span>
             {onDismiss ? (
-                <button
-                    type="button"
-                    className="shrink-0 rounded p-0.5 text-lg leading-none opacity-70 transition hover:opacity-100"
-                    aria-label={t('dismiss_message')}
-                    onClick={onDismiss}
-                >
+                <button type="button" className="shrink-0 rounded p-0.5 text-lg leading-none opacity-70 transition hover:opacity-100" aria-label={t('dismiss_message')} onClick={onDismiss}>
                     ×
                 </button>
             ) : null}
@@ -80,12 +75,12 @@ export function AuthAlert({ tone, children, onDismiss }: { tone: 'error' | 'succ
     );
 }
 
-export function AuthSubmit({ label, pendingLabel, pending }: { label: string; pendingLabel: string; pending: boolean }) {
+export function AuthSubmit({ label, pendingLabel, pending, disabled = false }: { label: string; pendingLabel: string; pending: boolean; disabled?: boolean }) {
     return (
         <button
             type="submit"
             className="btn btn-gradient !mt-6 flex w-full items-center justify-center gap-2 border-0 uppercase shadow-[0_10px_20px_-10px_rgba(67,97,238,0.44)] disabled:cursor-not-allowed disabled:opacity-80"
-            disabled={pending}
+            disabled={pending || disabled}
             aria-busy={pending}
         >
             {pending ? (

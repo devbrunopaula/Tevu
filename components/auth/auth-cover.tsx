@@ -51,7 +51,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
     const watermarkOpacity = watermark === 'panel' ? 'opacity-[0.16] xl:opacity-[0.112]' : 'opacity-20';
 
     return (
-        <div className="relative min-h-screen w-full max-w-full overflow-x-clip">
+        <div className="relative min-h-screen w-full max-w-full overflow-x-clip lg:h-dvh lg:max-h-dvh lg:min-h-0 lg:overflow-hidden xl:h-auto xl:max-h-none xl:min-h-screen xl:overflow-x-clip xl:overflow-y-visible">
             <div className="absolute inset-0">
                 <img src="/assets/images/auth/bg-gradient.png" alt="" className="h-full w-full object-cover" />
             </div>

@@ -72,8 +72,28 @@ const SignupForm = () => {
             {!supabase ? <AuthAlert tone="error">{t('supabase_env_missing')}</AuthAlert> : null}
             {error ? <AuthAlert tone="error">{error}</AuthAlert> : null}
             {success ? <AuthAlert tone="success">{success}</AuthAlert> : null}
-            <AuthField id="name" label={t('name')} type="text" placeholder={t('enter_name')} autoComplete="name" icon="user" value={fullName} onChange={setFullName} disabled={pending || Boolean(success)} />
-            <AuthField id="email" label={t('email')} type="email" placeholder={t('enter_email')} autoComplete="email" icon="mail" value={email} onChange={setEmail} disabled={pending || Boolean(success)} />
+            <AuthField
+                id="name"
+                label={t('name')}
+                type="text"
+                placeholder={t('enter_name')}
+                autoComplete="name"
+                icon="user"
+                value={fullName}
+                onChange={setFullName}
+                disabled={pending || Boolean(success)}
+            />
+            <AuthField
+                id="email"
+                label={t('email')}
+                type="email"
+                placeholder={t('enter_email')}
+                autoComplete="email"
+                icon="mail"
+                value={email}
+                onChange={setEmail}
+                disabled={pending || Boolean(success)}
+            />
             <AuthField
                 id="password"
                 label={t('password')}
@@ -85,7 +105,7 @@ const SignupForm = () => {
                 onChange={setPassword}
                 disabled={pending || Boolean(success)}
             />
-            <AuthSubmit label={t('sign_up')} pendingLabel={t('creating_account')} pending={pending || Boolean(success)} />
+            <AuthSubmit label={t('sign_up')} pendingLabel={t('creating_account')} pending={pending} disabled={Boolean(success)} />
         </form>
     );
 };
