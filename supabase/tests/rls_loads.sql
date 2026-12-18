@@ -1,7 +1,8 @@
 -- Tenant isolation for loads, load documents, and the private storage bucket.
 --
--- Apply the auth stub, both earlier migrations, supabase/tests/storage_stub.sql,
--- and 20261218060000_create_loads_and_documents.sql first. This script inserts
+-- Apply the auth stub, the tenant migrations, supabase/tests/storage_stub.sql,
+-- 20261218060000_create_loads_and_documents.sql, and
+-- 20261218103000_dispatch_load_fields.sql first. This script inserts
 -- fixtures, checks Tenant A cannot read or write Tenant B, then rolls back.
 
 BEGIN;
@@ -388,6 +389,10 @@ SELECT public.save_imported_load(
     'fsc_cents', '10000',
     'accessorials_cents', '5000',
     'bco_share_percent', '65',
+    'agent_code', 'kch',
+    'driver_name', 'Riley Sample',
+    'pickup_at', '2026-03-02T08:00:00',
+    'delivery_at', '2026-03-04T15:30:00',
     'raw_extracted_text', 'synthetic',
     'parsed_payload', '{}'::jsonb
   ),
@@ -400,6 +405,27 @@ SELECT public.save_imported_load(
 
 SELECT public._dashve_test_expect('import RPC stores the computed gross', (SELECT bco_gross_cents FROM public.loads WHERE load_number = 'FB-RPC-1'), 80000);
 SELECT public._dashve_test_expect('import RPC stores the document', (SELECT count(*) FROM public.load_documents WHERE file_name = 'rpc.pdf'), 1);
+SELECT public._dashve_test_expect_text('import stores the agency code in uppercase', (SELECT agent_code FROM public.loads WHERE load_number = 'FB-RPC-1'), 'KCH');
+SELECT public._dashve_test_expect_text('import stores the synthetic driver name', (SELECT driver_name FROM public.loads WHERE load_number = 'FB-RPC-1'), 'Riley Sample');
+SELECT public._dashve_test_expect_text('import defaults dispatch status to not sent', (SELECT dispatch_status FROM public.loads WHERE load_number = 'FB-RPC-1'), 'not_sent');
+SELECT public._dashve_test_expect('import stores the pickup appointment', (SELECT count(*) FROM public.loads WHERE load_number = 'FB-RPC-1' AND pickup_at = timestamp '2026-03-02 08:00:00'), 1);
+SELECT public._dashve_test_expect('import stores the delivery appointment', (SELECT count(*) FROM public.loads WHERE load_number = 'FB-RPC-1' AND delivery_at = timestamp '2026-03-04 15:30:00'), 1);
+
+UPDATE public.loads
+SET status = 'delivered', dispatch_status = 'confirmed'
+WHERE load_number = 'FB-A-1';
+SELECT public._dashve_test_expect_text('driver can mark their load delivered', (SELECT status FROM public.loads WHERE load_number = 'FB-A-1'), 'delivered');
+SELECT public._dashve_test_expect_text('driver can confirm dispatch on their load', (SELECT dispatch_status FROM public.loads WHERE load_number = 'FB-A-1'), 'confirmed');
+
+DO $bad_code$
+BEGIN
+  UPDATE public.loads SET agent_code = 'NOPE' WHERE load_number = 'FB-A-1';
+  RAISE EXCEPTION 'invalid agency code unexpectedly succeeded';
+EXCEPTION
+  WHEN check_violation THEN
+    NULL;
+END
+$bad_code$;
 
 DO $rpc_cross$
 BEGIN

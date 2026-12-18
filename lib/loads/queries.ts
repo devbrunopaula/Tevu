@@ -1,67 +1,137 @@
+import type { DispatchLoad, LoadDocumentSummary } from '@/lib/loads/dispatch';
+import type { ParsedStop } from '@/lib/ratecon-parser';
 import { createClient } from '@/lib/supabase/server';
 
-export type LoadListItem = {
-    id: string;
-    loadNumber: string | null;
-    status: string;
-    originCity: string | null;
-    originState: string | null;
-    destinationCity: string | null;
-    destinationState: string | null;
-    pickupDate: string | null;
-    bcoGrossCents: number | null;
-    rpm: number | null;
-    documentId: string | null;
-};
+const LOAD_COLUMNS = [
+    'id',
+    'load_number',
+    'status',
+    'agent_code',
+    'driver_name',
+    'dispatch_status',
+    'origin_city',
+    'origin_state',
+    'destination_city',
+    'destination_state',
+    'pickup_date',
+    'delivery_date',
+    'pickup_at',
+    'delivery_at',
+    'loaded_miles',
+    'linehaul_cents',
+    'fsc_cents',
+    'accessorials_cents',
+    'bco_share_percent',
+    'bco_gross_cents',
+    'rpm',
+    'broker_or_agent',
+    'parsed_payload',
+    'created_at',
+    'updated_at',
+    'load_documents(id, doc_type, file_name)',
+].join(', ');
+
+const UNAVAILABLE = 'Saved loads are not available yet. Apply the latest migration to this dev database.';
+
+type DocumentRow = { id: string; doc_type: string; file_name: string };
 
 type LoadRow = {
     id: string;
     load_number: string | null;
     status: string;
+    agent_code: string | null;
+    driver_name: string | null;
+    dispatch_status: string | null;
     origin_city: string | null;
     origin_state: string | null;
     destination_city: string | null;
     destination_state: string | null;
     pickup_date: string | null;
+    delivery_date: string | null;
+    pickup_at: string | null;
+    delivery_at: string | null;
+    loaded_miles: number | string | null;
+    linehaul_cents: number | string | null;
+    fsc_cents: number | string | null;
+    accessorials_cents: number | string | null;
+    bco_share_percent: number | string | null;
     bco_gross_cents: number | string | null;
     rpm: number | string | null;
-    load_documents: { id: string; doc_type: string }[] | null;
+    broker_or_agent: string | null;
+    parsed_payload: unknown;
+    created_at: string | null;
+    updated_at: string | null;
+    load_documents: DocumentRow[] | null;
 };
 
-export async function listTenantLoads(tenantId: string): Promise<{ loads: LoadListItem[]; error: string | null }> {
+export async function listTenantLoads(tenantId: string): Promise<{ loads: DispatchLoad[]; error: string | null }> {
     try {
         const supabase = createClient();
-        const { data, error } = await supabase
-            .from('loads')
-            .select('id, load_number, status, origin_city, origin_state, destination_city, destination_state, pickup_date, bco_gross_cents, rpm, load_documents(id, doc_type)')
-            .eq('tenant_id', tenantId)
-            .order('created_at', { ascending: false })
-            .limit(50);
-
+        const { data, error } = await supabase.from('loads').select(LOAD_COLUMNS).eq('tenant_id', tenantId).order('delivery_date', { ascending: false }).limit(500);
         if (error) {
-            return { loads: [], error: 'Saved loads are not available yet. Apply the latest migration to this dev database.' };
+            return { loads: [], error: UNAVAILABLE };
         }
-
-        const loads = ((data as LoadRow[] | null) ?? []).map((row) => {
-            const document = (row.load_documents ?? []).find((item) => item.doc_type === 'rate_confirmation') ?? row.load_documents?.[0] ?? null;
-            return {
-                id: row.id,
-                loadNumber: row.load_number,
-                status: row.status,
-                originCity: row.origin_city,
-                originState: row.origin_state,
-                destinationCity: row.destination_city,
-                destinationState: row.destination_state,
-                pickupDate: row.pickup_date,
-                bcoGrossCents: asNumber(row.bco_gross_cents),
-                rpm: asNumber(row.rpm),
-                documentId: document?.id ?? null,
-            };
-        });
-        return { loads, error: null };
+        return { loads: ((data as unknown as LoadRow[] | null) ?? []).map(mapLoad), error: null };
     } catch {
-        return { loads: [], error: 'Saved loads are not available yet. Apply the latest migration to this dev database.' };
+        return { loads: [], error: UNAVAILABLE };
     }
+}
+
+export async function getTenantLoad(loadId: string): Promise<{ load: DispatchLoad | null; error: string | null }> {
+    try {
+        const supabase = createClient();
+        const { data, error } = await supabase.from('loads').select(LOAD_COLUMNS).eq('id', loadId).maybeSingle();
+        if (error) {
+            return { load: null, error: UNAVAILABLE };
+        }
+        if (!data) {
+            return { load: null, error: null };
+        }
+        return { load: mapLoad(data as unknown as LoadRow), error: null };
+    } catch {
+        return { load: null, error: UNAVAILABLE };
+    }
+}
+
+function mapLoad(row: LoadRow): DispatchLoad {
+    const documents = (row.load_documents ?? []).map(mapDocument);
+    const rateConfirmation = documents.find((document) => document.docType === 'rate_confirmation') ?? null;
+    const parsedStops = readStops(row.parsed_payload);
+    return {
+        id: row.id,
+        loadNumber: row.load_number,
+        status: row.status,
+        agentCode: row.agent_code,
+        driverName: row.driver_name,
+        dispatchStatus: row.dispatch_status || 'not_sent',
+        originCity: row.origin_city,
+        originState: row.origin_state,
+        destinationCity: row.destination_city,
+        destinationState: row.destination_state,
+        pickupDate: row.pickup_date,
+        deliveryDate: row.delivery_date,
+        pickupAt: row.pickup_at,
+        deliveryAt: row.delivery_at,
+        loadedMiles: asNumber(row.loaded_miles),
+        linehaulCents: asNumber(row.linehaul_cents),
+        fscCents: asNumber(row.fsc_cents),
+        accessorialsCents: asNumber(row.accessorials_cents),
+        bcoSharePercent: asNumber(row.bco_share_percent),
+        bcoGrossCents: asNumber(row.bco_gross_cents),
+        rpm: asNumber(row.rpm),
+        brokerOrAgent: row.broker_or_agent,
+        stopCount: readStopCount(row.parsed_payload) ?? (parsedStops.length > 0 ? parsedStops.length : null),
+        stops: parsedStops,
+        hasPod: documents.some((document) => document.docType === 'pod'),
+        rateConfirmationId: rateConfirmation?.id ?? null,
+        documents,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+    };
+}
+
+function mapDocument(row: DocumentRow): LoadDocumentSummary {
+    return { id: row.id, docType: row.doc_type, fileName: row.file_name };
 }
 
 function asNumber(value: number | string | null): number | null {
@@ -70,4 +140,72 @@ function asNumber(value: number | string | null): number | null {
     }
     const number = typeof value === 'number' ? value : Number(value);
     return Number.isFinite(number) ? number : null;
+}
+
+function readStopCount(payload: unknown): number | null {
+    const fields = payloadFields(payload);
+    const value = fields?.stopCount;
+    if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 50) {
+        return value;
+    }
+    return null;
+}
+
+function readStops(payload: unknown): ParsedStop[] {
+    const fields = payloadFields(payload);
+    if (!Array.isArray(fields?.stops)) {
+        return [];
+    }
+    const stops: ParsedStop[] = [];
+    for (const entry of fields.stops) {
+        if (!entry || typeof entry !== 'object') {
+            continue;
+        }
+        const stop = entry as Record<string, unknown>;
+        if (stop.kind !== 'pickup' && stop.kind !== 'drop') {
+            continue;
+        }
+        stops.push({
+            kind: stop.kind,
+            city: asText(stop.city, 80),
+            state: asState(stop.state),
+            date: asDate(stop.date),
+            time: asTime(stop.time),
+        });
+    }
+    return stops;
+}
+
+function payloadFields(payload: unknown): { stopCount?: unknown; stops?: unknown } | null {
+    if (!payload || typeof payload !== 'object') {
+        return null;
+    }
+    const fields = (payload as { fields?: unknown }).fields;
+    if (!fields || typeof fields !== 'object') {
+        return null;
+    }
+    return fields as { stopCount?: unknown; stops?: unknown };
+}
+
+function asText(value: unknown, max: number): string | null {
+    if (typeof value !== 'string') {
+        return null;
+    }
+    const cleaned = value.replace(/\s+/g, ' ').trim();
+    return cleaned ? cleaned.slice(0, max) : null;
+}
+
+function asState(value: unknown): string | null {
+    if (typeof value !== 'string' || !/^[A-Za-z]{2}$/.test(value)) {
+        return null;
+    }
+    return value.toUpperCase();
+}
+
+function asDate(value: unknown): string | null {
+    return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+
+function asTime(value: unknown): string | null {
+    return typeof value === 'string' && /^\d{2}:\d{2}$/.test(value) ? value : null;
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { computeBcoPay, parseRateConfirmation } from '../lib/ratecon-parser';
+import { computeBcoPay, extractAgencyCode, formatRpm, parseRateConfirmation } from '../lib/ratecon-parser';
 import { SAMPLE_RATE_CONFIRMATION_TEXT } from '../lib/ratecon-sample';
 
 test('parses the synthetic sample and computes BCO gross and RPM', () => {
@@ -255,6 +255,10 @@ function assertBcoMulti(parsed: ReturnType<typeof parseRateConfirmation>) {
     assert.equal(parsed.bcoSharePercent.value, 65);
     assert.equal(parsed.bcoSharePercent.source, 'defaulted');
     assert.equal(parsed.brokerOrAgent.value, 'Redwood Synthetic Agency');
+    assert.equal(parsed.agentCode.value, null);
+    assert.equal(parsed.stopCount, 3);
+    assert.equal(parsed.pickupAt.value, '2026-04-10T08:00:00');
+    assert.equal(parsed.deliveryAt.value, '2026-04-13T14:00:00');
 }
 
 function assertBcoSingle(parsed: ReturnType<typeof parseRateConfirmation>) {
@@ -270,6 +274,9 @@ function assertBcoSingle(parsed: ReturnType<typeof parseRateConfirmation>) {
     assert.equal(parsed.fscCents.value, 27525);
     assert.equal(parsed.accessorialsCents.value, 10000);
     assert.equal(parsed.brokerOrAgent.value, 'Horizon Test Logistics');
+    assert.equal(parsed.stopCount, 2);
+    assert.equal(parsed.pickupAt.value, '2026-05-02T09:00:00');
+    assert.equal(parsed.deliveryAt.value, '2026-05-04T16:00:00');
 }
 
 function assertCustomerAgreement(parsed: ReturnType<typeof parseRateConfirmation>) {
@@ -286,6 +293,9 @@ function assertCustomerAgreement(parsed: ReturnType<typeof parseRateConfirmation
     assert.equal(parsed.accessorialsCents.value, 0);
     assert.equal(parsed.accessorialsCents.source, 'extracted');
     assert.equal(parsed.brokerOrAgent.value, 'Pinnacle Demo Brokerage');
+    assert.equal(parsed.stopCount, 2);
+    assert.equal(parsed.pickupAt.value, '2026-06-01T07:00:00');
+    assert.equal(parsed.deliveryAt.value, '2026-06-03T15:00:00');
 }
 
 test('parses Landstar BCO Load Detail multi-stop with newline-separated text', () => {
@@ -299,6 +309,50 @@ test('parses Landstar BCO Load Detail multi-stop with space-flattened text', () 
 test('parses Landstar BCO Load Detail single-stop with target date fallback in both text shapes', () => {
     assertBcoSingle(parseRateConfirmation(BCO_SINGLE_NEWLINE));
     assertBcoSingle(parseRateConfirmation(BCO_SINGLE_FLAT));
+});
+
+test('shows RPM at two decimals with a spaced unit and keeps the dollar-per-mile math', () => {
+    assert.equal(formatRpm(null), '—');
+    assert.equal(formatRpm(3.0649), '$3.06 / mi');
+    assert.equal(formatRpm(1.9703), '$1.97 / mi');
+    assert.equal(formatRpm(2.75), '$2.75 / mi');
+
+    const pay = computeBcoPay({
+        linehaulCents: 282335,
+        fscCents: null,
+        accessorialsCents: null,
+        bcoSharePercent: 100,
+        loadedMiles: 100,
+    });
+    assert.equal(pay.bcoGrossCents, 282335);
+    assert.equal(pay.rpm, 28.2335);
+    assert.equal(formatRpm(pay.rpm), '$28.23 / mi');
+});
+
+test('reads a 3-letter Landstar agency code without treating an agency name as a code', () => {
+    assert.equal(extractAgencyCode('Agency Code: kch\nAgency Name: Redwood Synthetic Agency', 'Redwood Synthetic Agency'), 'KCH');
+    assert.equal(extractAgencyCode('Agent: SBL', 'SBL'), 'SBL');
+    assert.equal(extractAgencyCode('Broker / Agent: BDR - Harbor Test Agency', 'BDR - Harbor Test Agency'), 'BDR');
+    assert.equal(extractAgencyCode('Broker / Agent: Northwind Logistics', 'Northwind Logistics'), null);
+
+    const parsed = parseRateConfirmation(`
+Freight Bill: FB-900100
+Agency Code: SBL
+Broker / Agent: SBL - Harbor Test Agency
+Origin: Jacksonville, FL
+Destination: Dallas, TX
+Pickup Date: 03/02/2026 08:15
+Delivery Date: 03/04/2026 15:45
+Loaded Miles: 400
+Linehaul: $1,000.00
+BCO Share: 65%
+`);
+    assert.equal(parsed.agentCode.value, 'SBL');
+    assert.equal(parsed.agentCode.source, 'extracted');
+    assert.equal(parsed.brokerOrAgent.value, 'SBL - Harbor Test Agency');
+    assert.equal(parsed.pickupAt.value, '2026-03-02T08:15:00');
+    assert.equal(parsed.deliveryAt.value, '2026-03-04T15:45:00');
+    assert.equal(parsed.stopCount, 2);
 });
 
 test('parses Landstar Customer Rate Confirmation Agreement without double-counting fuel in accessorials', () => {

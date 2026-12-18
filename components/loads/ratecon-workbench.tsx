@@ -5,7 +5,7 @@ import { parseDollars, parseMiles, parseShare, dollarsFromCents } from '@/lib/lo
 import { MAX_PDF_BYTES, pdfTypeAllowed } from '@/lib/loads/files';
 import { computeBcoPay, formatCents, formatRpm, parseRateConfirmation, type FieldSource, type ParsedRateConfirmation } from '@/lib/ratecon-parser';
 import { SAMPLE_RATE_CONFIRMATION_TEXT } from '@/lib/ratecon-sample';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { DragEvent, useMemo, useState } from 'react';
 
 type Draft = {
@@ -40,8 +40,38 @@ const EMPTY_DRAFT: Draft = {
     brokerOrAgent: '',
 };
 
+const REVIEW_KEYS = [
+    'loadNumber',
+    'originCity',
+    'originState',
+    'destinationCity',
+    'destinationState',
+    'pickupDate',
+    'deliveryDate',
+    'loadedMiles',
+    'linehaulCents',
+    'fscCents',
+    'accessorialsCents',
+    'bcoSharePercent',
+    'brokerOrAgent',
+    'agentCode',
+] as const satisfies readonly (keyof ParsedRateConfirmation)[];
+
+function fieldTally(parsed: ParsedRateConfirmation) {
+    let filled = 0;
+    let review = 0;
+    for (const key of REVIEW_KEYS) {
+        const field = parsed[key];
+        if (field.source === 'missing') {
+            review += 1;
+        } else {
+            filled += 1;
+        }
+    }
+    return { filled, review };
+}
+
 const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; canSave: boolean }) => {
-    const router = useRouter();
     const [file, setFile] = useState<File | null>(null);
     const [sample, setSample] = useState(false);
     const [parsed, setParsed] = useState<ParsedRateConfirmation | null>(null);
@@ -50,6 +80,8 @@ const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; 
     const [dragOver, setDragOver] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [pending, setPending] = useState<'parse' | 'save' | null>(null);
+    const [parseBanner, setParseBanner] = useState<{ fileName: string; filled: number; review: number } | null>(null);
+    const [saved, setSaved] = useState<{ loadId: string; loadNumber: string } | null>(null);
 
     const pay = useMemo(() => {
         const linehaul = parseDollars(draft.linehaulDollars);
@@ -70,10 +102,17 @@ const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; 
     }, [draft]);
 
     const applyParsed = (next: ParsedRateConfirmation, nextFile: File | null, nextSample: boolean) => {
+        const tally = fieldTally(next);
         setParsed(next);
         setFile(nextFile);
         setSample(nextSample);
         setTouched(new Set());
+        setSaved(null);
+        setParseBanner({
+            fileName: nextFile?.name ?? 'Synthetic sample',
+            filled: tally.filled,
+            review: tally.review,
+        });
         setDraft({
             loadNumber: next.loadNumber.value ?? '',
             originCity: next.originCity.value ?? '',
@@ -138,6 +177,7 @@ const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; 
     const update = (key: keyof Draft, value: string) => {
         setDraft((current) => ({ ...current, [key]: value }));
         setTouched((current) => new Set(current).add(key));
+        setSaved(null);
     };
 
     const save = async () => {
@@ -159,13 +199,12 @@ const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; 
         });
         try {
             const result = await saveImportedLoad(body);
+            setPending(null);
             if (!result.ok) {
-                setPending(null);
                 setError(result.error);
                 return;
             }
-            router.push('/loads');
-            router.refresh();
+            setSaved({ loadId: result.loadId, loadNumber: draft.loadNumber || 'Load' });
         } catch {
             setPending(null);
             setError('Could not save this load to your carrier.');
@@ -174,6 +213,29 @@ const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; 
 
     return (
         <div className="space-y-6">
+            {parseBanner ? (
+                <div role="status" className="rounded-md border border-success/40 bg-success-light px-4 py-3 text-sm text-success">
+                    <p className="font-semibold">Rate confirmation parsed</p>
+                    <p className="mt-1">
+                        {parseBanner.fileName === 'Synthetic sample' ? 'Synthetic sample parsed.' : `${parseBanner.fileName} uploaded and parsed.`} {parseBanner.filled}{' '}
+                        {parseBanner.filled === 1 ? 'field was' : 'fields were'} filled
+                        {parseBanner.review > 0 ? `, and ${parseBanner.review} still ${parseBanner.review === 1 ? 'needs' : 'need'} review.` : '.'}
+                    </p>
+                </div>
+            ) : null}
+            {saved ? (
+                <div role="status" className="rounded-md border border-success/40 bg-success-light px-4 py-3 text-sm text-success">
+                    <p className="font-semibold">Load {saved.loadNumber} saved.</p>
+                    <p className="mt-2 flex flex-wrap gap-4 font-semibold">
+                        <Link href={`/loads/${saved.loadId}`} className="underline">
+                            View load
+                        </Link>
+                        <Link href="/loads" className="underline">
+                            Back to Dispatch
+                        </Link>
+                    </p>
+                </div>
+            ) : null}
             <section className="panel">
                 <h2 className="text-lg font-semibold text-black dark:text-white-light">Upload a rate confirmation</h2>
                 <p className="mt-1 text-sm text-white-dark">PDF only, up to 10 MB. The file stays in this carrier&apos;s private folder.</p>
@@ -190,7 +252,11 @@ const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; 
                     onDrop={onDrop}
                     aria-busy={pending === 'parse'}
                     className={`mt-4 flex min-h-36 flex-col items-center justify-center rounded-md border-2 border-dashed px-4 py-8 text-center ${
-                        pending === 'parse' ? 'cursor-wait border-primary bg-primary/5' : dragOver ? 'cursor-pointer border-primary bg-primary/10' : 'cursor-pointer border-white-light dark:border-[#17263c]'
+                        pending === 'parse'
+                            ? 'cursor-wait border-primary bg-primary/5'
+                            : dragOver
+                              ? 'cursor-pointer border-primary bg-primary/10'
+                              : 'cursor-pointer border-white-light dark:border-[#17263c]'
                     }`}
                 >
                     {pending === 'parse' ? (
@@ -361,7 +427,7 @@ const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; 
                                 </div>
                             </dl>
                         </div>
-                        <button type="button" className="btn btn-primary mt-4 min-h-14 w-full text-base" onClick={() => void save()} disabled={pending !== null || !canSave}>
+                        <button type="button" className="btn btn-primary mt-4 min-h-14 w-full text-base" onClick={() => void save()} disabled={pending !== null || !canSave || saved != null}>
                             {pending === 'save' ? 'Saving load…' : 'Save load'}
                         </button>
                     </section>
