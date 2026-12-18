@@ -1,7 +1,6 @@
 'use client';
 
 import { AuthAlert, AuthField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
-import SigningInOverlay from '@/components/auth/signing-in-overlay';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { safeNextPath } from '@/lib/auth/access';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
@@ -66,7 +65,6 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
 
     return (
         <form className="space-y-5 dark:text-white" onSubmit={submitForm} noValidate aria-busy={pending}>
-            {pending ? <SigningInOverlay /> : null}
             {!supabase ? <AuthAlert tone="error">{t('supabase_env_missing')}</AuthAlert> : null}
             {visibleError ? (
                 <AuthAlert
@@ -110,7 +108,7 @@ const LoginForm = ({ nextPath, callbackError }: LoginFormProps) => {
                 }}
                 disabled={pending}
             />
-            <AuthSubmit label={t('sign_in')} pendingLabel={t('signing_in')} pending={pending} />
+            <AuthSubmit label={t('sign_in')} pendingLabel={t('sign_in')} pending={pending} />
             <div className="text-center">
                 <Link href="/auth/forgot-password" className="text-sm font-semibold text-primary underline">
                     {t('forgot_password')}
