@@ -1,5 +1,6 @@
 import DispatchBoard from '@/components/loads/dispatch-board';
 import LoadsHeader from '@/components/loads/loads-header';
+import { getTranslation } from '@/i18n';
 import { requireAccess } from '@/lib/auth/session';
 import { listTenantLoads } from '@/lib/loads/queries';
 import { Metadata } from 'next';
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 const LoadsPage = async () => {
+    const { t } = getTranslation();
     const access = await requireAccess('/loads');
     const listed = access.tenant ? await listTenantLoads(access.tenant.id) : { loads: [], error: null };
 
@@ -18,7 +20,7 @@ const LoadsPage = async () => {
         <div>
             <LoadsHeader
                 title="Dispatch"
-                description="Loads for your carrier. Dashve is independent software built for Landstar BCOs and is not affiliated with Landstar."
+                description={t('loads_description')}
                 action={
                     <Link href="/loads/import" className="btn btn-primary shrink-0">
                         + New Load

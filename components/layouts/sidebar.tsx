@@ -5,7 +5,7 @@ import { TevuIcon, TevuWordmark } from '@/components/brand/tevu-mark';
 import IconCaretsDown from '@/components/icon/icon-carets-down';
 import { navItems } from '@/components/layouts/nav-items';
 import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
-import { getTranslation } from '@/i18n';
+import { useTranslation } from '@/components/i18n/use-translation';
 import { IRootState } from '@/store';
 import { toggleSidebar } from '@/store/themeConfigSlice';
 import Link from 'next/link';
@@ -16,7 +16,7 @@ import { useDispatch, useSelector } from 'react-redux';
 
 const Sidebar = ({ account }: { account: AccountSummary | null }) => {
     const dispatch = useDispatch();
-    const { t } = getTranslation();
+    const { t } = useTranslation();
     const pathname = usePathname();
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const semidark = useSelector((state: IRootState) => state.themeConfig.semidark);

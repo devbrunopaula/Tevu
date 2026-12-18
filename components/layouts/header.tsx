@@ -16,7 +16,7 @@ import IconUser from '@/components/icon/icon-user';
 import IconXCircle from '@/components/icon/icon-x-circle';
 import { navItems } from '@/components/layouts/nav-items';
 import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
-import { getTranslation } from '@/i18n';
+import { useTranslation } from '@/components/i18n/use-translation';
 import { IRootState } from '@/store';
 import { toggleSidebar, toggleTheme } from '@/store/themeConfigSlice';
 import Link from 'next/link';
@@ -28,7 +28,7 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
     const pathname = usePathname();
     const dispatch = useDispatch();
     const router = useRouter();
-    const { t, i18n } = getTranslation();
+    const { t, locale, setLocale: persistLocale } = useTranslation();
     const [search, setSearch] = useState(false);
 
     useEffect(() => {
@@ -44,7 +44,7 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
 
     const setLocale = (flag: string) => {
-        i18n.changeLanguage(flag);
+        persistLocale(flag);
         router.refresh();
     };
 
@@ -58,7 +58,7 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
     return (
         <header className={`z-40 ${themeConfig.semidark && themeConfig.menu === 'horizontal' ? 'dark' : ''}`}>
             <div className="shadow-sm">
-                <div className="relative flex w-full items-center bg-white px-5 py-2.5 dark:bg-black">
+                <div className="relative flex w-full min-w-0 items-center bg-white px-5 py-2.5 dark:bg-black">
                     <div className="horizontal-logo flex items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
                         <Link href="/" className="main-logo flex shrink-0 items-center">
                             <TevuIcon className="inline w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
@@ -76,8 +76,8 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                         </button>
                     </div>
 
-                    <div className="flex items-center space-x-1.5 ltr:ml-auto rtl:mr-auto rtl:space-x-reverse dark:text-[#d0d2d6] sm:flex-1 ltr:sm:ml-0 sm:rtl:mr-0 lg:space-x-2">
-                        <div className="sm:ltr:mr-auto sm:rtl:ml-auto">
+                    <div className="flex min-w-0 items-center space-x-1.5 ltr:ml-auto rtl:mr-auto rtl:space-x-reverse dark:text-[#d0d2d6] sm:flex-1 ltr:sm:ml-0 sm:rtl:mr-0 lg:space-x-2">
+                        <div className="min-w-0 sm:flex-1 sm:ltr:mr-auto sm:rtl:ml-auto">
                             <form
                                 className={`${search && '!block'} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:translate-y-0`}
                                 onSubmit={onSearch}
@@ -85,7 +85,7 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                                 <div className="relative">
                                     <input
                                         type="text"
-                                        className="peer form-input bg-gray-100 placeholder:tracking-widest ltr:pl-9 ltr:pr-9 rtl:pl-9 rtl:pr-9 sm:bg-transparent ltr:sm:pr-4 rtl:sm:pl-4"
+                                        className="peer form-input w-full min-w-0 bg-gray-100 placeholder:tracking-widest ltr:pl-9 ltr:pr-9 rtl:pl-9 rtl:pr-9 sm:max-w-xs sm:bg-transparent ltr:sm:pr-4 rtl:sm:pl-4"
                                         placeholder={`${t('search')}...`}
                                         aria-label={t('search')}
                                     />
@@ -141,8 +141,8 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                                 placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
                                 btnClassName="block p-2 rounded-full bg-white-light/40 dark:bg-dark/40 hover:text-primary hover:bg-white-light/90 dark:hover:bg-dark/60"
                                 button={
-                                    i18n.language ? (
-                                        <img className="h-5 w-5 rounded-full object-cover" src={`/assets/images/flags/${i18n.language.toUpperCase()}.svg`} alt={i18n.language} />
+                                    locale ? (
+                                        <img className="h-5 w-5 rounded-full object-cover" src={`/assets/images/flags/${locale.toUpperCase()}.svg`} alt={locale} />
                                     ) : (
                                         <span className="text-xs font-bold">EN</span>
                                     )
@@ -154,7 +154,7 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                                             <li key={item.code}>
                                                 <button
                                                     type="button"
-                                                    className={`flex w-full hover:text-primary ${i18n.language === item.code ? 'bg-primary/10 text-primary' : ''}`}
+                                                    className={`flex w-full hover:text-primary ${locale === item.code ? 'bg-primary/10 text-primary' : ''}`}
                                                     onClick={() => setLocale(item.code)}
                                                 >
                                                     <img src={`/assets/images/flags/${item.code.toUpperCase()}.svg`} alt="" className="h-5 w-5 rounded-full object-cover" />

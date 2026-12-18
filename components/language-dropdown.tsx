@@ -1,7 +1,7 @@
 'use client';
 import Dropdown from '@/components/dropdown';
 import IconCaretDown from '@/components/icon/icon-caret-down';
-import { getTranslation } from '@/i18n';
+import { useTranslation } from '@/components/i18n/use-translation';
 import { IRootState } from '@/store';
 import { useRouter } from 'next/navigation';
 import { useSelector } from 'react-redux';
@@ -12,13 +12,13 @@ interface LanguageDropdownProps {
 
 const LanguageDropdown = ({ className = '' }: LanguageDropdownProps) => {
     const router = useRouter();
-    const { i18n } = getTranslation();
+    const { locale, setLocale: persistLocale } = useTranslation();
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
-    const language = i18n.language || 'en';
+    const language = locale || 'en';
 
     const setLocale = (flag: string) => {
-        i18n.changeLanguage(flag);
+        persistLocale(flag);
         router.refresh();
     };
 

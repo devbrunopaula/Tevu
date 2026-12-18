@@ -25,7 +25,7 @@ const ContentAnimation = ({ children }: { children: React.ReactNode }) => {
     return (
         <>
             {/* BEGIN CONTENT AREA */}
-            <div className={`${animation} animate__animated p-6`}>{children}</div>
+            <div className={`${animation} animate__animated min-w-0 max-w-full p-6`}>{children}</div>
             {/* END CONTENT AREA */}
         </>
     );

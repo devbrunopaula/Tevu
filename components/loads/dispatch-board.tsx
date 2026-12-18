@@ -194,7 +194,7 @@ const DispatchBoard = ({ loads }: { loads: DispatchLoad[] }) => {
                                 </article>
                             ))}
                         </div>
-                        <div className="hidden overflow-x-auto md:block">
+                        <div className="hidden max-w-full overflow-x-auto md:block">
                             <table className="table-hover [&_td]:px-3 [&_th]:px-3">
                                 <thead>
                                     <tr>

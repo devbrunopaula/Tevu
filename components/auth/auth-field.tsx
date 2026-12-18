@@ -1,3 +1,6 @@
+'use client';
+
+import { useTranslation } from '@/components/i18n/use-translation';
 import IconLockDots from '@/components/icon/icon-lock-dots';
 import IconMail from '@/components/icon/icon-mail';
 import IconUser from '@/components/icon/icon-user';
@@ -55,6 +58,7 @@ export function formatAuthError(message: string) {
 }
 
 export function AuthAlert({ tone, children, onDismiss }: { tone: 'error' | 'success'; children: ReactNode; onDismiss?: () => void }) {
+    const { t } = useTranslation();
     const className =
         tone === 'error'
             ? 'rounded-md border border-danger/40 bg-danger-light px-3 py-2 text-sm font-semibold text-danger'
@@ -66,7 +70,7 @@ export function AuthAlert({ tone, children, onDismiss }: { tone: 'error' | 'succ
                 <button
                     type="button"
                     className="shrink-0 rounded p-0.5 text-lg leading-none opacity-70 transition hover:opacity-100"
-                    aria-label="Dismiss message"
+                    aria-label={t('dismiss_message')}
                     onClick={onDismiss}
                 >
                     ×

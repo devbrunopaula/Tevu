@@ -1,7 +1,7 @@
 'use client';
 
 import IconLogout from '@/components/icon/icon-logout';
-import { getTranslation } from '@/i18n';
+import { useTranslation } from '@/components/i18n/use-translation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -12,7 +12,7 @@ type SignOutButtonProps = {
 
 const SignOutButton = ({ className }: SignOutButtonProps) => {
     const router = useRouter();
-    const { t } = getTranslation();
+    const { t } = useTranslation();
     const [pending, setPending] = useState(false);
 
     const signOut = async () => {

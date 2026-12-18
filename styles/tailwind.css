@@ -9,11 +9,11 @@
 
 @layer components {
     html {
-        @apply scroll-smooth;
+        @apply w-full max-w-full scroll-smooth overflow-x-clip;
     }
 
     body {
-        @apply bg-[#fafafa] font-nunito;
+        @apply w-full max-w-full overflow-x-clip bg-[#fafafa] font-nunito;
     }
 
     body.dark {
@@ -82,7 +82,7 @@ hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark
 
     /* Horizontal layouts */
     .horizontal .horizontal-menu {
-        @apply hidden shadow-md lg:flex;
+        @apply hidden max-w-full overflow-x-auto shadow-md lg:flex;
     }
     .horizontal .horizontal-logo {
         @apply flex;
@@ -91,10 +91,10 @@ hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark
         @apply ltr:ml-0 rtl:mr-0;
     }
     .horizontal .sidebar {
-        @apply ltr:-left-[260px] rtl:-right-[260px];
+        @apply ltr:left-0 rtl:right-0 ltr:-translate-x-full rtl:translate-x-full;
     }
     .horizontal.toggle-sidebar .sidebar {
-        @apply ltr:left-0 rtl:right-0 lg:ltr:-left-[260px] lg:rtl:-right-[260px];
+        @apply ltr:translate-x-0 rtl:translate-x-0 lg:ltr:-translate-x-full lg:rtl:translate-x-full;
     }
 
     .horizontal .nav-item a div:first-child svg,
@@ -145,21 +145,18 @@ hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark
         @apply ltr:ml-0 rtl:mr-0;
     }
     .vertical .sidebar {
-        @apply ltr:-left-[260px] rtl:-right-[260px] lg:ltr:left-0 lg:rtl:right-0;
+        @apply ltr:left-0 rtl:right-0 ltr:-translate-x-full rtl:translate-x-full lg:ltr:translate-x-0 lg:rtl:translate-x-0;
     }
     .vertical.toggle-sidebar .sidebar {
-        @apply ltr:left-0 rtl:right-0 lg:ltr:-left-[260px] lg:rtl:-right-[260px];
+        @apply ltr:translate-x-0 rtl:translate-x-0 lg:ltr:-translate-x-full lg:rtl:translate-x-full;
     }
 
     /* Collapsible vertical layouts */
     .collapsible-vertical .sidebar {
-        @apply hover:w-[260px] ltr:-left-[260px] rtl:-right-[260px] lg:w-[70px] lg:ltr:left-0 lg:rtl:right-0;
+        @apply hover:w-[260px] ltr:left-0 rtl:right-0 ltr:-translate-x-full rtl:translate-x-full lg:w-[70px] lg:ltr:translate-x-0 lg:rtl:translate-x-0;
     }
     .collapsible-vertical.toggle-sidebar .sidebar {
-        @apply ltr:left-0 rtl:right-0;
-    }
-    .collapsible-vertical.toggle-sidebar .sidebar {
-        @apply lg:w-[260px];
+        @apply ltr:translate-x-0 rtl:translate-x-0 lg:w-[260px];
     }
     .collapsible-vertical.toggle-sidebar .sidebar .nav-item > a {
         @apply w-auto;

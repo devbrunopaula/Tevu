@@ -1,28 +1,22 @@
-import AuthCover from '@/components/auth/auth-cover';
+import AuthCover, { AuthFooterLink } from '@/components/auth/auth-cover';
 import SignupForm from '@/components/auth/signup-form';
+import { getTranslation } from '@/i18n';
 import { Metadata } from 'next';
-import Link from 'next/link';
 import React from 'react';
 
-export const metadata: Metadata = {
-    title: 'Sign up',
-};
+export function generateMetadata(): Metadata {
+    const { t } = getTranslation();
+    return { title: t('sign_up') };
+}
 
 const SignupPage = () => {
     return (
         <AuthCover
-            title="Sign up"
-            subtitle="Create an account for your workspace"
+            titleKey="sign_up"
+            subtitleKey="sign_up_subtitle"
             illustration="/assets/images/auth/register.svg"
             illustrationAlt=""
-            footer={
-                <>
-                    Already have an account?&nbsp;
-                    <Link href="/auth/login" className="uppercase text-primary underline transition hover:text-black dark:hover:text-white">
-                        Sign in
-                    </Link>
-                </>
-            }
+            footer={<AuthFooterLink prefixKey="have_account" linkKey="sign_in" href="/auth/login" />}
         >
             <SignupForm />
         </AuthCover>

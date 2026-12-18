@@ -1,25 +1,22 @@
-import AuthCover from '@/components/auth/auth-cover';
+import AuthCover, { AuthFooterLink } from '@/components/auth/auth-cover';
 import ResetPasswordForm from '@/components/auth/reset-password-form';
+import { getTranslation } from '@/i18n';
 import { Metadata } from 'next';
-import Link from 'next/link';
 import React from 'react';
 
-export const metadata: Metadata = {
-    title: 'Reset password',
-};
+export function generateMetadata(): Metadata {
+    const { t } = getTranslation();
+    return { title: t('reset_password_title') };
+}
 
 const ResetPasswordPage = () => {
     return (
         <AuthCover
-            title="Reset password"
-            subtitle="Choose a new password for your account"
+            titleKey="reset_password_title"
+            subtitleKey="reset_password_subtitle"
             illustration="/assets/images/auth/reset-password.svg"
             illustrationAlt=""
-            footer={
-                <Link href="/auth/login" className="uppercase text-primary underline transition hover:text-black dark:hover:text-white">
-                    Back to sign in
-                </Link>
-            }
+            footer={<AuthFooterLink linkKey="back_to_sign_in" href="/auth/login" />}
         >
             <ResetPasswordForm />
         </AuthCover>

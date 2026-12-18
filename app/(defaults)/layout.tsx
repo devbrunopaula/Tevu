@@ -38,7 +38,7 @@ export default async function DefaultLayout({ children }: { children: React.Reac
                     {/* BEGIN SIDEBAR */}
                     <Sidebar account={access.account} />
                     {/* END SIDEBAR */}
-                    <div className="main-content flex min-h-screen flex-col">
+                    <div className="main-content flex min-h-screen w-full min-w-0 max-w-full flex-col">
                         {/* BEGIN TOP NAVBAR */}
                         <Header account={access.account} />
                         {/* END TOP NAVBAR */}

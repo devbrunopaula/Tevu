@@ -1,12 +1,16 @@
 'use client';
 
 import { AuthAlert, AuthField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
+import { useTranslation } from '@/components/i18n/use-translation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 
+const networkMessage = formatAuthError('Failed to fetch');
+
 const SignupForm = () => {
     const router = useRouter();
+    const { t } = useTranslation();
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -15,18 +19,23 @@ const SignupForm = () => {
     const [pending, setPending] = useState(false);
     const supabase = createBrowserSupabaseClient();
 
+    const localize = (message: string) => {
+        const formatted = formatAuthError(message);
+        return formatted === networkMessage ? t('network_error') : formatted;
+    };
+
     const submitForm = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!supabase) {
-            setError('Supabase is not configured. Add the public URL and anon key, then try again.');
+            setError(t('supabase_not_configured'));
             return;
         }
         if (!fullName.trim() || !email.trim() || !password) {
-            setError('Enter your name, email, and password.');
+            setError(t('enter_name_email_password'));
             return;
         }
         if (password.length < 8) {
-            setError('Use at least 8 characters for your password.');
+            setError(t('password_min_length'));
             return;
         }
 
@@ -45,7 +54,7 @@ const SignupForm = () => {
         setPending(false);
 
         if (signUpError) {
-            setError(formatAuthError(signUpError.message));
+            setError(localize(signUpError.message));
             return;
         }
 
@@ -55,28 +64,28 @@ const SignupForm = () => {
             return;
         }
 
-        setSuccess('Check your email to confirm your account. After you confirm, sign in.');
+        setSuccess(t('confirm_email'));
     };
 
     return (
         <form className="space-y-5 dark:text-white" onSubmit={submitForm} noValidate>
-            {!supabase ? <AuthAlert tone="error">Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.</AuthAlert> : null}
+            {!supabase ? <AuthAlert tone="error">{t('supabase_env_missing')}</AuthAlert> : null}
             {error ? <AuthAlert tone="error">{error}</AuthAlert> : null}
             {success ? <AuthAlert tone="success">{success}</AuthAlert> : null}
-            <AuthField id="name" label="Name" type="text" placeholder="Enter Name" autoComplete="name" icon="user" value={fullName} onChange={setFullName} disabled={pending || Boolean(success)} />
-            <AuthField id="email" label="Email" type="email" placeholder="Enter Email" autoComplete="email" icon="mail" value={email} onChange={setEmail} disabled={pending || Boolean(success)} />
+            <AuthField id="name" label={t('name')} type="text" placeholder={t('enter_name')} autoComplete="name" icon="user" value={fullName} onChange={setFullName} disabled={pending || Boolean(success)} />
+            <AuthField id="email" label={t('email')} type="email" placeholder={t('enter_email')} autoComplete="email" icon="mail" value={email} onChange={setEmail} disabled={pending || Boolean(success)} />
             <AuthField
                 id="password"
-                label="Password"
+                label={t('password')}
                 type="password"
-                placeholder="Enter Password"
+                placeholder={t('enter_password')}
                 autoComplete="new-password"
                 icon="lock"
                 value={password}
                 onChange={setPassword}
                 disabled={pending || Boolean(success)}
             />
-            <AuthSubmit label="Sign up" pendingLabel="Creating account..." pending={pending || Boolean(success)} />
+            <AuthSubmit label={t('sign_up')} pendingLabel={t('creating_account')} pending={pending || Boolean(success)} />
         </form>
     );
 };

@@ -8,10 +8,12 @@ import IconX from '@/components/icon/icon-x';
 import IconSun from '@/components/icon/icon-sun';
 import IconMoon from '@/components/icon/icon-moon';
 import IconLaptop from '@/components/icon/icon-laptop';
+import { useTranslation } from '@/components/i18n/use-translation';
 
 const Setting = () => {
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const dispatch = useDispatch();
+    const { t } = useTranslation();
 
     const [showCustomizer, setShowCustomizer] = useState(false);
 
@@ -20,9 +22,9 @@ const Setting = () => {
             <div className={`${(showCustomizer && '!block') || ''} fixed inset-0 z-[51] hidden bg-[black]/60 px-4 transition-[display]`} onClick={() => setShowCustomizer(false)}></div>
 
             <nav
-                className={`${
-                    (showCustomizer && 'ltr:!right-0 rtl:!left-0') || ''
-                } fixed bottom-0 top-0 z-[51] w-full max-w-[400px] bg-white p-4 shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-[right] duration-300 ltr:-right-[400px] rtl:-left-[400px] dark:bg-black`}
+                className={`fixed bottom-0 top-0 z-[51] w-full max-w-[400px] bg-white p-4 shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-transform duration-300 ltr:right-0 rtl:left-0 dark:bg-black ${
+                    showCustomizer ? 'translate-x-0' : 'ltr:translate-x-full rtl:-translate-x-full'
+                }`}
             >
                 <button
                     type="button"
@@ -39,7 +41,7 @@ const Setting = () => {
                         </button>
 
                         <h4 className="mb-1 dark:text-white">Appearance</h4>
-                        <p className="text-white-dark">These preferences are saved in this browser for Dashve.</p>
+                        <p className="text-white-dark">{t('preferences_saved')}</p>
                     </div>
 
                     <div className="mb-3 rounded-md border border-dashed border-white-light p-3 dark:border-[#1b2e4b]">
