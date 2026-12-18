@@ -21,6 +21,19 @@ export type ResolvedAccess = {
     tenant: { id: string; name: string; slug: string } | null;
 };
 
+function avatarUrl(metadata: unknown): string | null {
+    if (!metadata || typeof metadata !== 'object') {
+        return null;
+    }
+    const record = metadata as Record<string, unknown>;
+    const candidate = record.avatar_url ?? record.picture;
+    if (typeof candidate !== 'string') {
+        return null;
+    }
+    const trimmed = candidate.trim();
+    return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+}
+
 const signedOut = (): AccessContext => ({
     configured: true,
     user: null,
@@ -57,6 +70,7 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
                 email: loaded.email,
                 role: loaded.role,
                 roleLabel: roleLabel(loaded.role),
+                avatarUrl: avatarUrl(data.user.user_metadata),
             },
             tenant: loaded.tenant,
         };

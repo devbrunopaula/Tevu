@@ -8,9 +8,10 @@ import { useState } from 'react';
 
 type SignOutButtonProps = {
     className?: string;
+    iconClassName?: string;
 };
 
-const SignOutButton = ({ className }: SignOutButtonProps) => {
+const SignOutButton = ({ className, iconClassName }: SignOutButtonProps) => {
     const router = useRouter();
     const { t } = useTranslation();
     const [pending, setPending] = useState(false);
@@ -27,7 +28,7 @@ const SignOutButton = ({ className }: SignOutButtonProps) => {
 
     return (
         <button type="button" className={className ?? 'w-full'} onClick={signOut} disabled={pending}>
-            <IconLogout className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+            <IconLogout className={iconClassName ?? 'h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2'} />
             {pending ? t('signing_out') : t('sign_out')}
         </button>
     );

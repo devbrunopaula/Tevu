@@ -16,6 +16,7 @@ export type AccountSummary = {
     email: string;
     role: AppRole;
     roleLabel: string;
+    avatarUrl: string | null;
 };
 
 export type MembershipRecord = {
