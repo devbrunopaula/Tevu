@@ -20,6 +20,7 @@ const LoginPage = ({ searchParams }: { searchParams: { next?: string | string[];
             subtitleKey="sign_in_subtitle"
             illustration="/assets/images/auth/login.svg"
             illustrationAlt=""
+            watermark="panel"
             footer={<AuthFooterLink prefixKey="no_account" linkKey="sign_up" href="/auth/signup" />}
         >
             <LoginForm nextPath={singleParam(searchParams.next)} callbackError={singleParam(searchParams.error)} />
