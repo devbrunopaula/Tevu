@@ -6,31 +6,49 @@ import ContentAnimation from '@/components/layouts/content-animation';
 import Footer from '@/components/layouts/footer';
 import Header from '@/components/layouts/header';
 import MainContainer from '@/components/layouts/main-container';
+import NavigationProgress from '@/components/layouts/navigation-progress';
 import Overlay from '@/components/layouts/overlay';
+import RoutePrefetch from '@/components/layouts/route-prefetch';
 import ScrollToTop from '@/components/layouts/scroll-to-top';
 import Sidebar from '@/components/layouts/sidebar';
 import Portals from '@/components/portals';
 import { loginRedirect, safeNextPath } from '@/lib/auth/access';
+import { decodeForwardedSession, FORWARDED_SESSION_HEADER } from '@/lib/auth/forwarded-session';
 import { getAccessContext } from '@/lib/auth/session';
-import { canSeeTrialBanner, trialBannerFromSnapshot } from '@/lib/billing/trial-banner';
 import { loadTenantSubscription } from '@/lib/billing/load-subscription';
+import { shellSubscriptionTenantId } from '@/lib/billing/shell-subscription';
+import { canSeeTrialBanner, trialBannerFromSnapshot } from '@/lib/billing/trial-banner';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function DefaultLayout({ children }: { children: React.ReactNode }) {
+    const headerList = headers();
+    const forwarded = decodeForwardedSession(headerList.get(FORWARDED_SESSION_HEADER));
+    const earlyTenantId = shellSubscriptionTenantId(forwarded?.account.role, forwarded?.account.tenant?.id ?? null);
+    const earlySubscription = earlyTenantId ? loadTenantSubscription(earlyTenantId) : null;
     const access = await getAccessContext();
     if (!access.configured) {
         return <SetupNotice />;
     }
     if (!access.user || !access.account) {
-        redirect(loginRedirect(safeNextPath(headers().get('x-dashve-pathname'))));
+        redirect(loginRedirect(safeNextPath(headerList.get('x-dashve-pathname'))));
     }
-    const subscription = canSeeTrialBanner(access.account.role) && access.tenant ? await loadTenantSubscription(access.tenant.id) : null;
+    const subscription =
+        earlySubscription && access.tenant?.id === earlyTenantId
+            ? await earlySubscription
+            : canSeeTrialBanner(access.account.role) && access.tenant
+              ? await loadTenantSubscription(access.tenant.id)
+              : null;
     const trial = subscription ? trialBannerFromSnapshot(access.account.role, subscription) : null;
     return (
         <OnlineProvider userId={access.user.id} tenantId={access.tenant?.id ?? null}>
+            <Suspense fallback={null}>
+                <NavigationProgress />
+            </Suspense>
+            <RoutePrefetch />
             {/* BEGIN MAIN CONTAINER */}
             <div className="relative">
                 <Overlay />

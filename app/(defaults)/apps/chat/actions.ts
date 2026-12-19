@@ -36,8 +36,16 @@ export async function loadChat(): Promise<ChatPayload | null> {
     }
     const supabase = createClient();
     const { access } = gate;
-    const [directory, conversationsResult, participantsResult, messagesResult, readResult, peerReadResult] = await Promise.all([
-        supabase.rpc('list_tenant_members', { p_tenant_id: access.tenantId }),
+    const directoryPromise = supabase.rpc('list_tenant_members', { p_tenant_id: access.tenantId });
+    const avatarsPromise = directoryPromise.then((directory) => {
+        if (directory.error) {
+            return new Map<string, string>();
+        }
+        return signedAvatarUrls(((directory.data ?? []) as MemberRow[]).map((member) => ({ userId: member.user_id, avatarPath: member.avatar_path })));
+    });
+    const [directory, avatars, conversationsResult, participantsResult, messagesResult, readResult, peerReadResult] = await Promise.all([
+        directoryPromise,
+        avatarsPromise,
         supabase.from('chat_conversations').select('id, type, title, last_message_at').eq('tenant_id', access.tenantId),
         supabase.from('chat_participants').select('conversation_id, user_id').eq('tenant_id', access.tenantId),
         supabase.from('chat_messages').select('id, conversation_id, sender_id, body, created_at, deleted_at').eq('tenant_id', access.tenantId).order('created_at', { ascending: true }),
@@ -50,7 +58,6 @@ export async function loadChat(): Promise<ChatPayload | null> {
 
     const directoryRows = (directory.data ?? []) as MemberRow[];
     const members = directoryRows.filter((member) => member.user_id !== access.userId);
-    const avatars = await signedAvatarUrls(directoryRows.map((member) => ({ userId: member.user_id, avatarPath: member.avatar_path })));
     const conversations = (conversationsResult.data ?? []) as ConversationRow[];
     const participants = (participantsResult.data ?? []) as ParticipantRow[];
     const messages = ((messagesResult.data ?? []) as MessageRow[]).filter((message) => !message.deleted_at);
@@ -269,7 +276,15 @@ export async function markChatRead(conversationId: string, peerUserId?: string |
     const [existing, incoming, latest] = await Promise.all([
         supabase.from('chat_read_state').select('last_read_at').eq('tenant_id', gate.access.tenantId).eq('conversation_id', conversationId).eq('user_id', gate.access.userId).maybeSingle(),
         supabase.from('chat_messages').select('created_at').eq('tenant_id', gate.access.tenantId).eq('conversation_id', conversationId).neq('sender_id', gate.access.userId).is('deleted_at', null),
-        supabase.from('chat_messages').select('id').eq('tenant_id', gate.access.tenantId).eq('conversation_id', conversationId).is('deleted_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+        supabase
+            .from('chat_messages')
+            .select('id')
+            .eq('tenant_id', gate.access.tenantId)
+            .eq('conversation_id', conversationId)
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle(),
     ]);
     if (existing.error || incoming.error || latest.error) {
         return { ok: false, error: 'Could not update that conversation.' };
@@ -298,10 +313,7 @@ export async function markChatRead(conversationId: string, peerUserId?: string |
     return { ok: true };
 }
 
-export async function markChatUnread(input: {
-    conversationId?: string | null;
-    otherUserId?: string | null;
-}): Promise<{ ok: true; conversationId: string } | { ok: false; error: string }> {
+export async function markChatUnread(input: { conversationId?: string | null; otherUserId?: string | null }): Promise<{ ok: true; conversationId: string } | { ok: false; error: string }> {
     const gate = await requireCommunicationAccess('/apps/chat');
     if (!gate.ok) {
         return gate;

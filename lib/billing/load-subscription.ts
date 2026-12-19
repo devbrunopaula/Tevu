@@ -1,5 +1,6 @@
 import { snapshotFromBillingRow, type BillingPriceIds, type BillingRowInput, type SubscriptionSnapshot } from '@/lib/billing/subscription';
 import { createClient } from '@/lib/supabase/server';
+import { cache } from '@/lib/react-cache';
 
 const BILLING_COLUMNS = 'stripe_customer_id, stripe_price_id, subscription_status, trial_ends_at, current_period_end, cancel_at_period_end';
 
@@ -16,7 +17,7 @@ function priceIds(): BillingPriceIds {
  * The user session is the caller, so the view's role check applies.
  * Price ids stay on the server; the page receives a plan tier only.
  */
-export async function loadTenantSubscription(tenantId: string | null): Promise<SubscriptionSnapshot> {
+async function loadTenantSubscriptionUncached(tenantId: string | null): Promise<SubscriptionSnapshot> {
     if (!tenantId) {
         return snapshotFromBillingRow(null, priceIds(), false);
     }
@@ -33,3 +34,5 @@ export async function loadTenantSubscription(tenantId: string | null): Promise<S
         return snapshotFromBillingRow(null, priceIds());
     }
 }
+
+export const loadTenantSubscription = cache(loadTenantSubscriptionUncached);

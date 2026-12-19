@@ -29,6 +29,7 @@ import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealti
 import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, chatMenuUnreadTotal, conversationPreviewCheck, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
 import OnlineStatusDot from '@/components/presence/online-dot';
 import { useIsOnline } from '@/components/presence/online-provider';
+import { ChatMessagePaneSkeleton, ChatThreadRowsSkeleton } from '@/components/layouts/route-skeletons';
 import { AVATAR_UPDATED_EVENT, chooseAvatarUrl, readAvatarUpdatedDetail, readStagedAvatar } from '@/lib/account/avatar-sync';
 import { chatAvatarSrc, formatChatClock, nextViewerPath, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
 import { resolveChatContact, shouldApplyChatDeepLink } from '@/lib/notifications/envelope-link';
@@ -127,6 +128,7 @@ const ComponentsAppsChat = () => {
     const [tenantId, setTenantId] = useState<string | null>(null);
     const [filteredItems, setFilteredItems] = useState<ChatContactView[]>([]);
     const [readMenuFor, setReadMenuFor] = useState<string | null>(null);
+    const [threadsReady, setThreadsReady] = useState(false);
     const isOnline = useIsOnline();
     const openUserIdRef = useRef<string | null>(null);
     const openConversationRef = useRef<string | null>(null);
@@ -139,16 +141,20 @@ const ComponentsAppsChat = () => {
     const [deepLinkMounted, setDeepLinkMounted] = useState(false);
 
     const refreshChat = async () => {
-        const next = await loadChat();
-        if (!next) {
-            return;
+        try {
+            const next = await loadChat();
+            if (!next) {
+                return;
+            }
+            setViewer((current) => {
+                const resolved = chooseAvatarUrl(next.viewer.path, readStagedAvatar()) ?? '';
+                return { ...next.viewer, path: nextViewerPath(current, resolved) };
+            });
+            setContacts((current) => preserveChatAvatars(current, next.contacts));
+            setTenantId(next.tenantId);
+        } finally {
+            setThreadsReady(true);
         }
-        setViewer((current) => {
-            const resolved = chooseAvatarUrl(next.viewer.path, readStagedAvatar()) ?? '';
-            return { ...next.viewer, path: nextViewerPath(current, resolved) };
-        });
-        setContacts((current) => preserveChatAvatars(current, next.contacts));
-        setTenantId(next.tenantId);
     };
 
     useEffect(() => {
@@ -527,7 +533,8 @@ const ComponentsAppsChat = () => {
                     <div className="h-px w-full border-b border-white-light dark:border-[#1b2e4b]"></div>
                     <div className="!mt-0 min-h-0 flex-1">
                         <div className="chat-users relative h-full min-h-[100px] space-y-0.5 overflow-x-hidden overflow-y-auto ltr:-mr-3.5 ltr:pr-3.5 rtl:-ml-3.5 rtl:pl-3.5 sm:h-[calc(100vh_-_357px)]">
-                            {filteredItems.map((person: ChatContactView) => {
+                            {threadsReady ? (
+                                filteredItems.map((person: ChatContactView) => {
                                 const unread = isChatUnread(person);
                                 const manualUnread = person.markedUnread && person.unreadCount === 0;
                                 const previewCheck = conversationPreviewCheck(person);
@@ -615,7 +622,10 @@ const ComponentsAppsChat = () => {
                                         </div>
                                     </div>
                                 );
-                            })}
+                            })
+                            ) : (
+                                <ChatThreadRowsSkeleton />
+                            )}
                         </div>
                     </div>
                 </div>
@@ -626,7 +636,7 @@ const ComponentsAppsChat = () => {
                         <div className="relative flex h-full items-center justify-center p-4">
                             {chatMenuButton('absolute top-4 hover:text-primary ltr:left-4 rtl:right-4 xl:hidden')}
 
-                            <div className="flex flex-col items-center justify-center py-8">
+                            <div className={`flex flex-col items-center justify-center py-8 ${threadsReady ? '' : 'hidden'}`}>
                                 <div className="mb-8 h-[calc(100vh_-_320px)] min-h-[120px] w-[280px] text-white dark:text-black md:w-[430px]">
                                     <svg xmlns="http://www.w3.org/2000/svg" data-name="Layer 1" className="h-full w-full" viewBox="0 0 891.29496 745.19434" xmlns-xlink="http://www.w3.org/1999/xlink">
                                         <ellipse cx="418.64354" cy="727.19434" rx="352" ry="18" fill={isDark ? '#888ea8' : '#e6e6e6'} />
@@ -735,6 +745,7 @@ const ComponentsAppsChat = () => {
                                     Click User To Chat
                                 </p>
                             </div>
+                            {threadsReady ? null : <ChatMessagePaneSkeleton />}
                         </div>
                     )}
                     {isShowUserChat && selectedUser ? (
