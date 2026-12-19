@@ -82,7 +82,7 @@ function createRealtimeFake(session: FakeSession | (() => Promise<FakeSession>))
     return { client: client as unknown as SupabaseClient, channels, removed };
 }
 
-function binding(channel: FakeChannel, event: 'INSERT' | 'UPDATE'): ChangeBinding {
+function binding(channel: FakeChannel, event: 'INSERT' | 'UPDATE' | 'DELETE'): ChangeBinding {
     const match = channel.bindings.find((item) => item.event === event);
     assert.ok(match, `${event} binding`);
     return match;
@@ -107,7 +107,7 @@ test('the per-user channel listens for notification inserts and updates and remo
 
     assert.equal(fake.channels.length, 1);
     assert.equal(fake.channels[0]?.name, `topbar-notices:${ownerA}`);
-    for (const event of ['INSERT', 'UPDATE'] as const) {
+    for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
         const match = binding(fake.channels[0], event);
         assert.equal(match.schema, 'public');
         assert.equal(match.table, 'notifications');

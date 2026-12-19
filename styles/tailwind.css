@@ -238,7 +238,8 @@ hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark
     .btn-lg {
         @apply px-7 py-2.5 text-base;
     }
-    .btn-sm {
+    .btn-sm,
+    .btn-small {
         @apply px-2.5 py-1.5 text-xs;
     }
     .btn[disabled] {

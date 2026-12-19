@@ -3,6 +3,7 @@
 import AccountAvatar from '@/components/account/account-avatar';
 import { useTranslation } from '@/components/i18n/use-translation';
 import IconArrowForward from '@/components/icon/icon-arrow-forward';
+import IconArrowLeft from '@/components/icon/icon-arrow-left';
 import IconBell from '@/components/icon/icon-bell';
 import IconBellBing from '@/components/icon/icon-bell-bing';
 import IconCaretDown from '@/components/icon/icon-caret-down';
@@ -15,7 +16,7 @@ import IconSettings from '@/components/icon/icon-settings';
 import { UnreadPulse } from '@/components/layouts/unread-pulse';
 import type { AppRole } from '@/lib/auth/access';
 import {
-    canSeeBillingAlerts,
+    canSeeNotificationBell,
     EMPTY_NOTIFICATIONS,
     formatNotificationTime,
     showPulsingUnreadDot,
@@ -26,6 +27,7 @@ import {
 import { attachTopbarNoticesRealtime, loadNotificationFeed } from '@/lib/notifications/realtime';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 const iconButtonClass = 'relative inline-flex shrink-0 items-center justify-center rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60';
@@ -48,6 +50,15 @@ function markLocal(payload: NotificationsPayload, channel: Channel, id?: string)
         ...payload,
         [key]: next,
         [countKey]: next.filter((item) => !item.read).length,
+    };
+}
+
+function dismissLocal(payload: NotificationsPayload, id: string): NotificationsPayload {
+    const alerts = payload.alerts.filter((item) => item.id !== id);
+    return {
+        ...payload,
+        alerts,
+        alertUnreadCount: alerts.filter((item) => !item.read).length,
     };
 }
 
@@ -118,7 +129,8 @@ function rowBackground(item: TopbarNotification): string {
 
 export default function TopbarNotices({ role }: { role: AppRole | null }) {
     const { t } = useTranslation();
-    const showAlerts = canSeeBillingAlerts(role);
+    const router = useRouter();
+    const showAlerts = canSeeNotificationBell(role);
     const [open, setOpen] = useState<Channel | null>(null);
     const [payload, setPayload] = useState<NotificationsPayload>(EMPTY_NOTIFICATIONS);
     const [subscriber, setSubscriber] = useState<{ userId: string; tenantId: string | null } | null>(null);
@@ -210,6 +222,32 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
         }
     };
 
+    const dismiss = async (id: string) => {
+        setPayload((current) => dismissLocal(current, id));
+        try {
+            const response = await fetch('/api/notifications/dismiss', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ id }),
+            });
+            if (!response.ok) {
+                const feed = await loadNotificationFeed();
+                if (feed) {
+                    setPayload(feed);
+                }
+            }
+        } catch {
+            // The optimistic removal stays until the next load.
+        }
+    };
+
+    const openAlert = (item: TopbarNotification) => {
+        void dismiss(item.id);
+        if (item.href) {
+            router.push(item.href);
+        }
+    };
+
     const alertUnread = showAlerts ? payload.alertUnreadCount : 0;
     const messageUnread = payload.messageUnreadCount;
 
@@ -285,6 +323,16 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                     })}
                                 </ul>
                             )}
+                            <div className="mt-5 border-t border-white-light text-center dark:border-white/10">
+                                <Link
+                                    href="#"
+                                    className="group flex !h-[48px] w-full items-center justify-center p-4 font-semibold text-primary dark:text-gray-400"
+                                    onClick={(event) => event.preventDefault()}
+                                >
+                                    <span className="uppercase group-hover:underline ltr:mr-1 rtl:ml-1">{t('view_all_activities')}</span>
+                                    <IconArrowLeft className="transition duration-300 group-hover:translate-x-1 ltr:ml-1 rtl:mr-1" />
+                                </Link>
+                            </div>
                         </section>
                     </div>
                 ) : null}
@@ -334,13 +382,13 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                             <li key={item.id} className={rowBackground(item)}>
                                                 <div
                                                     className="flex w-full min-w-0 items-start gap-3 px-4 py-3.5 text-left"
-                                                    onClick={() => void mark('alerts', item.id)}
+                                                    onClick={() => openAlert(item)}
                                                     role="button"
                                                     tabIndex={0}
                                                     onKeyDown={(event) => {
                                                         if (event.key === 'Enter' || event.key === ' ') {
                                                             event.preventDefault();
-                                                            void mark('alerts', item.id);
+                                                            openAlert(item);
                                                         }
                                                     }}
                                                 >
@@ -361,7 +409,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                                                     className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-danger px-3.5 text-[13px] font-bold text-white"
                                                                     onClick={(event) => {
                                                                         event.stopPropagation();
-                                                                        void mark('alerts', item.id);
+                                                                        void dismiss(item.id);
                                                                     }}
                                                                 >
                                                                     {t('upgrade')}
@@ -374,7 +422,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                                                     className="shrink-0 text-xs font-bold text-primary"
                                                                     onClick={(event) => {
                                                                         event.stopPropagation();
-                                                                        void mark('alerts', item.id);
+                                                                        void dismiss(item.id);
                                                                     }}
                                                                 >
                                                                     {t('view_plan')}
@@ -388,12 +436,11 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                     </ul>
                                 )}
                                 {payload.alerts.length > 0 ? (
-                                    <>
-                                        <div className="h-px bg-[#ebedf2] dark:bg-white/10" />
-                                        <Link href={SUBSCRIPTION_HREF} className="flex h-12 items-center justify-center text-[13px] font-bold text-primary">
-                                            {t('manage_subscription')}
-                                        </Link>
-                                    </>
+                                    <div className="p-4">
+                                        <button type="button" className="btn btn-primary btn-small block w-full" onClick={() => void mark('alerts')}>
+                                            {t('read_all_notifications')}
+                                        </button>
+                                    </div>
                                 ) : null}
                             </section>
                         </div>
