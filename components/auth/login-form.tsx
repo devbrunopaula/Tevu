@@ -1,9 +1,12 @@
 'use client';
 
 import { AuthAlert, AuthField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
+import IconFaceId from '@/components/icon/icon-face-id';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { signInDestination } from '@/lib/auth/access';
 import { devSignInAliasesEnabled, resolveDevSignInEmail, type DevSignInContext } from '@/lib/auth/dev-sign-in';
+import { authenticateWithPasskey, passkeyClientMessage, passkeysSupported } from '@/lib/auth/passkey-client';
+import { PASSKEY_BUTTON_CLASS } from '@/lib/auth/passkey-styles';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -20,6 +23,18 @@ type LoginFormProps = {
 
 const networkMessage = formatAuthError('Failed to fetch');
 
+function passkeyEmailHint(email: string, signInContext: DevSignInContext): string | null {
+    const typed = email.trim();
+    if (!typed) {
+        return null;
+    }
+    const resolved = resolveDevSignInEmail(typed, signInContext);
+    if (!resolved.includes('@') || /\s/.test(resolved)) {
+        return null;
+    }
+    return resolved;
+}
+
 const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormProps) => {
     const router = useRouter();
     const { t } = useTranslation();
@@ -29,6 +44,8 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
     const [error, setError] = useState<string | null>(null);
     const [dismissedCallback, setDismissedCallback] = useState(false);
     const [accepted, setAccepted] = useState(false);
+    const [passkeyPending, setPasskeyPending] = useState(false);
+    const [passkeyError, setPasskeyError] = useState<string | null>(null);
     const submitting = useRef(false);
     const supabase = createBrowserSupabaseClient();
     const callbackMessage = !dismissedCallback && callbackError === 'auth_callback' ? t('invalid_sign_in_link') : null;
@@ -41,7 +58,7 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
 
     const submitForm = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (submitting.current || accepted) {
+        if (submitting.current || accepted || passkeyPending) {
             return;
         }
         if (!supabase) {
@@ -100,8 +117,45 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
         router.replace(signInDestination(nextPath, isPlatformSuperAdmin ? 'platform_super_admin' : 'tenant_owner'));
     };
 
+    const signInWithPasskey = async () => {
+        if (submitting.current || accepted || passkeyPending) {
+            return;
+        }
+        setPasskeyError(null);
+        if (!passkeysSupported()) {
+            setPasskeyError(t('passkey_unsupported'));
+            return;
+        }
+        setPasskeyPending(true);
+        try {
+            const redirectTo = await authenticateWithPasskey({
+                email: passkeyEmailHint(email, signInContext),
+                nextPath,
+            });
+            let userId: string | null = null;
+            if (supabase) {
+                const { data } = await supabase.auth.getUser();
+                userId = data.user?.id ?? null;
+            }
+            let shell: AccountShell = defaultAccountShell();
+            if (userId) {
+                try {
+                    const profile = await loadSignInProfile(userId);
+                    shell = profile.shell;
+                } catch {
+                    shell = defaultAccountShell();
+                }
+            }
+            stageSignedInShell(shell);
+            router.replace(redirectTo);
+        } catch (caught) {
+            setPasskeyPending(false);
+            setPasskeyError(t(passkeyClientMessage(caught)));
+        }
+    };
+
     return (
-        <form className="space-y-5 dark:text-white" onSubmit={submitForm} noValidate>
+        <form className="space-y-4 dark:text-white" onSubmit={submitForm} noValidate>
             {!supabase ? <AuthAlert tone="error">{t('supabase_env_missing')}</AuthAlert> : null}
             {visibleError ? (
                 <AuthAlert
@@ -143,11 +197,42 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
                     setError(null);
                 }}
             />
-            <AuthSubmit label={t('sign_in')} pendingLabel={t('sign_in')} pending={accepted} />
+            <AuthSubmit label={t('sign_in')} pendingLabel={t('sign_in')} pending={accepted} disabled={passkeyPending} />
             <div className="text-center">
                 <Link href="/auth/forgot-password" className="text-sm font-semibold text-primary underline">
                     {t('forgot_password')}
                 </Link>
+            </div>
+            <div className="flex items-center gap-3" aria-hidden="true">
+                <span className="h-px flex-1 bg-[#e0e6ed] dark:bg-white/20" />
+                <span className="text-xs font-bold uppercase tracking-[0.18em] text-white-dark">{t('or_divider')}</span>
+                <span className="h-px flex-1 bg-[#e0e6ed] dark:bg-white/20" />
+            </div>
+            <div>
+                <button
+                    type="button"
+                    className={`${PASSKEY_BUTTON_CLASS} flex w-full items-center justify-center gap-2 px-4 text-sm font-bold uppercase text-primary disabled:cursor-not-allowed disabled:opacity-80`}
+                    onClick={() => void signInWithPasskey()}
+                    disabled={passkeyPending || accepted}
+                    aria-busy={passkeyPending}
+                >
+                    {passkeyPending ? (
+                        <>
+                            <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-primary/30 border-t-primary" aria-hidden />
+                            <span>{t('passkey_working')}</span>
+                        </>
+                    ) : (
+                        <>
+                            <IconFaceId className="h-5 w-5 shrink-0 text-primary" />
+                            <span>{t('sign_in_with_passkey')}</span>
+                        </>
+                    )}
+                </button>
+                {passkeyError ? (
+                    <p role="alert" className="mt-2 text-center text-sm font-semibold text-danger">
+                        {passkeyError}
+                    </p>
+                ) : null}
             </div>
         </form>
     );
