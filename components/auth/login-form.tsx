@@ -209,6 +209,7 @@ const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signIn
                 onChange={(value) => {
                     setEmail(value);
                     setError(null);
+                    setDismissedNotice(true);
                 }}
             />
             <AuthField
@@ -222,6 +223,7 @@ const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signIn
                 onChange={(value) => {
                     setPassword(value);
                     setError(null);
+                    setDismissedNotice(true);
                 }}
             />
             <AuthSubmit label={t('sign_in')} pendingLabel={t('sign_in')} pending={accepted} disabled={passkeyPending} />
