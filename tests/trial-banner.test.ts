@@ -157,6 +157,13 @@ test('rendered banner links to the subscription tab and never names the payment 
     assert.match(calmPill, /inline-flex/);
     assert.match(calmPill, /shrink-0/);
     assert.match(calmPill, /whitespace-nowrap/);
+    assert.match(calmPill, /px-2/);
+    assert.match(calmPill, /py-0\.5/);
+    assert.match(calmPill, /lg:px-3/);
+    assert.match(calmPill, /lg:py-1/);
+    assert.match(calmPill, /gap-1\.5/);
+    assert.match(calmPill, /lg:gap-2\.5/);
+    assert.match(calmHtml, /text-\[11px\] font-bold lg:text-xs/);
     assert.match(calmPill, /md:inline-flex/);
     assert.doesNotMatch(calmPill, /(?:^|[\s"])(?:flex-1|w-full|xl:flex)(?:[\s"])/);
     assert.match(calmPill, /bg-\[#FEF2F2\]/);
@@ -189,6 +196,16 @@ test('rendered banner links to the subscription tab and never names the payment 
     assert.match(urgentHtml, /h-\[44px\]/);
     assert.equal(/stripe/i.test(urgentHtml), false);
     assert.equal(urgentHtml.includes('cus_'), false);
+});
+
+test('the header pill stays compact on tablet portrait and restores comfortable sizing at lg', () => {
+    const banner = readFileSync(path.join(process.cwd(), 'components/layouts/trial-status-banner.tsx'), 'utf8');
+    const pillShell = banner.match(/placement === 'pill'[\s\S]*?return \([\s\S]*?className=\{`([^`]+)`\}/)?.[1] ?? '';
+    assert.match(pillShell, /px-2 py-0\.5/);
+    assert.match(pillShell, /lg:px-3 lg:py-1/);
+    assert.match(pillShell, /gap-1\.5/);
+    assert.match(pillShell, /lg:gap-2\.5/);
+    assert.match(banner, /text-\[11px\] font-bold lg:text-xs/);
 });
 
 test('the shell centers the compact pill in the top bar, keeps the bar under it on small screens, and the dashboard padding', () => {
