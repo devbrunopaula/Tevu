@@ -1,11 +1,13 @@
-import { splitPersonName } from '@/lib/mailbox/content';
+import { parseRecipientList } from '@/lib/mailbox/content';
 
 export type MailTeammate = {
     userId: string;
+    /** Legal name from `user_profiles.full_name`. The email when that name is empty. */
     name: string;
     email: string;
     /** Membership role when the directory includes it. Empty when the row has none. */
     role: string;
+    avatarUrl?: string | null;
 };
 
 type MemberSource = {
@@ -13,26 +15,64 @@ type MemberSource = {
     full_name: string | null;
     email: string | null;
     role?: string | null;
+    /** Ignored. The picker shows the legal name, never a preferred display name. */
+    display_name?: string | null;
+    avatar_path?: string | null;
 };
+
+/**
+ * Legal name for the To and Cc picker.
+ * `full_name` wins. An empty legal name falls back to the email address.
+ */
+export function mailLegalName(fullName: string | null | undefined, email: string | null | undefined): string {
+    const legal = (fullName ?? '').replace(/\s+/g, ' ').trim();
+    if (legal) {
+        return legal;
+    }
+    return (email ?? '').trim();
+}
+
+/** Short role shown next to a person. `tenant_owner` is Owner. */
+export function mailRoleLabel(role: string | null | undefined): string {
+    const key = (role ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    switch (key) {
+        case 'tenant_owner':
+        case 'owner':
+            return 'Owner';
+        case 'dispatcher':
+            return 'Dispatcher';
+        case 'driver':
+            return 'Driver';
+        case 'platform_super_admin':
+            return 'Admin';
+        case '':
+            return '';
+        default:
+            return key
+                .split('_')
+                .filter(Boolean)
+                .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+                .join(' ');
+    }
+}
 
 export function mailTeammateLabel(member: MailTeammate): string {
     return `${member.name} — ${member.email}`;
 }
 
-export function mailTeammatesFromMembers(members: readonly MemberSource[]): MailTeammate[] {
+export function mailTeammatesFromMembers(members: readonly MemberSource[], avatars?: ReadonlyMap<string, string>): MailTeammate[] {
     const byEmail = new Map<string, MailTeammate>();
     for (const member of members) {
         const email = member.email?.trim().toLowerCase() ?? '';
         if (!email || !email.includes('@')) {
             continue;
         }
-        const name = splitPersonName(member.full_name, email);
-        const label = `${name.firstName} ${name.lastName}`.trim();
         byEmail.set(email, {
             userId: member.user_id,
-            name: label || email,
+            name: mailLegalName(member.full_name, email),
             email,
             role: (member.role ?? '').trim().toLowerCase(),
+            avatarUrl: avatars?.get(member.user_id) ?? null,
         });
     }
     return Array.from(byEmail.values()).sort((left, right) => left.name.localeCompare(right.name) || left.email.localeCompare(right.email));
@@ -52,7 +92,8 @@ export function mailTeammateMatches(query: string, member: MailTeammate): boolea
     const email = member.email.trim().toLowerCase();
     const local = email.split('@')[0] ?? '';
     const role = roleText(member.role);
-    return name.includes(needle) || email.startsWith(needle) || local.startsWith(needle) || role === needle || role.startsWith(needle) || role.includes(needle);
+    const label = mailRoleLabel(member.role).toLowerCase();
+    return name.includes(needle) || email.startsWith(needle) || local.startsWith(needle) || role === needle || role.startsWith(needle) || role.includes(needle) || label.includes(needle);
 }
 
 /** The address still being typed, after the last comma or semicolon. */
@@ -79,6 +120,61 @@ export function suggestMailboxTeammates(value: string, members: readonly MailTea
         return [];
     }
     return members.filter((member) => mailTeammateMatches(query, member)).slice(0, 8);
+}
+
+/** People who can be picked. Excluded ids (the signed-in user, or someone already chosen elsewhere) stay out. */
+export function filterMailboxPickerMembers(query: string, members: readonly MailTeammate[], excludeIds: readonly string[] = []): MailTeammate[] {
+    const hidden = new Set(excludeIds.filter(Boolean));
+    const visible = members.filter((member) => !hidden.has(member.userId));
+    const needle = query.trim().toLowerCase();
+    if (!needle) {
+        return visible;
+    }
+    return visible.filter((member) => mailTeammateMatches(needle, member));
+}
+
+export function selectMailboxRecipient(currentIds: readonly string[], userId: string, mode: 'single' | 'multiple'): string[] {
+    if (!userId) {
+        return [...currentIds];
+    }
+    if (mode === 'single') {
+        return [userId];
+    }
+    if (currentIds.includes(userId)) {
+        return [...currentIds];
+    }
+    return [...currentIds, userId];
+}
+
+export function removeMailboxRecipient(currentIds: readonly string[], userId: string): string[] {
+    return currentIds.filter((id) => id !== userId);
+}
+
+export function mailboxEmailsForIds(ids: readonly string[], members: readonly MailTeammate[]): string {
+    const byId = new Map(members.map((member) => [member.userId, member.email]));
+    const emails: string[] = [];
+    const seen = new Set<string>();
+    for (const id of ids) {
+        const email = byId.get(id);
+        if (!email || seen.has(email)) {
+            continue;
+        }
+        seen.add(email);
+        emails.push(email);
+    }
+    return emails.join(', ');
+}
+
+export function mailboxIdsFromEmails(value: string, members: readonly MailTeammate[]): string[] {
+    const byEmail = new Map(members.map((member) => [member.email, member.userId]));
+    const ids: string[] = [];
+    for (const email of parseRecipientList(value)) {
+        const userId = byEmail.get(email);
+        if (userId && !ids.includes(userId)) {
+            ids.push(userId);
+        }
+    }
+    return ids;
 }
 
 function recipientTokens(value: string): string[] {

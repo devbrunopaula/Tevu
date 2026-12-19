@@ -133,6 +133,59 @@ SELECT public._dashve_test_expect(
   ),
   1
 );
+SELECT public.save_mail_draft(
+  '00000000-0000-4000-8000-0000000000b1',
+  (SELECT id FROM _ids WHERE key = 'draft'),
+  'Draft note',
+  '<p>Not sent</p>',
+  'billing',
+  NULL,
+  ARRAY['00000000-0000-4000-8000-0000000000a2']::uuid[],
+  ARRAY['00000000-0000-4000-8000-0000000000a3']::uuid[]
+);
+
+SELECT public._dashve_test_expect(
+  'draft keeps the To person',
+  (
+    SELECT count(*)
+    FROM public.mail_messages
+    WHERE id = (SELECT id FROM _ids WHERE key = 'draft')
+      AND to_recipient_ids @> ARRAY['00000000-0000-4000-8000-0000000000a2']::uuid[]
+      AND NOT (to_recipient_ids @> ARRAY['00000000-0000-4000-8000-0000000000a3']::uuid[])
+  ),
+  1
+);
+SELECT public._dashve_test_expect(
+  'draft keeps the Cc person',
+  (
+    SELECT count(*)
+    FROM public.mail_messages
+    WHERE id = (SELECT id FROM _ids WHERE key = 'draft')
+      AND cc_recipient_ids @> ARRAY['00000000-0000-4000-8000-0000000000a3']::uuid[]
+      AND NOT (cc_recipient_ids @> ARRAY['00000000-0000-4000-8000-0000000000a2']::uuid[])
+  ),
+  1
+);
+
+DO $cc_other_tenant$
+BEGIN
+  PERFORM public.save_mail_draft(
+    '00000000-0000-4000-8000-0000000000b1',
+    (SELECT id FROM _ids WHERE key = 'draft'),
+    'Draft note',
+    '<p>Not sent</p>',
+    NULL,
+    NULL,
+    ARRAY['00000000-0000-4000-8000-0000000000a2']::uuid[],
+    ARRAY['00000000-0000-4000-8000-0000000000a4']::uuid[]
+  );
+  RAISE EXCEPTION 'cc outside the tenant succeeded';
+EXCEPTION
+  WHEN insufficient_privilege THEN
+    NULL;
+END
+$cc_other_tenant$;
+
 SELECT public._dashve_test_expect('owner A cannot see the driver notification', (SELECT count(*) FROM public.notifications WHERE type = 'message'), 0);
 
 INSERT INTO _ids (key, id)

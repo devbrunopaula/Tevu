@@ -3,7 +3,7 @@
 import { signedAvatarUrls } from '@/lib/communication/avatars';
 import { requireCommunicationAccess } from '@/lib/communication/access';
 import { mailboxSendInput } from '@/lib/mailbox/compose';
-import { mailTeammatesFromMembers, resolveMailboxRecipients, type MailTeammate } from '@/lib/mailbox/directory';
+import { mailLegalName, mailTeammatesFromMembers, resolveMailboxRecipients, type MailTeammate } from '@/lib/mailbox/directory';
 import { mailboxMessagePath } from '@/lib/mailbox/paths';
 import {
     MAIL_ATTACHMENTS_BUCKET,
@@ -56,6 +56,10 @@ export type MailboxMail = {
     isUnread: boolean;
     description: string;
     attachments: MailboxAttachment[] | null;
+    senderId: string | null;
+    senderName: string;
+    toUserIds: string[];
+    ccUserIds: string[];
 };
 
 export type MailboxPayload = {
@@ -84,6 +88,8 @@ type RecipientRow = {
         sender_id: string;
         created_at: string;
         draft_recipient_ids?: string[] | null;
+        to_recipient_ids?: string[] | null;
+        cc_recipient_ids?: string[] | null;
     } | null;
 };
 
@@ -122,7 +128,7 @@ export async function loadMailbox(): Promise<MailboxPayload | null> {
     const messageIds = recipientRows.map((row) => row.mail_id);
     const [messageResult, directoryResult, counterpartyResult, attachmentResult] = await Promise.all([
         messageIds.length > 0
-            ? supabase.from('mail_messages').select('id, subject, body, label, sender_id, created_at, draft_recipient_ids').eq('tenant_id', access.tenantId).in('id', messageIds)
+            ? supabase.from('mail_messages').select('id, subject, body, label, sender_id, created_at, draft_recipient_ids, to_recipient_ids, cc_recipient_ids').eq('tenant_id', access.tenantId).in('id', messageIds)
             : Promise.resolve({ data: [] as Array<NonNullable<RecipientRow['mail_messages']>> }),
         supabase.rpc('list_tenant_members', { p_tenant_id: access.tenantId }),
         supabase.rpc('mail_counterparties', { p_tenant_id: access.tenantId }),
@@ -176,8 +182,13 @@ export async function loadMailbox(): Promise<MailboxPayload | null> {
         if (!message) {
             return [];
         }
+        const ccUserIds = (message.cc_recipient_ids ?? []).filter((userId) => userId && userId !== message.sender_id);
+        const storedTo = (message.to_recipient_ids ?? []).filter((userId) => userId && userId !== message.sender_id);
+        const draftIds = (message.draft_recipient_ids ?? []).filter((userId) => userId && userId !== message.sender_id && !ccUserIds.includes(userId));
+        const toUserIds = storedTo.length > 0 ? storedTo : row.folder === 'draft' ? draftIds : [];
         const draftPeople = (message.draft_recipient_ids ?? []).map((userId) => members.get(userId)).filter((member): member is MemberRow => Boolean(member));
         const draftPerson = draftPeople.find((member) => member.user_id !== message.sender_id) ?? draftPeople[0];
+        const sender = members.get(message.sender_id);
         const person =
             row.folder === 'draft'
                 ? (draftPerson ?? members.get(message.sender_id))
@@ -217,13 +228,17 @@ export async function loadMailbox(): Promise<MailboxPayload | null> {
                 isUnread: !row.is_read,
                 description: message.body,
                 attachments: files.length > 0 ? files : null,
+                senderId: message.sender_id,
+                senderName: mailLegalName(sender?.full_name, sender?.email),
+                toUserIds,
+                ccUserIds,
             },
         ];
     });
 
     const directoryMembers: MemberRow[] = [];
     members.forEach((member) => directoryMembers.push(member));
-    return { viewer: viewerFrom(access), mails, directory: mailTeammatesFromMembers(directoryMembers) };
+    return { viewer: viewerFrom(access), mails, directory: mailTeammatesFromMembers(directoryMembers, avatars) };
 }
 
 function viewerFrom(access: { userId: string; tenantId: string; email: string; account: { name: string } }): MailboxViewer {
@@ -275,23 +290,35 @@ async function sendMailboxForm(formData: FormData): Promise<ActionResult> {
     if (!parsed.ok) {
         return parsed;
     }
-    const { subject, emails, html, parentMailId, asDraft, draftMailId } = parsed;
+    const { subject, html, parentMailId, asDraft, draftMailId } = parsed;
     const byEmail = new Map<string, string>();
     for (const member of (directory ?? []) as MemberRow[]) {
         if (member.email) {
             byEmail.set(member.email.trim().toLowerCase(), member.user_id);
         }
     }
-    const recipientIds: string[] = [];
-    for (const email of emails) {
+    const toIds: string[] = [];
+    for (const email of to.emails) {
         const userId = byEmail.get(email);
         if (!userId) {
             return { ok: false, error: 'Choose someone in this carrier.' };
         }
-        if (!recipientIds.includes(userId)) {
-            recipientIds.push(userId);
+        if (!toIds.includes(userId)) {
+            toIds.push(userId);
         }
     }
+    const ccIds: string[] = [];
+    for (const email of cc.emails) {
+        const userId = byEmail.get(email);
+        if (!userId) {
+            return { ok: false, error: 'Choose someone in this carrier.' };
+        }
+        if (toIds.includes(userId) || ccIds.includes(userId)) {
+            continue;
+        }
+        ccIds.push(userId);
+    }
+    const recipientIds = [...toIds, ...ccIds];
 
     const { data: mailId, error } = draftMailId
         ? await supabase.rpc(asDraft ? 'save_mail_draft' : 'send_saved_draft', {
@@ -302,6 +329,7 @@ async function sendMailboxForm(formData: FormData): Promise<ActionResult> {
               p_label: null,
               p_parent_id: parentMailId,
               p_recipient_ids: recipientIds,
+              p_cc_ids: ccIds,
           })
         : await supabase.rpc('deliver_mail', {
               p_tenant_id: gate.access.tenantId,
@@ -311,6 +339,7 @@ async function sendMailboxForm(formData: FormData): Promise<ActionResult> {
               p_parent_id: parentMailId,
               p_recipient_ids: recipientIds,
               p_as_draft: asDraft,
+              p_cc_ids: ccIds,
           });
     if (error || typeof mailId !== 'string') {
         return { ok: false, error: friendly(error?.message ?? '', 'Could not send that message.') };
@@ -385,11 +414,16 @@ export async function updateMailbox(input: {
                 return { ok: false, error: 'Could not update that message.' };
             }
         }
-        if (input.isRead) {
+        if (typeof input.isRead === 'boolean') {
             const { data } = await supabase.from('mail_recipients').select('mail_id').eq('tenant_id', gate.access.tenantId).in('id', rowIds);
             const hrefs = ((data ?? []) as Array<{ mail_id: string }>).map((row) => mailboxMessagePath(row.mail_id));
             if (hrefs.length > 0) {
-                await supabase.from('notifications').update({ read: true, read_at: new Date().toISOString() }).eq('tenant_id', gate.access.tenantId).eq('type', 'message').in('href', hrefs);
+                await supabase
+                    .from('notifications')
+                    .update({ read: input.isRead, read_at: input.isRead ? new Date().toISOString() : null })
+                    .eq('tenant_id', gate.access.tenantId)
+                    .eq('type', 'message')
+                    .in('href', hrefs);
             }
         }
     }

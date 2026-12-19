@@ -805,3 +805,71 @@ img.dark-img {
         bottom: calc(1.5rem + env(safe-area-inset-bottom));
     }
 }
+
+/*
+ * Mailbox compose. Quill's snow theme sizes the editor to its text, which
+ * collapses an empty note to a thin strip. The editor itself carries the height.
+ */
+.mailbox-compose .ql-toolbar.ql-snow,
+.mailbox-compose .ql-container.ql-snow {
+    border-color: #e0e6ed;
+}
+.mailbox-compose .ql-container.ql-snow {
+    min-height: 200px;
+    font-size: 16px;
+}
+.mailbox-compose .ql-container.ql-snow .ql-editor {
+    min-height: 200px;
+    max-height: 420px;
+    overflow-y: auto;
+}
+@media (min-width: 1024px) {
+    .mailbox-compose .ql-container.ql-snow,
+    .mailbox-compose .ql-container.ql-snow .ql-editor {
+        min-height: 240px;
+    }
+    .mailbox-compose .ql-container.ql-snow .ql-editor {
+        max-height: 560px;
+    }
+}
+.dark .mailbox-compose .ql-toolbar.ql-snow,
+.dark .mailbox-compose .ql-container.ql-snow {
+    border-color: #17263c;
+}
+.dark .mailbox-compose .ql-toolbar.ql-snow {
+    background: #0e1726;
+}
+.dark .mailbox-compose .ql-container.ql-snow {
+    background: #121e32;
+}
+.dark .mailbox-compose .ql-editor {
+    color: #e0e6ed;
+}
+.dark .mailbox-compose .ql-snow .ql-stroke {
+    stroke: #888ea8;
+}
+.dark .mailbox-compose .ql-snow .ql-fill,
+.dark .mailbox-compose .ql-snow .ql-stroke.ql-fill {
+    fill: #888ea8;
+}
+.dark .mailbox-compose .ql-snow .ql-picker {
+    color: #888ea8;
+}
+.dark .mailbox-compose .ql-snow .ql-picker-options {
+    background: #0e1726;
+    border-color: #17263c;
+}
+.mailbox-compose .ql-editor blockquote,
+.mailbox-body blockquote {
+    margin: 0.75rem 0 0;
+    border-top: 1px solid #e0e6ed;
+    border-left: 3px solid #4361ee;
+    padding: 0.75rem 0 0.25rem 0.75rem;
+    color: #506690;
+}
+.dark .mailbox-compose .ql-editor blockquote,
+.dark .mailbox-body blockquote {
+    border-top-color: #1b2e4b;
+    border-left-color: #4361ee;
+    color: #888ea8;
+}

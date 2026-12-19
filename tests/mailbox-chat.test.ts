@@ -8,10 +8,23 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Provider } from 'react-redux';
 import { canAccessPath } from '../lib/auth/access';
 import { applyIncomingChatMessage, appendOptimisticMessage, chatInsertFromRealtime, confirmSentMessage, countUnreadMessages, removePendingMessage, sortChatContacts } from '../lib/chat/live';
-import { mailTeammateLabel, resolveMailboxRecipients, suggestMailboxTeammates, type MailTeammate } from '../lib/mailbox/directory';
+import {
+    filterMailboxPickerMembers,
+    mailLegalName,
+    mailRoleLabel,
+    mailTeammateLabel,
+    mailTeammatesFromMembers,
+    mailboxEmailsForIds,
+    removeMailboxRecipient,
+    resolveMailboxRecipients,
+    selectMailboxRecipient,
+    suggestMailboxTeammates,
+    type MailTeammate,
+} from '../lib/mailbox/directory';
+import { applyMailboxReadState, inboxUnreadCount, mailRowClass, mailSenderClass, mailSubjectClass } from '../lib/mailbox/rows';
 import { onlineUserIdsFromPresence, presenceChannelName } from '../lib/presence/online';
 import { NEUTRAL_AVATAR, chatAvatarSrc, chatMessageView, formatChatClock, type ChatContactView } from '../lib/chat/view';
-import { blankMailCompose, forwardMailCompose, mailboxSendInput, replyMailCompose } from '../lib/mailbox/compose';
+import { blankMailCompose, draftMailCompose, forwardMailCompose, mailboxSendInput, replyAllMailCompose, replyMailCompose } from '../lib/mailbox/compose';
 import { COMMUNICATION_REALTIME_TABLES, communicationChannelName, communicationTenantFilter } from '../lib/communication/realtime';
 import { MAIL_LABEL_NAMES, buildMailAttachmentPath, isMailAttachmentPath, mailTextPreview, parseRecipientList, sanitizeMailHtml, vristoFolder } from '../lib/mailbox/content';
 import { CHAT_PATH, MAILBOX_PATH, isMailboxMessagePath, mailboxMessagePath, messageNoticePath } from '../lib/mailbox/paths';
@@ -167,11 +180,17 @@ const originalMail = {
     lastName: 'Owner',
 };
 
-test('reply opens a blank body with the sender, a single Re: subject, and parent id', () => {
-    const reply = replyMailCompose(originalMail, 'bruno@tevu.app');
+test('reply selects the sender, quotes the previous message, and keeps a single Re: subject', () => {
+    const reply = replyMailCompose({ ...originalMail, date: '2026-12-19T15:00:00.000Z' }, 'bruno@tevu.app');
     assert.equal(reply.to, 'ada@tevu.app');
+    assert.equal(reply.cc, '');
     assert.equal(reply.title, 'Re: Load 12');
-    assert.equal(reply.description, '');
+    assert.match(reply.description, /<p><br\s*\/?><\/p>/);
+    assert.match(reply.description, /----------/);
+    assert.match(reply.description, /Ada Owner wrote:/);
+    assert.match(reply.description, /<blockquote>/);
+    assert.match(reply.description, /Original body/);
+    assert.doesNotMatch(reply.description, /<script|onerror|alert/i);
     assert.equal(reply.displayDescription, '');
     assert.equal(reply.parentMailId, mailId);
     assert.equal(reply.type, null);
@@ -211,9 +230,12 @@ test('forward clears recipients, quotes the original under a blank note, and sen
     assert.equal(forwardMailCompose({ ...source, title: 'Re: Load 12' }, 'bruno@tevu.app').title, 'Fwd: Re: Load 12');
     assert.equal(forward.parentMailId, mailId);
     assert.equal(forward.type, null);
-    assert.match(forward.description, /^<p><br \/><\/p><blockquote>/);
-    assert.match(forward.description, /Forwarded message/);
+    assert.match(forward.description, /<p><br\s*\/?><\/p>/);
+    assert.match(forward.description, /----------/);
+    assert.match(forward.description, /Ada Owner wrote:/);
+    assert.match(forward.description, /<blockquote>/);
     assert.match(forward.description, /Original body/);
+    assert.doesNotMatch(forward.description, /Forwarded message/);
     assert.doesNotMatch(forward.description, /<script|onerror|alert/i);
 
     const missingRecipient = mailboxSendInput({
@@ -242,8 +264,9 @@ test('forward clears recipients, quotes the original under a blank note, and sen
     }
     assert.deepEqual(sent.emails, ['d@tevu.app', 'ada@tevu.app']);
     assert.equal(sent.parentMailId, mailId);
-    assert.match(sent.html, /Forwarded message/);
-    assert.match(sent.html, /^<p><br \/><\/p>/);
+    assert.match(sent.html, /wrote:/);
+    assert.match(sent.html, /<blockquote>/);
+    assert.match(sent.html, /^<p><br\s*\/?><\/p>/);
 });
 
 test('new message starts empty and the mailbox screen wires reply, forward, refresh, and the mobile tabs', () => {
@@ -262,8 +285,11 @@ test('new message starts empty and the mailbox screen wires reply, forward, refr
     assert.match(mailbox, /forwardMailCompose/);
     assert.match(mailbox, /blankMailCompose/);
     assert.doesNotMatch(mailbox, /defaultValue=\{params\.to\}/);
-    assert.match(mailbox, /value=\{params\.to \|\| ''\}/);
-    assert.match(mailbox, /MailRecipientInput/);
+    assert.match(mailbox, /MailRecipientPicker/);
+    assert.match(mailbox, /Select recipient\.\.\./);
+    assert.match(mailbox, /Add Cc\.\.\./);
+    assert.match(mailbox, /replyAllMailCompose/);
+    assert.doesNotMatch(mailbox, /placeholder="Enter To"|placeholder="Enter Cc"/);
     assert.doesNotMatch(mailbox, /<datalist/);
     assert.match(mailbox, /const refreshMails = \(\) => \{[\s\S]*?refreshMailbox\(\)/);
     assert.match(mailbox, /animate-spin/);
@@ -404,6 +430,7 @@ test('typing dispatcher resolves to dispatcher@tevu.app and suggests that teamma
     const suggestions = suggestMailboxTeammates('dispatcher', teammates);
     assert.equal(suggestions.length, 1);
     assert.equal(mailTeammateLabel(suggestions[0]!), 'Demo Dispatcher — dispatcher@tevu.app');
+    assert.equal(mailRoleLabel(suggestions[0]!.role), 'Dispatcher');
     const byRole = resolveMailboxRecipients('driver', teammates);
     assert.equal(byRole.ok, true);
     if (byRole.ok) {
@@ -413,9 +440,124 @@ test('typing dispatcher resolves to dispatcher@tevu.app and suggests that teamma
     assert.equal(ambiguous.ok, false);
     const mailbox = read('components/apps/mailbox/components-apps-mailbox.tsx');
     const field = read('components/apps/mailbox/recipient-field.tsx');
-    assert.match(field, /mailTeammateLabel/);
+    assert.match(field, /mailRoleLabel/);
+    assert.match(field, /Search people/);
+    assert.match(field, /type="search"/);
+    assert.doesNotMatch(field, /type="email"/);
     assert.match(mailbox, /teammates=\{directory\}/);
     assert.match(read('app/(defaults)/apps/mailbox/actions.ts'), /resolveMailboxRecipients/);
+    assert.match(read('app/(defaults)/apps/mailbox/actions.ts'), /p_cc_ids: ccIds/);
+});
+
+test('the recipient picker uses the legal name, filters teammates, and restores To and Cc', () => {
+    const withNickname = mailTeammatesFromMembers([
+        { user_id: 'own', full_name: 'Ada Lovelace', email: 'Ada@Tevu.app', role: 'tenant_owner', display_name: 'Addy' },
+        { user_id: 'blank', full_name: '   ', email: 'sam@tevu.app', role: 'driver', display_name: 'Sammy' },
+    ]);
+    assert.equal(withNickname[0]?.name, 'Ada Lovelace');
+    assert.equal(withNickname[0]?.email, 'ada@tevu.app');
+    assert.equal(mailRoleLabel(withNickname[0]?.role), 'Owner');
+    assert.equal(withNickname.find((member) => member.userId === 'blank')?.name, 'sam@tevu.app');
+    assert.equal(mailLegalName('  ', 'sam@tevu.app'), 'sam@tevu.app');
+    assert.equal(withNickname.some((member) => member.name === 'Addy' || member.name === 'Sammy'), false);
+
+    const directorySql = read('supabase/migrations/20261221120000_list_tenant_members_role.sql');
+    assert.match(directorySql, /profile\.full_name/);
+    assert.doesNotMatch(directorySql, /display_name/);
+
+    const visible = filterMailboxPickerMembers('', teammates, ['own']);
+    assert.deepEqual(
+        visible.map((member) => member.userId),
+        ['disp', 'drv'],
+    );
+    assert.equal(filterMailboxPickerMembers('owner', teammates, [])[0]?.userId, 'own');
+    assert.equal(filterMailboxPickerMembers('sam', teammates, ['drv']).length, 0);
+    assert.deepEqual(selectMailboxRecipient(['drv'], 'disp', 'multiple'), ['drv', 'disp']);
+    assert.deepEqual(selectMailboxRecipient(['drv'], 'own', 'single'), ['own']);
+    assert.deepEqual(removeMailboxRecipient(['drv', 'disp'], 'drv'), ['disp']);
+    assert.equal(mailboxEmailsForIds(['own', 'drv'], teammates), 'ada@tevu.app, sam@tevu.app');
+
+    const draft = draftMailCompose(
+        {
+            id: 'row-draft',
+            mailId,
+            title: 'Parking',
+            description: '<p>Hold</p>',
+            displayDescription: 'Hold',
+            toUserIds: ['own'],
+            ccUserIds: ['drv', 'disp'],
+            senderId: 'me',
+        },
+        'bruno@tevu.app',
+        teammates,
+    );
+    assert.equal(draft.to, 'ada@tevu.app');
+    assert.equal(draft.toUserId, 'own');
+    assert.equal(draft.cc, 'sam@tevu.app, dispatcher@tevu.app');
+    assert.deepEqual(draft.ccUserIds, ['drv', 'disp']);
+    assert.equal(draft.type, 'draft');
+    assert.equal(draft.description, '<p>Hold</p>');
+
+    const replyAll = replyAllMailCompose(
+        {
+            ...originalMail,
+            date: '2026-12-19T15:00:00.000Z',
+            senderId: 'own',
+            toUserIds: ['disp'],
+            ccUserIds: ['drv'],
+        },
+        'bruno@tevu.app',
+        teammates,
+    );
+    assert.equal(replyAll.to, 'ada@tevu.app');
+    assert.equal(replyAll.toUserId, 'own');
+    assert.equal(replyAll.cc, 'dispatcher@tevu.app, sam@tevu.app');
+    assert.match(replyAll.description, /Ada Owner wrote:/);
+    assert.match(replyAll.description, /<blockquote>/);
+    assert.equal(replyAll.type, null);
+
+    const self = replyMailCompose({ ...originalMail, email: 'bruno@tevu.app', senderId: 'me' }, 'bruno@tevu.app', teammates);
+    assert.equal(self.to, '');
+    assert.equal(self.toUserId, null);
+});
+
+test('inbox badge counts unread rows and read state updates in place', () => {
+    const rows = [
+        { id: 'a', type: 'inbox', isUnread: true },
+        { id: 'b', type: 'inbox', isUnread: false },
+        { id: 'c', type: 'draft', isUnread: true },
+    ];
+    assert.equal(inboxUnreadCount(rows), 1);
+    const markedRead = applyMailboxReadState(rows, ['a'], false);
+    assert.equal(markedRead[0]?.isUnread, false);
+    assert.equal(inboxUnreadCount(markedRead), 0);
+    const unread = applyMailboxReadState(markedRead, ['b'], true);
+    assert.equal(unread[1]?.isUnread, true);
+    assert.equal(inboxUnreadCount(unread), 1);
+    assert.match(mailRowClass(true), /bg-white/);
+    assert.match(mailRowClass(true), /dark:bg-\[#1b2e4b\]/);
+    assert.match(mailRowClass(false), /bg-\[#f4f6f9\]/);
+    assert.match(mailRowClass(false), /dark:bg-\[#0e1726\]\/40/);
+    assert.match(mailSenderClass(true), /font-bold/);
+    assert.match(mailSubjectClass(false), /font-normal/);
+
+    const mailbox = read('components/apps/mailbox/components-apps-mailbox.tsx');
+    const actions = read('app/(defaults)/apps/mailbox/actions.ts');
+    const css = read('styles/tailwind.css');
+    assert.match(mailbox, /inboxUnreadCount/);
+    assert.match(mailbox, /setPagedMails\(apply\)/);
+    assert.match(mailbox, /data-inbox-unread/);
+    assert.match(mailbox, /inboxUnread > 0/);
+    assert.match(mailbox, /MAIL_UNREAD_DOT_CLASS/);
+    assert.match(mailbox, /bg-\[#4361ee\]|MAIL_UNREAD_DOT_CLASS/);
+    assert.match(actions, /read: input\.isRead/);
+    assert.match(actions, /read_at: input\.isRead \? new Date\(\)\.toISOString\(\) : null/);
+    assert.match(read('tailwind.config.js'), /\.\/lib\/\*\*\/\*\.\{js,ts,jsx,tsx\}/);
+    assert.match(css, /min-height: 200px/);
+    assert.match(css, /min-height: 240px/);
+    assert.match(css, /\.ql-editor/);
+    assert.match(mailbox, /mailbox-compose/);
+    assert.match(mailbox, /Reply All/);
 });
 
 test('chat contacts sort by newest message and unread counts follow the read cursor', () => {

@@ -598,6 +598,7 @@ test('RLS isolates mailbox and chat between tenants', async () => {
         await db.exec(readSql('supabase/migrations/20261219020000_account_settings_profile.sql'));
         await db.exec(readSql('supabase/migrations/20261220210000_mailbox_draft_privacy_and_attachment_access.sql'));
         await db.exec(readSql('supabase/migrations/20261221180000_notify_chat_messages.sql'));
+        await db.exec(readSql('supabase/migrations/20261223120000_mailbox_to_cc_recipients.sql'));
         await db.exec(readSql('supabase/tests/rls_mailbox_chat.sql'));
 
         const messages = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.chat_messages');

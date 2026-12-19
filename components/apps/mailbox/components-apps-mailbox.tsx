@@ -41,11 +41,12 @@ import IconZipFile from '@/components/icon/icon-zip-file';
 import { deleteMailbox, loadMailbox, sendMailbox, updateMailbox } from '@/app/(defaults)/apps/mailbox/actions';
 import { MailboxRowsSkeleton } from '@/components/layouts/route-skeletons';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
-import { blankMailCompose, draftMailCompose, forwardMailCompose, replyMailCompose } from '@/lib/mailbox/compose';
-import type { MailTeammate } from '@/lib/mailbox/directory';
+import { blankMailCompose, draftMailCompose, forwardMailCompose, replyAllMailCompose, replyMailCompose } from '@/lib/mailbox/compose';
+import { mailboxEmailsForIds, mailboxIdsFromEmails, type MailTeammate } from '@/lib/mailbox/directory';
+import { MAIL_UNREAD_DOT_CLASS, applyMailboxReadState, inboxUnreadCount, mailRowClass, mailSenderClass, mailSubjectClass } from '@/lib/mailbox/rows';
 import { mailboxDeepLinkId, shouldOpenMailboxDeepLink } from '@/lib/notifications/envelope-link';
 import { formatMailboxListTime, formatMailboxOpenedStamp, formatMailboxRelativeTime } from '@/lib/mailbox/time';
-import MailRecipientInput from '@/components/apps/mailbox/recipient-field';
+import MailRecipientPicker from '@/components/apps/mailbox/recipient-field';
 import OnlineStatusDot from '@/components/presence/online-dot';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { IRootState } from '@/store';
@@ -136,8 +137,33 @@ const ComponentsAppsMailbox = () => {
         });
     }, [viewer.userId, viewer.tenantId]);
 
+    const seenMailList = useRef<any[] | null>(null);
+    const seenFilter = useRef('');
+
     useEffect(() => {
-        searchMails();
+        const filter = `${selectedTab}\0${searchText}`;
+        const listChanged = seenMailList.current !== mailList;
+        const filterChanged = seenFilter.current !== filter;
+        if (listChanged || filterChanged) {
+            const previous = seenMailList.current ?? [];
+            seenMailList.current = mailList;
+            seenFilter.current = filter;
+            const sameRow =
+                listChanged &&
+                !filterChanged &&
+                previous.length === mailList.length &&
+                previous.every(
+                    (row: any, index: number) =>
+                        row.id === mailList[index]?.id &&
+                        row.type === mailList[index]?.type &&
+                        row.title === mailList[index]?.title &&
+                        row.isStar === mailList[index]?.isStar &&
+                        row.isImportant === mailList[index]?.isImportant &&
+                        row.group === mailList[index]?.group,
+                );
+            const readOnly = sameRow && previous.some((row: any, index: number) => Boolean(row.isUnread) !== Boolean(mailList[index]?.isUnread));
+            searchMails(!readOnly, readOnly);
+        }
         if (!requestedMailId) {
             openedMail.current = null;
             return;
@@ -203,6 +229,14 @@ const ComponentsAppsMailbox = () => {
         }
     };
 
+    const markRows = (rowIds: string[], isUnread: boolean) => {
+        const apply = (current: any[]) => applyMailboxReadState(current, rowIds, isUnread);
+        setMailList(apply);
+        setFilteredMailList(apply);
+        setPagedMails(apply);
+        setSelectedMail((current: any) => (current && current.id && rowIds.includes(current.id) ? { ...current, isUnread } : current));
+    };
+
     const setAction = (type: any) => {
         if (ids.length) {
             const totalSelected = ids.length;
@@ -214,8 +248,10 @@ const ComponentsAppsMailbox = () => {
             if (type === 'trash') {
                 void updateMailbox({ rowIds: selected, folder: 'trash' }).then((result) => finish(result, totalSelected + ' Mail has been deleted.'));
             } else if (type === 'read') {
+                markRows(selected, false);
                 void updateMailbox({ rowIds: selected, isRead: true }).then((result) => finish(result, totalSelected + ' Mail has been marked as Read.'));
             } else if (type === 'unread') {
+                markRows(selected, true);
                 void updateMailbox({ rowIds: selected, isRead: false }).then((result) => finish(result, totalSelected + ' Mail has been marked as UnRead.'));
             } else if (type === 'important') {
                 void updateMailbox({ rowIds: selected, isImportant: true }).then((result) => finish(result, totalSelected + ' Mail has been marked as Important.'));
@@ -243,11 +279,12 @@ const ComponentsAppsMailbox = () => {
     const selectMail = (item: any) => {
         if (item) {
             if (item.type !== 'draft') {
-                if (item && item.isUnread) {
-                    item.isUnread = false;
+                const opened = item.isUnread ? { ...item, isUnread: false } : item;
+                if (item.isUnread) {
+                    markRows([item.id], false);
                     void updateMailbox({ rowIds: [item.id], isRead: true });
                 }
-                setSelectedMail(item);
+                setSelectedMail(opened);
             } else {
                 openMail('draft', item);
             }
@@ -292,11 +329,13 @@ const ComponentsAppsMailbox = () => {
         if (type === 'add') {
             setParams(blankMailCompose(from));
         } else if (type === 'draft') {
-            setParams(draftMailCompose(item, from));
+            setParams(draftMailCompose(item, from, directory));
         } else if (type === 'reply') {
-            setParams(replyMailCompose(item, from));
+            setParams(replyMailCompose(item, from, directory));
+        } else if (type === 'reply_all') {
+            setParams(replyAllMailCompose(item, from, directory));
         } else if (type === 'forward') {
-            setParams(forwardMailCompose(item, from));
+            setParams(forwardMailCompose(item, from, directory));
         } else {
             return;
         }
@@ -304,7 +343,7 @@ const ComponentsAppsMailbox = () => {
         setIsEdit(true);
     };
 
-    const searchMails = (isResetPage = true) => {
+    const searchMails = (isResetPage = true, keepSelection = false) => {
         if (isResetPage) {
             pager.currentPage = 1;
         }
@@ -351,12 +390,21 @@ const ComponentsAppsMailbox = () => {
             pager.startIndex = -1;
             pager.endIndex = -1;
         }
-        clearSelection();
+        if (!keepSelection) {
+            clearSelection();
+        }
     };
 
     const saveMail = (type: any, id: any) => {
-        if (!params.to) {
-            showMessage('To email address is required.', 'error');
+        const toIds = params.toUserId ? [params.toUserId] : mailboxIdsFromEmails(params.to || '', directory);
+        const ccIds = Array.isArray(params.ccUserIds) && params.ccUserIds.length > 0 ? params.ccUserIds : mailboxIdsFromEmails(params.cc || '', directory);
+        const toEmail = mailboxEmailsForIds(toIds, directory) || (!params.toUserId ? params.to || '' : '');
+        const ccEmail = mailboxEmailsForIds(
+            ccIds.filter((userId: string) => !toIds.includes(userId)),
+            directory,
+        );
+        if (!toEmail) {
+            showMessage('Select a recipient.', 'error');
             return false;
         }
         if (!params.title) {
@@ -366,8 +414,8 @@ const ComponentsAppsMailbox = () => {
 
         const draft = type === 'save' || type === 'save_reply' || type === 'save_forward';
         const form = new FormData();
-        form.set('to', params.to);
-        form.set('cc', params.cc || '');
+        form.set('to', toEmail);
+        form.set('cc', ccEmail);
         form.set('subject', params.title);
         form.set('html', params.description || '');
         form.set('draft', draft ? '1' : '0');
@@ -463,6 +511,8 @@ const ComponentsAppsMailbox = () => {
         searchMails();
     };
 
+    const inboxUnread = inboxUnreadCount(mailList);
+
     const showMessage = (msg = '', type = 'success') => {
         const toast: any = Swal.mixin({
             toast: true,
@@ -509,9 +559,11 @@ const ComponentsAppsMailbox = () => {
                                         <IconMail className="h-5 w-5 shrink-0" />
                                         <div className="ltr:ml-3 rtl:mr-3">Inbox</div>
                                     </div>
-                                    <div className="whitespace-nowrap rounded-md bg-primary-light px-2 py-0.5 font-semibold dark:bg-[#060818]">
-                                        {mailList && mailList.filter((d: any) => d.type === 'inbox').length}
-                                    </div>
+                                    {inboxUnread > 0 ? (
+                                        <div className="whitespace-nowrap rounded-md bg-primary-light px-2 py-0.5 font-semibold dark:bg-[#060818]" data-inbox-unread={inboxUnread}>
+                                            {inboxUnread}
+                                        </div>
+                                    ) : null}
                                 </button>
 
                                 <button
@@ -727,7 +779,7 @@ const ComponentsAppsMailbox = () => {
                                     ['trash', 'Trash'],
                                 ] as const
                             ).map(([id, label]) => {
-                                const count = id === 'inbox' || id === 'draft' ? mailList.filter((row: any) => row.type === id).length : null;
+                                const count = id === 'inbox' ? inboxUnread : id === 'draft' ? mailList.filter((row: any) => row.type === id).length : null;
                                 const active = !isEdit && selectedTab === id;
                                 return (
                                     <li key={id} className="shrink-0">
@@ -737,7 +789,11 @@ const ComponentsAppsMailbox = () => {
                                             className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b border-transparent p-4 hover:border-primary hover:text-primary ${active ? '!border-primary text-primary' : ''}`}
                                         >
                                             {label}
-                                            {count !== null ? <span className="rounded-md bg-primary-light px-2 py-0.5 text-xs font-semibold dark:bg-[#060818]">{count}</span> : null}
+                                            {count !== null && (id !== 'inbox' || count > 0) ? (
+                                                <span className="rounded-md bg-primary-light px-2 py-0.5 text-xs font-semibold dark:bg-[#060818]" data-folder-count={id}>
+                                                    {count}
+                                                </span>
+                                            ) : null}
                                         </button>
                                     </li>
                                 );
@@ -1026,7 +1082,7 @@ const ComponentsAppsMailbox = () => {
                                             const person = mail.firstName ? mail.firstName + ' ' + mail.lastName : mail.email;
                                             return (
                                                 <li key={mail.id} className="min-w-0 max-w-full">
-                                                    <div className="flex min-w-0 max-w-full cursor-pointer items-start gap-2 px-3 py-3" onClick={() => selectMail(mail)}>
+                                                    <div className={`flex min-w-0 max-w-full cursor-pointer items-start gap-2 px-3 py-3 ${mailRowClass(Boolean(mail.isUnread))}`} onClick={() => selectMail(mail)}>
                                                         <div className="flex shrink-0 items-center gap-2 pt-0.5">
                                                             <input
                                                                 type="checkbox"
@@ -1066,11 +1122,8 @@ const ComponentsAppsMailbox = () => {
                                                         </div>
                                                         <div className="min-w-0 flex-1">
                                                             <div className="flex min-w-0 items-baseline gap-2">
-                                                                <span
-                                                                    className={`min-w-0 flex-1 truncate font-semibold dark:text-gray-300 ${!mail.isUnread ? 'text-gray-500 dark:text-gray-500' : ''}`}
-                                                                >
-                                                                    {person}
-                                                                </span>
+                                                                {mail.isUnread ? <span className={MAIL_UNREAD_DOT_CLASS} data-unread-dot="" /> : null}
+                                                                <span className={`min-w-0 flex-1 truncate ${mailSenderClass(Boolean(mail.isUnread))}`}>{person}</span>
                                                                 <span className="shrink-0 whitespace-nowrap text-xs font-medium">{formatMailboxListTime(mail.date)}</span>
                                                             </div>
                                                             <div className="mt-0.5 flex min-w-0 items-center gap-2">
@@ -1085,7 +1138,7 @@ const ComponentsAppsMailbox = () => {
                                                                     />
                                                                 ) : null}
                                                                 <p className="min-w-0 flex-1 truncate text-sm font-medium text-white-dark">
-                                                                    <span className={`${mail.isUnread ? 'font-semibold text-gray-800 dark:text-gray-300' : ''}`}>{mail.title}</span>
+                                                                    <span className={mailSubjectClass(Boolean(mail.isUnread))}>{mail.title}</span>
                                                                     <span> &minus; {mail.displayDescription}</span>
                                                                 </p>
                                                                 {mail.attachments ? <IconPaperclip className="shrink-0" /> : null}
@@ -1101,7 +1154,7 @@ const ComponentsAppsMailbox = () => {
                                             <tbody>
                                                 {pagedMails.map((mail: any) => {
                                                     return (
-                                                        <tr key={mail.id} className="cursor-pointer" onClick={() => selectMail(mail)}>
+                                                        <tr key={mail.id} className={`cursor-pointer ${mailRowClass(Boolean(mail.isUnread))}`} onClick={() => selectMail(mail)}>
                                                             <td>
                                                                 <div className="flex items-center whitespace-nowrap">
                                                                     <div className="ltr:mr-3 rtl:ml-3">
@@ -1148,14 +1201,15 @@ const ComponentsAppsMailbox = () => {
                                                                             </button>
                                                                         </Tippy>
                                                                     </div>
-                                                                    <div className={`whitespace-nowrap font-semibold dark:text-gray-300 ${!mail.isUnread ? 'text-gray-500 dark:text-gray-500' : ''}`}>
+                                                                    {mail.isUnread ? <span className={`${MAIL_UNREAD_DOT_CLASS} ltr:mr-2 rtl:ml-2`} data-unread-dot="" /> : null}
+                                                                    <div className={`whitespace-nowrap ${mailSenderClass(Boolean(mail.isUnread))}`}>
                                                                         {mail.firstName ? mail.firstName + ' ' + mail.lastName : mail.email}
                                                                     </div>
                                                                 </div>
                                                             </td>
                                                             <td>
                                                                 <div className="line-clamp-1 min-w-0 overflow-hidden font-medium text-white-dark">
-                                                                    <span className={`${mail.isUnread ? 'font-semibold text-gray-800 dark:text-gray-300' : ''}`}>
+                                                                    <span className={mailSubjectClass(Boolean(mail.isUnread))}>
                                                                         <span>{mail.title}</span> &minus;
                                                                         <span> {mail.displayDescription}</span>
                                                                     </span>
@@ -1318,6 +1372,11 @@ const ComponentsAppsMailbox = () => {
                                                     <IconArrowForward className="ltr:hidden" />
                                                 </button>
                                             </Tippy>
+                                            <Tippy content="Reply All">
+                                                <button type="button" className="hover:text-info" onClick={() => openMail('reply_all', selectedMail)}>
+                                                    <IconUsers className="h-5 w-5" />
+                                                </button>
+                                            </Tippy>
                                             <Tippy content="Forward">
                                                 <button type="button" className="hover:text-info" onClick={() => openMail('forward', selectedMail)}>
                                                     <IconArrowBackward className="ltr:hidden" />
@@ -1329,7 +1388,7 @@ const ComponentsAppsMailbox = () => {
                                 </div>
 
                                 <div
-                                    className="prose mt-8 max-w-full prose-p:text-sm prose-img:m-0 prose-img:inline-block dark:prose-p:text-white md:prose-p:text-sm"
+                                    className="mailbox-body prose mt-8 max-w-full prose-p:text-sm prose-img:m-0 prose-img:inline-block dark:prose-p:text-white md:prose-p:text-sm"
                                     dangerouslySetInnerHTML={{ __html: selectedMail.description }}
                                 ></div>
                                 <p className="mt-4">Best Regards,</p>
@@ -1382,26 +1441,48 @@ const ComponentsAppsMailbox = () => {
                             </div>
                             <div className="h-px bg-gradient-to-l from-indigo-900/20 via-black to-indigo-900/20 opacity-[0.1] dark:via-white"></div>
                             <form key={composeKey} className="grid gap-6 p-6">
-                                <MailRecipientInput
+                                <MailRecipientPicker
                                     id="to"
-                                    placeholder="Enter To"
-                                    value={params.to || ''}
+                                    mode="single"
+                                    placeholder="Select recipient..."
+                                    selectedIds={params.toUserId ? [params.toUserId] : mailboxIdsFromEmails(params.to || '', directory)}
                                     teammates={directory}
-                                    onValue={(value) => setParams((current: any) => ({ ...current, to: value }))}
+                                    excludeIds={[viewer.userId, ...(Array.isArray(params.ccUserIds) ? params.ccUserIds : [])]}
+                                    onChange={(ids) => {
+                                        const toUserId = ids[0] ?? null;
+                                        setParams((current: any) => {
+                                            const ccUserIds = (Array.isArray(current.ccUserIds) ? current.ccUserIds : mailboxIdsFromEmails(current.cc || '', directory)).filter((userId: string) => userId !== toUserId);
+                                            return {
+                                                ...current,
+                                                toUserId,
+                                                to: mailboxEmailsForIds(toUserId ? [toUserId] : [], directory),
+                                                ccUserIds,
+                                                cc: mailboxEmailsForIds(ccUserIds, directory),
+                                            };
+                                        });
+                                    }}
                                 />
-                                <MailRecipientInput
+                                <MailRecipientPicker
                                     id="cc"
-                                    placeholder="Enter Cc"
-                                    value={params.cc || ''}
+                                    mode="multiple"
+                                    placeholder="Add Cc..."
+                                    selectedIds={Array.isArray(params.ccUserIds) ? params.ccUserIds : mailboxIdsFromEmails(params.cc || '', directory)}
                                     teammates={directory}
-                                    onValue={(value) => setParams((current: any) => ({ ...current, cc: value }))}
+                                    excludeIds={[viewer.userId, params.toUserId].filter(Boolean)}
+                                    onChange={(ids) =>
+                                        setParams((current: any) => ({
+                                            ...current,
+                                            ccUserIds: ids,
+                                            cc: mailboxEmailsForIds(ids, directory),
+                                        }))
+                                    }
                                 />
 
                                 <div>
                                     <input id="title" type="text" className="form-input" placeholder="Enter Subject" value={params.title || ''} onChange={changeValue} />
                                 </div>
 
-                                <div className="h-fit">
+                                <div className="mailbox-compose h-fit">
                                     <ReactQuill
                                         key={composeKey}
                                         theme="snow"
@@ -1413,7 +1494,6 @@ const ComponentsAppsMailbox = () => {
                                             const displayDescription = editor.getText();
                                             setParams((current: any) => (current.description === content ? current : { ...current, description: content, displayDescription }));
                                         }}
-                                        style={{ minHeight: '200px' }}
                                     />
                                 </div>
 
