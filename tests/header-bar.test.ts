@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 const header = readFileSync(path.join(process.cwd(), 'components/layouts/header.tsx'), 'utf8');
 
-const missingDemoRoutes = ['/apps/calendar', '/apps/todolist', '/apps/chat', '/apps/mailbox', '/users/profile', '/auth/boxed-lockscreen', '/auth/boxed-signin'];
+const missingDemoRoutes = ['/apps/calendar', '/apps/todolist', '/apps/chat', '/apps/mailbox', '/auth/boxed-lockscreen', '/auth/boxed-signin'];
 
 test('the top bar does not link to Vristo demo pages that Tevu does not have', () => {
     for (const route of missingDemoRoutes) {
@@ -22,6 +22,8 @@ test('the top bar keeps the Vristo shortcut, mail, bell, and photo-only profile 
     assert.match(header, /IconBellBing/);
     assert.match(header, /bg-success/);
     assert.match(header, /AccountAvatar/);
+    assert.match(header, /href="\/users\/profile"/);
+    assert.match(header, /data-topbar-item="profile"/);
     assert.doesNotMatch(header, /max-w-\[9rem\]/);
     assert.match(header, /SignOutButton/);
     assert.match(header, /text-danger/);

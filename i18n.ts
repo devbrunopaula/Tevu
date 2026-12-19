@@ -26,7 +26,7 @@ export const getLocale = (): Locale => getLang() ?? 'en';
 
 export const translate = (locale: string, key: string) => {
     const data = langObj[locale] || langObj.en;
-    return data[key] ? data[key] : key;
+    return data[key] || langObj.en[key] || key;
 };
 
 export const subscribeLocale = (listener: () => void) => {

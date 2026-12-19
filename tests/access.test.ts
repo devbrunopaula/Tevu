@@ -240,6 +240,16 @@ test('nested routes follow the parent rule, including the BCO/driver page', () =
     }
 });
 
+test('the profile and account settings pages are open to every signed-in role except unassigned', () => {
+    for (const path of ['/users/profile', '/users/user-account-settings']) {
+        assert.equal(canAccessPath('platform_super_admin', path), true, path);
+        assert.equal(canAccessPath('tenant_owner', path), true, path);
+        assert.equal(canAccessPath('dispatcher', path), true, path);
+        assert.equal(canAccessPath('driver', path), true, path);
+        assert.equal(canAccessPath('unassigned', path), false, path);
+    }
+});
+
 test('the analytics address highlights the dashboard and keeps the same role access', () => {
     assert.equal(activeNavHref('/analytics'), '/');
     assert.equal(activeNavHref('/analytics/'), '/');
