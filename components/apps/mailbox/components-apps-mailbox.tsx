@@ -837,13 +837,14 @@ const ComponentsAppsMailbox = () => {
                 <div className="panel flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-0">
                     <div className={`mailbox-mobile-chrome shrink-0 xl:hidden ${isEdit ? 'z-20' : ''}`}>
                         <div className="flex items-center justify-between gap-3 border-b border-[#ebedf2] bg-white px-4 py-3 dark:border-[#191e3a] dark:bg-[#0e1726]">
-                            <Dropdown
-                                offset={[0, 8]}
-                                placement={`${isRtl ? 'bottom-end' : 'bottom-start'}`}
-                                btnClassName="flex h-9 w-9 items-center justify-center rounded-md hover:bg-white-dark/10 hover:text-primary"
-                                button={<IconMenu />}
-                            >
-                                <ul className="w-48 py-1 font-semibold text-black dark:text-white-dark">
+                            <div className="dropdown">
+                                <Dropdown
+                                    offset={[0, 8]}
+                                    placement={`${isRtl ? 'bottom-end' : 'bottom-start'}`}
+                                    btnClassName="flex h-9 w-9 items-center justify-center rounded-md hover:bg-white-dark/10 hover:text-primary"
+                                    button={<IconMenu />}
+                                >
+                                    <ul className="w-48 rounded bg-white py-1 font-semibold text-black shadow-md dark:bg-[#1b2e4b] dark:text-white-dark">
                                     <li>
                                         <button type="button" className="w-full px-4 py-2 text-left hover:bg-primary/10 hover:text-primary" onClick={() => showFolder('archive')}>
                                             Archive
@@ -860,7 +861,8 @@ const ComponentsAppsMailbox = () => {
                                         </button>
                                     </li>
                                 </ul>
-                            </Dropdown>
+                                </Dropdown>
+                            </div>
                             <button type="button" className="btn btn-primary shrink-0" onClick={() => openMail('add', null)}>
                                 New Message
                             </button>
