@@ -264,7 +264,12 @@ test('saving general information returns to the profile page with a fresh load',
     assert.match(profilePage, /loadAccountProfile\(/);
     assert.match(profilePage, /ComponentsUsersAccountSettingsTabs/);
     assert.match(profilePage, /<span>Profile<\/span>/);
+    assert.match(profilePage, /resolveAccountSettingsTab/);
+    assert.match(profilePage, /loadTenantSubscription/);
+    assert.match(profilePage, /billingReturnNotice/);
     assert.equal(profilePage.includes('href="/users/user-account-settings"'), false);
+    assert.match(settings, /AccountSettingsTabBar/);
+    assert.match(settings, /showPaymentDetails && tabs === 'subscription'/);
     assert.match(settings, /data-profile-full-name=\{card\.fullName\}/);
     assert.match(settings, />Full \/ Legal Name</);
     assert.match(settings, /shown\(card\.fullName\)/);
@@ -274,7 +279,8 @@ test('saving general information returns to the profile page with a fresh load',
     assert.match(settings, /data-profile-address=\{card\.address\}/);
     assert.match(settings, /data-profile-country=\{card\.country\}/);
     assert.match(settings, /src=\{card\.avatarUrl\}/);
-    assert.match(accountSettingsPage, /profileTabFromQuery/);
+    assert.match(accountSettingsPage, /resolveAccountSettingsTab/);
+    assert.match(accountSettingsPage, /billingReturnNotice/);
     assert.match(accountSettingsPage, /initialEditing=\{!tab/);
     assert.equal(profilePage.includes('555-12121'), false);
     assert.equal(profilePage.includes('New York, USA'), false);

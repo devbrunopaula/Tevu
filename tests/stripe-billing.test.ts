@@ -186,8 +186,8 @@ test('checkout payload collects a card, starts a 14-day trial, and omits payment
         tenantId: tenantA,
         planTier: 'fleet',
         priceId: 'price_fleet',
-        successUrl: 'https://dev.tevu.app/users/user-account-settings?tab=payment-details&checkout=success',
-        cancelUrl: 'https://dev.tevu.app/users/user-account-settings?tab=payment-details&checkout=canceled',
+        successUrl: 'https://dev.tevu.app/users/user-account-settings?tab=subscription&billing=success',
+        cancelUrl: 'https://dev.tevu.app/users/user-account-settings?tab=subscription&billing=canceled',
     });
 
     assert.equal(params.mode, 'subscription');
@@ -271,8 +271,8 @@ test('driver is rejected from checkout and an owner can start a subscription ses
         assert.equal(params.subscription_data?.trial_period_days, 14);
         assert.deepEqual(params.line_items, [{ price: 'price_solo', quantity: 1 }]);
         assert.equal(params.integration_identifier, 'tevu_saas_billing_k9m2p7qx');
-        assert.equal(params.success_url, 'https://dev.tevu.app/users/user-account-settings?tab=payment-details&checkout=success');
-        assert.equal(params.cancel_url, 'https://dev.tevu.app/users/user-account-settings?tab=payment-details&checkout=canceled');
+        assert.equal(params.success_url, 'https://dev.tevu.app/users/user-account-settings?tab=subscription&billing=success');
+        assert.equal(params.cancel_url, 'https://dev.tevu.app/users/user-account-settings?tab=subscription&billing=canceled');
         assert.equal('payment_method_types' in params, false);
         assert.equal(JSON.stringify(params).includes('payment_method_types'), false);
 
@@ -332,7 +332,7 @@ test('billing portal requires a Stripe customer and passes the portal configurat
     });
     assert.equal(sessions[0]?.customer, 'cus_ready');
     assert.equal(sessions[0]?.configuration, 'bpc_test_config');
-    assert.equal(sessions[0]?.return_url, 'https://dev.tevu.app/users/user-account-settings?tab=payment-details');
+    assert.equal(sessions[0]?.return_url, 'https://dev.tevu.app/users/user-account-settings?tab=subscription');
 
     await withEnv({ STRIPE_PORTAL_CONFIGURATION_ID: undefined }, async () => {
         const opened = await postPortal(request, { actor: owner, stripe, store });

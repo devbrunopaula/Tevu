@@ -2,10 +2,6 @@ import { formatProfilePhone } from '@/lib/account/settings';
 
 export const PROFILE_ROUTE = '/users/profile';
 
-export const PROFILE_TABS = ['home', 'payment-details', 'preferences', 'danger-zone'] as const;
-
-export type ProfileTab = (typeof PROFILE_TABS)[number];
-
 export type ProfileCardInput = {
     fullName: string;
     displayName: string;
@@ -22,11 +18,6 @@ export type ProfileCardInput = {
 };
 
 export type ProfileCardModel = ProfileCardInput;
-
-export function profileTabFromQuery(value: string | string[] | undefined): ProfileTab | null {
-    const raw = Array.isArray(value) ? value[0] : value;
-    return raw && (PROFILE_TABS as readonly string[]).includes(raw) ? (raw as ProfileTab) : null;
-}
 
 export function wantsGeneralEdit(value: string | string[] | undefined): boolean {
     const raw = Array.isArray(value) ? value[0] : value;

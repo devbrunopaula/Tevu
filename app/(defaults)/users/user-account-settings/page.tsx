@@ -1,6 +1,9 @@
 import ComponentsUsersAccountSettingsTabs from '@/components/users/account-settings/components-users-account-settings-tabs';
+import { canSeePaymentDetails } from '@/lib/account/settings';
 import { loadAccountProfile } from '@/lib/account/load-profile';
-import { profileTabFromQuery, wantsGeneralEdit } from '@/lib/account/profile-card';
+import { wantsGeneralEdit } from '@/lib/account/profile-card';
+import { billingReturnNotice, firstQueryValue, resolveAccountSettingsTab } from '@/lib/billing/subscription';
+import { loadTenantSubscription } from '@/lib/billing/load-subscription';
 import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
 import Link from 'next/link';
@@ -10,17 +13,25 @@ export const metadata: Metadata = {
     title: 'Account Setting',
 };
 
-const UserAccountSettings = async ({ searchParams }: { searchParams: { tab?: string | string[]; edit?: string | string[] } }) => {
+const UserAccountSettings = async ({
+    searchParams,
+}: {
+    searchParams: { tab?: string | string[]; edit?: string | string[]; billing?: string | string[]; checkout?: string | string[] };
+}) => {
     const access = await requireAccess('/users/user-account-settings');
-    const profile = await loadAccountProfile(access.user.id, {
-        name: access.account.name,
-        email: access.account.email,
-        theme: access.theme,
-        avatarUrl: access.account.avatarUrl,
-        hideLeftNav: access.hideLeftNav,
-        language: access.language,
-    });
-    const tab = profileTabFromQuery(searchParams?.tab);
+    const canManageBilling = canSeePaymentDetails(access.account.role);
+    const tab = firstQueryValue(searchParams.tab);
+    const [profile, subscription] = await Promise.all([
+        loadAccountProfile(access.user.id, {
+            name: access.account.name,
+            email: access.account.email,
+            theme: access.theme,
+            avatarUrl: access.account.avatarUrl,
+            hideLeftNav: access.hideLeftNav,
+            language: access.language,
+        }),
+        canManageBilling ? loadTenantSubscription(access.tenant?.id ?? null) : Promise.resolve(undefined),
+    ]);
 
     return (
         <div>
@@ -38,8 +49,10 @@ const UserAccountSettings = async ({ searchParams }: { searchParams: { tab?: str
                 account={access.account}
                 profile={profile}
                 title="Settings"
-                initialTab={tab ?? 'home'}
+                initialTab={resolveAccountSettingsTab(tab, access.account.role)}
                 initialEditing={!tab || wantsGeneralEdit(searchParams?.edit)}
+                subscription={subscription}
+                billingNotice={canManageBilling ? billingReturnNotice(firstQueryValue(searchParams.billing), firstQueryValue(searchParams.checkout)) : null}
             />
         </div>
     );

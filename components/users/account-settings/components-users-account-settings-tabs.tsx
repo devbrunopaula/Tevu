@@ -1,17 +1,16 @@
 'use client';
 import AccountAvatar from '@/components/account/account-avatar';
-import IconDollarSignCircle from '@/components/icon/icon-dollar-sign-circle';
-import IconHome from '@/components/icon/icon-home';
-import IconInfoTriangle from '@/components/icon/icon-info-triangle';
 import IconLock from '@/components/icon/icon-lock';
 import IconPencil from '@/components/icon/icon-pencil';
-import IconUser from '@/components/icon/icon-user';
 import IconX from '@/components/icon/icon-x';
+import { AccountSettingsTabBar } from '@/components/users/account-settings/account-settings-tab-bar';
 import AvatarEditor from '@/components/users/account-settings/avatar-editor';
+import { SubscriptionPanel } from '@/components/users/account-settings/subscription-panel';
 import { setLocale } from '@/i18n';
 import { accountDataExport, canSeePaymentDetails, formatProfilePhone, languageLabel, PROFILE_COUNTRIES, PROFILE_LANGUAGES, type AccountProfile, type PreferenceSettings } from '@/lib/account/settings';
 import { saveAccountPreferences, saveAccountProfile } from '@/lib/account/client-settings';
-import { goToSavedProfile, profileCardModel, type ProfileTab } from '@/lib/account/profile-card';
+import { goToSavedProfile, profileCardModel } from '@/lib/account/profile-card';
+import { EMPTY_SUBSCRIPTION, resolveAccountSettingsTab, type AccountSettingsTabId, type BillingReturnNotice, type SubscriptionSnapshot } from '@/lib/billing/subscription';
 import type { AccountSummary } from '@/lib/auth/access';
 import {
     DIRECTION_OPTIONS,
@@ -287,12 +286,16 @@ const ComponentsUsersAccountSettingsTabs = ({
     initialTab = 'home',
     initialEditing = false,
     title,
+    subscription = EMPTY_SUBSCRIPTION,
+    billingNotice = null,
 }: {
     account: AccountSummary;
     profile: AccountProfile;
-    initialTab?: ProfileTab;
+    initialTab?: AccountSettingsTabId;
     initialEditing?: boolean;
     title?: string;
+    subscription?: SubscriptionSnapshot;
+    billingNotice?: BillingReturnNotice | null;
 }) => {
     const router = useRouter();
     const dispatch = useDispatch();
@@ -304,8 +307,9 @@ const ComponentsUsersAccountSettingsTabs = ({
     const liveNavbar = useSelector((state: IRootState) => state.themeConfig.navbar);
     const liveTransition = useSelector((state: IRootState) => state.themeConfig.animation);
     const showPaymentDetails = canSeePaymentDetails(account.role);
-    const startingTab: ProfileTab = initialTab === 'payment-details' && !showPaymentDetails ? 'home' : initialTab;
-    const [tabs, setTabs] = useState<ProfileTab>(startingTab);
+    const startingTab = resolveAccountSettingsTab(initialTab, account.role);
+    const [tabs, setTabs] = useState<AccountSettingsTabId>(startingTab);
+    const [returnNotice, setReturnNotice] = useState<BillingReturnNotice | null>(billingNotice);
     const [editing, setEditing] = useState(initialEditing && startingTab === 'home');
     const [general, setGeneral] = useState({
         fullName: profile.fullName,
@@ -392,11 +396,35 @@ const ComponentsUsersAccountSettingsTabs = ({
     const [addressModal, setAddressModal] = useState<{ open: boolean; editingId: string | null; draft: AddressDraft }>({ open: false, editingId: null, draft: emptyAddress() });
     const [paymentModal, setPaymentModal] = useState<{ open: boolean; editingId: string | null; draft: PaymentDraft }>({ open: false, editingId: null, draft: emptyPayment() });
 
-    const toggleTabs = (name: ProfileTab) => {
+    const toggleTabs = (name: AccountSettingsTabId) => {
         setTabs(name);
+        if (name !== 'subscription') {
+            setReturnNotice(null);
+        }
         setAddressModal({ open: false, editingId: null, draft: emptyAddress() });
         setPaymentModal({ open: false, editingId: null, draft: emptyPayment() });
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', name);
+        url.searchParams.delete('billing');
+        url.searchParams.delete('checkout');
+        window.history.replaceState(null, '', `${url.pathname}?${url.searchParams.toString()}`);
     };
+
+    useEffect(() => {
+        if (!returnNotice) {
+            return;
+        }
+        const url = new URL(window.location.href);
+        if (!url.searchParams.has('billing') && !url.searchParams.has('checkout')) {
+            return;
+        }
+        url.searchParams.delete('billing');
+        url.searchParams.delete('checkout');
+        if (!url.searchParams.get('tab')) {
+            url.searchParams.set('tab', 'subscription');
+        }
+        window.history.replaceState(null, '', `${url.pathname}?${url.searchParams.toString()}`);
+    }, [returnNotice]);
 
     const closeAddressModal = () => setAddressModal({ open: false, editingId: null, draft: emptyAddress() });
     const closePaymentModal = () => setPaymentModal({ open: false, editingId: null, draft: emptyPayment() });
@@ -627,48 +655,7 @@ const ComponentsUsersAccountSettingsTabs = ({
                     <h5 className="text-lg font-semibold dark:text-white-light">{title}</h5>
                 </div>
             ) : null}
-            <div>
-                <ul className="mb-5 overflow-x-auto whitespace-nowrap border-b border-[#ebedf2] font-semibold dark:border-[#191e3a] sm:flex">
-                    <li className="inline-block">
-                        <button
-                            onClick={() => toggleTabs('home')}
-                            className={`flex gap-2 border-b border-transparent p-4 hover:border-primary hover:text-primary ${tabs === 'home' ? '!border-primary text-primary' : ''}`}
-                        >
-                            <IconHome />
-                            Home
-                        </button>
-                    </li>
-                    {showPaymentDetails ? (
-                        <li className="inline-block">
-                            <button
-                                onClick={() => toggleTabs('payment-details')}
-                                className={`flex gap-2 border-b border-transparent p-4 hover:border-primary hover:text-primary ${tabs === 'payment-details' ? '!border-primary text-primary' : ''}`}
-                            >
-                                <IconDollarSignCircle />
-                                Payment Details
-                            </button>
-                        </li>
-                    ) : null}
-                    <li className="inline-block">
-                        <button
-                            onClick={() => toggleTabs('preferences')}
-                            className={`flex gap-2 border-b border-transparent p-4 hover:border-primary hover:text-primary ${tabs === 'preferences' ? '!border-primary text-primary' : ''}`}
-                        >
-                            <IconUser className="h-5 w-5" />
-                            Preferences
-                        </button>
-                    </li>
-                    <li className="inline-block">
-                        <button
-                            onClick={() => toggleTabs('danger-zone')}
-                            className={`flex gap-2 border-b border-transparent p-4 hover:border-primary hover:text-primary ${tabs === 'danger-zone' ? '!border-primary text-primary' : ''}`}
-                        >
-                            <IconInfoTriangle className="h-5 w-5" />
-                            Danger Zone
-                        </button>
-                    </li>
-                </ul>
-            </div>
+            <AccountSettingsTabBar role={account.role} active={tabs} onSelect={toggleTabs} />
             {tabs === 'home' ? (
                 editing ? (
                     <form className="panel" onSubmit={(event) => void saveGeneral(event)}>
@@ -830,6 +817,7 @@ const ComponentsUsersAccountSettingsTabs = ({
             ) : (
                 ''
             )}
+            {showPaymentDetails && tabs === 'subscription' ? <SubscriptionPanel subscription={subscription} notice={returnNotice} /> : null}
             {showPaymentDetails && tabs === 'payment-details' ? (
                 <div>
                     <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
