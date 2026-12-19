@@ -11,6 +11,7 @@
         "seed:test-accounts": "node scripts/seed-test-accounts.mjs"
     },
     "dependencies": {
+        "@headlessui/react": "^2.2.10",
         "@reduxjs/toolkit": "^2.2.7",
         "@supabase/ssr": "^0.12.7",
         "@supabase/supabase-js": "^2.120.1",

@@ -1,4 +1,5 @@
 import ComponentsUsersAccountSettingsTabs from '@/components/users/account-settings/components-users-account-settings-tabs';
+import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import React from 'react';
@@ -7,7 +8,9 @@ export const metadata: Metadata = {
     title: 'Account Setting',
 };
 
-const UserAccountSettings = () => {
+const UserAccountSettings = async () => {
+    const access = await requireAccess('/users/user-account-settings');
+
     return (
         <div>
             <ul className="flex space-x-2 rtl:space-x-reverse">
@@ -20,7 +23,7 @@ const UserAccountSettings = () => {
                     <span>Account Settings</span>
                 </li>
             </ul>
-            <ComponentsUsersAccountSettingsTabs />
+            <ComponentsUsersAccountSettingsTabs account={access.account} />
         </div>
     );
 };
