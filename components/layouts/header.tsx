@@ -266,10 +266,10 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                                             </Link>
                                         </li>
                                         <li>
-                                            <button type="button" className="dark:hover:text-white" data-topbar-item="inbox">
+                                            <Link href="/apps/mailbox" className="dark:hover:text-white" data-topbar-item="inbox">
                                                 <IconMail className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
                                                 {t('inbox')}
-                                            </button>
+                                            </Link>
                                         </li>
                                         <li>
                                             <button type="button" className="dark:hover:text-white" data-topbar-item="lock-screen">

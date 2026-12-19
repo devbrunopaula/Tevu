@@ -404,3 +404,42 @@ test('chat wires receipts, the unread dot, and the peer realtime filter without 
     assert.match(realtime, /table: 'notifications'/);
     assert.match(read('components/layouts/header.tsx'), /TopbarNotices/);
 });
+
+test('the gray conversation row opens the chat and the actions menu does not', () => {
+    const chat = read('components/apps/chat/components-apps-chat.tsx');
+    const start = chat.indexOf('filteredItems.map((person: ChatContactView)');
+    const end = chat.indexOf('<ChatThreadRowsSkeleton');
+    assert.ok(start !== -1 && end > start);
+    const row = chat.slice(start, end);
+    const openerEnd = row.indexOf('flex min-w-0 flex-1 items-center gap-2 p-2');
+    assert.ok(openerEnd > 0);
+    const opener = row.slice(0, openerEnd);
+
+    assert.match(opener, /hover:bg-gray-100/);
+    assert.match(opener, /cursor-pointer/);
+    assert.match(opener, /role="button"/);
+    assert.match(opener, /tabIndex=\{0\}/);
+    assert.match(opener, /onMouseDown=\{/);
+    assert.match(opener, /onClick=\{/);
+    assert.match(opener, /onKeyDown=\{/);
+    assert.match(opener, /selectUser\(person\)/);
+    assert.match(opener, /event\.target !== event\.currentTarget/);
+    assert.match(opener, /event\.key !== 'Enter' && event\.key !== ' '/);
+    assert.doesNotMatch(opener, /<button/);
+
+    assert.match(row, /<div className="flex min-w-0 flex-1 items-center gap-2 p-2">/);
+    assert.doesNotMatch(row, /<button[\s\S]{0,500}selectUser\(person\)/);
+    assert.match(row, /data-chat-read-action="menu"/);
+    assert.match(row, /aria-label="Conversation actions"/);
+    assert.match(row, /IconHorizontalDots/);
+    assert.match(row, /data-chat-read-action="toggle"/);
+    assert.match(row, /onMouseDown=\{stopReadAction\}/);
+    assert.match(row, /stopReadAction\(event\)/);
+    assert.match(row, /Mark as Read/);
+    assert.match(row, /Mark as Unread/);
+    assert.match(row, /OnlineStatusDot/);
+    assert.match(row, /data-chat-unread="dot"/);
+    assert.match(row, /data-chat-unread="count"/);
+    assert.match(row, /ChatDeliveryChecks/);
+    assert.match(chat, /const stopReadAction = \(event:[\s\S]*?event\.stopPropagation\(\)/);
+});

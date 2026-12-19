@@ -126,7 +126,7 @@ test('the envelope row navigates, and chat and mailbox consume the query', () =>
     assert.match(notices, /event\.stopPropagation\(\)/);
     assert.match(notices, /onPointerDown=/);
     assert.doesNotMatch(header, /\/apps\/chat/);
-    assert.doesNotMatch(header, /\/apps\/mailbox/);
+    assert.match(header, /href="\/apps\/mailbox"[^>]*data-topbar-item="inbox"/);
 
     assert.match(chat, /useSearchParams\(\)/);
     assert.match(chat, /params\.get\('contact'\)/);

@@ -7,7 +7,7 @@ const header = readFileSync(path.join(process.cwd(), 'components/layouts/header.
 const notices = readFileSync(path.join(process.cwd(), 'components/layouts/topbar-notices.tsx'), 'utf8');
 const topbar = `${header}\n${notices}`;
 
-const missingDemoRoutes = ['/apps/calendar', '/apps/todolist', '/apps/chat', '/apps/mailbox', '/auth/boxed-lockscreen', '/auth/boxed-signin'];
+const missingDemoRoutes = ['/apps/calendar', '/apps/todolist', '/apps/chat', '/auth/boxed-lockscreen', '/auth/boxed-signin'];
 
 test('the top bar does not link to Vristo demo pages that Tevu does not have', () => {
     for (const route of missingDemoRoutes) {
@@ -51,6 +51,11 @@ test('the top bar keeps the Vristo shortcut, mail, bell, and photo-only profile 
     assert.match(header, /AccountAvatar/);
     assert.match(header, /href="\/users\/profile"/);
     assert.match(header, /data-topbar-item="profile"/);
+    assert.match(header, /<Link href="\/apps\/mailbox" className="dark:hover:text-white" data-topbar-item="inbox">/);
+    const profile = header.indexOf('data-topbar-item="profile"');
+    const inbox = header.indexOf('data-topbar-item="inbox"');
+    const lockScreen = header.indexOf('data-topbar-item="lock-screen"');
+    assert.ok(profile !== -1 && inbox > profile && lockScreen > inbox, 'Inbox stays directly under Profile and above Lock Screen');
     assert.doesNotMatch(header, /max-w-\[9rem\]/);
     assert.match(header, /SignOutButton/);
     assert.match(header, /text-danger/);
