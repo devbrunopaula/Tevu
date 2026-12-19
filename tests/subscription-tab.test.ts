@@ -53,7 +53,7 @@ test('subscription tab is visible to owners and platform admins and hidden from 
 
     const tabBar = readFileSync(path.join(process.cwd(), 'components/users/account-settings/account-settings-tab-bar.tsx'), 'utf8');
     assert.match(tabBar, /visibleAccountSettingsTabs\(role\)/);
-    const labels = ['Home', 'Payment Details', 'Subscription', 'Preferences', 'Danger Zone'];
+    const labels = ['account_tab_home', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_danger_zone'];
     let cursor = -1;
     for (const label of labels) {
         const index = tabBar.indexOf(`'${label}'`);
@@ -204,11 +204,19 @@ test('billing calls post to checkout or the portal and hide provider names', asy
     const urls = billingReturnUrls('https://dev.tevu.app');
     const success = new URL(urls.successUrl);
     const cancel = new URL(urls.cancelUrl);
+    const portalReturn = new URL(urls.portalReturnUrl);
+    assert.equal(success.pathname, '/users/profile');
+    assert.equal(cancel.pathname, '/users/profile');
+    assert.equal(portalReturn.pathname, '/users/profile');
+    assert.equal(urls.successUrl.includes('/users/user-account-settings'), false);
+    assert.equal(urls.cancelUrl.includes('/users/user-account-settings'), false);
+    assert.equal(urls.portalReturnUrl.includes('/users/user-account-settings'), false);
     assert.equal(success.searchParams.get('tab'), 'subscription');
     assert.equal(success.searchParams.get('billing'), 'success');
     assert.equal(success.searchParams.get('checkout'), null);
+    assert.equal(cancel.searchParams.get('tab'), 'subscription');
     assert.equal(cancel.searchParams.get('billing'), 'canceled');
-    assert.equal(new URL(urls.portalReturnUrl).searchParams.get('tab'), 'subscription');
+    assert.equal(portalReturn.searchParams.get('tab'), 'subscription');
     const notice = billingReturnNotice('success', null);
     assert.equal(notice?.tone, 'success');
     assert.match(notice?.message ?? '', /confirmed/);

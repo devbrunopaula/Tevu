@@ -9,6 +9,8 @@ import Sidebar from '@/components/layouts/sidebar';
 import Portals from '@/components/portals';
 import { loginRedirect, safeNextPath } from '@/lib/auth/access';
 import { getAccessContext } from '@/lib/auth/session';
+import { canSeeTrialBanner, trialBannerFromSnapshot } from '@/lib/billing/trial-banner';
+import { loadTenantSubscription } from '@/lib/billing/load-subscription';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
@@ -22,6 +24,8 @@ export default async function DefaultLayout({ children }: { children: React.Reac
     if (!access.user || !access.account) {
         redirect(loginRedirect(safeNextPath(headers().get('x-dashve-pathname'))));
     }
+    const subscription = canSeeTrialBanner(access.account.role) && access.tenant ? await loadTenantSubscription(access.tenant.id) : null;
+    const trial = subscription ? trialBannerFromSnapshot(access.account.role, subscription) : null;
     return (
         <>
             {/* BEGIN MAIN CONTAINER */}
@@ -35,7 +39,7 @@ export default async function DefaultLayout({ children }: { children: React.Reac
                     {/* END SIDEBAR */}
                     <div className="main-content flex min-h-screen min-w-0 max-w-full flex-col">
                         {/* BEGIN TOP NAVBAR */}
-                        <Header account={access.account} />
+                        <Header account={access.account} trial={trial} />
                         {/* END TOP NAVBAR */}
 
                         {/* BEGIN CONTENT AREA */}

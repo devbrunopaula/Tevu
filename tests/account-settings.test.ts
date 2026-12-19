@@ -253,9 +253,9 @@ test('saving general information returns to the profile page with a fresh load',
     assert.match(settings, /goToSavedProfile\(router\)/);
     assert.equal(settings.includes("setGeneralMessage('Saved.')"), false);
     assert.match(settings, /saveAccountProfile\(general\)/);
-    assert.match(settings, /aria-label="Edit general information"/);
+    assert.match(settings, /aria-label=\{t\('edit_general_information'\)\}/);
     assert.match(settings, /setEditing\(true\)/);
-    assert.match(settings, />City</);
+    assert.match(settings, /t\('city'\)/);
     assert.equal(settings.includes('>Location<'), false);
     assert.equal(settings.includes('Landstar'), false);
     assert.match(saveClient, /\.update\(parsed\.value\)/);
@@ -263,7 +263,8 @@ test('saving general information returns to the profile page with a fresh load',
     assert.match(saveClient, /error\.message/);
     assert.match(profilePage, /loadAccountProfile\(/);
     assert.match(profilePage, /ComponentsUsersAccountSettingsTabs/);
-    assert.match(profilePage, /<span>Profile<\/span>/);
+    assert.match(profilePage, /AccountBreadcrumb/);
+    assert.match(profilePage, /current="profile"/);
     assert.match(profilePage, /resolveAccountSettingsTab/);
     assert.match(profilePage, /loadTenantSubscription/);
     assert.match(profilePage, /billingReturnNotice/);
@@ -271,7 +272,7 @@ test('saving general information returns to the profile page with a fresh load',
     assert.match(settings, /AccountSettingsTabBar/);
     assert.match(settings, /showPaymentDetails && tabs === 'subscription'/);
     assert.match(settings, /data-profile-full-name=\{card\.fullName\}/);
-    assert.match(settings, />Full \/ Legal Name</);
+    assert.match(settings, /t\('profile_full_legal_name'\)/);
     assert.match(settings, /shown\(card\.fullName\)/);
     assert.equal(settings.includes('Your Full / Legal Name is kept separately in General Information.'), false);
     assert.match(settings, /data-profile-phone=\{card\.phone\}/);
@@ -386,8 +387,8 @@ test('system theme and layout controls save on the signed-in profile', () => {
 
     const settings = readFileSync(path.join(process.cwd(), 'components/users/account-settings/components-users-account-settings-tabs.tsx'), 'utf8');
     assert.match(settings, /value: 'system'/);
-    assert.match(settings, /Choose where the main navigation is placed/);
-    assert.match(settings, /Color Scheme/);
+    assert.match(settings, /t\('navigation_position_description'\)/);
+    assert.match(settings, /t\('color_scheme'\)/);
     assert.equal(settings.includes('Choose Theme'), false);
     assert.equal(settings.includes('Landstar'), false);
 });

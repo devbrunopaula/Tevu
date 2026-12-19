@@ -55,8 +55,11 @@ test('analytics keeps the Vristo sample data in the page component', () => {
     assert.match(source, /7,929/);
     assert.match(source, /\$ 45,141/);
     assert.match(source, /41,741\.42/);
-    assert.match(source, /Direct/);
-    assert.match(source, /Organic/);
+    assert.match(source, /t\('dash_direct'\)/);
+    assert.match(source, /t\('dash_organic'\)/);
+    const english = read('public/locales/en.json');
+    assert.match(english, /"dash_direct": "Direct"/);
+    assert.match(english, /"dash_organic": "Organic"/);
     assert.match(source, /31\.6K/);
     assert.match(source, /1,900/);
     assert.match(source, /18\.2%/);
