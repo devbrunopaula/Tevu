@@ -25,7 +25,7 @@ test('mobile top nav keeps the logo and menu on the left and pins utility icons 
     assert.match(logo[1], /\blg:hidden\b/);
     assert.match(header, /collapse-icon flex flex-none shrink-0 /);
 
-    const utilities = header.match(/className="(flex min-w-0 flex-none items-center justify-end space-x-1\.5[^"]*)"/);
+    const utilities = header.match(/className="(flex min-w-0 flex-none items-center justify-end gap-1\.5[^"]*)"/);
     assert.ok(utilities, 'utility cluster is right-aligned on mobile');
     assert.match(utilities[1], /\bitems-center\b/);
     assert.match(utilities[1], /\bltr:ml-auto\b/);
@@ -34,11 +34,8 @@ test('mobile top nav keeps the logo and menu on the left and pins utility icons 
     assert.match(utilities[1], /\bsm:justify-start\b/);
     assert.match(utilities[1], /\bsm:ltr:ml-0\b/);
     assert.match(utilities[1], /\bsm:rtl:mr-0\b/);
-    assert.equal(
-        (utilities[1].match(/flex-1/g) || []).length,
-        1,
-        'flex-1 only returns at the sm breakpoint so mobile ml-auto can push the icons right',
-    );
+    assert.match(utilities[1], /\bsm:gap-2\b/);
+    assert.equal((utilities[1].match(/flex-1/g) || []).length, 1, 'flex-1 only returns at the sm breakpoint so mobile ml-auto can push the icons right');
     assert.match(header, /ltr:mr-auto rtl:ml-auto/);
     assert.doesNotMatch(header, /sm:ltr:mr-auto/);
 });
@@ -58,6 +55,23 @@ test('the top bar keeps the Vristo shortcut, mail, bell, and photo-only profile 
     assert.match(header, /SignOutButton/);
     assert.match(header, /text-danger/);
     assert.match(header, /languageList/);
+});
+
+test('the theme, flag, mail, bell, and avatar keep the Vristo icon spacing', () => {
+    assert.match(header, /gap-1\.5/);
+    assert.match(header, /sm:gap-2/);
+    assert.match(header, /inline-flex shrink-0 items-center justify-center rounded-full bg-white-light\/40 p-2/);
+    assert.match(notices, /flex shrink-0 items-center gap-1\.5 sm:gap-2/);
+    assert.match(notices, /rounded-full bg-white-light\/40 p-2/);
+    assert.doesNotMatch(notices, /className="contents"/);
+    const theme = header.indexOf('data-topbar-item="theme"');
+    const language = header.indexOf('languageList');
+    const noticesTag = header.indexOf('<TopbarNotices');
+    const avatar = header.indexOf('data-topbar-item="profile"');
+    assert.ok(theme > -1 && theme < language && language < noticesTag && noticesTag < avatar, 'utility icons stay in one row');
+    const messages = notices.indexOf('data-topbar-item="messages"');
+    const alerts = notices.indexOf('data-topbar-item="alerts"');
+    assert.ok(messages > -1 && messages < alerts, 'mail stays before the bell');
 });
 
 test('both top-bar menus drop the Vristo sample pills and count badges', () => {

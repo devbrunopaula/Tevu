@@ -139,9 +139,9 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                         </ul>
                     </div>
 
-                    <div className="flex min-w-0 flex-none items-center justify-end space-x-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:flex-1 sm:justify-start sm:ltr:ml-0 sm:rtl:mr-0 lg:space-x-2 rtl:space-x-reverse">
-                        <div className="flex w-auto min-w-0 items-center gap-4 ltr:mr-auto rtl:ml-auto md:flex-1">
-                            <div className="min-w-0 md:flex-1 md:max-w-56">
+                    <div className="flex min-w-0 flex-none items-center justify-end gap-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:flex-1 sm:justify-start sm:gap-2 sm:ltr:ml-0 sm:rtl:mr-0 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center">
+                        <div className="flex w-auto min-w-0 items-center ltr:mr-auto rtl:ml-auto md:col-start-1 md:max-w-56 md:justify-self-start md:ltr:mr-0 md:rtl:ml-0">
+                            <div className="min-w-0 md:w-full md:max-w-56">
                                 <form
                                     className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:min-w-0 sm:translate-y-0 md:w-full`}
                                     onSubmit={onSearch}
@@ -175,112 +175,118 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                                     <IconSearch className="mx-auto h-4.5 w-4.5 dark:text-[#d0d2d6]" />
                                 </button>
                             </div>
-                            <TrialStatusBanner trial={trial} placement="pill" />
                         </div>
-                        <div className="shrink-0">
-                            {themeConfig.theme === 'light' ? (
-                                <button className={iconButtonClass} onClick={() => chooseTheme('dark')} aria-label="Use dark mode" data-topbar-item="theme">
-                                    <IconSun />
-                                </button>
-                            ) : null}
-                            {themeConfig.theme === 'dark' && (
-                                <button className={iconButtonClass} onClick={() => chooseTheme('system')} aria-label="Use system theme" data-topbar-item="theme">
-                                    <IconMoon />
-                                </button>
-                            )}
-                            {themeConfig.theme === 'system' && (
-                                <button className={iconButtonClass} onClick={() => chooseTheme('light')} aria-label="Use light mode" data-topbar-item="theme">
-                                    <IconLaptop />
-                                </button>
-                            )}
-                        </div>
-                        <div className="dropdown shrink-0">
-                            <Dropdown
-                                offset={[0, 8]}
-                                placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
-                                btnClassName={iconButtonClass}
-                                button={
-                                    locale ? (
-                                        <img className="h-5 w-5 rounded-full object-cover" src={`/assets/images/flags/${locale.toUpperCase()}.svg`} alt={locale} />
-                                    ) : (
-                                        <span className="text-xs font-bold">EN</span>
-                                    )
-                                }
-                            >
-                                <ul className="grid w-[280px] grid-cols-2 gap-2 !px-2 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
-                                    {themeConfig.languageList.map((item: { code: string; name: string }) => {
-                                        return (
-                                            <li key={item.code}>
-                                                <button
-                                                    type="button"
-                                                    className={`flex w-full rounded-lg hover:text-primary ${locale === item.code ? 'bg-primary/10 text-primary' : ''}`}
-                                                    onClick={() => setLocale(item.code)}
-                                                >
-                                                    <img src={`/assets/images/flags/${item.code.toUpperCase()}.svg`} alt="" className="h-5 w-5 rounded-full object-cover" />
-                                                    <span className="ltr:ml-3 rtl:mr-3">{item.name}</span>
-                                                </button>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            </Dropdown>
-                        </div>
-                        <TopbarNotices role={account?.role ?? null} />
-                        <div className="dropdown flex shrink-0">
-                            <Dropdown
-                                offset={[0, 8]}
-                                placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
-                                btnClassName="group relative block"
-                                button={
-                                    <>
-                                        <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-9 w-9 rounded-full text-sm saturate-50 group-hover:saturate-100" />
-                                        <span className="sr-only">{account?.name ?? t('account')}</span>
-                                    </>
-                                }
-                            >
-                                <ul className="w-[230px] !py-0 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
-                                    <li>
-                                        <div className="flex items-center px-4 py-4">
-                                            <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-10 w-10 shrink-0 rounded-md text-sm" />
-                                            <div className="min-w-0 ltr:pl-4 rtl:pr-4">
-                                                <h4 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
-                                                    <span className="truncate">{account?.name ?? t('account')}</span>
-                                                    {account ? <span className="rounded bg-success-light px-1 text-xs font-semibold text-success">{account.roleLabel}</span> : null}
-                                                </h4>
-                                                <p className="truncate text-xs font-normal text-black/60 dark:text-dark-light/60">{account?.email ?? t('not_signed_in')}</p>
-                                            </div>
-                                        </div>
-                                    </li>
-                                    <li>
-                                        <Link href="/users/profile" className="dark:hover:text-white" data-topbar-item="profile">
-                                            <IconUser className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                            {t('profile')}
-                                        </Link>
-                                    </li>
-                                    <li>
-                                        <button type="button" className="dark:hover:text-white" data-topbar-item="inbox">
-                                            <IconMail className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                            {t('inbox')}
-                                        </button>
-                                    </li>
-                                    <li>
-                                        <button type="button" className="dark:hover:text-white" data-topbar-item="lock-screen">
-                                            <IconLockDots className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                            {t('lock_screen')}
-                                        </button>
-                                    </li>
-                                    <li className="border-t border-white-light dark:border-white-light/10">
-                                        {account ? (
-                                            <SignOutButton className="!py-3 text-danger" iconClassName="h-4.5 w-4.5 shrink-0 rotate-90 ltr:mr-2 rtl:ml-2" />
+                        {trial ? (
+                            <div className="hidden shrink-0 md:col-start-2 md:flex md:items-center md:justify-self-center" data-trial-slot="center">
+                                <TrialStatusBanner trial={trial} placement="pill" />
+                            </div>
+                        ) : null}
+                        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 md:col-start-3 md:justify-self-end">
+                            <div className="shrink-0">
+                                {themeConfig.theme === 'light' ? (
+                                    <button className={iconButtonClass} onClick={() => chooseTheme('dark')} aria-label="Use dark mode" data-topbar-item="theme">
+                                        <IconSun />
+                                    </button>
+                                ) : null}
+                                {themeConfig.theme === 'dark' && (
+                                    <button className={iconButtonClass} onClick={() => chooseTheme('system')} aria-label="Use system theme" data-topbar-item="theme">
+                                        <IconMoon />
+                                    </button>
+                                )}
+                                {themeConfig.theme === 'system' && (
+                                    <button className={iconButtonClass} onClick={() => chooseTheme('light')} aria-label="Use light mode" data-topbar-item="theme">
+                                        <IconLaptop />
+                                    </button>
+                                )}
+                            </div>
+                            <div className="dropdown shrink-0">
+                                <Dropdown
+                                    offset={[0, 8]}
+                                    placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
+                                    btnClassName={iconButtonClass}
+                                    button={
+                                        locale ? (
+                                            <img className="h-5 w-5 rounded-full object-cover" src={`/assets/images/flags/${locale.toUpperCase()}.svg`} alt={locale} />
                                         ) : (
-                                            <Link href="/auth/login" className="!py-3 text-primary">
-                                                <IconLogin className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                                {t('sign_in')}
+                                            <span className="text-xs font-bold">EN</span>
+                                        )
+                                    }
+                                >
+                                    <ul className="grid w-[280px] grid-cols-2 gap-2 !px-2 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
+                                        {themeConfig.languageList.map((item: { code: string; name: string }) => {
+                                            return (
+                                                <li key={item.code}>
+                                                    <button
+                                                        type="button"
+                                                        className={`flex w-full rounded-lg hover:text-primary ${locale === item.code ? 'bg-primary/10 text-primary' : ''}`}
+                                                        onClick={() => setLocale(item.code)}
+                                                    >
+                                                        <img src={`/assets/images/flags/${item.code.toUpperCase()}.svg`} alt="" className="h-5 w-5 rounded-full object-cover" />
+                                                        <span className="ltr:ml-3 rtl:mr-3">{item.name}</span>
+                                                    </button>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </Dropdown>
+                            </div>
+                            <TopbarNotices role={account?.role ?? null} />
+                            <div className="dropdown flex shrink-0">
+                                <Dropdown
+                                    offset={[0, 8]}
+                                    placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
+                                    btnClassName="group relative block"
+                                    button={
+                                        <>
+                                            <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-9 w-9 rounded-full text-sm saturate-50 group-hover:saturate-100" />
+                                            <span className="sr-only">{account?.name ?? t('account')}</span>
+                                        </>
+                                    }
+                                >
+                                    <ul className="w-[230px] !py-0 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
+                                        <li>
+                                            <div className="flex items-center px-4 py-4">
+                                                <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-10 w-10 shrink-0 rounded-md text-sm" />
+                                                <div className="min-w-0 ltr:pl-4 rtl:pr-4">
+                                                    <h4 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
+                                                        <span className="truncate">{account?.name ?? t('account')}</span>
+                                                        {account ? <span className="rounded bg-success-light px-1 text-xs font-semibold text-success">{account.roleLabel}</span> : null}
+                                                    </h4>
+                                                    <p className="truncate text-xs font-normal text-black/60 dark:text-dark-light/60">{account?.email ?? t('not_signed_in')}</p>
+                                                </div>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <Link href="/users/profile" className="dark:hover:text-white" data-topbar-item="profile">
+                                                <IconUser className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                {t('profile')}
                                             </Link>
-                                        )}
-                                    </li>
-                                </ul>
-                            </Dropdown>
+                                        </li>
+                                        <li>
+                                            <button type="button" className="dark:hover:text-white" data-topbar-item="inbox">
+                                                <IconMail className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                {t('inbox')}
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button type="button" className="dark:hover:text-white" data-topbar-item="lock-screen">
+                                                <IconLockDots className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                {t('lock_screen')}
+                                            </button>
+                                        </li>
+                                        <li className="border-t border-white-light dark:border-white-light/10">
+                                            {account ? (
+                                                <SignOutButton className="!py-3 text-danger" iconClassName="h-4.5 w-4.5 shrink-0 rotate-90 ltr:mr-2 rtl:ml-2" />
+                                            ) : (
+                                                <Link href="/auth/login" className="!py-3 text-primary">
+                                                    <IconLogin className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                    {t('sign_in')}
+                                                </Link>
+                                            )}
+                                        </li>
+                                    </ul>
+                                </Dropdown>
+                            </div>
                         </div>
                     </div>
                 </div>

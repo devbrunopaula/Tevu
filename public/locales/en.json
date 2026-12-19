@@ -421,5 +421,17 @@
     "month_sep": "Sep",
     "month_oct": "Oct",
     "month_nov": "Nov",
-    "month_dec": "Dec"
+    "month_dec": "Dec",
+    "trial_banner_plan": "{plan} Trial",
+    "trial_banner_plain": "Trial",
+    "trial_banner_plan_status": "{plan} Trial · {status}",
+    "trial_banner_status": "Trial · {status}",
+    "trial_days_left": "{count} days left",
+    "trial_day_left": "1 day left",
+    "trial_ends_today": "Ends today",
+    "trial_banner_ends_today": "{plan} trial ends today",
+    "trial_banner_ends_in": "{plan} trial ends in {time}",
+    "trial_banner_plain_ends_in": "Trial ends in {time}",
+    "trial_days": "{count} days",
+    "trial_day": "1 day"
 }
