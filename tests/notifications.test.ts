@@ -588,7 +588,8 @@ test('the webhook route records notifications and the menus split mail from the 
     assert.match(notices, /read_all_notifications/);
     assert.match(notices, /view_all_activities/);
     assert.doesNotMatch(notices, /manage_subscription/);
-    assert.doesNotMatch(notices, /\/apps\/mailbox/);
+    assert.match(notices, /href="\/apps\/mailbox"/);
+    assert.match(notices, /messageNoticePath\(item\.href\)/);
     assert.match(notices, /IconSettings/);
     assert.match(notices, /IconClock/);
     assert.match(notices, /IconInfoTriangle/);

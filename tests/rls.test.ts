@@ -582,3 +582,26 @@ test('notifications realtime publication keeps tenant RLS and the write guard', 
         await db.close();
     }
 });
+
+test('RLS isolates mailbox and chat between tenants', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
+        await db.exec(readSql('supabase/migrations/20261219160000_create_notifications.sql'));
+        await db.exec(readSql('supabase/migrations/20261220140000_notifications_driver_alerts_and_dismiss.sql'));
+        await db.exec(readSql('supabase/tests/storage_stub.sql'));
+        await db.exec('CREATE PUBLICATION supabase_realtime');
+        await db.exec(readSql('supabase/migrations/20261220180000_create_mailbox_and_chat.sql'));
+        await db.exec(readSql('supabase/tests/rls_mailbox_chat.sql'));
+
+        const messages = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.chat_messages');
+        const mail = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.mail_messages');
+        assert.equal(messages.rows[0]?.n, 0);
+        assert.equal(mail.rows[0]?.n, 0);
+    } finally {
+        await db.close();
+    }
+});

@@ -7,7 +7,7 @@
         "build": "next build",
         "start": "next start",
         "lint": "next lint",
-        "test": "TSX_TSCONFIG_PATH=./tsconfig.test.json node --import tsx --test tests/access.test.ts tests/rls.test.ts tests/auth-wiring.test.ts tests/dev-sign-in.test.ts tests/header-bar.test.ts tests/sidebar-dashboard.test.ts tests/seed-guard.test.ts tests/ratecon-parser.test.ts tests/load-files.test.ts tests/ratecon-pdf.test.ts tests/dispatch.test.ts tests/theme-preference.test.ts tests/account-settings.test.ts tests/stripe-billing.test.ts tests/subscription-tab.test.ts tests/billing-navigation.test.ts tests/trial-banner.test.ts tests/i18n-screens.test.ts tests/notifications.test.ts tests/notifications-realtime.test.ts tests/mobile-viewport.test.ts",
+        "test": "TSX_TSCONFIG_PATH=./tsconfig.test.json node --import tsx --test tests/access.test.ts tests/rls.test.ts tests/auth-wiring.test.ts tests/dev-sign-in.test.ts tests/header-bar.test.ts tests/sidebar-dashboard.test.ts tests/seed-guard.test.ts tests/ratecon-parser.test.ts tests/load-files.test.ts tests/ratecon-pdf.test.ts tests/dispatch.test.ts tests/theme-preference.test.ts tests/account-settings.test.ts tests/stripe-billing.test.ts tests/subscription-tab.test.ts tests/billing-navigation.test.ts tests/trial-banner.test.ts tests/i18n-screens.test.ts tests/notifications.test.ts tests/notifications-realtime.test.ts tests/mobile-viewport.test.ts tests/mailbox-chat.test.ts",
         "seed:test-accounts": "node scripts/seed-test-accounts.mjs"
     },
     "dependencies": {
@@ -15,6 +15,7 @@
         "@reduxjs/toolkit": "^2.2.7",
         "@supabase/ssr": "^0.12.7",
         "@supabase/supabase-js": "^2.120.1",
+        "@tippyjs/react": "4.2.6",
         "apexcharts": "^3.54.1",
         "next": "14.2.35",
         "react": "18.3.1",
@@ -23,8 +24,11 @@
         "react-dom": "18.3.1",
         "react-perfect-scrollbar": "^1.5.8",
         "react-popper": "^2.3.0",
+        "react-quill": "2.0.0",
         "react-redux": "^9.1.2",
         "stripe": "^23.4.0",
+        "sweetalert2": "11.14.5",
+        "tippy.js": "6.3.7",
         "universal-cookie": "^7.2.0",
         "unpdf": "^1.4.0"
     },

@@ -24,6 +24,7 @@ import {
     type NotificationsPayload,
     type TopbarNotification,
 } from '@/lib/notifications/presentation';
+import { messageNoticePath } from '@/lib/mailbox/paths';
 import { attachTopbarNoticesRealtime, loadNotificationFeed } from '@/lib/notifications/realtime';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
@@ -248,6 +249,12 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
         }
     };
 
+    const openMessage = (item: TopbarNotification) => {
+        void mark('messages', item.id);
+        setOpen(null);
+        router.push(messageNoticePath(item.href));
+    };
+
     const alertUnread = showAlerts ? payload.alertUnreadCount : 0;
     const messageUnread = payload.messageUnreadCount;
 
@@ -298,13 +305,13 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                             <li key={item.id} className={item.read ? 'bg-white dark:bg-black' : 'bg-[#f0fdfa] dark:bg-success/10'}>
                                                 <div
                                                     className="flex w-full min-w-0 items-start gap-3 px-4 py-3.5 text-left"
-                                                    onClick={() => void mark('messages', item.id)}
+                                                    onClick={() => openMessage(item)}
                                                     role="button"
                                                     tabIndex={0}
                                                     onKeyDown={(event) => {
                                                         if (event.key === 'Enter' || event.key === ' ') {
                                                             event.preventDefault();
-                                                            void mark('messages', item.id);
+                                                            openMessage(item);
                                                         }
                                                     }}
                                                 >
@@ -324,11 +331,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                 </ul>
                             )}
                             <div className="mt-5 border-t border-white-light text-center dark:border-white/10">
-                                <Link
-                                    href="#"
-                                    className="group flex !h-[48px] w-full items-center justify-center p-4 font-semibold text-primary dark:text-gray-400"
-                                    onClick={(event) => event.preventDefault()}
-                                >
+                                <Link href="/apps/mailbox" className="group flex !h-[48px] w-full items-center justify-center p-4 font-semibold text-primary dark:text-gray-400">
                                     <span className="uppercase group-hover:underline ltr:mr-1 rtl:ml-1">{t('view_all_activities')}</span>
                                     <IconArrowLeft className="transition duration-300 group-hover:translate-x-1 ltr:ml-1 rtl:mr-1" />
                                 </Link>
