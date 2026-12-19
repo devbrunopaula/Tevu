@@ -9,6 +9,7 @@ import {
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveRoleTier, signInDestination, type AppRole } from '@/lib/auth/access';
+import { SessionStampError, stampSignInSession } from '@/lib/auth/active-session-server';
 import { getAccessContext } from '@/lib/auth/session';
 import { friendlyPasskeyName } from '@/lib/auth/passkey-name';
 import { challengeFromClientData, credentialIdOf } from '@/lib/auth/passkey-client-data';
@@ -384,7 +385,16 @@ export async function verifyAuthentication(request: Request): Promise<{ ok: true
     if (saved.error || !saved.data || saved.data.length === 0) {
         throw new PasskeyError('passkey_failed', 400);
     }
-    await establishSession(admin, row.user_id);
+    const supabase = await establishSession(admin, row.user_id);
+    try {
+        await stampSignInSession(supabase);
+    } catch (error) {
+        await supabase.auth.signOut({ scope: 'local' });
+        if (error instanceof SessionStampError && error.status === 503) {
+            throw new PasskeyError('passkey_not_configured', 503);
+        }
+        throw new PasskeyError('passkey_failed', 400);
+    }
     const nextPath = isRecord(body) && typeof body.next === 'string' ? body.next : null;
     return { ok: true, redirectTo: await redirectFor(admin, row.user_id, nextPath) };
 }
@@ -417,7 +427,7 @@ async function passkeysForEmail(admin: SupabaseClient, email: string): Promise<{
     return { userId: matches[0].id, credentials };
 }
 
-async function establishSession(admin: SupabaseClient, userId: string) {
+async function establishSession(admin: SupabaseClient, userId: string): Promise<SupabaseClient> {
     const authUser = await admin.auth.admin.getUserById(userId);
     const email = authUser.data.user?.email?.trim();
     if (authUser.error || !email || authUser.data.user?.id !== userId) {
@@ -433,6 +443,7 @@ async function establishSession(admin: SupabaseClient, userId: string) {
     if (verified.error) {
         throw new PasskeyError('passkey_failed', 400);
     }
+    return supabase;
 }
 
 async function redirectFor(admin: SupabaseClient, userId: string, nextPath: string | null): Promise<string> {

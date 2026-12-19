@@ -18,6 +18,7 @@ import { defaultAccountShell, type AccountShell } from '@/lib/theme/shell';
 type LoginFormProps = {
     nextPath: string | null;
     callbackError: string | null;
+    signedOutElsewhere?: boolean;
     signInContext?: DevSignInContext;
 };
 
@@ -35,7 +36,7 @@ function passkeyEmailHint(email: string, signInContext: DevSignInContext): strin
     return resolved;
 }
 
-const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormProps) => {
+const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signInContext = {} }: LoginFormProps) => {
     const router = useRouter();
     const { t } = useTranslation();
     const aliasesEnabled = devSignInAliasesEnabled(signInContext);
@@ -46,6 +47,7 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
     const [accepted, setAccepted] = useState(false);
     const [passkeyPending, setPasskeyPending] = useState(false);
     const [passkeyError, setPasskeyError] = useState<string | null>(null);
+    const [dismissedNotice, setDismissedNotice] = useState(false);
     const submitting = useRef(false);
     const supabase = createBrowserSupabaseClient();
     const callbackMessage = !dismissedCallback && callbackError === 'auth_callback' ? t('invalid_sign_in_link') : null;
@@ -91,6 +93,24 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
         if (signInError) {
             submitting.current = false;
             setError(localize(signInError.message));
+            return;
+        }
+
+        let stamped = false;
+        try {
+            const response = await fetch('/api/auth/session', { method: 'POST', cache: 'no-store' });
+            stamped = response.ok;
+        } catch {
+            stamped = false;
+        }
+        if (!stamped) {
+            submitting.current = false;
+            try {
+                await supabase.auth.signOut({ scope: 'local' });
+            } catch {
+                // The new Supabase session could not be stamped. Clearing this browser is best-effort.
+            }
+            setError(t('session_start_failed'));
             return;
         }
 
@@ -157,6 +177,11 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
     return (
         <form className="space-y-4 dark:text-white" onSubmit={submitForm} noValidate>
             {!supabase ? <AuthAlert tone="error">{t('supabase_env_missing')}</AuthAlert> : null}
+            {signedOutElsewhere && !dismissedNotice ? (
+                <AuthAlert tone="info" onDismiss={() => setDismissedNotice(true)}>
+                    {t('signed_out_other_device')}
+                </AuthAlert>
+            ) : null}
             {visibleError ? (
                 <AuthAlert
                     tone="error"

@@ -1,6 +1,7 @@
 import { cache } from '@/lib/react-cache';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { ACTIVE_SESSION_COOKIE, ACTIVE_SESSION_REJECTED_HEADER, nonceMatches, readNonce } from '@/lib/auth/active-session';
 import { decideAccess, loginRedirect, roleLabel, safeNextPath, type AccountSummary, type AppRole } from '@/lib/auth/access';
 import { loadAccount } from '@/lib/auth/account';
 import { isOwnAvatarPath, isProfileLanguage, type ProfileLanguage } from '@/lib/account/settings';
@@ -84,6 +85,19 @@ const signedOut = (): AccessContext => ({
     layout: DEFAULT_LAYOUT,
 });
 
+async function activeSessionAllows(supabase: ReturnType<typeof createClient>, userId: string): Promise<boolean> {
+    const cookieNonce = readNonce(cookies().get(ACTIVE_SESSION_COOKIE)?.value);
+    if (!cookieNonce) {
+        return false;
+    }
+    const stored = await supabase.from('user_active_sessions').select('session_nonce').eq('user_id', userId).maybeSingle();
+    if (stored.error || !stored.data) {
+        return false;
+    }
+    const nonce = readNonce((stored.data as { session_nonce?: string | null }).session_nonce);
+    return nonce !== null && nonceMatches(nonce, cookieNonce);
+}
+
 export const getAccessContext = cache(async (): Promise<AccessContext> => {
     if (!getSupabaseEnv()) {
         return {
@@ -99,6 +113,10 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
         };
     }
 
+    if (headers().get(ACTIVE_SESSION_REJECTED_HEADER) === 'rejected') {
+        return signedOut();
+    }
+
     const forwarded = decodeForwardedSession(headers().get(FORWARDED_SESSION_HEADER));
     if (forwarded) {
         return withUploadedAvatar(accessFromForwarded(forwarded), forwarded.account.avatarPath);
@@ -108,6 +126,9 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
         const supabase = createClient();
         const { data, error } = await supabase.auth.getUser();
         if (error || !data.user) {
+            return signedOut();
+        }
+        if (!(await activeSessionAllows(supabase, data.user.id))) {
             return signedOut();
         }
 
