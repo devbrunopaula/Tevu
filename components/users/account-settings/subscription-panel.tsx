@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslation } from '@/components/i18n/use-translation';
+import { beginExternalBillingNavigation } from '@/lib/billing/navigation';
 import {
     localizedBillingMessage,
     localizedPlanButtonLabel,
@@ -69,7 +70,10 @@ export function SubscriptionPanel({ subscription, notice }: { subscription: Subs
             setError(result.error);
             return;
         }
-        window.location.assign(result.url);
+        if (!beginExternalBillingNavigation(result.url)) {
+            setPending(null);
+            setError('Billing could not be opened. Try again in a moment.');
+        }
     };
 
     return (
