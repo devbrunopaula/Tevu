@@ -48,14 +48,14 @@ export async function saveAccountProfile(input: ProfileSettings): Promise<SaveRe
         .from('user_profiles')
         .update(parsed.value)
         .eq('id', user.id)
-        .select('full_name, phone, address, location, country')
+        .select('full_name, display_name, phone, address, location, city, zip_code, country, company_name, unit_number, trailer_number')
         .maybeSingle();
     if (error) {
         const message = error.message?.trim();
         return { ok: false, error: message || 'Could not save your profile.' };
     }
     if (!savedProfileMatches(parsed.value, data as Partial<ProfileRowUpdate> | null)) {
-        return { ok: false, error: 'Could not save your profile. Phone and location were not stored.' };
+        return { ok: false, error: 'Could not save your profile. The database did not store this change.' };
     }
     return { ok: true };
 }
@@ -80,7 +80,7 @@ export async function saveAccountPreferences(input: Partial<PreferenceSettings>)
         .from('user_profiles')
         .update(parsed.value)
         .eq('id', user.id)
-        .select('theme, language, hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders')
+        .select('theme, language, hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders, navigation_position, layout_style, direction, navbar_type, router_transition')
         .maybeSingle();
     if (error) {
         const message = error.message?.trim();

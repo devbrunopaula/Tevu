@@ -1,5 +1,6 @@
 import { APP_ROLES, type AppRole } from '@/lib/auth/access';
 import type { LoadedAccount } from '@/lib/auth/account';
+import { layoutFromRow, type LayoutPreferences } from '@/lib/theme/layout';
 import { isThemePreference, type ThemePreference } from '@/lib/theme/preference';
 
 export const FORWARDED_SESSION_HEADER = 'x-dashve-session';
@@ -77,7 +78,17 @@ export function decodeForwardedSession(value: string | null | undefined): Forwar
     }
     return {
         userId: session.userId,
-        account: session.account,
+        account: {
+            ...session.account,
+            layout: normalizeLayout(session.account.layout),
+        },
         avatarUrl: session.avatarUrl,
     };
+}
+
+function normalizeLayout(value: unknown): LayoutPreferences {
+    if (!value || typeof value !== 'object') {
+        return layoutFromRow(null);
+    }
+    return layoutFromRow(value as LayoutPreferences);
 }

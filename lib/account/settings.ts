@@ -1,4 +1,5 @@
 import type { AppRole } from '@/lib/auth/access';
+import { isLayoutDirection, isLayoutStyle, isNavbarType, isNavigationPosition, isRouterTransition, layoutFromRow, type LayoutPreferences } from '@/lib/theme/layout';
 import { effectiveTheme, isThemePreference, type ThemePreference } from '@/lib/theme/preference';
 
 export const AVATAR_BUCKET = 'avatars';
@@ -14,13 +15,18 @@ export type ProfileCountry = (typeof PROFILE_COUNTRIES)[number];
 
 export type ProfileSettings = {
     fullName: string;
+    displayName: string;
     phone: string;
     address: string;
-    location: string;
+    city: string;
+    zipCode: string;
     country: string;
+    companyName: string;
+    unitNumber: string;
+    trailerNumber: string;
 };
 
-export type PreferenceSettings = {
+export type PreferenceSettings = LayoutPreferences & {
     theme: ThemePreference;
     language: ProfileLanguage;
     hideLeftNav: boolean;
@@ -40,10 +46,16 @@ export type AccountProfile = ProfileSettings &
 
 export type ProfileRowUpdate = {
     full_name: string;
+    display_name: string | null;
     phone: string | null;
     address: string | null;
     location: string | null;
+    city: string | null;
+    zip_code: string | null;
     country: string;
+    company_name: string | null;
+    unit_number: string | null;
+    trailer_number: string | null;
 };
 
 export type PreferenceRowUpdate = {
@@ -54,6 +66,11 @@ export type PreferenceRowUpdate = {
     settlement_alerts?: boolean;
     compliance_reminders?: boolean;
     maintenance_reminders?: boolean;
+    navigation_position?: LayoutPreferences['navigationPosition'];
+    layout_style?: LayoutPreferences['layoutStyle'];
+    direction?: LayoutPreferences['direction'];
+    navbar_type?: LayoutPreferences['navbarType'];
+    router_transition?: LayoutPreferences['routerTransition'];
 };
 
 type Ok<T> = { ok: true; value: T };
@@ -203,6 +220,11 @@ export function preferencesFromRow(
         settlement_alerts?: boolean | null;
         compliance_reminders?: boolean | null;
         maintenance_reminders?: boolean | null;
+        navigation_position?: string | null;
+        layout_style?: string | null;
+        direction?: string | null;
+        navbar_type?: string | null;
+        router_transition?: string | null;
     } | null | undefined,
     fallback: { theme: ThemePreference | null; language: ProfileLanguage },
 ): PreferenceSettings {
@@ -214,6 +236,7 @@ export function preferencesFromRow(
         settlementAlerts: row?.settlement_alerts !== false,
         complianceReminders: row?.compliance_reminders !== false,
         maintenanceReminders: row?.maintenance_reminders === true,
+        ...layoutFromRow(row),
     };
 }
 
@@ -230,22 +253,36 @@ export function savedProfileMatches(expected: ProfileRowUpdate, row: Partial<Pro
     }
     return (
         row.full_name === expected.full_name &&
+        row.display_name === expected.display_name &&
         row.phone === expected.phone &&
         row.address === expected.address &&
         row.location === expected.location &&
-        row.country === expected.country
+        row.city === expected.city &&
+        row.zip_code === expected.zip_code &&
+        row.country === expected.country &&
+        row.company_name === expected.company_name &&
+        row.unit_number === expected.unit_number &&
+        row.trailer_number === expected.trailer_number
     );
 }
 
 export function profilePayload(input: ProfileSettings): Result<ProfileRowUpdate> {
     const fullName = input.fullName.trim();
+    const displayName = input.displayName.trim();
     const phone = input.phone.trim();
     const address = input.address.trim();
-    const location = input.location.trim();
+    const city = input.city.trim();
+    const zipCode = input.zipCode.trim();
     const country = input.country.trim();
+    const companyName = input.companyName.trim();
+    const unitNumber = input.unitNumber.trim();
+    const trailerNumber = input.trailerNumber.trim();
 
     if (!fullName || fullName.length > 120) {
         return { ok: false, error: 'Enter a full name of 120 characters or fewer.' };
+    }
+    if (displayName.length > 120) {
+        return { ok: false, error: 'Display name must be 120 characters or fewer.' };
     }
     if (!PHONE.test(phone)) {
         return { ok: false, error: 'Enter a phone number using digits and + ( ) . - only.' };
@@ -253,21 +290,40 @@ export function profilePayload(input: ProfileSettings): Result<ProfileRowUpdate>
     if (address.length > 240) {
         return { ok: false, error: 'Address must be 240 characters or fewer.' };
     }
-    if (location.length > 120) {
-        return { ok: false, error: 'Location must be 120 characters or fewer.' };
+    if (city.length > 120) {
+        return { ok: false, error: 'City must be 120 characters or fewer.' };
+    }
+    if (zipCode.length > 20) {
+        return { ok: false, error: 'Zip code must be 20 characters or fewer.' };
     }
     if (!isProfileCountry(country)) {
         return { ok: false, error: 'Choose a country.' };
     }
+    if (companyName.length > 160) {
+        return { ok: false, error: 'Company name must be 160 characters or fewer.' };
+    }
+    if (unitNumber.length > 40) {
+        return { ok: false, error: 'Unit number must be 40 characters or fewer.' };
+    }
+    if (trailerNumber.length > 40) {
+        return { ok: false, error: 'Trailer number must be 40 characters or fewer.' };
+    }
 
+    const storedCity = blankToNull(city);
     return {
         ok: true,
         value: {
             full_name: fullName,
+            display_name: blankToNull(displayName),
             phone: blankToNull(formatProfilePhone(phone)),
             address: blankToNull(address),
-            location: blankToNull(location),
+            city: storedCity,
+            location: storedCity,
+            zip_code: blankToNull(zipCode),
             country,
+            company_name: blankToNull(companyName),
+            unit_number: blankToNull(unitNumber),
+            trailer_number: blankToNull(trailerNumber),
         },
     };
 }
@@ -277,7 +333,7 @@ export function preferencePatch(input: Partial<PreferenceSettings>): Result<Pref
 
     if ('theme' in input) {
         if (!isThemePreference(input.theme)) {
-            return { ok: false, error: 'Choose Light or Dark.' };
+            return { ok: false, error: 'Choose Light, Dark, or System.' };
         }
         value.theme = input.theme;
     }
@@ -304,6 +360,37 @@ export function preferencePatch(input: Partial<PreferenceSettings>): Result<Pref
         }
     }
 
+    if ('navigationPosition' in input) {
+        if (!isNavigationPosition(input.navigationPosition)) {
+            return { ok: false, error: 'Choose a navigation position.' };
+        }
+        value.navigation_position = input.navigationPosition;
+    }
+    if ('layoutStyle' in input) {
+        if (!isLayoutStyle(input.layoutStyle)) {
+            return { ok: false, error: 'Choose a layout style.' };
+        }
+        value.layout_style = input.layoutStyle;
+    }
+    if ('direction' in input) {
+        if (!isLayoutDirection(input.direction)) {
+            return { ok: false, error: 'Choose a direction.' };
+        }
+        value.direction = input.direction;
+    }
+    if ('navbarType' in input) {
+        if (!isNavbarType(input.navbarType)) {
+            return { ok: false, error: 'Choose a navbar type.' };
+        }
+        value.navbar_type = input.navbarType;
+    }
+    if ('routerTransition' in input) {
+        if (!isRouterTransition(input.routerTransition)) {
+            return { ok: false, error: 'Choose a router transition.' };
+        }
+        value.router_transition = input.routerTransition;
+    }
+
     return { ok: true, value };
 }
 
@@ -311,11 +398,16 @@ export function accountDataExport(profile: AccountProfile) {
     return {
         profile: {
             fullName: profile.fullName,
+            displayName: profile.displayName,
             email: profile.email,
             phone: profile.phone,
             address: profile.address,
-            location: profile.location,
+            city: profile.city,
+            zipCode: profile.zipCode,
             country: profile.country,
+            companyName: profile.companyName,
+            unitNumber: profile.unitNumber,
+            trailerNumber: profile.trailerNumber,
             avatarPath: profile.avatarPath,
         },
         preferences: {
@@ -326,6 +418,11 @@ export function accountDataExport(profile: AccountProfile) {
             settlementAlerts: profile.settlementAlerts,
             complianceReminders: profile.complianceReminders,
             maintenanceReminders: profile.maintenanceReminders,
+            navigationPosition: profile.navigationPosition,
+            layoutStyle: profile.layoutStyle,
+            direction: profile.direction,
+            navbarType: profile.navbarType,
+            routerTransition: profile.routerTransition,
         },
     };
 }

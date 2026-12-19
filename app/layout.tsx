@@ -2,6 +2,7 @@ import ProviderComponent from '@/components/layouts/provider-component';
 import { supportedLocales, type Locale } from '@/i18n';
 import { isProfileLanguage, type ProfileLanguage } from '@/lib/account/settings';
 import { getAccessContext } from '@/lib/auth/session';
+import { DEFAULT_LAYOUT, type LayoutPreferences } from '@/lib/theme/layout';
 import { COLOR_SCHEME_BOOT, usesDeviceTheme, type ThemePreference } from '@/lib/theme/preference';
 import 'react-perfect-scrollbar/dist/css/styles.css';
 import '../styles/tailwind.css';
@@ -43,10 +44,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     let colorScheme: 'device' | ThemePreference = 'light';
     let hideLeftNav = false;
     let language: ProfileLanguage | null = null;
+    let layout: LayoutPreferences = DEFAULT_LAYOUT;
     try {
         const access = await getAccessContext();
         hideLeftNav = access.user ? access.hideLeftNav : false;
         language = access.user && isProfileLanguage(access.language) ? access.language : null;
+        layout = access.layout ?? DEFAULT_LAYOUT;
         if (usesDeviceTheme(pathname) || !access.user) {
             colorScheme = 'device';
         } else {
@@ -60,7 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <html lang={locale}>
             <body className={`${nunito.variable}${colorScheme === 'dark' ? ' dark' : ''}`} data-color-scheme={colorScheme} suppressHydrationWarning>
                 <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_BOOT }} />
-                <ProviderComponent initialProfileTheme={initialProfileTheme} initialHideLeftNav={hideLeftNav} initialLanguage={language}>
+                <ProviderComponent initialProfileTheme={initialProfileTheme} initialHideLeftNav={hideLeftNav} initialLanguage={language} initialLayout={layout}>
                     {children}
                 </ProviderComponent>
             </body>

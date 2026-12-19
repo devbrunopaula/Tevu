@@ -5,11 +5,17 @@ import type { ThemePreference } from '@/lib/theme/preference';
 
 type ProfileQueryRow = {
     full_name: string | null;
+    display_name: string | null;
     email: string | null;
     phone: string | null;
     address: string | null;
     location: string | null;
+    city: string | null;
+    zip_code: string | null;
     country: string | null;
+    company_name: string | null;
+    unit_number: string | null;
+    trailer_number: string | null;
     avatar_path: string | null;
     theme: string | null;
     language: string | null;
@@ -18,6 +24,11 @@ type ProfileQueryRow = {
     settlement_alerts: boolean | null;
     compliance_reminders: boolean | null;
     maintenance_reminders: boolean | null;
+    navigation_position: string | null;
+    layout_style: string | null;
+    direction: string | null;
+    navbar_type: string | null;
+    router_transition: string | null;
 };
 
 export type AccountProfileFallback = {
@@ -39,11 +50,16 @@ export function profileFromRow(userId: string, row: ProfileQueryRow | null, fall
     return {
         userId,
         fullName: text(row?.full_name) || fallback.name,
+        displayName: text(row?.display_name),
         email: text(row?.email) || fallback.email,
         phone: text(row?.phone),
         address: text(row?.address),
-        location: text(row?.location),
+        city: text(row?.city) || text(row?.location),
+        zipCode: text(row?.zip_code),
         country,
+        companyName: text(row?.company_name),
+        unitNumber: text(row?.unit_number),
+        trailerNumber: text(row?.trailer_number),
         avatarPath,
         avatarUrl: avatarPath ? avatarUrl : null,
         ...preferencesFromRow(row, { theme: fallback.theme, language: fallback.language }),
@@ -55,7 +71,9 @@ export async function loadAccountProfile(userId: string, fallback: AccountProfil
         const supabase = createClient();
         const { data, error } = await supabase
             .from('user_profiles')
-            .select('full_name, email, phone, address, location, country, avatar_path, theme, language, hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders')
+            .select(
+                'full_name, display_name, email, phone, address, location, city, zip_code, country, company_name, unit_number, trailer_number, avatar_path, theme, language, hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders, navigation_position, layout_style, direction, navbar_type, router_transition',
+            )
             .eq('id', userId)
             .maybeSingle();
         if (error) {

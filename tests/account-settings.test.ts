@@ -18,7 +18,24 @@ import {
     type AccountProfile,
 } from '../lib/account/settings';
 import { goToSavedProfile, profileCardModel, PROFILE_ROUTE } from '../lib/account/profile-card';
+import { DEFAULT_LAYOUT } from '../lib/theme/layout';
 import { nextAccountShell } from '../lib/theme/shell';
+
+function profileInput(overrides: Partial<Parameters<typeof profilePayload>[0]> = {}) {
+    return {
+        fullName: 'Ada Owner',
+        displayName: '',
+        phone: '',
+        address: '',
+        city: '',
+        zipCode: '',
+        country: 'United States' as const,
+        companyName: '',
+        unitNumber: '',
+        trailerNumber: '',
+        ...overrides,
+    };
+}
 
 const OWNER = '00000000-0000-4000-8000-0000000000a1';
 const OTHER = '00000000-0000-4000-8000-0000000000a5';
@@ -57,29 +74,42 @@ test('avatar paths stay inside the signed-in user folder', () => {
 });
 
 test('profile and preference payloads reject fields the form does not own', () => {
-    const saved = profilePayload({
-        fullName: '  Ada Owner  ',
-        phone: '+1 (904) 555-0100',
-        address: ' 2249 Caynor Circle ',
-        location: 'Jacksonville, FL',
-        country: 'United States',
-    });
+    const saved = profilePayload(
+        profileInput({
+            fullName: '  Ada Owner  ',
+            displayName: ' Ada ',
+            phone: '+1 (904) 555-0100',
+            address: ' 2249 Caynor Circle ',
+            city: 'Jacksonville, FL',
+            zipCode: '32202',
+            companyName: 'Ada Freight',
+            unitNumber: '4120',
+            trailerNumber: 'TRL-8821',
+        }),
+    );
     assert.deepEqual(saved, {
         ok: true,
         value: {
             full_name: 'Ada Owner',
+            display_name: 'Ada',
             phone: '(904) 555-0100',
             address: '2249 Caynor Circle',
+            city: 'Jacksonville, FL',
             location: 'Jacksonville, FL',
+            zip_code: '32202',
             country: 'United States',
+            company_name: 'Ada Freight',
+            unit_number: '4120',
+            trailer_number: 'TRL-8821',
         },
     });
-    assert.equal(saved.ok && saved.value.location, 'Jacksonville, FL');
+    assert.equal(saved.ok && saved.value.city, 'Jacksonville, FL');
+    assert.equal(saved.ok && saved.value.location, saved.ok ? saved.value.city : '');
     assert.equal('phone' in (saved.ok ? saved.value : {}), true);
-    assert.equal('location' in (saved.ok ? saved.value : {}), true);
-    assert.equal(profilePayload({ fullName: '', phone: '', address: '', location: '', country: 'United States' }).ok, false);
-    assert.equal(profilePayload({ fullName: 'Ada', phone: 'call me', address: '', location: '', country: 'United States' }).ok, false);
-    assert.equal(profilePayload({ fullName: 'Ada', phone: '', address: '', location: '', country: 'All Countries' }).ok, false);
+    assert.equal('city' in (saved.ok ? saved.value : {}), true);
+    assert.equal(profilePayload(profileInput({ fullName: '' })).ok, false);
+    assert.equal(profilePayload(profileInput({ fullName: 'Ada', phone: 'call me' })).ok, false);
+    assert.equal(profilePayload(profileInput({ fullName: 'Ada', country: 'All Countries' })).ok, false);
     assert.equal('email' in (saved.ok ? saved.value : {}), false);
 
     const preferences = preferencePatch({
@@ -126,35 +156,30 @@ test('US phone numbers format as (555) 123-4567 and other numbers stay as typed'
     assert.equal(formatProfilePhone(''), '');
     assert.equal(formatProfilePhone('   '), '');
 
-    const saved = profilePayload({
-        fullName: 'Ada Owner',
-        phone: '5551234567',
-        address: '2249 Caynor Circle',
-        location: 'Jacksonville, FL',
-        country: 'United States',
-    });
+    const saved = profilePayload(profileInput({ phone: '5551234567', address: '2249 Caynor Circle', city: 'Jacksonville, FL' }));
     assert.equal(saved.ok && saved.value.phone, '(555) 123-4567');
+    assert.equal(saved.ok && saved.value.city, 'Jacksonville, FL');
     assert.equal(saved.ok && saved.value.location, 'Jacksonville, FL');
 
-    const international = profilePayload({
-        fullName: 'Ada Owner',
-        phone: '+44 20 7946 0958',
-        address: '',
-        location: 'London',
-        country: 'United States',
-    });
+    const international = profilePayload(profileInput({ phone: '+44 20 7946 0958', city: 'London' }));
     assert.equal(international.ok && international.value.phone, '+44 20 7946 0958');
+    assert.equal(international.ok && international.value.city, 'London');
     assert.equal(international.ok && international.value.location, 'London');
 });
 
-test('a saved profile row keeps phone and location, and the profile card shows them', () => {
-    const payload = profilePayload({
-        fullName: 'Ada Owner',
-        phone: '+1 555 123 4567',
-        address: '2249 Caynor Circle',
-        location: 'Jacksonville, FL',
-        country: 'United States',
-    });
+test('a saved profile row keeps phone and city, and the profile card shows them', () => {
+    const payload = profilePayload(
+        profileInput({
+            displayName: '',
+            phone: '+1 555 123 4567',
+            address: '2249 Caynor Circle',
+            city: 'Jacksonville, FL',
+            zipCode: '32202',
+            companyName: 'Ada Freight',
+            unitNumber: '4120',
+            trailerNumber: '',
+        }),
+    );
     assert.equal(payload.ok, true);
     if (!payload.ok) {
         return;
@@ -162,34 +187,52 @@ test('a saved profile row keeps phone and location, and the profile card shows t
     assert.equal(
         savedProfileMatches(payload.value, {
             full_name: 'Ada Owner',
+            display_name: null,
             phone: '(555) 123-4567',
             address: '2249 Caynor Circle',
+            city: 'Jacksonville, FL',
             location: 'Jacksonville, FL',
+            zip_code: '32202',
             country: 'United States',
+            company_name: 'Ada Freight',
+            unit_number: '4120',
+            trailer_number: null,
         }),
         true,
     );
     assert.equal(savedProfileMatches(payload.value, { ...payload.value, phone: null }), false);
-    assert.equal(savedProfileMatches(payload.value, { ...payload.value, location: 'New York, USA' }), false);
+    assert.equal(savedProfileMatches(payload.value, { ...payload.value, city: 'New York, USA' }), false);
     assert.equal(savedProfileMatches(payload.value, null), false);
 
     const card = profileCardModel({
         fullName: 'Ada Owner',
+        displayName: '',
         phone: payload.value.phone ?? '',
         address: payload.value.address ?? '',
-        location: payload.value.location ?? '',
+        city: payload.value.city ?? '',
+        zipCode: payload.value.zip_code ?? '',
         country: payload.value.country,
+        companyName: payload.value.company_name ?? '',
+        unitNumber: payload.value.unit_number ?? '',
+        trailerNumber: payload.value.trailer_number ?? '',
         email: 'ada@tevu.app',
         avatarUrl: 'https://example.test/avatar',
     });
     assert.equal(card.fullName, 'Ada Owner');
+    assert.equal(card.displayName, 'Ada Owner');
     assert.equal(card.phone, '(555) 123-4567');
-    assert.equal(card.location, 'Jacksonville, FL');
+    assert.equal(card.city, 'Jacksonville, FL');
+    assert.equal(card.zipCode, '32202');
+    assert.equal(card.companyName, 'Ada Freight');
+    assert.equal(card.unitNumber, '4120');
     assert.equal(card.address, '2249 Caynor Circle');
     assert.equal(card.country, 'United States');
     assert.equal(card.avatarUrl, 'https://example.test/avatar');
     assert.equal(card.phone.includes('555-12121'), false);
-    assert.equal(card.location.includes('New York'), false);
+    assert.equal(card.city.includes('New York'), false);
+
+    const named = profileCardModel({ ...card, displayName: 'Ada' });
+    assert.equal(named.displayName, 'Ada');
 });
 
 test('saving general information returns to the profile page with a fresh load', () => {
@@ -203,20 +246,30 @@ test('saving general information returns to the profile page with a fresh load',
 
     const settings = readFileSync(path.join(process.cwd(), 'components/users/account-settings/components-users-account-settings-tabs.tsx'), 'utf8');
     const profilePage = readFileSync(path.join(process.cwd(), 'app/(defaults)/users/profile/page.tsx'), 'utf8');
+    const accountSettingsPage = readFileSync(path.join(process.cwd(), 'app/(defaults)/users/user-account-settings/page.tsx'), 'utf8');
     const saveClient = readFileSync(path.join(process.cwd(), 'lib/account/client-settings.ts'), 'utf8');
     assert.match(settings, /goToSavedProfile\(router\)/);
     assert.equal(settings.includes("setGeneralMessage('Saved.')"), false);
     assert.match(settings, /saveAccountProfile\(general\)/);
+    assert.match(settings, /aria-label="Edit general information"/);
+    assert.match(settings, /setEditing\(true\)/);
+    assert.match(settings, />City</);
+    assert.equal(settings.includes('>Location<'), false);
+    assert.equal(settings.includes('Landstar'), false);
     assert.match(saveClient, /\.update\(parsed\.value\)/);
-    assert.match(saveClient, /full_name, phone, address, location, country/);
+    assert.match(saveClient, /full_name, display_name, phone, address, location, city, zip_code, country, company_name, unit_number, trailer_number/);
     assert.match(saveClient, /error\.message/);
     assert.match(profilePage, /loadAccountProfile\(/);
-    assert.match(profilePage, /profileCardModel\(/);
-    assert.match(profilePage, /data-profile-phone=\{card\.phone\}/);
-    assert.match(profilePage, /data-profile-location=\{card\.location\}/);
-    assert.match(profilePage, /data-profile-address=\{card\.address\}/);
-    assert.match(profilePage, /data-profile-country=\{card\.country\}/);
-    assert.match(profilePage, /src=\{card\.avatarUrl\}/);
+    assert.match(profilePage, /ComponentsUsersAccountSettingsTabs/);
+    assert.match(profilePage, /<span>Profile<\/span>/);
+    assert.equal(profilePage.includes('href="/users/user-account-settings"'), false);
+    assert.match(settings, /data-profile-phone=\{card\.phone\}/);
+    assert.match(settings, /data-profile-city=\{card\.city\}/);
+    assert.match(settings, /data-profile-address=\{card\.address\}/);
+    assert.match(settings, /data-profile-country=\{card\.country\}/);
+    assert.match(settings, /src=\{card\.avatarUrl\}/);
+    assert.match(accountSettingsPage, /profileTabFromQuery/);
+    assert.match(accountSettingsPage, /initialEditing=\{!tab/);
     assert.equal(profilePage.includes('555-12121'), false);
     assert.equal(profilePage.includes('New York, USA'), false);
     assert.equal(profilePage.includes('Web Developer'), false);
@@ -243,6 +296,7 @@ test('saved preferences reload instead of falling back to the defaults', () => {
         settlementAlerts: false,
         complianceReminders: false,
         maintenanceReminders: true,
+        ...DEFAULT_LAYOUT,
     });
 
     const defaults = preferencesFromRow(null, { theme: null, language: 'en' });
@@ -253,6 +307,16 @@ test('saved preferences reload instead of falling back to the defaults', () => {
     assert.equal(defaults.settlementAlerts, true);
     assert.equal(defaults.complianceReminders, true);
     assert.equal(defaults.maintenanceReminders, false);
+    assert.deepEqual(
+        {
+            navigationPosition: defaults.navigationPosition,
+            layoutStyle: defaults.layoutStyle,
+            direction: defaults.direction,
+            navbarType: defaults.navbarType,
+            routerTransition: defaults.routerTransition,
+        },
+        DEFAULT_LAYOUT,
+    );
 
     const patch = preferencePatch(restored);
     assert.equal(patch.ok, true);
@@ -265,8 +329,59 @@ test('saved preferences reload instead of falling back to the defaults', () => {
     assert.equal(savedPreferenceMatches({ email_notifications: false }, { email_notifications: false }), true);
 });
 
+test('system theme and layout controls save on the signed-in profile', () => {
+    const saved = preferencePatch({
+        theme: 'system',
+        navigationPosition: 'collapsible-vertical',
+        layoutStyle: 'boxed-layout',
+        direction: 'rtl',
+        navbarType: 'navbar-floating',
+        routerTransition: '',
+    });
+    assert.deepEqual(saved, {
+        ok: true,
+        value: {
+            theme: 'system',
+            navigation_position: 'collapsible-vertical',
+            layout_style: 'boxed-layout',
+            direction: 'rtl',
+            navbar_type: 'navbar-floating',
+            router_transition: '',
+        },
+    });
+    assert.equal(preferencePatch({ theme: 'neon' as 'light' }).ok, false);
+    assert.equal(preferencePatch({ navigationPosition: 'sideways' as 'vertical' }).ok, false);
+    assert.equal(preferencePatch({ routerTransition: 'animate__bounce' as '' }).ok, false);
+
+    const restored = preferencesFromRow(
+        {
+            theme: 'system',
+            navigation_position: 'horizontal',
+            layout_style: 'boxed-layout',
+            direction: 'rtl',
+            navbar_type: 'navbar-static',
+            router_transition: 'animate__zoomIn',
+        },
+        { theme: 'light', language: 'en' },
+    );
+    assert.equal(restored.theme, 'system');
+    assert.equal(restored.navigationPosition, 'horizontal');
+    assert.equal(restored.layoutStyle, 'boxed-layout');
+    assert.equal(restored.direction, 'rtl');
+    assert.equal(restored.navbarType, 'navbar-static');
+    assert.equal(restored.routerTransition, 'animate__zoomIn');
+    assert.equal(savedPreferenceMatches(saved.ok ? saved.value : {}, saved.ok ? saved.value : null), true);
+
+    const settings = readFileSync(path.join(process.cwd(), 'components/users/account-settings/components-users-account-settings-tabs.tsx'), 'utf8');
+    assert.match(settings, /value: 'system'/);
+    assert.match(settings, /Choose where the main navigation is placed/);
+    assert.match(settings, /Color Scheme/);
+    assert.equal(settings.includes('Choose Theme'), false);
+    assert.equal(settings.includes('Landstar'), false);
+});
+
 test('login applies the saved shell and does not let the signed-out layout wipe it', () => {
-    const signedOut = { theme: null, hideLeftNav: false, language: null } as const;
+    const signedOut = { theme: null, hideLeftNav: false, language: null, layout: null } as const;
     const staged = nextAccountShell({
         staged: { theme: 'dark', hideLeftNav: true, language: 'pt' },
         server: signedOut,
@@ -286,17 +401,19 @@ test('login applies the saved shell and does not let the signed-out layout wipe 
         server: { theme: 'dark', hideLeftNav: true, language: 'pt' },
         appliedServerKey: staged?.rememberServerKey ?? null,
     });
-    assert.deepEqual(refreshed?.shell, { theme: 'dark', hideLeftNav: true, language: 'pt' });
+    assert.deepEqual(refreshed?.shell, { theme: 'dark', hideLeftNav: true, language: 'pt', layout: DEFAULT_LAYOUT });
 
     const signIn = readFileSync(path.join(process.cwd(), 'lib/theme/profile-theme.ts'), 'utf8');
     const app = readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8');
     const settings = readFileSync(path.join(process.cwd(), 'components/users/account-settings/components-users-account-settings-tabs.tsx'), 'utf8');
-    assert.match(signIn, /select\('theme, hide_left_nav, language, is_platform_super_admin'\)/);
+    assert.match(signIn, /navigation_position, layout_style, direction, navbar_type, router_transition/);
     assert.match(signIn, /stageSignedInShell/);
     assert.match(app, /nextAccountShell/);
     assert.match(app, /takeSignedInShell/);
     assert.match(settings, /router\.refresh\(\)/);
-    assert.match(readFileSync(path.join(process.cwd(), 'lib/account/client-settings.ts'), 'utf8'), /hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders/);
+    assert.match(readFileSync(path.join(process.cwd(), 'lib/account/client-settings.ts'), 'utf8'), /hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders, navigation_position, layout_style, direction, navbar_type, router_transition/);
+    assert.match(readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8'), /toggleMenu\(decision\.shell\.layout\.navigationPosition\)/);
+    assert.match(readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8'), /toggleAnimation\(decision\.shell\.layout\.routerTransition\)/);
 });
 
 test('payment details stay limited to tenant owners and platform admins', () => {
@@ -313,9 +430,14 @@ test('downloaded account data is only the signed-in profile and preferences', ()
         fullName: 'Ada Owner',
         email: 'ada@tevu.app',
         phone: '',
+        displayName: 'Ada',
         address: '2249 Caynor Circle',
-        location: 'Jacksonville, FL',
+        city: 'Jacksonville, FL',
+        zipCode: '32202',
         country: 'United States',
+        companyName: '',
+        unitNumber: '',
+        trailerNumber: '',
         avatarPath: `${OWNER}/avatar.png`,
         avatarUrl: 'https://example.test/signed',
         theme: 'light',
@@ -325,6 +447,7 @@ test('downloaded account data is only the signed-in profile and preferences', ()
         settlementAlerts: true,
         complianceReminders: true,
         maintenanceReminders: false,
+        ...DEFAULT_LAYOUT,
     };
     const exported = accountDataExport(profile);
     const serialized = JSON.stringify(exported);

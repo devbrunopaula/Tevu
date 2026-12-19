@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { FormEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { loadSignInProfile, stageSignedInShell } from '@/lib/theme/profile-theme';
+import { defaultAccountShell, type AccountShell } from '@/lib/theme/shell';
 
 type LoginFormProps = {
     nextPath: string | null;
@@ -81,7 +82,7 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
         flushSync(() => {
             setAccepted(true);
         });
-        let shell: { theme: 'light' | 'dark' | 'system'; hideLeftNav: boolean; language: 'en' | 'pt' | 'es' } = { theme: 'light', hideLeftNav: false, language: 'en' };
+        let shell: AccountShell = defaultAccountShell();
         let isPlatformSuperAdmin = false;
         if (signedInUserId) {
             try {
@@ -89,7 +90,7 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
                 shell = profile.shell;
                 isPlatformSuperAdmin = profile.isPlatformSuperAdmin;
             } catch {
-                shell = { theme: 'light', hideLeftNav: false, language: 'en' };
+                shell = defaultAccountShell();
                 isPlatformSuperAdmin = false;
             }
         }
