@@ -1,0 +1,391 @@
+'use client';
+
+import AccountAvatar from '@/components/account/account-avatar';
+import { useTranslation } from '@/components/i18n/use-translation';
+import IconArrowForward from '@/components/icon/icon-arrow-forward';
+import IconBell from '@/components/icon/icon-bell';
+import IconBellBing from '@/components/icon/icon-bell-bing';
+import IconCaretDown from '@/components/icon/icon-caret-down';
+import IconCircleCheck from '@/components/icon/icon-circle-check';
+import IconClock from '@/components/icon/icon-clock';
+import IconInfoTriangle from '@/components/icon/icon-info-triangle';
+import IconMailDot from '@/components/icon/icon-mail-dot';
+import IconMessage from '@/components/icon/icon-message';
+import IconSettings from '@/components/icon/icon-settings';
+import { UnreadPulse } from '@/components/layouts/unread-pulse';
+import type { AppRole } from '@/lib/auth/access';
+import {
+    canSeeBillingAlerts,
+    EMPTY_NOTIFICATIONS,
+    formatNotificationTime,
+    showPulsingUnreadDot,
+    SUBSCRIPTION_HREF,
+    type NotificationsPayload,
+    type TopbarNotification,
+} from '@/lib/notifications/presentation';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+
+const iconButtonClass = 'relative block rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60';
+
+const panelClass =
+    'w-full overflow-hidden rounded-xl border border-[#e5e7eb] bg-white text-black shadow-[0px_2px_6px_rgba(14,23,38,0.04),0px_10px_28px_rgba(14,23,38,0.12)] dark:border-white/10 dark:bg-black dark:text-white-dark';
+
+type Channel = 'alerts' | 'messages';
+
+function isPayload(value: unknown): value is NotificationsPayload {
+    if (!value || typeof value !== 'object') {
+        return false;
+    }
+    const record = value as Partial<NotificationsPayload>;
+    return Array.isArray(record.alerts) && Array.isArray(record.messages) && typeof record.alertUnreadCount === 'number' && typeof record.messageUnreadCount === 'number';
+}
+
+function markLocal(payload: NotificationsPayload, channel: Channel, id?: string): NotificationsPayload {
+    const key = channel === 'alerts' ? 'alerts' : 'messages';
+    const countKey = channel === 'alerts' ? 'alertUnreadCount' : 'messageUnreadCount';
+    const next = payload[key].map((item) => {
+        if (id && item.id !== id) {
+            return item;
+        }
+        return { ...item, read: true };
+    });
+    return {
+        ...payload,
+        [key]: next,
+        [countKey]: next.filter((item) => !item.read).length,
+    };
+}
+
+function AlertIcon({ type }: { type: TopbarNotification['type'] }) {
+    if (type === 'trial_ending') {
+        return (
+            <span className="grid h-9 w-9 shrink-0 place-content-center rounded-full bg-[#fee2e2] text-danger">
+                <IconInfoTriangle className="h-[18px] w-[18px]" />
+            </span>
+        );
+    }
+    if (type === 'plan_upgraded') {
+        return (
+            <span className="grid h-9 w-9 shrink-0 place-content-center rounded-full bg-success-light text-success">
+                <IconCircleCheck className="h-[18px] w-[18px]" />
+            </span>
+        );
+    }
+    if (type === 'plan_switched') {
+        return (
+            <span className="grid h-9 w-9 shrink-0 place-content-center rounded-full bg-info-light text-info">
+                <IconCaretDown className="h-[18px] w-[18px]" />
+            </span>
+        );
+    }
+    if (type === 'trial_started') {
+        return (
+            <span className="grid h-9 w-9 shrink-0 place-content-center rounded-full bg-[#f3f4f6] text-white-dark dark:bg-dark/40">
+                <IconClock className="h-[18px] w-[18px]" />
+            </span>
+        );
+    }
+    return (
+        <span className="grid h-9 w-9 shrink-0 place-content-center rounded-full bg-[#f3f4f6] text-white-dark dark:bg-dark/40">
+            <IconSettings className="h-[18px] w-[18px]" />
+        </span>
+    );
+}
+
+function unreadDotClass(type: TopbarNotification['type'], read: boolean): string {
+    if (read) {
+        return 'bg-transparent';
+    }
+    if (type === 'trial_ending') {
+        return 'bg-danger';
+    }
+    if (type === 'plan_upgraded' || type === 'plan_switched' || type === 'trial_started' || type === 'system') {
+        return 'bg-success';
+    }
+    return 'bg-transparent';
+}
+
+function rowBackground(item: TopbarNotification): string {
+    if (item.read) {
+        return 'bg-white dark:bg-black';
+    }
+    if (item.type === 'trial_ending') {
+        return 'bg-danger-light dark:bg-danger/10';
+    }
+    if (item.type === 'plan_upgraded') {
+        return 'bg-[#f0fdfa] dark:bg-success/10';
+    }
+    if (item.type === 'plan_switched') {
+        return 'bg-info-light dark:bg-info/10';
+    }
+    return 'bg-white dark:bg-black';
+}
+
+export default function TopbarNotices({ role }: { role: AppRole | null }) {
+    const { t } = useTranslation();
+    const showAlerts = canSeeBillingAlerts(role);
+    const [open, setOpen] = useState<Channel | null>(null);
+    const [payload, setPayload] = useState<NotificationsPayload>(EMPTY_NOTIFICATIONS);
+    const rootRef = useRef<HTMLDivElement>(null);
+    const now = Date.now();
+
+    useEffect(() => {
+        let cancelled = false;
+        const load = async () => {
+            try {
+                const response = await fetch('/api/notifications', { cache: 'no-store' });
+                if (!response.ok) {
+                    return;
+                }
+                const body: unknown = await response.json();
+                if (!cancelled && isPayload(body)) {
+                    setPayload(body);
+                }
+            } catch {
+                // The menus stay empty when the request cannot be read.
+            }
+        };
+        void load();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        const onPointer = (event: MouseEvent) => {
+            if (!rootRef.current?.contains(event.target as Node)) {
+                setOpen(null);
+            }
+        };
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                setOpen(null);
+            }
+        };
+        document.addEventListener('mousedown', onPointer);
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('mousedown', onPointer);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [open]);
+
+    const mark = async (channel: Channel, id?: string) => {
+        setPayload((current) => markLocal(current, channel, id));
+        try {
+            const response = await fetch('/api/notifications/read', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(id ? { id } : { all: true, channel }),
+            });
+            if (!response.ok) {
+                const refresh = await fetch('/api/notifications', { cache: 'no-store' });
+                if (refresh.ok) {
+                    const body: unknown = await refresh.json();
+                    if (isPayload(body)) {
+                        setPayload(body);
+                    }
+                }
+            }
+        } catch {
+            // The optimistic read state stays until the next load.
+        }
+    };
+
+    const alertUnread = showAlerts ? payload.alertUnreadCount : 0;
+    const messageUnread = payload.messageUnreadCount;
+
+    return (
+        <div ref={rootRef} className="contents">
+            <div className="dropdown relative shrink-0">
+                <button
+                    type="button"
+                    className={iconButtonClass}
+                    aria-label={t('messages')}
+                    aria-expanded={open === 'messages'}
+                    data-topbar-item="messages"
+                    onClick={() => setOpen((current) => (current === 'messages' ? null : 'messages'))}
+                >
+                    <span className="relative inline-flex">
+                        <IconMailDot />
+                        <UnreadPulse unreadCount={messageUnread} tone="primary" />
+                    </span>
+                </button>
+                {open === 'messages' ? (
+                    <div className="fixed inset-x-4 top-[4.25rem] z-50 max-h-[min(32rem,calc(100vh-6rem))] overflow-x-hidden overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-[32rem] sm:w-[380px]">
+                        <section className={panelClass} data-notification-panel="messages" aria-label={t('messages')}>
+                            <header className="flex h-[54px] items-center gap-2 px-4">
+                                <h4 className="text-base font-bold text-black dark:text-white-light">{t('messages')}</h4>
+                                <span className="flex-1" />
+                                {showPulsingUnreadDot(messageUnread) ? (
+                                    <button type="button" className="text-xs font-semibold text-primary" onClick={() => void mark('messages')}>
+                                        {t('mark_all_read')}
+                                    </button>
+                                ) : null}
+                            </header>
+                            <div className="h-px bg-[#ebedf2] dark:bg-white/10" />
+                            {payload.messages.length === 0 ? (
+                                <div className="grid min-h-[161px] place-items-center px-6 py-6 text-center">
+                                    <div>
+                                        <div className="mx-auto grid h-12 w-12 place-content-center rounded-full bg-[#f3f4f6] text-white-dark dark:bg-dark/40">
+                                            <IconMessage className="h-6 w-6" />
+                                        </div>
+                                        <p className="mt-2.5 text-sm font-bold text-black dark:text-white-light">{t('caught_up')}</p>
+                                        <p className="mt-1 text-[13px] leading-[19px] text-white-dark">{t('messages_empty')}</p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <ul className="divide-y divide-[#ebedf2] dark:divide-white/10">
+                                    {payload.messages.map((item) => {
+                                        const sender = item.senderName || item.title;
+                                        return (
+                                            <li key={item.id} className={item.read ? 'bg-white dark:bg-black' : 'bg-[#f0fdfa] dark:bg-success/10'}>
+                                                <div
+                                                    className="flex w-full min-w-0 items-start gap-3 px-4 py-3.5 text-left"
+                                                    onClick={() => void mark('messages', item.id)}
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    onKeyDown={(event) => {
+                                                        if (event.key === 'Enter' || event.key === ' ') {
+                                                            event.preventDefault();
+                                                            void mark('messages', item.id);
+                                                        }
+                                                    }}
+                                                >
+                                                    <span className="relative shrink-0">
+                                                        <AccountAvatar name={sender} src={item.senderAvatarUrl} className="h-9 w-9 rounded-full text-xs" />
+                                                        {item.read ? null : <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-primary" />}
+                                                    </span>
+                                                    <span className="min-w-0 flex-1">
+                                                        <span className="block truncate text-sm font-bold text-black dark:text-white-light">{sender}</span>
+                                                        <span className="mt-1 block text-[13px] leading-[19px] text-dark dark:text-white-dark">{item.body}</span>
+                                                        <span className="mt-1.5 block text-xs font-semibold text-white-dark">{formatNotificationTime(item.createdAt, now)}</span>
+                                                    </span>
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </section>
+                    </div>
+                ) : null}
+            </div>
+            {showAlerts ? (
+                <div className="dropdown relative shrink-0">
+                    <button
+                        type="button"
+                        className={iconButtonClass}
+                        aria-label={t('notifications')}
+                        aria-expanded={open === 'alerts'}
+                        data-topbar-item="alerts"
+                        onClick={() => setOpen((current) => (current === 'alerts' ? null : 'alerts'))}
+                    >
+                        <IconBellBing />
+                        <UnreadPulse unreadCount={alertUnread} />
+                    </button>
+                    {open === 'alerts' ? (
+                        <div className="fixed inset-x-4 top-[4.25rem] z-50 max-h-[min(32rem,calc(100vh-6rem))] overflow-x-hidden overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-[32rem] sm:w-[380px]">
+                            <section className={panelClass} data-notification-panel="alerts" aria-label={t('notifications')}>
+                                <header className="flex h-[54px] items-center gap-2 px-4">
+                                    <h4 className="text-base font-bold text-black dark:text-white-light">{t('notifications')}</h4>
+                                    <span className="flex-1" />
+                                    {showPulsingUnreadDot(alertUnread) ? (
+                                        <button type="button" className="text-xs font-semibold text-primary" onClick={() => void mark('alerts')}>
+                                            {t('mark_all_read')}
+                                        </button>
+                                    ) : null}
+                                </header>
+                                <div className="h-px bg-[#ebedf2] dark:bg-white/10" />
+                                {payload.alerts.length === 0 ? (
+                                    <div className="grid min-h-[161px] place-items-center px-6 py-6 text-center">
+                                        <div>
+                                            <div className="relative mx-auto grid h-12 w-12 place-content-center rounded-full bg-success-light text-success">
+                                                <IconBell className="h-6 w-6" />
+                                                <span className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-content-center rounded-full bg-success text-white">
+                                                    <IconCircleCheck className="h-3 w-3" />
+                                                </span>
+                                            </div>
+                                            <p className="mt-2.5 text-sm font-bold text-black dark:text-white-light">{t('caught_up')}</p>
+                                            <p className="mt-1 text-[13px] leading-[19px] text-white-dark">{t('alerts_empty')}</p>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <ul className="divide-y divide-[#ebedf2] dark:divide-white/10">
+                                        {payload.alerts.map((item) => (
+                                            <li key={item.id} className={rowBackground(item)}>
+                                                <div
+                                                    className="flex w-full min-w-0 items-start gap-3 px-4 py-3.5 text-left"
+                                                    onClick={() => void mark('alerts', item.id)}
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    onKeyDown={(event) => {
+                                                        if (event.key === 'Enter' || event.key === ' ') {
+                                                            event.preventDefault();
+                                                            void mark('alerts', item.id);
+                                                        }
+                                                    }}
+                                                >
+                                                    <span className="flex h-9 w-2 shrink-0 items-center" aria-hidden="true">
+                                                        <span className={`h-2 w-2 rounded-full ${unreadDotClass(item.type, item.read)}`} />
+                                                    </span>
+                                                    <AlertIcon type={item.type} />
+                                                    <span className="min-w-0 flex-1">
+                                                        <span className={`block text-sm ${item.read ? 'font-semibold text-dark dark:text-white-dark' : 'font-bold text-black dark:text-white-light'}`}>
+                                                            {item.title}
+                                                        </span>
+                                                        <span className={`mt-1 block text-[13px] leading-[19px] ${item.read ? 'text-white-dark' : 'text-dark dark:text-white-dark'}`}>{item.body}</span>
+                                                        <span className="mt-1.5 flex items-center justify-between gap-3 pt-1.5">
+                                                            <span className="text-xs font-semibold text-white-dark">{formatNotificationTime(item.createdAt, now)}</span>
+                                                            {item.type === 'trial_ending' ? (
+                                                                <Link
+                                                                    href={item.href || SUBSCRIPTION_HREF}
+                                                                    className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-danger px-3.5 text-[13px] font-bold text-white"
+                                                                    onClick={(event) => {
+                                                                        event.stopPropagation();
+                                                                        void mark('alerts', item.id);
+                                                                    }}
+                                                                >
+                                                                    {t('upgrade')}
+                                                                    <IconArrowForward className="h-3.5 w-3.5" />
+                                                                </Link>
+                                                            ) : null}
+                                                            {item.type === 'plan_upgraded' || item.type === 'plan_switched' ? (
+                                                                <Link
+                                                                    href={item.href || SUBSCRIPTION_HREF}
+                                                                    className="shrink-0 text-xs font-bold text-primary"
+                                                                    onClick={(event) => {
+                                                                        event.stopPropagation();
+                                                                        void mark('alerts', item.id);
+                                                                    }}
+                                                                >
+                                                                    {t('view_plan')}
+                                                                </Link>
+                                                            ) : null}
+                                                        </span>
+                                                    </span>
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                                {payload.alerts.length > 0 ? (
+                                    <>
+                                        <div className="h-px bg-[#ebedf2] dark:bg-white/10" />
+                                        <Link href={SUBSCRIPTION_HREF} className="flex h-12 items-center justify-center text-[13px] font-bold text-primary">
+                                            {t('manage_subscription')}
+                                        </Link>
+                                    </>
+                                ) : null}
+                            </section>
+                        </div>
+                    ) : null}
+                </div>
+            ) : null}
+        </div>
+    );
+}
