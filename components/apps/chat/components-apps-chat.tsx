@@ -33,6 +33,7 @@ import {
     type ReactionPickerAnchor,
 } from '@/components/apps/chat/chat-reaction-ui';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
+import { measureReactionPickerMinLeft } from '@/lib/chat/reaction-picker-position';
 import { applyReactionToggleLocal, reactionChangeFromRealtime, applyReactionRealtime } from '@/lib/chat/reactions';
 import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealtime, confirmSentMessage, preserveChatAvatars, removePendingMessage } from '@/lib/chat/live';
 import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, chatMenuUnreadTotal, conversationPreviewCheck, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
@@ -155,7 +156,8 @@ const ComponentsAppsChat = () => {
     const [hoverReactionFor, setHoverReactionFor] = useState<string | null>(null);
 
     const openReactionPicker = (messageId: string, rect: DOMRect, expanded = false) => {
-        setReactionPicker({ messageId, rect, expanded });
+        const minLeft = typeof document !== 'undefined' ? measureReactionPickerMinLeft(document) : 8;
+        setReactionPicker({ messageId, rect, expanded, minLeft });
     };
 
     const closeReactionPicker = () => setReactionPicker(null);
@@ -393,6 +395,9 @@ const ComponentsAppsChat = () => {
     };
 
     const toggleBadgeReaction = async (message: ChatMessageView) => {
+        if (message.fromUserId === viewer.id) {
+            return;
+        }
         const mine = message.reactions?.items.find((item) => item.mine);
         if (!mine) {
             const node = document.querySelector(`[data-chat-message="${message.id}"] [data-chat-message-bubble]`);
@@ -538,7 +543,10 @@ const ComponentsAppsChat = () => {
                 </Suspense>
             ) : null}
             <div className={`relative flex h-full min-h-0 gap-5 overflow-hidden sm:h-[calc(100vh_-_150px)] ${isShowChatMenu ? 'min-h-[999px]' : ''}`}>
-                <div className={`panel absolute z-30 hidden h-full w-full max-w-xs shrink-0 flex-col space-y-4 overflow-hidden p-4 xl:relative xl:z-auto xl:flex xl:w-80 ${isShowChatMenu ? '!flex' : ''}`}>
+                <div
+                    data-chat-contact-sidebar=""
+                    className={`panel absolute z-30 hidden h-full w-full max-w-xs shrink-0 flex-col space-y-4 overflow-hidden p-4 xl:relative xl:z-auto xl:flex xl:w-80 ${isShowChatMenu ? '!flex' : ''}`}
+                >
                     <div className="flex items-center justify-between">
                         <div className="flex items-center">
                             <div className="relative flex-none">
@@ -914,7 +922,8 @@ const ComponentsAppsChat = () => {
                                         <>
                                             {selectedUser.messages.map((message) => {
                                                 const outgoing = selectedUser.userId === message.fromUserId;
-                                                const receipt = outgoing
+                                                const isOwnMessage = message.fromUserId === viewer.id;
+                                                const receipt = isOwnMessage
                                                     ? readReceiptForMessage({
                                                           messages: selectedUser.messages,
                                                           messageId: message.id,
@@ -923,8 +932,8 @@ const ComponentsAppsChat = () => {
                                                           group: selectedUser.group,
                                                       })
                                                     : null;
-                                                const reactionFocused = reactionPicker?.messageId === message.id;
-                                                const showDesktopTrigger = hoverReactionFor === message.id || reactionFocused;
+                                                const reactionFocused = !isOwnMessage && reactionPicker?.messageId === message.id;
+                                                const showDesktopTrigger = !isOwnMessage && (hoverReactionFor === message.id || reactionFocused);
                                                 return (
                                                     <div
                                                         key={message.id}
@@ -954,7 +963,7 @@ const ComponentsAppsChat = () => {
                                                             </div>
                                                             <div className={`max-w-[min(100%,280px)] sm:max-w-md ${outgoing ? 'items-end' : 'items-start'} flex flex-col`}>
                                                                 <div className={`group flex items-center gap-2 ${outgoing ? 'flex-row-reverse' : ''}`}>
-                                                                    <div className={`relative flex flex-col ${outgoing ? 'items-end' : 'items-start'}`}>
+                                                                    <div className={`relative flex flex-col overflow-visible ${outgoing ? 'items-end' : 'items-start'}`}>
                                                                         <div
                                                                             data-chat-message-bubble=""
                                                                             className={`select-none rounded-md bg-black/10 p-4 py-2 dark:bg-gray-800 ${
@@ -962,7 +971,7 @@ const ComponentsAppsChat = () => {
                                                                                     ? '!bg-primary text-white ltr:rounded-br-none rtl:rounded-bl-none'
                                                                                     : 'ltr:rounded-bl-none rtl:rounded-br-none'
                                                                             }`}
-                                                                            {...bindBubble(message.id)}
+                                                                            {...bindBubble(message.id, { allowReactions: !isOwnMessage })}
                                                                         >
                                                                             {message.text}
                                                                         </div>
@@ -971,17 +980,20 @@ const ComponentsAppsChat = () => {
                                                                                 <ChatReactionBadge
                                                                                     outgoing={outgoing}
                                                                                     reactions={message.reactions}
+                                                                                    readOnly={isOwnMessage}
                                                                                     onToggle={() => void toggleBadgeReaction(message)}
                                                                                 />
                                                                             </div>
                                                                         ) : null}
                                                                     </div>
-                                                                    <div className={`hidden shrink-0 sm:flex ${outgoing ? '' : ''}`}>
-                                                                        <ChatReactionTriggerButton
-                                                                            visible={showDesktopTrigger}
-                                                                            onOpen={(rect) => openReactionPicker(message.id, rect, false)}
-                                                                        />
-                                                                    </div>
+                                                                    {!isOwnMessage ? (
+                                                                        <div className="hidden shrink-0 sm:flex">
+                                                                            <ChatReactionTriggerButton
+                                                                                visible={showDesktopTrigger}
+                                                                                onOpen={(rect) => openReactionPicker(message.id, rect, false)}
+                                                                            />
+                                                                        </div>
+                                                                    ) : null}
                                                                     <div className={`shrink-0 sm:hidden ${selectedUser.userId === message.fromUserId ? 'hidden' : ''}`}>
                                                                         <IconMoodSmile className="hover:text-primary" />
                                                                     </div>

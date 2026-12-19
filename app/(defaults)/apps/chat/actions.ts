@@ -379,13 +379,16 @@ export async function toggleChatReaction(input: { messageId: string; emoji: stri
     const supabase = createClient();
     const message = await supabase
         .from('chat_messages')
-        .select('id, conversation_id')
+        .select('id, conversation_id, sender_id')
         .eq('tenant_id', gate.access.tenantId)
         .eq('id', messageId)
         .is('deleted_at', null)
         .maybeSingle();
     if (message.error || !message.data) {
         return { ok: false, error: 'That message is not in this carrier.' };
+    }
+    if (message.data.sender_id === gate.access.userId) {
+        return { ok: false, error: 'You cannot react to your own message.' };
     }
     const existing = await supabase
         .from('chat_message_reactions')
