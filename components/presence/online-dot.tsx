@@ -10,18 +10,21 @@ type OnlineStatusDotProps = {
     side?: 'end' | 'start';
 };
 
-/** Green presence dot. Renders nothing when that user is not in the tenant presence room. */
+/** Green while that user has an active session, gray when they are offline. */
 export default function OnlineStatusDot({ userId, size = 'sm', side = 'end' }: OnlineStatusDotProps) {
     const isOnline = useIsOnline();
-    if (!userId || !isOnline(userId)) {
+    if (!userId) {
         return null;
     }
+    const online = isOnline(userId);
     const sideClass = side === 'start' ? 'ltr:left-0 rtl:right-0' : 'ltr:right-0 rtl:left-0';
     const sizeClass = size === 'md' ? 'h-4 w-4' : 'h-3 w-3';
+    const colorClass = online ? 'bg-success bg-emerald-500' : 'bg-gray-400';
     return (
         <span
-            className={`pointer-events-none absolute bottom-0 z-10 rounded-full border-2 border-white bg-success bg-emerald-500 dark:border-[#0e1726] ${sizeClass} ${sideClass}`}
+            className={`pointer-events-none absolute bottom-0 z-10 rounded-full border-2 border-white dark:border-[#0e1726] ${colorClass} ${sizeClass} ${sideClass}`}
             data-online-user={userId}
+            data-presence={online ? 'online' : 'offline'}
             aria-hidden="true"
         />
     );

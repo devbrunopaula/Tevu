@@ -503,6 +503,8 @@ test('tenant presence collects online user ids for avatar dots across the app', 
     assert.match(read('components/account/account-avatar.tsx'), /OnlineStatusDot/);
     assert.match(read('components/presence/online-dot.tsx'), /bg-success/);
     assert.match(read('components/presence/online-dot.tsx'), /bg-emerald-500/);
+    assert.match(read('components/presence/online-dot.tsx'), /bg-gray-400/);
+    assert.match(read('components/presence/online-dot.tsx'), /data-presence=\{online \? 'online' : 'offline'\}/);
     assert.match(read('components/apps/chat/components-apps-chat.tsx'), /OnlineStatusDot/);
     assert.match(read('components/apps/mailbox/components-apps-mailbox.tsx'), /OnlineStatusDot/);
     assert.match(read('components/apps/mailbox/recipient-field.tsx'), /userId=\{member\.userId\}/);
