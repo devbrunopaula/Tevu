@@ -164,6 +164,11 @@ FROM _ids
 WHERE key = 'conversation';
 
 SELECT public._dashve_test_expect('owner A sees the chat message', (SELECT count(*) FROM public.chat_messages), 1);
+SELECT public._dashve_test_expect(
+  'the sender does not receive their own chat notification',
+  (SELECT count(*) FROM public.notifications WHERE type = 'message' AND href = '/apps/chat'),
+  0
+);
 SELECT public._dashve_test_expect('owner A directory stays in tenant A', (SELECT count(*) FROM public.list_tenant_members('00000000-0000-4000-8000-0000000000b1')), 3);
 SELECT public._dashve_test_expect('owner A cannot list tenant B', (SELECT count(*) FROM public.list_tenant_members('00000000-0000-4000-8000-0000000000b2')), 0);
 
@@ -180,11 +185,31 @@ SELECT public._dashve_test_expect('driver A inbox row', (SELECT count(*) FROM pu
 SELECT public._dashve_test_expect('driver A cannot read an unsent draft', (SELECT count(*) FROM public.mail_messages WHERE id = (SELECT id FROM _ids WHERE key = 'draft')), 0);
 SELECT public._dashve_test_expect('driver A has no draft recipient row', (SELECT count(*) FROM public.mail_recipients WHERE folder = 'draft'), 0);
 SELECT public._dashve_test_expect('owner A could not star the driver row', (SELECT count(*) FROM public.mail_recipients WHERE is_starred), 0);
-SELECT public._dashve_test_expect('driver A sees one message notification', (SELECT count(*) FROM public.notifications WHERE type = 'message'), 1);
+SELECT public._dashve_test_expect('driver A sees the mailbox notice and the chat notice', (SELECT count(*) FROM public.notifications WHERE type = 'message'), 2);
 SELECT public._dashve_test_expect_text(
   'notification opens the exact mailbox message',
-  (SELECT href FROM public.notifications WHERE type = 'message'),
+  (SELECT href FROM public.notifications WHERE type = 'message' AND href LIKE '/apps/mailbox%'),
   '/apps/mailbox?mail=' || (SELECT id::text FROM _ids WHERE key = 'mail')
+);
+SELECT public._dashve_test_expect_text(
+  'chat notification opens chat',
+  (SELECT href FROM public.notifications WHERE type = 'message' AND href = '/apps/chat'),
+  '/apps/chat'
+);
+SELECT public._dashve_test_expect(
+  'chat notification is addressed to the other participant',
+  (
+    SELECT count(*)
+    FROM public.notifications
+    WHERE type = 'message'
+      AND href = '/apps/chat'
+      AND tenant_id = '00000000-0000-4000-8000-0000000000b1'
+      AND user_id = '00000000-0000-4000-8000-0000000000a2'
+      AND sender_id = '00000000-0000-4000-8000-0000000000a1'
+      AND title = 'Owner A'
+      AND body = 'Gate code is 4412'
+  ),
+  1
 );
 SELECT public._dashve_test_expect('driver A sees the chat', (SELECT count(*) FROM public.chat_messages), 1);
 SELECT public._dashve_test_expect('driver A directory is tenant A', (SELECT count(*) FROM public.list_tenant_members('00000000-0000-4000-8000-0000000000b1')), 3);
@@ -335,6 +360,11 @@ SELECT set_config('storage.operation', 'storage.object.sign', true);
 SET LOCAL ROLE authenticated;
 
 SELECT public._dashve_test_expect('a tenant member who is not on the mail cannot sign its attachment', (SELECT count(*) FROM storage.objects), 0);
+SELECT public._dashve_test_expect(
+  'a teammate outside the direct chat sees no message notification',
+  (SELECT count(*) FROM public.notifications WHERE type = 'message'),
+  0
+);
 
 RESET ROLE;
 SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a2', 'role', 'authenticated')::text, true);
@@ -377,8 +407,83 @@ SET LOCAL ROLE authenticated;
 
 SELECT public._dashve_test_expect('driver A can read the message after it is sent', (SELECT count(*) FROM public.mail_messages WHERE id = (SELECT id FROM _ids WHERE key = 'draft')), 1);
 SELECT public._dashve_test_expect('driver A received one inbox row for the former draft', (SELECT count(*) FROM public.mail_recipients WHERE folder = 'inbox' AND mail_id = (SELECT id FROM _ids WHERE key = 'draft')), 1);
-SELECT public._dashve_test_expect('sending the draft notifies the recipient once', (SELECT count(*) FROM public.notifications WHERE type = 'message'), 2);
+SELECT public._dashve_test_expect('sending the draft adds one inbox notification', (SELECT count(*) FROM public.notifications WHERE type = 'message'), 3);
+SELECT public._dashve_test_expect(
+  'mailbox notices stay on the mailbox and the chat notice stays on chat',
+  (SELECT count(*) FROM public.notifications WHERE type = 'message' AND href = '/apps/chat'),
+  1
+);
 SELECT public._dashve_test_expect('driver A can sign the attachment after the draft is sent', (SELECT count(*) FROM storage.objects), 2);
+
+RESET ROLE;
+SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+
+WITH created AS (
+  INSERT INTO public.chat_conversations (tenant_id, type, title, created_by)
+  VALUES (
+    '00000000-0000-4000-8000-0000000000b1',
+    'group',
+    'Night dispatch',
+    '00000000-0000-4000-8000-0000000000a1'
+  )
+  RETURNING id
+)
+INSERT INTO _ids (key, id)
+SELECT 'group', id FROM created;
+
+INSERT INTO public.chat_participants (tenant_id, conversation_id, user_id)
+SELECT '00000000-0000-4000-8000-0000000000b1', id, '00000000-0000-4000-8000-0000000000a1'
+FROM _ids WHERE key = 'group';
+
+INSERT INTO public.chat_participants (tenant_id, conversation_id, user_id)
+SELECT '00000000-0000-4000-8000-0000000000b1', id, '00000000-0000-4000-8000-0000000000a2'
+FROM _ids WHERE key = 'group';
+
+INSERT INTO public.chat_participants (tenant_id, conversation_id, user_id)
+SELECT '00000000-0000-4000-8000-0000000000b1', id, '00000000-0000-4000-8000-0000000000a3'
+FROM _ids WHERE key = 'group';
+
+INSERT INTO public.chat_messages (tenant_id, conversation_id, sender_id, body)
+SELECT
+  '00000000-0000-4000-8000-0000000000b1',
+  id,
+  '00000000-0000-4000-8000-0000000000a1',
+  'Roll at 04:00'
+FROM _ids
+WHERE key = 'group';
+
+SELECT public._dashve_test_expect(
+  'the sender is still not notified for a group message',
+  (SELECT count(*) FROM public.notifications WHERE type = 'message' AND user_id = '00000000-0000-4000-8000-0000000000a1'),
+  0
+);
+
+RESET ROLE;
+SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a3', 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+
+SELECT public._dashve_test_expect(
+  'every other group participant gets a chat notification',
+  (
+    SELECT count(*)
+    FROM public.notifications
+    WHERE type = 'message'
+      AND href = '/apps/chat'
+      AND tenant_id = '00000000-0000-4000-8000-0000000000b1'
+      AND user_id = '00000000-0000-4000-8000-0000000000a3'
+      AND sender_id = '00000000-0000-4000-8000-0000000000a1'
+      AND title = 'Night dispatch'
+      AND body = 'Roll at 04:00'
+  ),
+  1
+);
+
+RESET ROLE;
+SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a4', 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+
+SELECT public._dashve_test_expect('owner B still sees no chat notifications', (SELECT count(*) FROM public.notifications WHERE type = 'message'), 0);
 
 RESET ROLE;
 

@@ -204,6 +204,9 @@ export async function sendChatMessage(input: {
     if (inserted.error || !inserted.data) {
         return { ok: false, error: 'Could not send that message.' };
     }
+    // notify_chat_message (SECURITY DEFINER, same pattern as notify_mail_inbox)
+    // inserts one public.notifications row per other participant. Authenticated
+    // clients cannot insert notifications themselves.
     const row = inserted.data as { id: string; created_at: string; conversation_id: string };
     await supabase.from('chat_read_state').upsert(
         {
