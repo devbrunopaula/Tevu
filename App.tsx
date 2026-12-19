@@ -3,17 +3,20 @@ import { PropsWithChildren, useEffect, useLayoutEffect, useRef, useState } from 
 import { useDispatch, useSelector } from 'react-redux';
 import { usePathname } from 'next/navigation';
 import { IRootState } from '@/store';
-import { toggleRTL, toggleTheme, toggleMenu, toggleLayout, toggleAnimation, toggleNavbar, toggleSemidark } from '@/store/themeConfigSlice';
+import { toggleRTL, toggleTheme, toggleMenu, toggleLayout, toggleAnimation, toggleNavbar, toggleSemidark, setHideLeftNav } from '@/store/themeConfigSlice';
 import Loading from '@/components/layouts/loading';
 import { getTranslation } from '@/i18n';
+import { setLocale } from '@/i18n';
+import type { ProfileLanguage } from '@/lib/account/settings';
 import { loadProfileTheme, takeStagedProfileTheme } from '@/lib/theme/profile-theme';
 import { isThemePreference, usesDeviceTheme, type ThemePreference } from '@/lib/theme/preference';
 
-function App({ children, initialProfileTheme }: PropsWithChildren<{ initialProfileTheme: ThemePreference | null }>) {
+function App({ children, initialProfileTheme, initialHideLeftNav, initialLanguage }: PropsWithChildren<{ initialProfileTheme: ThemePreference | null; initialHideLeftNav: boolean; initialLanguage: ProfileLanguage | null }>) {
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const dispatch = useDispatch();
     const pathname = usePathname() || '/';
     const [isLoading, setIsLoading] = useState(initialProfileTheme !== null);
+    const [navReady, setNavReady] = useState(false);
     const settingsReady = useRef(false);
     const profileApplied = useRef(false);
     const initialConfig = useRef(themeConfig);
@@ -35,6 +38,12 @@ function App({ children, initialProfileTheme }: PropsWithChildren<{ initialProfi
             } catch {
                 // A private browsing mode can reject storage. The class still follows the device or profile.
             }
+        }
+
+        dispatch(setHideLeftNav(initialHideLeftNav));
+        setNavReady(true);
+        if (initialLanguage) {
+            setLocale(initialLanguage);
         }
 
         if (deviceTheme) {
@@ -76,7 +85,7 @@ function App({ children, initialProfileTheme }: PropsWithChildren<{ initialProfi
         return () => {
             cancelled = true;
         };
-    }, [deviceTheme, dispatch, initialProfileTheme]);
+    }, [deviceTheme, dispatch, initialHideLeftNav, initialLanguage, initialProfileTheme]);
 
     useEffect(() => {
         const followSystem = deviceTheme || themeConfig.theme === 'system';
@@ -91,7 +100,7 @@ function App({ children, initialProfileTheme }: PropsWithChildren<{ initialProfi
 
     return (
         <div
-            className={`${(themeConfig.sidebar && 'toggle-sidebar') || ''} ${themeConfig.menu} ${themeConfig.layout} ${
+            className={`${(themeConfig.sidebar && 'toggle-sidebar') || ''} ${(navReady ? themeConfig.hideLeftNav : initialHideLeftNav) ? 'hide-left-nav' : ''} ${themeConfig.menu} ${themeConfig.layout} ${
                 themeConfig.rtlClass
             } main-section relative w-full max-w-full overflow-x-clip font-nunito text-sm font-normal antialiased`}
         >

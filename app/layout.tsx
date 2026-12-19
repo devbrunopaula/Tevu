@@ -1,5 +1,6 @@
 import ProviderComponent from '@/components/layouts/provider-component';
 import { supportedLocales, type Locale } from '@/i18n';
+import { isProfileLanguage, type ProfileLanguage } from '@/lib/account/settings';
 import { getAccessContext } from '@/lib/auth/session';
 import { COLOR_SCHEME_BOOT, usesDeviceTheme, type ThemePreference } from '@/lib/theme/preference';
 import 'react-perfect-scrollbar/dist/css/styles.css';
@@ -36,31 +37,32 @@ const nunito = Nunito({
     variable: '--font-nunito',
 });
 
-async function documentColorScheme(pathname: string): Promise<'device' | ThemePreference> {
-    if (usesDeviceTheme(pathname)) {
-        return 'device';
-    }
-
-    try {
-        const access = await getAccessContext();
-        if (!access.user) {
-            return 'device';
-        }
-        return access.theme ?? 'light';
-    } catch {
-        return 'light';
-    }
-}
-
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
     const locale = documentLocale();
-    const colorScheme = await documentColorScheme(headers().get('x-dashve-pathname') ?? '');
+    const pathname = headers().get('x-dashve-pathname') ?? '';
+    let colorScheme: 'device' | ThemePreference = 'light';
+    let hideLeftNav = false;
+    let language: ProfileLanguage | null = null;
+    try {
+        const access = await getAccessContext();
+        hideLeftNav = access.user ? access.hideLeftNav : false;
+        language = access.user && isProfileLanguage(access.language) ? access.language : null;
+        if (usesDeviceTheme(pathname) || !access.user) {
+            colorScheme = 'device';
+        } else {
+            colorScheme = access.theme ?? 'light';
+        }
+    } catch {
+        colorScheme = usesDeviceTheme(pathname) ? 'device' : 'light';
+    }
     const initialProfileTheme = colorScheme === 'device' ? null : colorScheme;
     return (
         <html lang={locale}>
             <body className={`${nunito.variable}${colorScheme === 'dark' ? ' dark' : ''}`} data-color-scheme={colorScheme} suppressHydrationWarning>
                 <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_BOOT }} />
-                <ProviderComponent initialProfileTheme={initialProfileTheme}>{children}</ProviderComponent>
+                <ProviderComponent initialProfileTheme={initialProfileTheme} initialHideLeftNav={hideLeftNav} initialLanguage={language}>
+                    {children}
+                </ProviderComponent>
             </body>
         </html>
     );

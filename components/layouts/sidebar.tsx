@@ -30,7 +30,8 @@ import IconMenuAuthentication from '@/components/icon/menu/icon-menu-authenticat
 import IconMenuDocumentation from '@/components/icon/menu/icon-menu-documentation';
 import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { IRootState } from '@/store';
-import { toggleSidebar } from '@/store/themeConfigSlice';
+import { saveHideLeftNav } from '@/lib/account/client-settings';
+import { setHideLeftNav, toggleSidebar } from '@/store/themeConfigSlice';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -104,7 +105,15 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                         <button
                             type="button"
                             className="collapse-icon flex h-8 w-8 items-center rounded-full transition duration-300 hover:bg-gray-500/10 rtl:rotate-180 dark:text-white-light dark:hover:bg-dark-light/10"
-                            onClick={() => dispatch(toggleSidebar())}
+                            onClick={() => {
+                                if (window.innerWidth >= 1024) {
+                                    const next = !themeConfig.hideLeftNav;
+                                    dispatch(setHideLeftNav(next));
+                                    void saveHideLeftNav(next);
+                                    return;
+                                }
+                                dispatch(toggleSidebar());
+                            }}
                         >
                             <IconCaretsDown className="m-auto rotate-90" />
                         </button>
