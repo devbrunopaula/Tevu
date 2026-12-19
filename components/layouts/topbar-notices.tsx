@@ -26,7 +26,7 @@ import {
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
-const iconButtonClass = 'relative block rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60';
+const iconButtonClass = 'relative inline-flex shrink-0 items-center justify-center rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60';
 
 const panelClass =
     'w-full overflow-hidden rounded-xl border border-[#e5e7eb] bg-white text-black shadow-[0px_2px_6px_rgba(14,23,38,0.04),0px_10px_28px_rgba(14,23,38,0.12)] dark:border-white/10 dark:bg-black dark:text-white-dark';
@@ -200,7 +200,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
     const messageUnread = payload.messageUnreadCount;
 
     return (
-        <div ref={rootRef} className="flex shrink-0 items-center space-x-1.5 rtl:space-x-reverse lg:space-x-2">
+        <div ref={rootRef} className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <div className="dropdown relative shrink-0">
                 <button
                     type="button"

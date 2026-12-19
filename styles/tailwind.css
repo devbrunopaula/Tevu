@@ -330,7 +330,7 @@ hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark
     .form-textarea,
     .form-select,
     .form-multiselect {
-        @apply w-full rounded-md border border-white-light bg-white px-4 py-2 text-sm font-semibold text-black !outline-none focus:border-primary focus:ring-transparent dark:border-[#17263c] dark:bg-[#121e32] dark:text-white-dark dark:focus:border-primary;
+        @apply w-full rounded-md border border-white-light bg-white px-4 py-2 text-base font-semibold text-black !outline-none focus:border-primary focus:ring-transparent dark:border-[#17263c] dark:bg-[#121e32] dark:text-white-dark dark:focus:border-primary md:text-sm;
     }
 
     .form-input-lg,
@@ -343,7 +343,7 @@ hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark
     .form-textarea-sm,
     .form-select-sm,
     .form-multiselect-sm {
-        @apply py-1.5 text-xs;
+        @apply py-1.5 text-base md:text-xs;
     }
     label {
         @apply mb-1.5 block font-semibold;
@@ -685,4 +685,31 @@ img.dark-img {
 }
 .dark img.dark-img {
     @apply !block;
+}
+
+/*
+ * iOS Safari zooms the viewport when a focused text control computes below 16px
+ * and keeps that zoom after client-side navigation. 16px on small screens stops
+ * the zoom. Pinch-to-zoom stays enabled.
+ */
+@media (max-width: 767px) {
+    input:is(
+        [type='text'],
+        [type='email'],
+        [type='password'],
+        [type='search'],
+        [type='tel'],
+        [type='url'],
+        [type='number'],
+        [type='date'],
+        [type='datetime-local'],
+        [type='month'],
+        [type='time'],
+        [type='week'],
+        :not([type])
+    ),
+    textarea,
+    select {
+        font-size: 16px !important;
+    }
 }

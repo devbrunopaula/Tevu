@@ -205,9 +205,10 @@ test('the shell centers the compact pill in the top bar, keeps the bar under it 
     const bar = header.indexOf('placement="bar"');
     const menu = header.indexOf('<ul className="horizontal-menu');
     assert.ok(search > -1 && slot > search && pill > slot && pill < theme, 'desktop pill is centered after search and before the trailing controls');
-    assert.match(header, /hidden shrink-0 md:flex md:items-center/);
-    assert.match(header, /md:flex-1 md:justify-end/);
-    assert.match(header, /md:min-w-0 md:flex-1/);
+    assert.match(header, /md:grid-cols-\[minmax\(0,1fr\)_auto_minmax\(0,1fr\)\]/);
+    assert.match(header, /hidden shrink-0 md:col-start-2 md:flex md:items-center md:justify-self-center/);
+    assert.match(header, /gap-1\.5/);
+    assert.match(header, /sm:gap-2/);
     assert.doesNotMatch(header, /gap-4/);
     assert.doesNotMatch(header, /toggle-sidebar/);
     assert.ok(bar > theme && bar < menu, 'mobile bar sits under the top row');

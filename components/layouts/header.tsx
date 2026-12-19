@@ -34,7 +34,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
-const iconButtonClass = 'block rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60';
+const iconButtonClass = 'inline-flex shrink-0 items-center justify-center rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60';
 
 const Header = ({ account, trial = null }: { account: AccountSummary | null; trial?: TrialBannerModel | null }) => {
     const pathname = usePathname();
@@ -91,197 +91,202 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
     };
 
     return (
-        <header className={`z-40 ${themeConfig.semidark && themeConfig.menu === 'horizontal' ? 'dark' : ''}`}>
+        <header className={`z-40 min-w-0 max-w-full ${themeConfig.semidark && themeConfig.menu === 'horizontal' ? 'dark' : ''}`}>
             <div className="shadow-sm">
-                <div className="relative flex w-full min-w-0 items-center gap-x-1.5 bg-white px-5 py-2.5 dark:bg-black lg:gap-x-2">
-                    <div className={`flex min-w-0 items-center max-md:shrink-0 sm:ltr:mr-auto sm:rtl:ml-auto ${trial ? 'md:min-w-0 md:flex-1 md:ltr:mr-0 md:rtl:ml-0' : ''}`}>
-                        <div className="horizontal-logo flex shrink-0 items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
-                            <Link href="/" className="main-logo flex shrink-0 items-center">
-                                <TevuIcon className="inline w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
-                                <span className={`align-middle transition-all duration-300 ltr:ml-1.5 rtl:mr-1.5 ${trial ? 'hidden' : 'hidden md:inline'}`}>
-                                    <TevuWordmark className="h-9" />
-                                </span>
-                            </Link>
-                            <button
-                                type="button"
-                                className={`collapse-icon flex flex-none rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary ltr:ml-2 rtl:mr-2 dark:bg-dark/40 dark:text-[#d0d2d6] dark:hover:bg-dark/60 dark:hover:text-primary ${themeConfig.hideLeftNav ? '' : 'lg:hidden'}`}
-                                onClick={() => {
-                                    if (window.innerWidth >= 1024) {
-                                        const next = !themeConfig.hideLeftNav;
-                                        dispatch(setHideLeftNav(next));
-                                        void saveHideLeftNav(next);
-                                        return;
-                                    }
-                                    dispatch(toggleSidebar());
-                                }}
-                                aria-label={themeConfig.hideLeftNav ? 'Show navigation' : 'Open menu'}
-                            >
-                                <IconMenu className="h-5 w-5" />
-                            </button>
-                        </div>
-
-                        <div className={`${trial ? 'hidden xl:block' : 'hidden sm:block'} shrink-0 ltr:mr-2 rtl:ml-2`}>
-                            <ul className="flex items-center space-x-2 rtl:space-x-reverse dark:text-[#d0d2d6]">
-                                <li>
-                                    <button type="button" className={iconButtonClass} aria-label={t('calendar')} data-topbar-item="calendar">
-                                        <IconCalendar />
-                                    </button>
-                                </li>
-                                <li>
-                                    <button type="button" className={iconButtonClass} aria-label={t('todo_list')} data-topbar-item="todo">
-                                        <IconEdit />
-                                    </button>
-                                </li>
-                                <li>
-                                    <button type="button" className={iconButtonClass} aria-label={t('chat')} data-topbar-item="chat">
-                                        <IconChatNotification />
-                                    </button>
-                                </li>
-                            </ul>
-                        </div>
-
-                        <div className={`min-w-0 sm:w-56 ${trial ? 'md:w-auto md:min-w-0 md:max-w-56 md:flex-1' : ''}`}>
-                            <form
-                                className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:min-w-0 sm:translate-y-0 md:w-full`}
-                                onSubmit={onSearch}
-                            >
-                                <div className="relative">
-                                    <input
-                                        type="text"
-                                        className="peer form-input w-full bg-gray-100 placeholder:tracking-widest ltr:pl-9 ltr:pr-9 rtl:pl-9 rtl:pr-9 sm:bg-transparent ltr:sm:pr-4 rtl:sm:pl-4"
-                                        placeholder={`${t('search')}...`}
-                                        aria-label={t('search')}
-                                        data-topbar-item="search"
-                                    />
-                                    <button type="button" className="absolute inset-0 h-9 w-9 appearance-none peer-focus:text-primary ltr:right-auto rtl:left-auto">
-                                        <IconSearch className="mx-auto" />
-                                    </button>
-                                    <button type="button" className="absolute top-1/2 block -translate-y-1/2 hover:opacity-80 ltr:right-2 rtl:left-2 sm:hidden" onClick={() => setSearch(false)}>
-                                        <IconXCircle />
-                                    </button>
-                                </div>
-                            </form>
-                            <button
-                                type="button"
-                                onClick={() => setSearch(!search)}
-                                className="search_btn rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 dark:bg-dark/40 dark:hover:bg-dark/60 sm:hidden"
-                                aria-label={t('search')}
-                                data-topbar-item="search-toggle"
-                            >
-                                <IconSearch className="mx-auto h-4.5 w-4.5 dark:text-[#d0d2d6]" />
-                            </button>
-                        </div>
+                <div className="relative flex w-full min-w-0 max-w-full items-center justify-between bg-white px-5 py-2.5 dark:bg-black">
+                    <div className="horizontal-logo flex shrink-0 items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
+                        <Link href="/" className="main-logo flex shrink-0 items-center">
+                            <TevuIcon className="inline w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
+                            <span className={`align-middle transition-all duration-300 ltr:ml-1.5 rtl:mr-1.5 ${trial ? 'hidden' : 'hidden md:inline'}`}>
+                                <TevuWordmark className="h-9" />
+                            </span>
+                        </Link>
+                        <button
+                            type="button"
+                            className={`collapse-icon flex flex-none shrink-0 rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary ltr:ml-2 rtl:mr-2 dark:bg-dark/40 dark:text-[#d0d2d6] dark:hover:bg-dark/60 dark:hover:text-primary ${themeConfig.hideLeftNav ? '' : 'lg:hidden'}`}
+                            onClick={() => {
+                                if (window.innerWidth >= 1024) {
+                                    const next = !themeConfig.hideLeftNav;
+                                    dispatch(setHideLeftNav(next));
+                                    void saveHideLeftNav(next);
+                                    return;
+                                }
+                                dispatch(toggleSidebar());
+                            }}
+                            aria-label={themeConfig.hideLeftNav ? 'Show navigation' : 'Open menu'}
+                        >
+                            <IconMenu className="h-5 w-5" />
+                        </button>
                     </div>
-                    {trial ? (
-                        <div className="hidden shrink-0 md:flex md:items-center" data-trial-slot="center">
-                            <TrialStatusBanner trial={trial} placement="pill" />
-                        </div>
-                    ) : null}
-                    <div className={`flex items-center space-x-1.5 rtl:space-x-reverse dark:text-[#d0d2d6] lg:space-x-2 ${trial ? 'max-md:shrink-0 md:flex-1 md:justify-end' : 'shrink-0'}`}>
-                        <div className="shrink-0">
-                            {themeConfig.theme === 'light' ? (
-                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => chooseTheme('dark')} aria-label="Use dark mode" data-topbar-item="theme">
-                                    <IconSun />
+
+                    <div className={`${trial ? 'hidden xl:block' : 'hidden sm:block'} shrink-0 ltr:mr-2 rtl:ml-2`}>
+                        <ul className="flex items-center space-x-2 rtl:space-x-reverse dark:text-[#d0d2d6]">
+                            <li>
+                                <button type="button" className={iconButtonClass} aria-label={t('calendar')} data-topbar-item="calendar">
+                                    <IconCalendar />
                                 </button>
-                            ) : null}
-                            {themeConfig.theme === 'dark' && (
-                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => chooseTheme('system')} aria-label="Use system theme" data-topbar-item="theme">
-                                    <IconMoon />
+                            </li>
+                            <li>
+                                <button type="button" className={iconButtonClass} aria-label={t('todo_list')} data-topbar-item="todo">
+                                    <IconEdit />
                                 </button>
-                            )}
-                            {themeConfig.theme === 'system' && (
-                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => chooseTheme('light')} aria-label="Use light mode" data-topbar-item="theme">
-                                    <IconLaptop />
+                            </li>
+                            <li>
+                                <button type="button" className={iconButtonClass} aria-label={t('chat')} data-topbar-item="chat">
+                                    <IconChatNotification />
                                 </button>
-                            )}
-                        </div>
-                        <div className="dropdown shrink-0">
-                            <Dropdown
-                                offset={[0, 8]}
-                                placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
-                                btnClassName={iconButtonClass}
-                                button={
-                                    locale ? (
-                                        <img className="h-5 w-5 rounded-full object-cover" src={`/assets/images/flags/${locale.toUpperCase()}.svg`} alt={locale} />
-                                    ) : (
-                                        <span className="text-xs font-bold">EN</span>
-                                    )
-                                }
-                            >
-                                <ul className="grid w-[280px] grid-cols-2 gap-2 !px-2 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
-                                    {themeConfig.languageList.map((item: { code: string; name: string }) => {
-                                        return (
-                                            <li key={item.code}>
-                                                <button
-                                                    type="button"
-                                                    className={`flex w-full rounded-lg hover:text-primary ${locale === item.code ? 'bg-primary/10 text-primary' : ''}`}
-                                                    onClick={() => setLocale(item.code)}
-                                                >
-                                                    <img src={`/assets/images/flags/${item.code.toUpperCase()}.svg`} alt="" className="h-5 w-5 rounded-full object-cover" />
-                                                    <span className="ltr:ml-3 rtl:mr-3">{item.name}</span>
-                                                </button>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            </Dropdown>
-                        </div>
-                        <TopbarNotices role={account?.role ?? null} />
-                        <div className="dropdown flex shrink-0">
-                            <Dropdown
-                                offset={[0, 8]}
-                                placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
-                                btnClassName="group relative block"
-                                button={
-                                    <>
-                                        <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-9 w-9 rounded-full text-sm saturate-50 group-hover:saturate-100" />
-                                        <span className="sr-only">{account?.name ?? t('account')}</span>
-                                    </>
-                                }
-                            >
-                                <ul className="w-[230px] !py-0 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
-                                    <li>
-                                        <div className="flex items-center px-4 py-4">
-                                            <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-10 w-10 shrink-0 rounded-md text-sm" />
-                                            <div className="min-w-0 ltr:pl-4 rtl:pr-4">
-                                                <h4 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
-                                                    <span className="truncate">{account?.name ?? t('account')}</span>
-                                                    {account ? <span className="rounded bg-success-light px-1 text-xs font-semibold text-success">{account.roleLabel}</span> : null}
-                                                </h4>
-                                                <p className="truncate text-xs font-normal text-black/60 dark:text-dark-light/60">{account?.email ?? t('not_signed_in')}</p>
-                                            </div>
-                                        </div>
-                                    </li>
-                                    <li>
-                                        <Link href="/users/profile" className="dark:hover:text-white" data-topbar-item="profile">
-                                            <IconUser className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                            {t('profile')}
-                                        </Link>
-                                    </li>
-                                    <li>
-                                        <button type="button" className="dark:hover:text-white" data-topbar-item="inbox">
-                                            <IconMail className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                            {t('inbox')}
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div className="flex min-w-0 flex-none items-center justify-end gap-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:flex-1 sm:justify-start sm:gap-2 sm:ltr:ml-0 sm:rtl:mr-0 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center">
+                        <div className="flex w-auto min-w-0 items-center ltr:mr-auto rtl:ml-auto md:col-start-1 md:max-w-56 md:justify-self-start md:ltr:mr-0 md:rtl:ml-0">
+                            <div className="min-w-0 md:w-full md:max-w-56">
+                                <form
+                                    className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:min-w-0 sm:translate-y-0 md:w-full`}
+                                    onSubmit={onSearch}
+                                >
+                                    <div className="relative">
+                                        <input
+                                            type="text"
+                                            className="peer form-input w-full bg-gray-100 placeholder:tracking-widest ltr:pl-9 ltr:pr-9 rtl:pl-9 rtl:pr-9 sm:bg-transparent ltr:sm:pr-4 rtl:sm:pl-4"
+                                            placeholder={`${t('search')}...`}
+                                            aria-label={t('search')}
+                                            data-topbar-item="search"
+                                        />
+                                        <button
+                                            type="button"
+                                            className="absolute inset-0 flex h-9 w-9 items-center justify-center appearance-none peer-focus:text-primary ltr:right-auto rtl:left-auto"
+                                        >
+                                            <IconSearch />
                                         </button>
-                                    </li>
-                                    <li>
-                                        <button type="button" className="dark:hover:text-white" data-topbar-item="lock-screen">
-                                            <IconLockDots className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                            {t('lock_screen')}
+                                        <button type="button" className="absolute top-1/2 block -translate-y-1/2 hover:opacity-80 ltr:right-2 rtl:left-2 sm:hidden" onClick={() => setSearch(false)}>
+                                            <IconXCircle />
                                         </button>
-                                    </li>
-                                    <li className="border-t border-white-light dark:border-white-light/10">
-                                        {account ? (
-                                            <SignOutButton className="!py-3 text-danger" iconClassName="h-4.5 w-4.5 shrink-0 rotate-90 ltr:mr-2 rtl:ml-2" />
+                                    </div>
+                                </form>
+                                <button
+                                    type="button"
+                                    onClick={() => setSearch(!search)}
+                                    className="search_btn inline-flex shrink-0 items-center justify-center rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 dark:bg-dark/40 dark:hover:bg-dark/60 sm:hidden"
+                                    aria-label={t('search')}
+                                    data-topbar-item="search-toggle"
+                                >
+                                    <IconSearch className="mx-auto h-4.5 w-4.5 dark:text-[#d0d2d6]" />
+                                </button>
+                            </div>
+                        </div>
+                        {trial ? (
+                            <div className="hidden shrink-0 md:col-start-2 md:flex md:items-center md:justify-self-center" data-trial-slot="center">
+                                <TrialStatusBanner trial={trial} placement="pill" />
+                            </div>
+                        ) : null}
+                        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 md:col-start-3 md:justify-self-end">
+                            <div className="shrink-0">
+                                {themeConfig.theme === 'light' ? (
+                                    <button className={iconButtonClass} onClick={() => chooseTheme('dark')} aria-label="Use dark mode" data-topbar-item="theme">
+                                        <IconSun />
+                                    </button>
+                                ) : null}
+                                {themeConfig.theme === 'dark' && (
+                                    <button className={iconButtonClass} onClick={() => chooseTheme('system')} aria-label="Use system theme" data-topbar-item="theme">
+                                        <IconMoon />
+                                    </button>
+                                )}
+                                {themeConfig.theme === 'system' && (
+                                    <button className={iconButtonClass} onClick={() => chooseTheme('light')} aria-label="Use light mode" data-topbar-item="theme">
+                                        <IconLaptop />
+                                    </button>
+                                )}
+                            </div>
+                            <div className="dropdown shrink-0">
+                                <Dropdown
+                                    offset={[0, 8]}
+                                    placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
+                                    btnClassName={iconButtonClass}
+                                    button={
+                                        locale ? (
+                                            <img className="h-5 w-5 rounded-full object-cover" src={`/assets/images/flags/${locale.toUpperCase()}.svg`} alt={locale} />
                                         ) : (
-                                            <Link href="/auth/login" className="!py-3 text-primary">
-                                                <IconLogin className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                                {t('sign_in')}
+                                            <span className="text-xs font-bold">EN</span>
+                                        )
+                                    }
+                                >
+                                    <ul className="grid w-[280px] grid-cols-2 gap-2 !px-2 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
+                                        {themeConfig.languageList.map((item: { code: string; name: string }) => {
+                                            return (
+                                                <li key={item.code}>
+                                                    <button
+                                                        type="button"
+                                                        className={`flex w-full rounded-lg hover:text-primary ${locale === item.code ? 'bg-primary/10 text-primary' : ''}`}
+                                                        onClick={() => setLocale(item.code)}
+                                                    >
+                                                        <img src={`/assets/images/flags/${item.code.toUpperCase()}.svg`} alt="" className="h-5 w-5 rounded-full object-cover" />
+                                                        <span className="ltr:ml-3 rtl:mr-3">{item.name}</span>
+                                                    </button>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </Dropdown>
+                            </div>
+                            <TopbarNotices role={account?.role ?? null} />
+                            <div className="dropdown flex shrink-0">
+                                <Dropdown
+                                    offset={[0, 8]}
+                                    placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
+                                    btnClassName="group relative block"
+                                    button={
+                                        <>
+                                            <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-9 w-9 rounded-full text-sm saturate-50 group-hover:saturate-100" />
+                                            <span className="sr-only">{account?.name ?? t('account')}</span>
+                                        </>
+                                    }
+                                >
+                                    <ul className="w-[230px] !py-0 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
+                                        <li>
+                                            <div className="flex items-center px-4 py-4">
+                                                <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-10 w-10 shrink-0 rounded-md text-sm" />
+                                                <div className="min-w-0 ltr:pl-4 rtl:pr-4">
+                                                    <h4 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
+                                                        <span className="truncate">{account?.name ?? t('account')}</span>
+                                                        {account ? <span className="rounded bg-success-light px-1 text-xs font-semibold text-success">{account.roleLabel}</span> : null}
+                                                    </h4>
+                                                    <p className="truncate text-xs font-normal text-black/60 dark:text-dark-light/60">{account?.email ?? t('not_signed_in')}</p>
+                                                </div>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <Link href="/users/profile" className="dark:hover:text-white" data-topbar-item="profile">
+                                                <IconUser className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                {t('profile')}
                                             </Link>
-                                        )}
-                                    </li>
-                                </ul>
-                            </Dropdown>
+                                        </li>
+                                        <li>
+                                            <button type="button" className="dark:hover:text-white" data-topbar-item="inbox">
+                                                <IconMail className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                {t('inbox')}
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button type="button" className="dark:hover:text-white" data-topbar-item="lock-screen">
+                                                <IconLockDots className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                {t('lock_screen')}
+                                            </button>
+                                        </li>
+                                        <li className="border-t border-white-light dark:border-white-light/10">
+                                            {account ? (
+                                                <SignOutButton className="!py-3 text-danger" iconClassName="h-4.5 w-4.5 shrink-0 rotate-90 ltr:mr-2 rtl:ml-2" />
+                                            ) : (
+                                                <Link href="/auth/login" className="!py-3 text-primary">
+                                                    <IconLogin className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                    {t('sign_in')}
+                                                </Link>
+                                            )}
+                                        </li>
+                                    </ul>
+                                </Dropdown>
+                            </div>
                         </div>
                     </div>
                 </div>
