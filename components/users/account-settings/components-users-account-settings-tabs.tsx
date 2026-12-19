@@ -782,6 +782,10 @@ const ComponentsUsersAccountSettingsTabs = ({
                             </div>
                         </div>
                         <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-5 border-t border-[#ebedf2] pt-6 dark:border-[#1b2e4b] md:grid-cols-2 xl:grid-cols-3">
+                            <div data-profile-full-name={card.fullName}>
+                                <dt className="text-[13px] font-semibold text-white-dark">Full / Legal Name</dt>
+                                <dd className="mt-1 text-base font-semibold text-black dark:text-white-light">{shown(card.fullName)}</dd>
+                            </div>
                             <div data-profile-email={card.email}>
                                 <dt className="text-[13px] font-semibold text-white-dark">Email</dt>
                                 <dd className="mt-1 text-base font-semibold text-black dark:text-white-light">{shown(card.email)}</dd>
@@ -821,7 +825,6 @@ const ComponentsUsersAccountSettingsTabs = ({
                                 <dd className="mt-1 text-base font-semibold text-black dark:text-white-light">{shown(card.trailerNumber)}</dd>
                             </div>
                         </dl>
-                        <p className="mt-6 text-[13px] text-white-dark">Your Full / Legal Name is kept separately in General Information.</p>
                     </section>
                 )
             ) : (

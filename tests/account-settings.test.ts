@@ -220,6 +220,10 @@ test('a saved profile row keeps phone and city, and the profile card shows them'
     });
     assert.equal(card.fullName, 'Ada Owner');
     assert.equal(card.displayName, 'Ada Owner');
+    const named = profileCardModel({ ...card, displayName: 'Ada', fullName: '  Ada Owner  ' });
+    assert.equal(named.displayName, 'Ada');
+    assert.equal(named.fullName, 'Ada Owner');
+    assert.equal(profileCardModel({ ...card, fullName: '   ', displayName: 'Ada' }).fullName, '');
     assert.equal(card.phone, '(555) 123-4567');
     assert.equal(card.city, 'Jacksonville, FL');
     assert.equal(card.zipCode, '32202');
@@ -231,8 +235,6 @@ test('a saved profile row keeps phone and city, and the profile card shows them'
     assert.equal(card.phone.includes('555-12121'), false);
     assert.equal(card.city.includes('New York'), false);
 
-    const named = profileCardModel({ ...card, displayName: 'Ada' });
-    assert.equal(named.displayName, 'Ada');
 });
 
 test('saving general information returns to the profile page with a fresh load', () => {
@@ -263,6 +265,10 @@ test('saving general information returns to the profile page with a fresh load',
     assert.match(profilePage, /ComponentsUsersAccountSettingsTabs/);
     assert.match(profilePage, /<span>Profile<\/span>/);
     assert.equal(profilePage.includes('href="/users/user-account-settings"'), false);
+    assert.match(settings, /data-profile-full-name=\{card\.fullName\}/);
+    assert.match(settings, />Full \/ Legal Name</);
+    assert.match(settings, /shown\(card\.fullName\)/);
+    assert.equal(settings.includes('Your Full / Legal Name is kept separately in General Information.'), false);
     assert.match(settings, /data-profile-phone=\{card\.phone\}/);
     assert.match(settings, /data-profile-city=\{card\.city\}/);
     assert.match(settings, /data-profile-address=\{card\.address\}/);
