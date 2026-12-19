@@ -1,7 +1,7 @@
-import { isOwnAvatarPath, isProfileCountry, isProfileLanguage, type AccountProfile, type ProfileLanguage } from '@/lib/account/settings';
+import { isOwnAvatarPath, isProfileCountry, preferencesFromRow, type AccountProfile, type ProfileLanguage } from '@/lib/account/settings';
 import { signedAvatarUrl } from '@/lib/account/avatar-url';
 import { createClient } from '@/lib/supabase/server';
-import { effectiveTheme, type ThemePreference } from '@/lib/theme/preference';
+import type { ThemePreference } from '@/lib/theme/preference';
 
 type ProfileQueryRow = {
     full_name: string | null;
@@ -35,7 +35,6 @@ function text(value: string | null | undefined): string {
 
 export function profileFromRow(userId: string, row: ProfileQueryRow | null, fallback: AccountProfileFallback, avatarUrl: string | null): AccountProfile {
     const country = isProfileCountry(row?.country) ? row.country : 'United States';
-    const language = isProfileLanguage(row?.language) ? row.language : fallback.language;
     const avatarPath = isOwnAvatarPath(userId, row?.avatar_path) ? row.avatar_path : null;
     return {
         userId,
@@ -47,13 +46,7 @@ export function profileFromRow(userId: string, row: ProfileQueryRow | null, fall
         country,
         avatarPath,
         avatarUrl: avatarPath ? avatarUrl : null,
-        theme: effectiveTheme(row?.theme ?? fallback.theme),
-        language,
-        hideLeftNav: row?.hide_left_nav === true,
-        emailNotifications: row?.email_notifications !== false,
-        settlementAlerts: row?.settlement_alerts !== false,
-        complianceReminders: row?.compliance_reminders !== false,
-        maintenanceReminders: row?.maintenance_reminders === true,
+        ...preferencesFromRow(row, { theme: fallback.theme, language: fallback.language }),
     };
 }
 

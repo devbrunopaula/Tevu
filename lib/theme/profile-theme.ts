@@ -1,66 +1,49 @@
 'use client';
 
+import { isProfileLanguage } from '@/lib/account/settings';
+import { saveAccountPreferences } from '@/lib/account/client-settings';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import { effectiveTheme, isThemePreference, type ThemePreference } from '@/lib/theme/preference';
+import { effectiveTheme, type ThemePreference } from '@/lib/theme/preference';
+import { type AccountShell } from '@/lib/theme/shell';
 
-let stagedProfileTheme: ThemePreference | null = null;
+let stagedShell: AccountShell | null = null;
 
-export function stageProfileTheme(theme: ThemePreference) {
-    stagedProfileTheme = theme;
+export function stageSignedInShell(shell: AccountShell) {
+    stagedShell = shell;
 }
 
-export function takeStagedProfileTheme(): ThemePreference | null {
-    const theme = stagedProfileTheme;
-    stagedProfileTheme = null;
-    return theme;
+export function takeSignedInShell(): AccountShell | null {
+    const shell = stagedShell;
+    stagedShell = null;
+    return shell;
 }
 
-export async function loadSignInProfile(userId: string): Promise<{ theme: ThemePreference; isPlatformSuperAdmin: boolean }> {
+function shellFromSignInRow(row: { theme?: string | null; hide_left_nav?: boolean | null; language?: string | null } | null): AccountShell {
+    return {
+        theme: effectiveTheme(row?.theme),
+        hideLeftNav: row?.hide_left_nav === true,
+        language: isProfileLanguage(row?.language) ? row.language : 'en',
+    };
+}
+
+export async function loadSignInProfile(userId: string): Promise<{ shell: AccountShell; isPlatformSuperAdmin: boolean }> {
+    const fallback = { shell: shellFromSignInRow(null), isPlatformSuperAdmin: false };
     const supabase = createBrowserSupabaseClient();
     if (!supabase) {
-        return { theme: 'light', isPlatformSuperAdmin: false };
+        return fallback;
     }
 
-    const { data, error } = await supabase.from('user_profiles').select('theme, is_platform_super_admin').eq('id', userId).maybeSingle();
+    const { data, error } = await supabase.from('user_profiles').select('theme, hide_left_nav, language, is_platform_super_admin').eq('id', userId).maybeSingle();
     if (error) {
-        return { theme: 'light', isPlatformSuperAdmin: false };
+        return fallback;
     }
 
     return {
-        theme: effectiveTheme(data?.theme),
+        shell: shellFromSignInRow(data),
         isPlatformSuperAdmin: data?.is_platform_super_admin === true,
     };
 }
 
-export async function loadProfileTheme(): Promise<ThemePreference> {
-    const supabase = createBrowserSupabaseClient();
-    if (!supabase) {
-        return 'light';
-    }
-
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError || !userData.user) {
-        return 'light';
-    }
-
-    const { data, error } = await supabase.from('user_profiles').select('theme').eq('id', userData.user.id).maybeSingle();
-    if (error || !isThemePreference(data?.theme)) {
-        return 'light';
-    }
-
-    return effectiveTheme(data.theme);
-}
-
-export async function saveProfileTheme(theme: ThemePreference): Promise<void> {
-    const supabase = createBrowserSupabaseClient();
-    if (!supabase) {
-        return;
-    }
-
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError || !userData.user) {
-        return;
-    }
-
-    await supabase.from('user_profiles').update({ theme }).eq('id', userData.user.id);
+export async function saveProfileTheme(theme: ThemePreference): Promise<{ ok: true } | { ok: false; error: string }> {
+    return saveAccountPreferences({ theme });
 }

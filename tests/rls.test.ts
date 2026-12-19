@@ -123,6 +123,102 @@ test('account settings migration applies without the storage schema', async () =
     }
 });
 
+test('authenticated profile grants keep phone and location, and an owner update persists them', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261218210000_user_profile_theme.sql'));
+        await db.exec(readSql('supabase/migrations/20261218220000_create_operators.sql'));
+        await db.exec(readSql('supabase/migrations/20261219020000_account_settings_profile.sql'));
+
+        const grants = await db.query<{ column_name: string }>(
+            `SELECT column_name
+             FROM information_schema.column_privileges
+             WHERE table_schema = 'public'
+               AND table_name = 'user_profiles'
+               AND grantee = 'authenticated'
+               AND privilege_type = 'UPDATE'
+               AND column_name IN (
+                 'full_name', 'phone', 'address', 'location', 'country', 'avatar_path',
+                 'theme', 'language', 'hide_left_nav', 'email_notifications',
+                 'settlement_alerts', 'compliance_reminders', 'maintenance_reminders'
+               )`,
+        );
+        const granted = new Set(grants.rows.map((row) => row.column_name));
+        for (const column of [
+            'full_name',
+            'phone',
+            'address',
+            'location',
+            'country',
+            'avatar_path',
+            'theme',
+            'language',
+            'hide_left_nav',
+            'email_notifications',
+            'settlement_alerts',
+            'compliance_reminders',
+            'maintenance_reminders',
+        ]) {
+            assert.equal(granted.has(column), true, column);
+        }
+
+        await db.exec(`
+          BEGIN;
+          INSERT INTO auth.users (id, email, raw_user_meta_data)
+          VALUES ('00000000-0000-4000-8000-0000000000a1', 'owner-a@dashve.test', '{"full_name":"Owner A"}'::jsonb);
+          SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+          SET LOCAL ROLE authenticated;
+          UPDATE public.user_profiles
+          SET full_name = 'Ada Owner',
+              phone = '(555) 123-4567',
+              address = '2249 Caynor Circle',
+              location = 'Jacksonville, FL',
+              country = 'United States',
+              avatar_path = '00000000-0000-4000-8000-0000000000a1/avatar.png',
+              theme = 'dark',
+              language = 'pt',
+              hide_left_nav = true,
+              email_notifications = false,
+              settlement_alerts = false,
+              compliance_reminders = false,
+              maintenance_reminders = true
+          WHERE id = auth.uid();
+          UPDATE public.user_profiles
+          SET email_notifications = true
+          WHERE id = auth.uid();
+          DO $$
+          BEGIN
+            IF (
+              SELECT count(*)
+              FROM public.user_profiles
+              WHERE id = auth.uid()
+                AND full_name = 'Ada Owner'
+                AND phone = '(555) 123-4567'
+                AND address = '2249 Caynor Circle'
+                AND location = 'Jacksonville, FL'
+                AND country = 'United States'
+                AND avatar_path = '00000000-0000-4000-8000-0000000000a1/avatar.png'
+                AND theme = 'dark'
+                AND language = 'pt'
+                AND hide_left_nav = true
+                AND email_notifications = true
+                AND settlement_alerts = false
+                AND compliance_reminders = false
+                AND maintenance_reminders = true
+            ) <> 1 THEN
+              RAISE EXCEPTION 'profile and preference columns did not persist';
+            END IF;
+          END $$;
+          ROLLBACK;
+        `);
+    } finally {
+        await db.close();
+    }
+});
+
 test('avatars stay in the signed-in user folder', async () => {
     const db = new PGlite({ extensions: { pgcrypto } });
     try {

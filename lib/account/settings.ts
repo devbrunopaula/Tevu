@@ -1,5 +1,5 @@
 import type { AppRole } from '@/lib/auth/access';
-import { isThemePreference, type ThemePreference } from '@/lib/theme/preference';
+import { effectiveTheme, isThemePreference, type ThemePreference } from '@/lib/theme/preference';
 
 export const AVATAR_BUCKET = 'avatars';
 export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
@@ -176,6 +176,67 @@ function blankToNull(value: string): string | null {
     return trimmed ? trimmed : null;
 }
 
+/**
+ * Standard US display: `(555) 123-4567`.
+ * Ten digits, or eleven digits that start with `1` / `+1`, are formatted.
+ * Anything else (short numbers, other country codes) is kept as typed.
+ */
+export function formatProfilePhone(input: string): string {
+    const trimmed = input.trim();
+    if (!trimmed) {
+        return '';
+    }
+    const digits = trimmed.replace(/\D/g, '');
+    const national = digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
+    if (national.length === 10 && (digits.length === 10 || digits.length === 11)) {
+        return `(${national.slice(0, 3)}) ${national.slice(3, 6)}-${national.slice(6)}`;
+    }
+    return trimmed;
+}
+
+export function preferencesFromRow(
+    row: {
+        theme?: string | null;
+        language?: string | null;
+        hide_left_nav?: boolean | null;
+        email_notifications?: boolean | null;
+        settlement_alerts?: boolean | null;
+        compliance_reminders?: boolean | null;
+        maintenance_reminders?: boolean | null;
+    } | null | undefined,
+    fallback: { theme: ThemePreference | null; language: ProfileLanguage },
+): PreferenceSettings {
+    return {
+        theme: effectiveTheme(row?.theme ?? fallback.theme),
+        language: isProfileLanguage(row?.language) ? row.language : fallback.language,
+        hideLeftNav: row?.hide_left_nav === true,
+        emailNotifications: row?.email_notifications !== false,
+        settlementAlerts: row?.settlement_alerts !== false,
+        complianceReminders: row?.compliance_reminders !== false,
+        maintenanceReminders: row?.maintenance_reminders === true,
+    };
+}
+
+export function savedPreferenceMatches(expected: PreferenceRowUpdate, row: Partial<PreferenceRowUpdate> | null | undefined): boolean {
+    if (!row) {
+        return false;
+    }
+    return (Object.keys(expected) as (keyof PreferenceRowUpdate)[]).every((key) => row[key] === expected[key]);
+}
+
+export function savedProfileMatches(expected: ProfileRowUpdate, row: Partial<ProfileRowUpdate> | null | undefined): boolean {
+    if (!row) {
+        return false;
+    }
+    return (
+        row.full_name === expected.full_name &&
+        row.phone === expected.phone &&
+        row.address === expected.address &&
+        row.location === expected.location &&
+        row.country === expected.country
+    );
+}
+
 export function profilePayload(input: ProfileSettings): Result<ProfileRowUpdate> {
     const fullName = input.fullName.trim();
     const phone = input.phone.trim();
@@ -203,7 +264,7 @@ export function profilePayload(input: ProfileSettings): Result<ProfileRowUpdate>
         ok: true,
         value: {
             full_name: fullName,
-            phone: blankToNull(phone),
+            phone: blankToNull(formatProfilePhone(phone)),
             address: blankToNull(address),
             location: blankToNull(location),
             country,

@@ -1,9 +1,8 @@
-import IconCalendar from '@/components/icon/icon-calendar';
 import IconClock from '@/components/icon/icon-clock';
-import IconCoffee from '@/components/icon/icon-coffee';
 import IconCreditCard from '@/components/icon/icon-credit-card';
 import IconDribbble from '@/components/icon/icon-dribbble';
 import IconGithub from '@/components/icon/icon-github';
+import IconHome from '@/components/icon/icon-home';
 import IconMail from '@/components/icon/icon-mail';
 import IconMapPin from '@/components/icon/icon-map-pin';
 import IconPencilPaper from '@/components/icon/icon-pencil-paper';
@@ -13,6 +12,8 @@ import IconTag from '@/components/icon/icon-tag';
 import IconTwitter from '@/components/icon/icon-twitter';
 import AccountAvatar from '@/components/account/account-avatar';
 import ComponentsUsersProfilePaymentHistory from '@/components/users/profile/components-users-profile-payment-history';
+import { loadAccountProfile } from '@/lib/account/load-profile';
+import { profileCardModel } from '@/lib/account/profile-card';
 import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
 import Link from 'next/link';
@@ -24,6 +25,23 @@ export const metadata: Metadata = {
 
 const Profile = async () => {
     const access = await requireAccess('/users/profile');
+    const profile = await loadAccountProfile(access.user.id, {
+        name: access.account.name,
+        email: access.account.email,
+        theme: access.theme,
+        avatarUrl: access.account.avatarUrl,
+        hideLeftNav: access.hideLeftNav,
+        language: access.language,
+    });
+    const card = profileCardModel({
+        fullName: profile.fullName || access.account.name,
+        phone: profile.phone,
+        address: profile.address,
+        location: profile.location,
+        country: profile.country,
+        email: profile.email || access.account.email,
+        avatarUrl: profile.avatarUrl ?? access.account.avatarUrl,
+    });
 
     return (
         <div>
@@ -48,33 +66,44 @@ const Profile = async () => {
                         </div>
                         <div className="mb-5">
                             <div className="flex flex-col items-center justify-center">
-                                <AccountAvatar name={access.account.name} src={access.account.avatarUrl} className="mb-5 h-24 w-24 rounded-full text-2xl" />
-                                <p className="text-xl font-semibold text-primary">{access.account.name}</p>
+                                <AccountAvatar name={card.fullName} src={card.avatarUrl} className="mb-5 h-24 w-24 rounded-full text-2xl" />
+                                <p className="text-xl font-semibold text-primary" data-profile-name={card.fullName}>
+                                    {card.fullName}
+                                </p>
                             </div>
-                            <ul className="m-auto mt-5 flex max-w-[160px] flex-col space-y-4 font-semibold text-white-dark">
-                                <li className="flex items-center gap-2">
-                                    <IconCoffee className="shrink-0" /> Web Developer
-                                </li>
-                                <li className="flex items-center gap-2">
-                                    <IconCalendar className="shrink-0" />
-                                    Jan 20, 1989
-                                </li>
-                                <li className="flex items-center gap-2">
-                                    <IconMapPin className="shrink-0" />
-                                    New York, USA
-                                </li>
+                            <ul className="mt-5 flex flex-col space-y-4 font-semibold text-white-dark">
+                                {card.address ? (
+                                    <li className="flex items-center gap-2" data-profile-address={card.address}>
+                                        <IconHome className="shrink-0" />
+                                        <span>{card.address}</span>
+                                    </li>
+                                ) : null}
+                                {card.location ? (
+                                    <li className="flex items-center gap-2" data-profile-location={card.location}>
+                                        <IconMapPin className="shrink-0" />
+                                        <span>{card.location}</span>
+                                    </li>
+                                ) : null}
+                                {card.country ? (
+                                    <li className="flex items-center gap-2" data-profile-country={card.country}>
+                                        <IconMapPin className="shrink-0" />
+                                        <span>{card.country}</span>
+                                    </li>
+                                ) : null}
                                 <li>
                                     <button className="flex items-center gap-2">
                                         <IconMail className="h-5 w-5 shrink-0" />
-                                        <span className="truncate text-primary">{access.account.email}</span>
+                                        <span className="truncate text-primary">{card.email}</span>
                                     </button>
                                 </li>
-                                <li className="flex items-center gap-2">
-                                    <IconPhone />
-                                    <span className="whitespace-nowrap" dir="ltr">
-                                        +1 (530) 555-12121
-                                    </span>
-                                </li>
+                                {card.phone ? (
+                                    <li className="flex items-center gap-2" data-profile-phone={card.phone}>
+                                        <IconPhone />
+                                        <span className="whitespace-nowrap" dir="ltr">
+                                            {card.phone}
+                                        </span>
+                                    </li>
+                                ) : null}
                             </ul>
                             <ul className="mt-7 flex items-center justify-center gap-2">
                                 <li>

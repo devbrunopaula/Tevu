@@ -85,12 +85,30 @@ SELECT public._dashve_test_expect(
     FROM public.user_profiles
     WHERE id = auth.uid()
       AND full_name = 'Owner A Updated'
+      AND phone = '+1 (904) 555-0100'
+      AND address = '2249 Caynor Circle'
+      AND location = 'Jacksonville, FL'
+      AND country = 'United States'
       AND language = 'pt'
       AND hide_left_nav = true
       AND maintenance_reminders = true
       AND avatar_path = '00000000-0000-4000-8000-0000000000a1/avatar.jpg'
   ),
   1
+);
+
+SELECT public._dashve_test_expect(
+  'authenticated can update name, phone, address, location, country, and avatar',
+  (
+    SELECT count(DISTINCT column_name)
+    FROM information_schema.column_privileges
+    WHERE table_schema = 'public'
+      AND table_name = 'user_profiles'
+      AND grantee = 'authenticated'
+      AND privilege_type = 'UPDATE'
+      AND column_name IN ('full_name', 'phone', 'address', 'location', 'country', 'avatar_path')
+  ),
+  6
 );
 
 DO $bad_language$

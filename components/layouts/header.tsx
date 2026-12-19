@@ -25,6 +25,8 @@ import { navItems } from '@/components/layouts/nav-items';
 import { activeNavHref, canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { saveHideLeftNav } from '@/lib/account/client-settings';
 import { initialsFromName } from '@/lib/account/settings';
+import { isProfileLanguage } from '@/lib/account/settings';
+import { saveAccountPreferences } from '@/lib/account/client-settings';
 import { saveProfileTheme } from '@/lib/theme/profile-theme';
 import type { ThemePreference } from '@/lib/theme/preference';
 import { IRootState } from '@/store';
@@ -82,8 +84,19 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
 
     const setLocale = (flag: string) => {
+        if (!isProfileLanguage(flag)) {
+            persistLocale(flag);
+            return;
+        }
+        const previous = isProfileLanguage(locale) ? locale : 'en';
         persistLocale(flag);
-        router.refresh();
+        void saveAccountPreferences({ language: flag }).then((result) => {
+            if (!result.ok) {
+                persistLocale(previous);
+                return;
+            }
+            router.refresh();
+        });
     };
 
     const onSearch = (event: FormEvent) => {
@@ -94,8 +107,15 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
     const visibleNav = navItems.filter((item) => account && canAccessPath(account.role, item.href));
 
     const chooseTheme = (theme: ThemePreference) => {
+        const previous = themeConfig.theme;
         dispatch(toggleTheme(theme));
-        void saveProfileTheme(theme);
+        void saveProfileTheme(theme).then((result) => {
+            if (!result.ok) {
+                dispatch(toggleTheme(previous));
+                return;
+            }
+            router.refresh();
+        });
     };
 
     return (
