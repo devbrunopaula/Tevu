@@ -123,8 +123,8 @@ test('the envelope row navigates, and chat and mailbox consume the query', () =>
     assert.match(notices, /router\.push\(href/);
     assert.match(notices, /setOpen\(null\)/);
     assert.match(notices, /void mark\('messages', item\.id\)/);
-    assert.match(notices, /event\.stopPropagation\(\)/);
-    assert.match(notices, /onPointerDown=/);
+    assert.match(notices, /envelopeMessageUsesClientNavigation/);
+    assert.doesNotMatch(notices, /onPointerDown=/);
     assert.doesNotMatch(header, /\/apps\/chat/);
     assert.match(header, /href="\/apps\/mailbox"[^>]*data-topbar-item="inbox"/);
 
