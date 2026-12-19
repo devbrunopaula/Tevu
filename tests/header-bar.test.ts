@@ -16,6 +16,33 @@ test('the top bar does not link to Vristo demo pages that Tevu does not have', (
     }
 });
 
+test('mobile top nav keeps the logo and menu on the left and pins utility icons to the right', () => {
+    const row = header.match(/className="(relative flex w-full min-w-0 max-w-full items-center justify-between bg-white[^"]*)"/);
+    assert.ok(row, 'top row uses justify-between so the two clusters sit on opposite sides');
+
+    const logo = header.match(/className="(horizontal-logo flex shrink-0 items-center justify-between[^"]*)"/);
+    assert.ok(logo, 'logo and hamburger stay a shrink-0 group');
+    assert.match(logo[1], /\blg:hidden\b/);
+    assert.match(header, /collapse-icon flex flex-none shrink-0 /);
+
+    const utilities = header.match(/className="(flex min-w-0 flex-none items-center justify-end space-x-1\.5[^"]*)"/);
+    assert.ok(utilities, 'utility cluster is right-aligned on mobile');
+    assert.match(utilities[1], /\bitems-center\b/);
+    assert.match(utilities[1], /\bltr:ml-auto\b/);
+    assert.match(utilities[1], /\brtl:mr-auto\b/);
+    assert.match(utilities[1], /\bsm:flex-1\b/);
+    assert.match(utilities[1], /\bsm:justify-start\b/);
+    assert.match(utilities[1], /\bsm:ltr:ml-0\b/);
+    assert.match(utilities[1], /\bsm:rtl:mr-0\b/);
+    assert.equal(
+        (utilities[1].match(/flex-1/g) || []).length,
+        1,
+        'flex-1 only returns at the sm breakpoint so mobile ml-auto can push the icons right',
+    );
+    assert.match(header, /ltr:mr-auto rtl:ml-auto/);
+    assert.doesNotMatch(header, /sm:ltr:mr-auto/);
+});
+
 test('the top bar keeps the Vristo shortcut, mail, bell, and photo-only profile trigger', () => {
     assert.match(header, /IconCalendar/);
     assert.match(header, /IconEdit/);
