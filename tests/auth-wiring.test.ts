@@ -95,13 +95,39 @@ test('sign-in shows the button spinner only after credentials are accepted', () 
     assert.match(source, /pendingLabel=\{t\('sign_in'\)\}/);
     assert.doesNotMatch(source, /pending=\{false\}/);
     assert.doesNotMatch(source, /SigningInOverlay|screen_loader/);
-    const replaceAt = source.indexOf('router.replace(');
-    assert.ok(spinnerAt < replaceAt);
+    const passwordNavigateAt = source.indexOf('navigateAfterSignIn(signInDestination(');
+    assert.ok(spinnerAt < passwordNavigateAt && passwordNavigateAt > -1);
+    assert.match(source, /window\.location\.replace\(destination\)/);
     assert.equal(source.includes('router.refresh('), false);
     assert.equal(source.includes('router.push('), false);
+    assert.equal(source.includes('router.replace('), false);
+    assert.equal(source.includes('useRouter'), false);
+    const passkeyBlock = source.slice(source.indexOf('const signInWithPasskey'));
+    assert.match(passkeyBlock, /navigateAfterSignIn\(redirectTo\)/);
     assert.match(source, /signInDestination\(/);
     assert.match(read('middleware.ts'), /requestHeaders\.delete\(FORWARDED_SESSION_HEADER\)/);
     assert.match(read('lib/auth/session.ts'), /decodeForwardedSession\(headers\(\)\.get\(FORWARDED_SESSION_HEADER\)\)/);
+});
+
+test('post-login navigation uses a full page load so "/" does not reuse the signed-out redirect cache', () => {
+    const access = read('lib/auth/access.ts');
+    assert.match(access, /\/auth\/login\?next=\$\{encodeURIComponent\(next\)\}/);
+    assert.match(read('tests/access.test.ts'), /'\/': '\/auth\/login\?next=%2F'/);
+
+    const login = read('components/auth/login-form.tsx');
+    assert.match(login, /function navigateAfterSignIn\(destination: string\)/);
+    assert.match(login, /window\.location\.replace\(destination\)/);
+    assert.doesNotMatch(login, /router\.replace\(/);
+
+    assert.match(access, /SAFE_NEXT_BASE/);
+    assert.match(login, /navigateAfterSignIn\(signInDestination\(/);
+    assert.match(login, /navigateAfterSignIn\(redirectTo\)/);
+});
+
+test('sign-in layout reserves space above the copyright footer on phone and margin on tablet portrait', () => {
+    const cover = read('components/auth/auth-cover.tsx');
+    assert.match(cover, /md:px-10 md:py-8/);
+    assert.match(cover, /pb-28 pt-3 sm:px-6 sm:pb-32/);
 });
 
 test('the auth copyright line stays centered', () => {

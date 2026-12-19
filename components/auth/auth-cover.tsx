@@ -62,7 +62,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
             </div>
             <div
                 className={`relative flex min-h-dvh w-full max-w-full items-center justify-center bg-[url(/assets/images/auth/map.png)] bg-cover bg-center bg-no-repeat dark:bg-[#060818] ${
-                    signIn ? 'px-4 py-3 sm:px-6 sm:py-6 lg:px-6 lg:py-4' : 'px-6 py-10 sm:px-16 lg:py-4 xl:py-10'
+                    signIn ? 'px-4 py-3 sm:px-6 sm:py-6 md:px-10 md:py-8 lg:px-6 lg:py-4' : 'px-6 py-10 sm:px-16 lg:py-4 xl:py-10'
                 }`}
             >
                 <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -105,7 +105,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                         </div>
                     </div>
                     <div
-                        className={`relative flex w-full min-w-0 flex-col items-center justify-center overflow-hidden lg:max-w-[667px] ${signIn ? 'gap-3 px-4 pb-12 pt-3 sm:px-6' : 'gap-6 px-4 pb-16 pt-6 sm:px-6'}`}
+                        className={`relative flex w-full min-w-0 flex-col items-center justify-center overflow-hidden lg:max-w-[667px] ${signIn ? 'gap-3 px-4 pb-28 pt-3 sm:px-6 sm:pb-32' : 'gap-6 px-4 pb-16 pt-6 sm:px-6'}`}
                     >
                         {showCompactWatermark ? <TevuWatermark opacityClassName={watermarkOpacity} className="absolute left-0 top-1/2 w-[min(70vw,18rem)] -translate-y-1/2 lg:hidden" /> : null}
                         <LanguageDropdown className="absolute end-4 top-4 z-50 sm:end-6 sm:top-6" variant={signIn ? 'sign-in' : 'default'} />
