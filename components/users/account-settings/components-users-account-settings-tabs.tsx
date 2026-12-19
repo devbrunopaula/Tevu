@@ -697,7 +697,7 @@ const ComponentsUsersAccountSettingsTabs = ({
     };
 
     return (
-        <div className="pt-5">
+        <div className="min-w-0 max-w-full pt-5">
             {titleKey ? (
                 <div className="mb-5 flex items-center justify-between">
                     <h5 className="text-lg font-semibold dark:text-white-light">{t(titleKey)}</h5>

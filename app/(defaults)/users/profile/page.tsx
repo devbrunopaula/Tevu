@@ -36,7 +36,7 @@ const Profile = async ({
     ]);
 
     return (
-        <div>
+        <div className="min-w-0 max-w-full">
             <AccountBreadcrumb current="profile" />
             <ComponentsUsersAccountSettingsTabs
                 account={access.account}
