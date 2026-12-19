@@ -6,7 +6,7 @@ import React from 'react';
 
 const TONE = {
     default: {
-        shell: 'border-[#E7515A] bg-[#FFF5F5] text-[#B91C1C] dark:border-[#E7515A] dark:bg-[#3A171B] dark:text-[#FECACA]',
+        shell: 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] dark:border-[#7F1D1D] dark:bg-[#3A171B] dark:text-[#FECACA]',
         button: 'bg-[#E7515A] hover:bg-[#d6454e] focus-visible:outline-[#E7515A]',
         clock: '/assets/images/trial-status-clock.svg',
     },
@@ -38,8 +38,8 @@ function UpgradeLink({ trial, className }: { trial: TrialBannerModel; className:
 }
 
 /**
- * Desktop pill sits in the top bar. The compact bar sits under the top bar
- * below the xl breakpoint, where the pill would overflow the Vristo controls.
+ * From the md breakpoint up, the banner is a content-sized pill beside Search.
+ * Below md it is a compact bar under the top bar. The pill never grows to the row width.
  */
 export function TrialStatusBanner({ trial, placement }: { trial: TrialBannerModel | null; placement: 'pill' | 'bar' }) {
     if (!trial) {
@@ -51,13 +51,13 @@ export function TrialStatusBanner({ trial, placement }: { trial: TrialBannerMode
     if (placement === 'pill') {
         return (
             <div
-                className={`hidden min-w-0 items-center gap-2.5 overflow-hidden rounded-lg border py-1 pl-3 pr-1 xl:flex ${tone.shell}`}
+                className={`hidden w-auto shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg border py-1 pl-3 pr-1 md:inline-flex ${tone.shell}`}
                 data-trial-banner="pill"
                 data-trial-state={state}
                 data-days-left={trial.daysLeft ?? ''}
             >
                 <ClockIcon src={tone.clock} />
-                <span className="min-w-0 truncate text-sm font-bold">{trial.desktopLabel}</span>
+                <span className="shrink-0 whitespace-nowrap text-sm font-bold">{trial.desktopLabel}</span>
                 <UpgradeLink trial={trial} className={`h-[28px] pl-3.5 pr-3 text-[13px] ${tone.button}`} />
             </div>
         );
@@ -65,7 +65,7 @@ export function TrialStatusBanner({ trial, placement }: { trial: TrialBannerMode
 
     return (
         <div
-            className={`flex h-[60px] min-w-0 items-center justify-between gap-3 overflow-hidden border-b pl-4 pr-3 xl:hidden ${tone.shell}`}
+            className={`flex h-[60px] min-w-0 max-w-full items-center justify-between gap-3 overflow-hidden border-b pl-4 pr-3 md:hidden ${tone.shell}`}
             data-trial-banner="bar"
             data-trial-state={state}
             data-days-left={trial.daysLeft ?? ''}

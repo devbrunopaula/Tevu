@@ -150,11 +150,22 @@ test('rendered banner links to the subscription tab and never names the payment 
     assert.match(calmHtml, /data-trial-banner="bar"/);
     assert.match(calmHtml, /data-trial-state="default"/);
     assert.match(calmHtml, /Fleet Trial · 14 days left/);
-    assert.match(calmHtml, /bg-\[#FFF5F5\]/);
-    assert.match(calmHtml, /border-\[#E7515A\]/);
-    assert.match(calmHtml, /text-\[#B91C1C\]/);
-    assert.match(calmHtml, /dark:bg-\[#3A171B\]/);
-    assert.match(calmHtml, /dark:text-\[#FECACA\]/);
+    const calmPill = calmHtml.match(/<div[^>]*data-trial-banner="pill"[^>]*>/)?.[0] ?? '';
+    const calmBar = calmHtml.match(/<div[^>]*data-trial-banner="bar"[^>]*>/)?.[0] ?? '';
+    assert.match(calmPill, /w-auto/);
+    assert.match(calmPill, /inline-flex/);
+    assert.match(calmPill, /shrink-0/);
+    assert.match(calmPill, /whitespace-nowrap/);
+    assert.match(calmPill, /md:inline-flex/);
+    assert.doesNotMatch(calmPill, /(?:^|[\s"])(?:flex-1|w-full|xl:flex)(?:[\s"])/);
+    assert.match(calmPill, /bg-\[#FEF2F2\]/);
+    assert.match(calmPill, /border-\[#FECACA\]/);
+    assert.match(calmPill, /text-\[#B91C1C\]/);
+    assert.match(calmPill, /dark:bg-\[#3A171B\]/);
+    assert.match(calmPill, /dark:text-\[#FECACA\]/);
+    assert.match(calmBar, /md:hidden/);
+    assert.match(calmBar, /max-w-full/);
+    assert.doesNotMatch(calmBar, /xl:hidden/);
     assert.match(calmHtml, /h-\[28px\]/);
     assert.match(calmHtml, /h-\[44px\]/);
     assert.match(calmHtml, /trial-status-clock\.svg/);
@@ -180,6 +191,10 @@ test('rendered banner links to the subscription tab and never names the payment 
 });
 
 test('the shell keeps the pill beside search, the compact bar under the top bar, and the dashboard padding', () => {
+    const banner = readFileSync(path.join(process.cwd(), 'components/layouts/trial-status-banner.tsx'), 'utf8');
+    assert.match(banner, /md:inline-flex/);
+    assert.match(banner, /md:hidden/);
+    assert.doesNotMatch(banner, /xl:(?:flex|hidden|inline-flex)/);
     const header = readFileSync(path.join(process.cwd(), 'components/layouts/header.tsx'), 'utf8');
     const search = header.indexOf('data-topbar-item="search"');
     const pill = header.indexOf('placement="pill"');

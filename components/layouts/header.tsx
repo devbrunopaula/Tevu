@@ -124,10 +124,10 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
         <header className={`z-40 ${themeConfig.semidark && themeConfig.menu === 'horizontal' ? 'dark' : ''}`}>
             <div className="shadow-sm">
                 <div className="relative flex w-full min-w-0 items-center bg-white px-5 py-2.5 dark:bg-black">
-                    <div className="horizontal-logo flex items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
+                    <div className="horizontal-logo flex shrink-0 items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
                         <Link href="/" className="main-logo flex shrink-0 items-center">
                             <TevuIcon className="inline w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
-                            <span className="hidden align-middle transition-all duration-300 ltr:ml-1.5 rtl:mr-1.5 md:inline">
+                            <span className={`align-middle transition-all duration-300 ltr:ml-1.5 rtl:mr-1.5 ${trial ? 'hidden' : 'hidden md:inline'}`}>
                                 <TevuWordmark className="h-9" />
                             </span>
                         </Link>
@@ -149,7 +149,7 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                         </button>
                     </div>
 
-                    <div className="hidden ltr:mr-2 rtl:ml-2 sm:block">
+                    <div className={`${trial ? 'hidden xl:block' : 'hidden sm:block'} shrink-0 ltr:mr-2 rtl:ml-2`}>
                         <ul className="flex items-center space-x-2 rtl:space-x-reverse dark:text-[#d0d2d6]">
                             <li>
                                 <button type="button" className={iconButtonClass} aria-label={t('calendar')} data-topbar-item="calendar">
@@ -170,10 +170,10 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                     </div>
 
                     <div className="flex min-w-0 flex-1 items-center space-x-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:ltr:ml-0 sm:rtl:mr-0 lg:space-x-2 rtl:space-x-reverse">
-                        <div className="flex min-w-0 items-center gap-4 sm:ltr:mr-auto sm:rtl:ml-auto">
-                            <div className="min-w-0">
+                        <div className="flex w-auto min-w-0 items-center gap-4 sm:ltr:mr-auto sm:rtl:ml-auto md:flex-1">
+                            <div className="min-w-0 md:flex-1 md:max-w-56">
                                 <form
-                                    className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:translate-y-0`}
+                                    className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:min-w-0 sm:translate-y-0 md:w-full`}
                                     onSubmit={onSearch}
                                 >
                                     <div className="relative">
@@ -204,7 +204,7 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                             </div>
                             <TrialStatusBanner trial={trial} placement="pill" />
                         </div>
-                        <div>
+                        <div className="shrink-0">
                             {themeConfig.theme === 'light' ? (
                                 <button className={`flex items-center ${iconButtonClass}`} onClick={() => chooseTheme('dark')} aria-label="Use dark mode" data-topbar-item="theme">
                                     <IconSun />
