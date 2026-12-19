@@ -24,9 +24,9 @@ import {
 import { applyMailboxReadState, inboxUnreadCount, mailRowClass, mailSenderClass, mailSubjectClass } from '../lib/mailbox/rows';
 import { onlineUserIdsFromPresence, presenceChannelName } from '../lib/presence/online';
 import { NEUTRAL_AVATAR, chatAvatarSrc, chatMessageView, formatChatClock, type ChatContactView } from '../lib/chat/view';
-import { blankMailCompose, draftMailCompose, forwardMailCompose, mailboxSendInput, replyAllMailCompose, replyMailCompose } from '../lib/mailbox/compose';
+import { blankMailCompose, draftMailCompose, forwardMailAttribution, forwardMailBody, forwardMailCompose, mailboxSendInput, prefixedMailSubject, replyAllMailCompose, replyMailCompose } from '../lib/mailbox/compose';
 import { COMMUNICATION_REALTIME_TABLES, communicationChannelName, communicationTenantFilter } from '../lib/communication/realtime';
-import { MAIL_LABEL_NAMES, buildMailAttachmentPath, isMailAttachmentPath, mailTextPreview, parseRecipientList, sanitizeMailHtml, vristoFolder } from '../lib/mailbox/content';
+import { MAIL_LABEL_NAMES, buildMailAttachmentPath, isForwardedMailSubject, isMailAttachmentPath, mailTextPreview, parseRecipientList, sanitizeMailHtml, vristoFolder } from '../lib/mailbox/content';
 import { CHAT_PATH, MAILBOX_PATH, isMailboxMessagePath, mailboxMessagePath, messageNoticePath } from '../lib/mailbox/paths';
 import { formatMailboxListTime, formatMailboxOpenedStamp, formatMailboxRelativeTime } from '../lib/mailbox/time';
 import store from '../store';
@@ -220,8 +220,50 @@ test('reply selects the sender, quotes the previous message, and keeps a single 
     assert.doesNotMatch(sent.html, /Original body|onerror|alert/i);
 });
 
+test('forward subject keeps a single Fwd prefix and the attribution block names the original sender', () => {
+    assert.equal(prefixedMailSubject('Fwd', 'Load 12'), 'Fwd: Load 12');
+    assert.equal(prefixedMailSubject('Fwd', 'Fwd: Fwd: Load 12'), 'Fwd: Load 12');
+    assert.equal(prefixedMailSubject('Fwd', 'fwd: load 12'), 'Fwd: load 12');
+    assert.equal(isForwardedMailSubject('Fwd: Load 12'), true);
+    assert.equal(isForwardedMailSubject('fwd: x'), true);
+    assert.equal(isForwardedMailSubject('Re: Load 12'), false);
+
+    const source = { ...originalMail, title: 'Load 12', date: '2026-12-19T15:00:00.000Z' };
+    const attribution = forwardMailAttribution(source);
+    assert.match(attribution.from, /Ada Owner/);
+    assert.match(attribution.from, /&lt;ada@tevu\.app&gt;/);
+    assert.equal(attribution.subject, 'Load 12');
+    assert.match(attribution.date, /2026/);
+
+    const body = forwardMailBody(source);
+    assert.match(body, /Forwarded message/);
+    assert.match(body, /<p>From: Ada Owner &lt;ada@tevu\.app&gt;<\/p>/);
+    assert.match(body, /<p>Subject: Load 12<\/p>/);
+    assert.match(body, /<blockquote>/);
+    assert.match(body, /Original body/);
+    assert.doesNotMatch(body, /wrote:/);
+    assert.doesNotMatch(body, /<script|onerror|alert/i);
+
+    const members: MailTeammate[] = [
+        { userId: 'sender-ada', email: 'ada@tevu.app', name: 'Ada Owner', role: 'owner', avatarUrl: null, online: false },
+        { userId: 'viewer-bruno', email: 'bruno@tevu.app', name: 'Demo BCO', role: 'owner', avatarUrl: null, online: false },
+    ];
+    const sentRow = {
+        ...source,
+        senderId: 'sender-ada',
+        senderName: 'Ada Owner',
+        firstName: 'Dispatch',
+        lastName: 'Desk',
+        email: 'dispatch@tevu.app',
+    };
+    const sentAttribution = forwardMailAttribution(sentRow, members);
+    assert.match(sentAttribution.from, /Ada Owner/);
+    assert.match(sentAttribution.from, /ada@tevu\.app/);
+    assert.doesNotMatch(sentAttribution.from, /Dispatch/);
+});
+
 test('forward clears recipients, quotes the original under a blank note, and sends', () => {
-    const source = { ...originalMail, title: 'Load 12' };
+    const source = { ...originalMail, title: 'Load 12', date: '2026-12-19T15:00:00.000Z' };
     const forward = forwardMailCompose(source, 'bruno@tevu.app');
     assert.equal(forward.to, '');
     assert.equal(forward.cc, '');
@@ -231,11 +273,11 @@ test('forward clears recipients, quotes the original under a blank note, and sen
     assert.equal(forward.parentMailId, mailId);
     assert.equal(forward.type, null);
     assert.match(forward.description, /<p><br\s*\/?><\/p>/);
-    assert.match(forward.description, /----------/);
-    assert.match(forward.description, /Ada Owner wrote:/);
+    assert.match(forward.description, /Forwarded message/);
+    assert.match(forward.description, /From: Ada Owner/);
     assert.match(forward.description, /<blockquote>/);
     assert.match(forward.description, /Original body/);
-    assert.doesNotMatch(forward.description, /Forwarded message/);
+    assert.doesNotMatch(forward.description, /wrote:/);
     assert.doesNotMatch(forward.description, /<script|onerror|alert/i);
 
     const missingRecipient = mailboxSendInput({
@@ -264,7 +306,7 @@ test('forward clears recipients, quotes the original under a blank note, and sen
     }
     assert.deepEqual(sent.emails, ['d@tevu.app', 'ada@tevu.app']);
     assert.equal(sent.parentMailId, mailId);
-    assert.match(sent.html, /wrote:/);
+    assert.match(sent.html, /Forwarded message/);
     assert.match(sent.html, /<blockquote>/);
     assert.match(sent.html, /^<p><br\s*\/?><\/p>/);
 });
@@ -283,6 +325,8 @@ test('new message starts empty and the mailbox screen wires reply, forward, refr
     const mailbox = read('components/apps/mailbox/components-apps-mailbox.tsx');
     assert.match(mailbox, /replyMailCompose/);
     assert.match(mailbox, /forwardMailCompose/);
+    assert.match(mailbox, /isForwardedMailSubject/);
+    assert.match(mailbox, /Forwarded/);
     assert.match(mailbox, /blankMailCompose/);
     assert.doesNotMatch(mailbox, /defaultValue=\{params\.to\}/);
     assert.match(mailbox, /MailRecipientPicker/);
