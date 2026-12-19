@@ -3,17 +3,13 @@ import AccountAvatar from '@/components/account/account-avatar';
 import SignOutButton from '@/components/auth/sign-out-button';
 import { TevuIcon, TevuWordmark } from '@/components/brand/tevu-mark';
 import Dropdown from '@/components/dropdown';
-import IconArrowLeft from '@/components/icon/icon-arrow-left';
-import IconBellBing from '@/components/icon/icon-bell-bing';
 import IconCalendar from '@/components/icon/icon-calendar';
 import IconChatNotification from '@/components/icon/icon-chat-notification';
 import IconEdit from '@/components/icon/icon-edit';
-import IconInfoCircle from '@/components/icon/icon-info-circle';
 import IconLaptop from '@/components/icon/icon-laptop';
 import IconLockDots from '@/components/icon/icon-lock-dots';
 import IconLogin from '@/components/icon/icon-login';
 import IconMail from '@/components/icon/icon-mail';
-import IconMailDot from '@/components/icon/icon-mail-dot';
 import IconMenu from '@/components/icon/icon-menu';
 import IconMoon from '@/components/icon/icon-moon';
 import IconSearch from '@/components/icon/icon-search';
@@ -22,9 +18,9 @@ import IconUser from '@/components/icon/icon-user';
 import IconXCircle from '@/components/icon/icon-x-circle';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { navItems } from '@/components/layouts/nav-items';
+import TopbarNotices from '@/components/layouts/topbar-notices';
 import { activeNavHref, canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { saveHideLeftNav } from '@/lib/account/client-settings';
-import { initialsFromName } from '@/lib/account/settings';
 import { isProfileLanguage } from '@/lib/account/settings';
 import { saveAccountPreferences } from '@/lib/account/client-settings';
 import { saveProfileTheme } from '@/lib/theme/profile-theme';
@@ -38,38 +34,12 @@ import { useDispatch, useSelector } from 'react-redux';
 
 const iconButtonClass = 'block rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60';
 
-/**
- * Vristo demo copy. These four messages and three notifications are the template's
- * sample list, not the signed-in user's mail or alerts.
- */
-const SAMPLE_MESSAGES = [
-    { id: 1, tone: 'success', title: 'Congratulations!', message: 'Your OS has been updated.', time: '1hr' },
-    { id: 2, tone: 'info', title: 'Did you know?', message: 'You can switch between artboards.', time: '2hr' },
-    { id: 3, tone: 'danger', title: 'Something went wrong!', message: 'Send Reposrt', time: '2days' },
-    { id: 4, tone: 'warning', title: 'Warning', message: 'Your password strength is low.', time: '5days' },
-] as const;
-
-const SAMPLE_NOTIFICATIONS = [
-    { id: 1, name: 'John Doe', message: 'invite you to Prototyping', time: '45 min ago' },
-    { id: 2, name: 'Adam Nolan', message: 'mentioned you to UX Basics', time: '9h Ago' },
-    { id: 3, name: 'Anna Morgan', message: 'Upload a file', time: '9h Ago' },
-] as const;
-
-const TONE_CLASS: Record<(typeof SAMPLE_MESSAGES)[number]['tone'], string> = {
-    success: 'bg-success-light text-success dark:bg-success dark:text-success-light',
-    info: 'bg-info-light text-info dark:bg-info dark:text-info-light',
-    danger: 'bg-danger-light text-danger dark:bg-danger dark:text-danger-light',
-    warning: 'bg-warning-light text-warning dark:bg-warning dark:text-warning-light',
-};
-
 const Header = ({ account }: { account: AccountSummary | null }) => {
     const pathname = usePathname();
     const dispatch = useDispatch();
     const router = useRouter();
     const { t, locale, setLocale: persistLocale } = useTranslation();
     const [search, setSearch] = useState(false);
-    const [messages, setMessages] = useState(() => SAMPLE_MESSAGES.map((item) => ({ ...item })));
-    const [notifications, setNotifications] = useState(() => SAMPLE_NOTIFICATIONS.map((item) => ({ ...item })));
 
     useEffect(() => {
         const selector = document.querySelector('ul.horizontal-menu a[href="' + activeNavHref(window.location.pathname) + '"]');
@@ -247,148 +217,7 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                                 </ul>
                             </Dropdown>
                         </div>
-                        <div className="dropdown shrink-0">
-                            <Dropdown
-                                offset={[0, 8]}
-                                placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
-                                btnClassName={iconButtonClass}
-                                button={
-                                    <>
-                                        <IconMailDot />
-                                        <span className="sr-only">{t('messages')}</span>
-                                    </>
-                                }
-                            >
-                                <ul className="w-[300px] !py-0 text-xs text-dark dark:text-white-dark sm:w-[375px]">
-                                    <li className="mb-5" onClick={(event) => event.stopPropagation()}>
-                                        <div className="relative !h-[68px] w-full overflow-hidden rounded-t-md bg-gradient-to-r from-primary to-secondary p-5 text-white">
-                                            <div className="relative z-10 flex items-center justify-between">
-                                                <h4 className="text-lg font-semibold">{t('messages')}</h4>
-                                                <span className="rounded bg-white/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide">{t('sample')}</span>
-                                            </div>
-                                        </div>
-                                        <p className="px-5 pt-3 text-xs font-normal text-white-dark">{t('sample_notice')}</p>
-                                    </li>
-                                    {messages.length > 0 ? (
-                                        <li onClick={(event) => event.stopPropagation()}>
-                                            {messages.map((message) => (
-                                                <div key={message.id} className="flex items-center px-5 py-3">
-                                                    <span className={`grid h-9 w-9 shrink-0 place-content-center rounded-full ${TONE_CLASS[message.tone]}`}>
-                                                        <IconInfoCircle className="h-5 w-5" />
-                                                    </span>
-                                                    <span className="px-3 dark:text-gray-500">
-                                                        <div className="text-sm font-semibold dark:text-white-light/90">{message.title}</div>
-                                                        <div>{message.message}</div>
-                                                    </span>
-                                                    <span className="whitespace-pre rounded bg-white-dark/20 px-1 font-semibold text-dark/60 ltr:ml-auto ltr:mr-2 rtl:ml-2 rtl:mr-auto dark:text-white-dark">
-                                                        {message.time}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        className="text-neutral-300 hover:text-danger"
-                                                        aria-label={t('dismiss_message')}
-                                                        onClick={() => setMessages((current) => current.filter((item) => item.id !== message.id))}
-                                                    >
-                                                        <IconXCircle />
-                                                    </button>
-                                                </div>
-                                            ))}
-                                        </li>
-                                    ) : (
-                                        <li className="mb-5" onClick={(event) => event.stopPropagation()}>
-                                            <div className="grid min-h-[200px] place-content-center text-lg">
-                                                <div className="mx-auto mb-4 rounded-full text-primary ring-4 ring-primary/30">
-                                                    <IconInfoCircle fill={true} className="h-10 w-10" />
-                                                </div>
-                                                {t('no_notifications')}
-                                            </div>
-                                        </li>
-                                    )}
-                                    <li className="mt-5 border-t border-white-light text-center dark:border-white/10" onClick={(event) => event.stopPropagation()}>
-                                        <button type="button" className="group !h-[48px] justify-center p-4 font-semibold text-primary dark:text-gray-400">
-                                            <span className="uppercase group-hover:underline ltr:mr-1 rtl:ml-1">{t('view_all_activities')}</span>
-                                            <IconArrowLeft className="transition duration-300 group-hover:translate-x-1 ltr:ml-1 rtl:mr-1" />
-                                        </button>
-                                    </li>
-                                </ul>
-                            </Dropdown>
-                        </div>
-                        <div className="dropdown shrink-0">
-                            <Dropdown
-                                offset={[0, 8]}
-                                placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
-                                btnClassName={`relative ${iconButtonClass}`}
-                                button={
-                                    <span>
-                                        <IconBellBing />
-                                        <span className="sr-only">{t('notifications')}</span>
-                                        <span className="absolute top-0 flex h-3 w-3 ltr:right-0 rtl:left-0">
-                                            <span className="absolute -top-[3px] inline-flex h-full w-full animate-ping rounded-full bg-success/50 opacity-75 ltr:-left-[3px] rtl:-right-[3px]"></span>
-                                            <span className="relative inline-flex h-[6px] w-[6px] rounded-full bg-success"></span>
-                                        </span>
-                                    </span>
-                                }
-                            >
-                                <ul className="w-[300px] divide-y !py-0 text-dark dark:divide-white/10 dark:text-white-dark sm:w-[350px]">
-                                    <li onClick={(event) => event.stopPropagation()}>
-                                        <div className="flex items-center justify-between px-4 py-2 font-semibold">
-                                            <h4 className="text-lg">{t('notifications')}</h4>
-                                            <span className="flex items-center gap-2">
-                                                <span className="rounded bg-white/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white-dark">{t('sample')}</span>
-                                                {notifications.length ? <span className="badge bg-primary/80">{notifications.length}New</span> : null}
-                                            </span>
-                                        </div>
-                                        <p className="px-4 pb-2 text-xs font-normal text-white-dark">{t('sample_notice')}</p>
-                                    </li>
-                                    {notifications.length > 0 ? (
-                                        <>
-                                            {notifications.map((notification) => (
-                                                <li key={notification.id} className="dark:text-white-light/90" onClick={(event) => event.stopPropagation()}>
-                                                    <div className="group flex items-center px-4 py-2">
-                                                        <span className="grid h-12 w-12 shrink-0 place-content-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                                                            {initialsFromName(notification.name)}
-                                                        </span>
-                                                        <div className="flex flex-auto ltr:pl-3 rtl:pr-3">
-                                                            <div className="ltr:pr-3 rtl:pl-3">
-                                                                <h6>
-                                                                    <strong className="text-sm ltr:mr-1 rtl:ml-1">{notification.name}</strong>
-                                                                    {notification.message}
-                                                                </h6>
-                                                                <span className="block text-xs font-normal dark:text-gray-500">{notification.time}</span>
-                                                            </div>
-                                                            <button
-                                                                type="button"
-                                                                className="text-neutral-300 opacity-0 hover:text-danger group-hover:opacity-100 ltr:ml-auto rtl:mr-auto"
-                                                                aria-label={t('dismiss_message')}
-                                                                onClick={() => setNotifications((current) => current.filter((item) => item.id !== notification.id))}
-                                                            >
-                                                                <IconXCircle />
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                </li>
-                                            ))}
-                                            <li onClick={(event) => event.stopPropagation()}>
-                                                <div className="p-4">
-                                                    <button type="button" className="btn btn-primary btn-sm block w-full" onClick={() => setNotifications([])}>
-                                                        {t('read_all_notifications')}
-                                                    </button>
-                                                </div>
-                                            </li>
-                                        </>
-                                    ) : (
-                                        <li onClick={(event) => event.stopPropagation()}>
-                                            <div className="grid min-h-[200px] place-content-center text-lg">
-                                                <div className="mx-auto mb-4 rounded-full ring-4 ring-primary/30">
-                                                    <IconInfoCircle fill={true} className="h-10 w-10 text-primary" />
-                                                </div>
-                                                {t('no_notifications')}
-                                            </div>
-                                        </li>
-                                    )}
-                                </ul>
-                            </Dropdown>
-                        </div>
+                        <TopbarNotices role={account?.role ?? null} />
                         <div className="dropdown flex shrink-0">
                             <Dropdown
                                 offset={[0, 8]}
