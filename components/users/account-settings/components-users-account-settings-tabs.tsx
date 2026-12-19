@@ -5,6 +5,7 @@ import IconPencil from '@/components/icon/icon-pencil';
 import IconX from '@/components/icon/icon-x';
 import { AccountSettingsTabBar } from '@/components/users/account-settings/account-settings-tab-bar';
 import AvatarEditor from '@/components/users/account-settings/avatar-editor';
+import { PushNotificationControl } from '@/components/push/push-notification-control';
 import { SubscriptionPanel } from '@/components/users/account-settings/subscription-panel';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { setLocale } from '@/i18n';
@@ -1142,6 +1143,7 @@ const ComponentsUsersAccountSettingsTabs = ({
                     </section>
                     <section className="mt-2 border-t border-[#ebedf2] pt-5 dark:border-[#1b2e4b]">
                         <h6 className="text-xs font-bold uppercase tracking-wide text-white-dark">{t('notifications')}</h6>
+                        <PushNotificationControl />
                         <PreferenceRow id="email-notifications" label={t('email_notifications')} description={t('email_notifications_description')} checked={preferences.emailNotifications} onChange={(value) => void togglePreference('emailNotifications', value)} />
                         <PreferenceRow id="settlement-alerts" label={t('settlement_alerts')} description={t('settlement_alerts_description')} checked={preferences.settlementAlerts} onChange={(value) => void togglePreference('settlementAlerts', value)} />
                         <PreferenceRow id="compliance-reminders" label={t('compliance_reminders')} description={t('compliance_reminders_description')} checked={preferences.complianceReminders} onChange={(value) => void togglePreference('complianceReminders', value)} />

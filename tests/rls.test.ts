@@ -665,3 +665,19 @@ test('RLS keeps chat notice sync inside the tenant', async () => {
         await db.close();
     }
 });
+
+test('RLS keeps push subscriptions on the signed-in user and their tenant', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261222120000_create_push_subscriptions.sql'));
+        await db.exec(readSql('supabase/tests/rls_push_subscriptions.sql'));
+
+        const subscriptions = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.push_subscriptions');
+        assert.equal(subscriptions.rows[0]?.n, 0);
+    } finally {
+        await db.close();
+    }
+});

@@ -7,7 +7,7 @@
         "build": "next build",
         "start": "next start",
         "lint": "next lint",
-        "test": "TSX_TSCONFIG_PATH=./tsconfig.test.json node --import tsx --test tests/access.test.ts tests/rls.test.ts tests/auth-wiring.test.ts tests/dev-sign-in.test.ts tests/header-bar.test.ts tests/sidebar-dashboard.test.ts tests/seed-guard.test.ts tests/ratecon-parser.test.ts tests/load-files.test.ts tests/ratecon-pdf.test.ts tests/dispatch.test.ts tests/theme-preference.test.ts tests/account-settings.test.ts tests/avatar-sync.test.ts tests/stripe-billing.test.ts tests/subscription-tab.test.ts tests/billing-navigation.test.ts tests/trial-banner.test.ts tests/i18n-screens.test.ts tests/notifications.test.ts tests/envelope-link.test.ts tests/notifications-realtime.test.ts tests/mobile-viewport.test.ts tests/mailbox-chat.test.ts tests/chat-read-receipts.test.ts",
+        "test": "TSX_TSCONFIG_PATH=./tsconfig.test.json node --import tsx --test tests/access.test.ts tests/rls.test.ts tests/auth-wiring.test.ts tests/dev-sign-in.test.ts tests/header-bar.test.ts tests/sidebar-dashboard.test.ts tests/seed-guard.test.ts tests/ratecon-parser.test.ts tests/load-files.test.ts tests/ratecon-pdf.test.ts tests/dispatch.test.ts tests/theme-preference.test.ts tests/account-settings.test.ts tests/avatar-sync.test.ts tests/stripe-billing.test.ts tests/subscription-tab.test.ts tests/billing-navigation.test.ts tests/trial-banner.test.ts tests/i18n-screens.test.ts tests/notifications.test.ts tests/envelope-link.test.ts tests/notifications-realtime.test.ts tests/mobile-viewport.test.ts tests/mailbox-chat.test.ts tests/chat-read-receipts.test.ts tests/pwa-push.test.ts",
         "seed:test-accounts": "node scripts/seed-test-accounts.mjs"
     },
     "dependencies": {
@@ -31,7 +31,8 @@
         "sweetalert2": "11.14.5",
         "tippy.js": "6.3.7",
         "universal-cookie": "^7.2.0",
-        "unpdf": "^1.4.0"
+        "unpdf": "^1.4.0",
+        "web-push": "^4.0.0"
     },
     "devDependencies": {
         "@electric-sql/pglite": "^0.6.3",
@@ -41,6 +42,7 @@
         "@types/react": "^18.3.0",
         "@types/react-dom": "^18.3.0",
         "@types/sanitize-html": "^2.16.0",
+        "@types/web-push": "^3.6.4",
         "autoprefixer": "^10.4.17",
         "eslint": "8.57.0",
         "eslint-config-next": "14.2.35",

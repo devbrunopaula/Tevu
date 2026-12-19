@@ -1,4 +1,6 @@
 import SetupNotice from '@/components/auth/setup-notice';
+import { RegisterServiceWorker } from '@/components/push/register-service-worker';
+import { StandalonePushPrompt } from '@/components/push/standalone-push-prompt';
 import OnlineProvider from '@/components/presence/online-provider';
 import ContentAnimation from '@/components/layouts/content-animation';
 import Footer from '@/components/layouts/footer';
@@ -51,6 +53,8 @@ export default async function DefaultLayout({ children }: { children: React.Reac
                         <Footer />
                         {/* END FOOTER */}
                         <Portals />
+                        <RegisterServiceWorker />
+                        <StandalonePushPrompt />
                     </div>
                 </MainContainer>
             </div>

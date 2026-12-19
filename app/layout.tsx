@@ -6,7 +6,7 @@ import { DEFAULT_LAYOUT, type LayoutPreferences } from '@/lib/theme/layout';
 import { COLOR_SCHEME_BOOT, usesDeviceTheme, type ThemePreference } from '@/lib/theme/preference';
 import 'react-perfect-scrollbar/dist/css/styles.css';
 import '../styles/tailwind.css';
-import { Metadata } from 'next';
+import { Metadata, Viewport } from 'next';
 import { Nunito } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 
@@ -16,6 +16,11 @@ export const metadata: Metadata = {
         default: 'Tevu',
     },
     description: 'Manage every mile. Independent multi-tenant TMS for owner-operators and BCOs.',
+    appleWebApp: {
+        capable: true,
+        title: 'Tevu',
+        statusBarStyle: 'default',
+    },
     icons: {
         icon: [
             { url: '/brand/tevu-logo/tevu-tab-icon-32.png', sizes: '32x32', type: 'image/png' },
@@ -25,6 +30,16 @@ export const metadata: Metadata = {
         apple: [{ url: '/brand/tevu-logo/tevu-tab-icon-180.png', sizes: '180x180', type: 'image/png' }],
         shortcut: [{ url: '/favicon.ico' }],
     },
+};
+
+export const viewport: Viewport = {
+    width: 'device-width',
+    initialScale: 1,
+    viewportFit: 'cover',
+    themeColor: [
+        { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+        { media: '(prefers-color-scheme: dark)', color: '#0e1726' },
+    ],
 };
 
 function documentLocale(): Locale {

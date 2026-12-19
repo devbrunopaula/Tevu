@@ -436,5 +436,18 @@
     "trial_banner_ends_in": "{plan} trial ends in {time}",
     "trial_banner_plain_ends_in": "Trial ends in {time}",
     "trial_days": "{count} days",
-    "trial_day": "1 day"
+    "trial_day": "1 day",
+    "push_notifications": "Push notifications",
+    "push_notifications_description": "Lock-screen alerts when someone messages you in Chat.",
+    "push_enable": "Enable Push Notifications",
+    "push_disable": "Turn off",
+    "push_enabled": "Push notifications are on for this device.",
+    "push_not_configured": "Push notifications are not configured on this server yet.",
+    "push_unavailable": "This browser cannot show lock-screen notifications.",
+    "push_denied": "Notifications are blocked in this browser. Allow them in system settings to turn them on.",
+    "push_prompt_title": "Turn on message alerts",
+    "push_prompt_body": "Get lock-screen alerts when someone messages you.",
+    "push_prompt_later": "Not now",
+    "push_working": "Saving…",
+    "push_error": "Could not enable push notifications on this device."
 }
