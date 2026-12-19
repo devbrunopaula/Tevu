@@ -24,7 +24,7 @@ import {
     type NotificationsPayload,
     type TopbarNotification,
 } from '@/lib/notifications/presentation';
-import { messageNoticePath } from '@/lib/mailbox/paths';
+import { envelopeNoticeHref } from '@/lib/notifications/envelope-link';
 import { attachTopbarNoticesRealtime, loadNotificationFeed } from '@/lib/notifications/realtime';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
@@ -136,6 +136,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
     const [payload, setPayload] = useState<NotificationsPayload>(EMPTY_NOTIFICATIONS);
     const [subscriber, setSubscriber] = useState<{ userId: string; tenantId: string | null } | null>(null);
     const rootRef = useRef<HTMLDivElement>(null);
+    const openingMessage = useRef<string | null>(null);
     const now = Date.now();
 
     useEffect(() => {
@@ -250,9 +251,14 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
     };
 
     const openMessage = (item: TopbarNotification) => {
+        if (openingMessage.current === item.id) {
+            return;
+        }
+        openingMessage.current = item.id;
+        const href = envelopeNoticeHref(item);
         void mark('messages', item.id);
+        router.push(href, { scroll: false });
         setOpen(null);
-        router.push(messageNoticePath(item.href));
     };
 
     const alertUnread = showAlerts ? payload.alertUnreadCount : 0;
@@ -267,7 +273,10 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                     aria-label={t('messages')}
                     aria-expanded={open === 'messages'}
                     data-topbar-item="messages"
-                    onClick={() => setOpen((current) => (current === 'messages' ? null : 'messages'))}
+                    onClick={() => {
+                        openingMessage.current = null;
+                        setOpen((current) => (current === 'messages' ? null : 'messages'));
+                    }}
                 >
                     <span className="relative inline-flex">
                         <IconMailDot />
@@ -301,29 +310,43 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                 <ul className="divide-y divide-[#ebedf2] dark:divide-white/10">
                                     {payload.messages.map((item) => {
                                         const sender = item.senderName || item.title;
+                                        const href = envelopeNoticeHref(item);
                                         return (
                                             <li key={item.id} className={item.read ? 'bg-white dark:bg-black' : 'bg-[#f0fdfa] dark:bg-success/10'}>
-                                                <div
-                                                    className="flex w-full min-w-0 items-start gap-3 px-4 py-3.5 text-left"
-                                                    onClick={() => openMessage(item)}
-                                                    role="button"
-                                                    tabIndex={0}
-                                                    onKeyDown={(event) => {
-                                                        if (event.key === 'Enter' || event.key === ' ') {
+                                                <div>
+                                                    <Link
+                                                        href={href}
+                                                        data-envelope-href={href}
+                                                        className="flex w-full min-w-0 cursor-pointer items-start gap-3 px-4 py-3.5 text-left"
+                                                        onPointerDown={(event) => {
+                                                            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                                                                return;
+                                                            }
                                                             event.preventDefault();
+                                                            event.stopPropagation();
                                                             openMessage(item);
-                                                        }
-                                                    }}
-                                                >
-                                                    <span className="relative shrink-0">
-                                                        <AccountAvatar name={sender} src={item.senderAvatarUrl} userId={item.senderId} className="h-9 w-9 rounded-full text-xs" />
-                                                        {item.read ? null : <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-primary" />}
-                                                    </span>
-                                                    <span className="min-w-0 flex-1">
-                                                        <span className="block truncate text-sm font-bold text-black dark:text-white-light">{sender}</span>
-                                                        <span className="mt-1 block text-[13px] leading-[19px] text-dark dark:text-white-dark">{item.body}</span>
-                                                        <span className="mt-1.5 block text-xs font-semibold text-white-dark">{formatNotificationTime(item.createdAt, now)}</span>
-                                                    </span>
+                                                        }}
+                                                        onClick={(event) => {
+                                                            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                                                                void mark('messages', item.id);
+                                                                setOpen(null);
+                                                                return;
+                                                            }
+                                                            event.preventDefault();
+                                                            event.stopPropagation();
+                                                            openMessage(item);
+                                                        }}
+                                                    >
+                                                        <span className="relative shrink-0">
+                                                            <AccountAvatar name={sender} src={item.senderAvatarUrl} userId={item.senderId} className="h-9 w-9 rounded-full text-xs" />
+                                                            {item.read ? null : <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-primary" />}
+                                                        </span>
+                                                        <span className="min-w-0 flex-1">
+                                                            <span className="block truncate text-sm font-bold text-black dark:text-white-light">{sender}</span>
+                                                            <span className="mt-1 block text-[13px] leading-[19px] text-dark dark:text-white-dark">{item.body}</span>
+                                                            <span className="mt-1.5 block text-xs font-semibold text-white-dark">{formatNotificationTime(item.createdAt, now)}</span>
+                                                        </span>
+                                                    </Link>
                                                 </div>
                                             </li>
                                         );

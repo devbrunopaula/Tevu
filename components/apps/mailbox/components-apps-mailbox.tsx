@@ -42,6 +42,7 @@ import { deleteMailbox, loadMailbox, sendMailbox, updateMailbox } from '@/app/(d
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
 import { blankMailCompose, draftMailCompose, forwardMailCompose, replyMailCompose } from '@/lib/mailbox/compose';
 import type { MailTeammate } from '@/lib/mailbox/directory';
+import { mailboxDeepLinkId, shouldOpenMailboxDeepLink } from '@/lib/notifications/envelope-link';
 import { formatMailboxListTime, formatMailboxOpenedStamp, formatMailboxRelativeTime } from '@/lib/mailbox/time';
 import MailRecipientInput from '@/components/apps/mailbox/recipient-field';
 import OnlineStatusDot from '@/components/presence/online-dot';
@@ -50,7 +51,7 @@ import { IRootState } from '@/store';
 import { Disclosure } from '@headlessui/react';
 import Tippy from '@tippyjs/react';
 import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import Swal from 'sweetalert2';
@@ -85,7 +86,9 @@ const ComponentsAppsMailbox = () => {
     const [composeKey, setComposeKey] = useState(0);
 
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
-    const requestedMailId = useSearchParams().get('mail');
+    const router = useRouter();
+    const searchParams = useSearchParams();
+    const requestedMailId = mailboxDeepLinkId(searchParams.get('message'), searchParams.get('mail'));
     const openedMail = useRef<string | null>(null);
     const [viewer, setViewer] = useState({ userId: '', tenantId: '', email: '', name: '' });
 
@@ -129,7 +132,11 @@ const ComponentsAppsMailbox = () => {
 
     useEffect(() => {
         searchMails();
-        if (!requestedMailId || openedMail.current === requestedMailId) {
+        if (!requestedMailId) {
+            openedMail.current = null;
+            return;
+        }
+        if (!shouldOpenMailboxDeepLink(requestedMailId, openedMail.current)) {
             return;
         }
         const matches = mailList.filter((row: any) => row.mailId === requestedMailId);
@@ -139,6 +146,7 @@ const ComponentsAppsMailbox = () => {
         }
         openedMail.current = requestedMailId;
         selectMail(item);
+        router.replace('/apps/mailbox', { scroll: false });
         // Vristo filters the list whenever the folder, search text, or rows change.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedTab, searchText, mailList, requestedMailId]);
@@ -215,6 +223,15 @@ const ComponentsAppsMailbox = () => {
                 void deleteMailbox({ rowIds: selected }).then((result) => finish(result, totalSelected + ' Mail Permanently Deleted.'));
             }
         }
+    };
+
+    const leaveOpenedMail = () => {
+        setSelectedMail(null);
+        if (!requestedMailId) {
+            return;
+        }
+        openedMail.current = requestedMailId;
+        router.replace('/apps/mailbox', { scroll: false });
     };
 
     const selectMail = (item: any) => {
@@ -1171,7 +1188,7 @@ const ComponentsAppsMailbox = () => {
                         <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
                             <div className="flex flex-wrap items-center justify-between p-4">
                                 <div className="flex items-center">
-                                    <button type="button" className="hover:text-primary ltr:mr-2 rtl:ml-2" onClick={() => setSelectedMail(null)}>
+                                    <button type="button" className="hover:text-primary ltr:mr-2 rtl:ml-2" onClick={() => leaveOpenedMail()}>
                                         <IconArrowLeft className="h-5 w-5 rotate-180" />
                                     </button>
                                     <h4 className="text-base font-medium ltr:mr-2 rtl:ml-2 md:text-lg">{selectedMail.title}</h4>

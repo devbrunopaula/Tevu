@@ -36,6 +36,10 @@ export type TopbarNotification = {
     senderName: string | null;
     senderAvatarUrl: string | null;
     senderId?: string | null;
+    /** Chat message id parsed from dedupe_key. Null for mailbox and alerts. */
+    chatMessageId?: string | null;
+    /** Mail message id parsed from dedupe_key. Null for chat and alerts. */
+    mailMessageId?: string | null;
 };
 
 export type NotificationsPayload = {
