@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { loadSignInProfile, stageProfileTheme } from '@/lib/theme/profile-theme';
+import { loadSignInProfile, stageSignedInShell } from '@/lib/theme/profile-theme';
 
 type LoginFormProps = {
     nextPath: string | null;
@@ -81,18 +81,22 @@ const LoginForm = ({ nextPath, callbackError, signInContext = {} }: LoginFormPro
         flushSync(() => {
             setAccepted(true);
         });
-        let profile: { theme: 'light' | 'dark' | 'system'; isPlatformSuperAdmin: boolean } = { theme: 'light', isPlatformSuperAdmin: false };
+        let shell: { theme: 'light' | 'dark' | 'system'; hideLeftNav: boolean; language: 'en' | 'pt' | 'es' } = { theme: 'light', hideLeftNav: false, language: 'en' };
+        let isPlatformSuperAdmin = false;
         if (signedInUserId) {
             try {
-                profile = await loadSignInProfile(signedInUserId);
+                const profile = await loadSignInProfile(signedInUserId);
+                shell = profile.shell;
+                isPlatformSuperAdmin = profile.isPlatformSuperAdmin;
             } catch {
-                profile = { theme: 'light', isPlatformSuperAdmin: false };
+                shell = { theme: 'light', hideLeftNav: false, language: 'en' };
+                isPlatformSuperAdmin = false;
             }
         }
-        stageProfileTheme(profile.theme);
+        stageSignedInShell(shell);
         // One navigation. Refreshing the login URL lets the middleware redirect paint
         // the destination without changing the address, and fetches the home page twice.
-        router.replace(signInDestination(nextPath, profile.isPlatformSuperAdmin ? 'platform_super_admin' : 'tenant_owner'));
+        router.replace(signInDestination(nextPath, isPlatformSuperAdmin ? 'platform_super_admin' : 'tenant_owner'));
     };
 
     return (
