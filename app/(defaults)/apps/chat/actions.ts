@@ -1,5 +1,6 @@
 'use server';
 
+import { signedAvatarUrls } from '@/lib/communication/avatars';
 import { requireCommunicationAccess } from '@/lib/communication/access';
 import { chatMessageView, formatChatClock, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
 import { splitPersonName } from '@/lib/mailbox/content';
@@ -11,7 +12,7 @@ export type ChatPayload = {
     tenantId: string;
 };
 
-type MemberRow = { user_id: string; full_name: string | null; email: string | null };
+type MemberRow = { user_id: string; full_name: string | null; email: string | null; avatar_path?: string | null };
 
 type ConversationRow = { id: string; type: string; title: string | null; last_message_at: string | null };
 
@@ -33,10 +34,12 @@ export async function loadChat(): Promise<ChatPayload | null> {
         supabase.from('chat_messages').select('id, conversation_id, sender_id, body, created_at, deleted_at').eq('tenant_id', access.tenantId).order('created_at', { ascending: true }),
     ]);
     if (directory.error || conversationsResult.error || participantsResult.error || messagesResult.error) {
-        return { viewer: viewerFrom(access), contacts: [], tenantId: access.tenantId };
+        return { viewer: viewerFrom(access, ''), contacts: [], tenantId: access.tenantId };
     }
 
-    const members = ((directory.data ?? []) as MemberRow[]).filter((member) => member.user_id !== access.userId);
+    const directoryRows = (directory.data ?? []) as MemberRow[];
+    const members = directoryRows.filter((member) => member.user_id !== access.userId);
+    const avatars = await signedAvatarUrls(directoryRows.map((member) => ({ userId: member.user_id, avatarPath: member.avatar_path })));
     const conversations = (conversationsResult.data ?? []) as ConversationRow[];
     const participants = (participantsResult.data ?? []) as ParticipantRow[];
     const messages = ((messagesResult.data ?? []) as MessageRow[]).filter((message) => !message.deleted_at);
@@ -74,7 +77,7 @@ export async function loadChat(): Promise<ChatPayload | null> {
             userId: member.user_id,
             conversationId: conversation?.id ?? null,
             name,
-            path: 'profile-1.jpeg',
+            path: avatars.get(member.user_id) ?? '',
             time: last ? formatChatClock(last.created_at) : '',
             preview: last?.body ?? 'Start a conversation',
             messages: thread.map((message) =>
@@ -101,7 +104,7 @@ export async function loadChat(): Promise<ChatPayload | null> {
             userId: conversation.id,
             conversationId: conversation.id,
             name: conversation.title?.trim() || 'Group',
-            path: 'profile-1.jpeg',
+            path: '',
             time: last ? formatChatClock(last.created_at) : '',
             preview: last?.body ?? 'Group chat',
             messages: thread.map((message) =>
@@ -127,7 +130,7 @@ export async function loadChat(): Promise<ChatPayload | null> {
         return left.name.localeCompare(right.name);
     });
 
-    return { viewer: viewerFrom(access), contacts, tenantId: access.tenantId };
+    return { viewer: viewerFrom(access, avatars.get(access.userId) ?? ''), contacts, tenantId: access.tenantId };
 }
 
 function displayName(member: MemberRow): string {
@@ -135,11 +138,11 @@ function displayName(member: MemberRow): string {
     return `${name.firstName} ${name.lastName}`.trim();
 }
 
-function viewerFrom(access: { userId: string; account: { name: string; roleLabel: string } }): ChatViewer {
+function viewerFrom(access: { userId: string; account: { name: string; roleLabel: string } }, avatarUrl: string): ChatViewer {
     return {
         id: access.userId,
         name: access.account.name,
-        path: 'profile-34.jpeg',
+        path: avatarUrl,
         designation: access.account.roleLabel,
     };
 }

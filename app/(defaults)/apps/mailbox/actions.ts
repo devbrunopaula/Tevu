@@ -1,6 +1,8 @@
 'use server';
 
+import { signedAvatarUrls } from '@/lib/communication/avatars';
 import { requireCommunicationAccess } from '@/lib/communication/access';
+import { isUuid } from '@/lib/loads/files';
 import { mailboxMessagePath } from '@/lib/mailbox/paths';
 import {
     MAIL_ATTACHMENTS_BUCKET,
@@ -64,7 +66,7 @@ export type MailboxPayload = {
 
 type ActionResult = { ok: true; mailId?: string } | { ok: false; error: string };
 
-type MemberRow = { user_id: string; full_name: string | null; email: string | null };
+type MemberRow = { user_id: string; full_name: string | null; email: string | null; avatar_path?: string | null };
 
 type RecipientRow = {
     id: string;
@@ -81,6 +83,7 @@ type RecipientRow = {
         label: string | null;
         sender_id: string;
         created_at: string;
+        draft_recipient_ids?: string[] | null;
     } | null;
 };
 
@@ -93,6 +96,9 @@ function friendly(message: string, fallback: string): string {
     }
     if (/reply target/i.test(message)) {
         return 'That message is not in this carrier.';
+    }
+    if (/draft is not yours|already sent/i.test(message)) {
+        return 'That draft is no longer available.';
     }
     return fallback;
 }
@@ -116,7 +122,11 @@ export async function loadMailbox(): Promise<MailboxPayload | null> {
     const messageIds = recipientRows.map((row) => row.mail_id);
     const messages = new Map<string, NonNullable<RecipientRow['mail_messages']>>();
     if (messageIds.length > 0) {
-        const messageResult = await supabase.from('mail_messages').select('id, subject, body, label, sender_id, created_at').eq('tenant_id', access.tenantId).in('id', messageIds);
+        const messageResult = await supabase
+            .from('mail_messages')
+            .select('id, subject, body, label, sender_id, created_at, draft_recipient_ids')
+            .eq('tenant_id', access.tenantId)
+            .in('id', messageIds);
         for (const message of (messageResult.data ?? []) as Array<NonNullable<RecipientRow['mail_messages']>>) {
             messages.set(message.id, message);
         }
@@ -129,11 +139,17 @@ export async function loadMailbox(): Promise<MailboxPayload | null> {
         members.set(member.user_id, member);
     }
     const addressed = new Map<string, MemberRow>();
-    for (const row of (counterparties ?? []) as Array<{ mail_id: string; user_id: string; full_name: string | null; email: string | null }>) {
+    for (const row of (counterparties ?? []) as Array<{ mail_id: string; user_id: string; full_name: string | null; email: string | null; avatar_path?: string | null }>) {
         if (!addressed.has(row.mail_id)) {
-            addressed.set(row.mail_id, { user_id: row.user_id, full_name: row.full_name, email: row.email });
+            addressed.set(row.mail_id, { user_id: row.user_id, full_name: row.full_name, email: row.email, avatar_path: row.avatar_path ?? null });
         }
     }
+    const avatars = await signedAvatarUrls(
+        Array.from(members.values()).map((member) => ({
+            userId: member.user_id,
+            avatarPath: member.avatar_path,
+        })),
+    );
 
     const mailIds = rows.map((row) => row.mail_id);
     const attachments = new Map<string, MailboxAttachment[]>();
@@ -156,16 +172,21 @@ export async function loadMailbox(): Promise<MailboxPayload | null> {
         if (!message) {
             return [];
         }
-        const person = row.folder === 'sent' || row.folder === 'draft' ? (addressed.get(row.mail_id) ?? members.get(message.sender_id)) : members.get(message.sender_id);
-        const email = person?.email ?? '';
-        const name = splitPersonName(person?.full_name, email);
+        const draftPeople = (message.draft_recipient_ids ?? [])
+            .map((userId) => members.get(userId))
+            .filter((member): member is MemberRow => Boolean(member));
+        const draftPerson = draftPeople.find((member) => member.user_id !== message.sender_id) ?? draftPeople[0];
+        const person = row.folder === 'draft' ? (draftPerson ?? members.get(message.sender_id)) : row.folder === 'sent' ? (addressed.get(row.mail_id) ?? members.get(message.sender_id)) : members.get(message.sender_id);
+        const email = row.folder === 'draft' && draftPeople.length > 0 ? draftPeople.map((member) => member.email).filter(Boolean).join(', ') : (person?.email ?? '');
+        const name = splitPersonName(person?.full_name, person?.email);
+        const avatarUrl = person ? (avatars.get(person.user_id) ?? null) : null;
         const files = attachments.get(row.mail_id) ?? [];
         return [
             {
                 id: row.id,
                 mailId: row.mail_id,
-                path: 'profile-1.jpeg',
-                avatarUrl: null,
+                path: avatarUrl ? 'photo' : '',
+                avatarUrl,
                 firstName: name.firstName,
                 lastName: name.lastName,
                 email,
@@ -234,16 +255,31 @@ export async function sendMailbox(formData: FormData): Promise<ActionResult> {
     const parentRaw = String(formData.get('parentMailId') ?? '').trim();
     const parentMailId = parentRaw.length > 0 ? parentRaw : null;
     const asDraft = String(formData.get('draft') ?? '') === '1';
+    const draftRaw = String(formData.get('draftMailId') ?? '').trim();
+    const draftMailId = draftRaw.length > 0 ? draftRaw : null;
+    if (draftMailId && !isUuid(draftMailId)) {
+        return { ok: false, error: 'That draft is no longer available.' };
+    }
     const html = sanitizeMailHtml(String(formData.get('html') ?? ''));
-    const { data: mailId, error } = await supabase.rpc('deliver_mail', {
-        p_tenant_id: gate.access.tenantId,
-        p_subject: subject,
-        p_body: html,
-        p_label: null,
-        p_parent_id: parentMailId,
-        p_recipient_ids: recipientIds,
-        p_as_draft: asDraft,
-    });
+    const { data: mailId, error } = draftMailId
+        ? await supabase.rpc(asDraft ? 'save_mail_draft' : 'send_saved_draft', {
+              p_tenant_id: gate.access.tenantId,
+              p_mail_id: draftMailId,
+              p_subject: subject,
+              p_body: html,
+              p_label: null,
+              p_parent_id: parentMailId,
+              p_recipient_ids: recipientIds,
+          })
+        : await supabase.rpc('deliver_mail', {
+              p_tenant_id: gate.access.tenantId,
+              p_subject: subject,
+              p_body: html,
+              p_label: null,
+              p_parent_id: parentMailId,
+              p_recipient_ids: recipientIds,
+              p_as_draft: asDraft,
+          });
     if (error || typeof mailId !== 'string') {
         return { ok: false, error: friendly(error?.message ?? '', 'Could not send that message.') };
     }

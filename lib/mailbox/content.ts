@@ -1,4 +1,5 @@
 import { isUuid } from '@/lib/loads/files';
+import sanitizeHtml from 'sanitize-html';
 
 export const MAIL_LABELS = ['dispatch', 'billing', 'safety', 'maintenance'] as const;
 
@@ -57,12 +58,20 @@ export function storageFolder(folder: string): MailFolder | null {
     return isMailFolder(folder) ? folder : null;
 }
 
+const MAIL_HTML: sanitizeHtml.IOptions = {
+    allowedTags: ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ol', 'ul', 'li', 'a', 'blockquote', 'h1', 'h2', 'h3', 'pre', 'code', 'span', 'div'],
+    allowedAttributes: {
+        a: ['href', 'title'],
+    },
+    allowedSchemes: ['http', 'https', 'mailto'],
+    allowProtocolRelative: false,
+    disallowedTagsMode: 'discard',
+    nonTextTags: ['script', 'style', 'textarea', 'option', 'noscript', 'svg', 'math', 'iframe', 'object', 'embed', 'img'],
+};
+
+/** Quill markup only. Event handlers, images, svg, and script URLs are removed. */
 export function sanitizeMailHtml(value: string): string {
-    return value
-        .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
-        .replace(/\son\w+\s*=\s*(['"]).*?\1/gi, '')
-        .replace(/javascript:/gi, '')
-        .slice(0, 50000);
+    return sanitizeHtml(value, MAIL_HTML).slice(0, 50000);
 }
 
 export function mailTextPreview(value: string): string {

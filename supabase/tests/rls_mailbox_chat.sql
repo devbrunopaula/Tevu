@@ -122,6 +122,17 @@ $cross_mail$;
 SELECT public._dashve_test_expect('owner A sees both messages they sent', (SELECT count(*) FROM public.mail_messages), 2);
 SELECT public._dashve_test_expect('owner A sees only their own recipient rows', (SELECT count(*) FROM public.mail_recipients), 2);
 SELECT public._dashve_test_expect('owner A sent folder', (SELECT count(*) FROM public.mail_recipients WHERE folder = 'sent'), 1);
+SELECT public._dashve_test_expect('owner A draft stays private', (SELECT count(*) FROM public.mail_recipients WHERE folder = 'draft'), 1);
+SELECT public._dashve_test_expect(
+  'draft remembers the intended recipient',
+  (
+    SELECT count(*)
+    FROM public.mail_messages
+    WHERE id = (SELECT id FROM _ids WHERE key = 'draft')
+      AND draft_recipient_ids @> ARRAY['00000000-0000-4000-8000-0000000000a2']::uuid[]
+  ),
+  1
+);
 SELECT public._dashve_test_expect('owner A cannot see the driver notification', (SELECT count(*) FROM public.notifications WHERE type = 'message'), 0);
 
 INSERT INTO _ids (key, id)
@@ -164,9 +175,10 @@ RESET ROLE;
 SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a2', 'role', 'authenticated')::text, true);
 SET LOCAL ROLE authenticated;
 
-SELECT public._dashve_test_expect('driver A sees the inbox message', (SELECT count(*) FROM public.mail_messages), 2);
+SELECT public._dashve_test_expect('driver A sees the inbox message', (SELECT count(*) FROM public.mail_messages), 1);
 SELECT public._dashve_test_expect('driver A inbox row', (SELECT count(*) FROM public.mail_recipients WHERE folder = 'inbox'), 1);
-SELECT public._dashve_test_expect('driver A draft row was not notified as inbox', (SELECT count(*) FROM public.mail_recipients WHERE folder = 'draft'), 1);
+SELECT public._dashve_test_expect('driver A cannot read an unsent draft', (SELECT count(*) FROM public.mail_messages WHERE id = (SELECT id FROM _ids WHERE key = 'draft')), 0);
+SELECT public._dashve_test_expect('driver A has no draft recipient row', (SELECT count(*) FROM public.mail_recipients WHERE folder = 'draft'), 0);
 SELECT public._dashve_test_expect('owner A could not star the driver row', (SELECT count(*) FROM public.mail_recipients WHERE is_starred), 0);
 SELECT public._dashve_test_expect('driver A sees one message notification', (SELECT count(*) FROM public.notifications WHERE type = 'message'), 1);
 SELECT public._dashve_test_expect_text(
@@ -273,6 +285,17 @@ SELECT
 FROM _ids
 WHERE key = 'mail';
 
+INSERT INTO public.mail_attachments (tenant_id, mail_id, storage_path, file_name, mime_type, size_bytes)
+SELECT
+  '00000000-0000-4000-8000-0000000000b1',
+  id,
+  '00000000-0000-4000-8000-0000000000b1/' || id::text || '/draft.pdf',
+  'draft.pdf',
+  'application/pdf',
+  900
+FROM _ids
+WHERE key = 'draft';
+
 INSERT INTO storage.objects (bucket_id, name, owner_id)
 SELECT
   'mail-attachments',
@@ -280,6 +303,14 @@ SELECT
   '00000000-0000-4000-8000-0000000000a1'
 FROM _ids
 WHERE key = 'mail';
+
+INSERT INTO storage.objects (bucket_id, name, owner_id)
+SELECT
+  'mail-attachments',
+  '00000000-0000-4000-8000-0000000000b1/' || id::text || '/draft.pdf',
+  '00000000-0000-4000-8000-0000000000a1'
+FROM _ids
+WHERE key = 'draft';
 
 DO $storage_cross$
 BEGIN
@@ -296,7 +327,22 @@ EXCEPTION
 END
 $storage_cross$;
 
-SELECT public._dashve_test_expect('owner A can sign their attachment', (SELECT count(*) FROM storage.objects), 1);
+SELECT public._dashve_test_expect('owner A can sign their attachments', (SELECT count(*) FROM storage.objects), 2);
+
+RESET ROLE;
+SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a3', 'role', 'authenticated')::text, true);
+SELECT set_config('storage.operation', 'storage.object.sign', true);
+SET LOCAL ROLE authenticated;
+
+SELECT public._dashve_test_expect('a tenant member who is not on the mail cannot sign its attachment', (SELECT count(*) FROM storage.objects), 0);
+
+RESET ROLE;
+SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a2', 'role', 'authenticated')::text, true);
+SELECT set_config('storage.operation', 'storage.object.sign', true);
+SET LOCAL ROLE authenticated;
+
+SELECT public._dashve_test_expect('driver A can sign only the sent attachment', (SELECT count(*) FROM storage.objects), 1);
+SELECT public._dashve_test_expect('driver A cannot read the draft attachment row', (SELECT count(*) FROM public.mail_attachments), 1);
 
 RESET ROLE;
 SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a4', 'role', 'authenticated')::text, true);
@@ -305,6 +351,34 @@ SET LOCAL ROLE authenticated;
 
 SELECT public._dashve_test_expect('owner B cannot sign tenant A attachments', (SELECT count(*) FROM storage.objects), 0);
 SELECT public._dashve_test_expect('owner B still cannot read the attachment row', (SELECT count(*) FROM public.mail_attachments), 0);
+
+RESET ROLE;
+SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;
+
+SELECT public.send_saved_draft(
+  '00000000-0000-4000-8000-0000000000b1',
+  (SELECT id FROM _ids WHERE key = 'draft'),
+  'Draft note',
+  '<p>Not sent</p>',
+  'billing',
+  NULL,
+  ARRAY['00000000-0000-4000-8000-0000000000a2']::uuid[]
+);
+
+SELECT public._dashve_test_expect('sending a draft does not create a second message', (SELECT count(*) FROM public.mail_messages), 2);
+SELECT public._dashve_test_expect('the sender draft row moved to sent', (SELECT count(*) FROM public.mail_recipients WHERE folder = 'draft'), 0);
+SELECT public._dashve_test_expect('the sender has two sent rows', (SELECT count(*) FROM public.mail_recipients WHERE folder = 'sent'), 2);
+
+RESET ROLE;
+SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a2', 'role', 'authenticated')::text, true);
+SELECT set_config('storage.operation', 'storage.object.sign', true);
+SET LOCAL ROLE authenticated;
+
+SELECT public._dashve_test_expect('driver A can read the message after it is sent', (SELECT count(*) FROM public.mail_messages WHERE id = (SELECT id FROM _ids WHERE key = 'draft')), 1);
+SELECT public._dashve_test_expect('driver A received one inbox row for the former draft', (SELECT count(*) FROM public.mail_recipients WHERE folder = 'inbox' AND mail_id = (SELECT id FROM _ids WHERE key = 'draft')), 1);
+SELECT public._dashve_test_expect('sending the draft notifies the recipient once', (SELECT count(*) FROM public.notifications WHERE type = 'message'), 2);
+SELECT public._dashve_test_expect('driver A can sign the attachment after the draft is sent', (SELECT count(*) FROM storage.objects), 2);
 
 RESET ROLE;
 

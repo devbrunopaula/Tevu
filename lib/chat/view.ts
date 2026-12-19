@@ -47,12 +47,20 @@ export function formatChatClock(iso: string): string {
     return then.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }
 
+/** Neutral circle used when a person has not uploaded a profile photo. */
+export const NEUTRAL_AVATAR =
+    'data:image/svg+xml,' +
+    encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#e0e6ed"/><circle cx="32" cy="26" r="10" fill="#888ea8"/><path d="M16 54c2.2-9 8.5-13 16-13s13.8 4 16 13" fill="#888ea8"/></svg>',
+    );
+
 export function chatAvatarSrc(path: string | null | undefined): string {
-    if (!path) {
-        return '/assets/images/profile-34.jpeg';
+    const value = path?.trim() ?? '';
+    if (!value) {
+        return NEUTRAL_AVATAR;
     }
-    if (path.startsWith('/') || path.startsWith('http://') || path.startsWith('https://')) {
-        return path;
+    if (value.startsWith('data:') || value.startsWith('/') || value.startsWith('http://') || value.startsWith('https://')) {
+        return value;
     }
-    return `/assets/images/${path}`;
+    return `/assets/images/${value}`;
 }

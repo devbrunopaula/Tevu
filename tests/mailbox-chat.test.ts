@@ -7,7 +7,7 @@ import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Provider } from 'react-redux';
 import { canAccessPath } from '../lib/auth/access';
-import { chatAvatarSrc, chatMessageView } from '../lib/chat/view';
+import { NEUTRAL_AVATAR, chatAvatarSrc, chatMessageView } from '../lib/chat/view';
 import { COMMUNICATION_REALTIME_TABLES, communicationChannelName, communicationTenantFilter } from '../lib/communication/realtime';
 import {
     MAIL_LABEL_NAMES,
@@ -117,6 +117,12 @@ test('mail and chat helpers stay tenant scoped', () => {
     assert.equal(vristoFolder('inbox'), 'inbox');
     assert.equal(mailTextPreview('<p>Hello <b>dispatch</b></p>'), 'Hello dispatch');
     assert.equal(sanitizeMailHtml('<p onclick="alert(1)">Hi</p><script>bad()</script>'), '<p>Hi</p>');
+    for (const payload of ['<img src=x onerror=alert(1)>', '<svg/onload=alert(1)>', '<div onclick=alert(1)>Hi</div>', '<a href="&#106;avascript:alert(1)">x</a>', '<a href="javascript&#58;alert(1)">x</a>']) {
+        const clean = sanitizeMailHtml(payload);
+        assert.doesNotMatch(clean, /onerror|onload|javascript|alert/i, payload);
+    }
+    assert.equal(sanitizeMailHtml('<div onclick=alert(1)>Hi</div>'), '<div>Hi</div>');
+    assert.equal(sanitizeMailHtml('<a href="https://carrier.example/bol">BOL</a>'), '<a href="https://carrier.example/bol">BOL</a>');
     assert.deepEqual(parseRecipientList('Ada@Carrier.test, ada@carrier.test; bob@carrier.test'), ['ada@carrier.test', 'bob@carrier.test']);
     const mine = chatMessageView({
         mine: true,
@@ -130,6 +136,10 @@ test('mail and chat helpers stay tenant scoped', () => {
     assert.equal(theirs.fromUserId, 'me');
     assert.equal(chatAvatarSrc('profile-1.jpeg'), '/assets/images/profile-1.jpeg');
     assert.equal(chatAvatarSrc('/brand/photo.png'), '/brand/photo.png');
+    assert.equal(chatAvatarSrc(''), NEUTRAL_AVATAR);
+    assert.equal(chatAvatarSrc(null), NEUTRAL_AVATAR);
+    assert.equal(chatAvatarSrc('https://files.example/avatar.png'), 'https://files.example/avatar.png');
+    assert.doesNotMatch(chatAvatarSrc(''), /profile-1\.jpeg|profile-34\.jpeg/);
     assert.deepEqual(COMMUNICATION_REALTIME_TABLES, ['chat_messages', 'chat_conversations', 'mail_messages', 'mail_recipients']);
     assert.equal(communicationTenantFilter(tenantId), `tenant_id=eq.${tenantId}`);
     assert.equal(communicationChannelName('user-1'), 'communication:user-1');

@@ -377,6 +377,9 @@ const ComponentsAppsMailbox = () => {
         if (params.parentMailId) {
             form.set('parentMailId', params.parentMailId);
         }
+        if (params.type === 'draft' && params.mailId) {
+            form.set('draftMailId', params.mailId);
+        }
         if (params.file && params.file.length) {
             for (const file of params.file) {
                 form.append('file', file);
