@@ -1,4 +1,5 @@
 'use client';
+import { dropdownPopperClickShouldClose } from '@/lib/notifications/topbar-envelope-panel';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { usePopper } from 'react-popper';
 
@@ -55,7 +56,11 @@ const Dropdown = (props: any, forwardedRef: any) => {
                 style={styles.popper}
                 {...attributes.popper}
                 className={props.popperClassName ?? 'z-50'}
-                onClick={() => setVisibility(!visibility)}
+                onClick={(event) => {
+                    if (dropdownPopperClickShouldClose(event.target, props.closeOnContentClick)) {
+                        setVisibility(false);
+                    }
+                }}
             >
                 {visibility && props.children}
             </div>

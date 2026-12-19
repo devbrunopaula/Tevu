@@ -25,6 +25,7 @@ import {
     type TopbarNotification,
 } from '@/lib/notifications/presentation';
 import { envelopeNoticeHref } from '@/lib/notifications/envelope-link';
+import { envelopeMessageUsesClientNavigation, shouldDismissTopbarNoticePanel } from '@/lib/notifications/topbar-envelope-panel';
 import { attachTopbarNoticesRealtime, loadNotificationFeed } from '@/lib/notifications/realtime';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
@@ -136,6 +137,8 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
     const [payload, setPayload] = useState<NotificationsPayload>(EMPTY_NOTIFICATIONS);
     const [subscriber, setSubscriber] = useState<{ userId: string; tenantId: string | null } | null>(null);
     const rootRef = useRef<HTMLDivElement>(null);
+    const messagesPanelRef = useRef<HTMLDivElement>(null);
+    const alertsPanelRef = useRef<HTMLDivElement>(null);
     const openingMessage = useRef<string | null>(null);
     const now = Date.now();
 
@@ -188,7 +191,8 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
             return;
         }
         const onPointer = (event: MouseEvent) => {
-            if (!rootRef.current?.contains(event.target as Node)) {
+            const panelRoot = open === 'messages' ? messagesPanelRef.current : alertsPanelRef.current;
+            if (shouldDismissTopbarNoticePanel(panelRoot, event.target)) {
                 setOpen(null);
             }
         };
@@ -266,7 +270,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
 
     return (
         <div ref={rootRef} className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <div className="dropdown relative shrink-0">
+            <div ref={messagesPanelRef} className="dropdown relative shrink-0">
                 <button
                     type="button"
                     className={iconButtonClass}
@@ -285,7 +289,12 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                 </button>
                 {open === 'messages' ? (
                     <div className="fixed inset-x-4 top-[4.25rem] z-50 max-h-[min(32rem,calc(100vh-6rem))] overflow-x-hidden overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-[32rem] sm:w-[380px]">
-                        <section className={panelClass} data-notification-panel="messages" aria-label={t('messages')}>
+                        <section
+                            className={panelClass}
+                            data-notification-panel="messages"
+                            aria-label={t('messages')}
+                            onMouseDown={(event) => event.stopPropagation()}
+                        >
                             <header className="flex h-[54px] items-center gap-2 px-4">
                                 <h4 className="text-base font-bold text-black dark:text-white-light">{t('messages')}</h4>
                                 <span className="flex-1" />
@@ -318,22 +327,13 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                                         href={href}
                                                         data-envelope-href={href}
                                                         className="flex w-full min-w-0 cursor-pointer items-start gap-3 px-4 py-3.5 text-left"
-                                                        onPointerDown={(event) => {
-                                                            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-                                                                return;
-                                                            }
-                                                            event.preventDefault();
-                                                            event.stopPropagation();
-                                                            openMessage(item);
-                                                        }}
                                                         onClick={(event) => {
-                                                            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                                                            if (!envelopeMessageUsesClientNavigation(event)) {
                                                                 void mark('messages', item.id);
                                                                 setOpen(null);
                                                                 return;
                                                             }
                                                             event.preventDefault();
-                                                            event.stopPropagation();
                                                             openMessage(item);
                                                         }}
                                                     >
@@ -364,7 +364,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                 ) : null}
             </div>
             {showAlerts ? (
-                <div className="dropdown relative shrink-0">
+                <div ref={alertsPanelRef} className="dropdown relative shrink-0">
                     <button
                         type="button"
                         className={iconButtonClass}
@@ -378,7 +378,12 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                     </button>
                     {open === 'alerts' ? (
                         <div className="fixed inset-x-4 top-[4.25rem] z-50 max-h-[min(32rem,calc(100vh-6rem))] overflow-x-hidden overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:max-h-[32rem] sm:w-[380px]">
-                            <section className={panelClass} data-notification-panel="alerts" aria-label={t('notifications')}>
+                            <section
+                                className={panelClass}
+                                data-notification-panel="alerts"
+                                aria-label={t('notifications')}
+                                onMouseDown={(event) => event.stopPropagation()}
+                            >
                                 <header className="flex h-[54px] items-center gap-2 px-4">
                                     <h4 className="text-base font-bold text-black dark:text-white-light">{t('notifications')}</h4>
                                     <span className="flex-1" />
