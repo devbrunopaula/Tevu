@@ -20,7 +20,6 @@ import {
     vristoFolder,
     type MailLabel,
 } from '@/lib/mailbox/content';
-import { formatChatClock } from '@/lib/chat/view';
 import { createClient } from '@/lib/supabase/server';
 
 export type MailboxViewer = {
@@ -192,8 +191,10 @@ export async function loadMailbox(): Promise<MailboxPayload | null> {
                 firstName: name.firstName,
                 lastName: name.lastName,
                 email,
+                // Raw ISO. The mailbox screen formats the clock and the relative
+                // time in the browser so the stamp is the viewer's timezone.
                 date: message.created_at,
-                time: formatChatClock(message.created_at),
+                time: message.created_at,
                 title: message.subject,
                 displayDescription: mailTextPreview(message.body),
                 type: vristoFolder(row.folder),

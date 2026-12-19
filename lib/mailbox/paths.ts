@@ -23,7 +23,9 @@ export function isMailboxMessagePath(href: string): boolean {
 }
 
 /**
- * Where the envelope row should go. A stored mailbox href wins.
+ * Where the envelope row should go.
+ * Mailbox rows store /apps/mailbox or /apps/mailbox?mail=<id>.
+ * Chat rows store /apps/chat. Any other in-app path is kept.
  * A missing or non-path href opens the mailbox index so older rows stay usable.
  */
 export function messageNoticePath(href: string | null | undefined): string {

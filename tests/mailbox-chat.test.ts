@@ -10,19 +10,12 @@ import { canAccessPath } from '../lib/auth/access';
 import { applyIncomingChatMessage, appendOptimisticMessage, chatInsertFromRealtime, confirmSentMessage, countUnreadMessages, removePendingMessage, sortChatContacts } from '../lib/chat/live';
 import { mailTeammateLabel, resolveMailboxRecipients, suggestMailboxTeammates, type MailTeammate } from '../lib/mailbox/directory';
 import { onlineUserIdsFromPresence, presenceChannelName } from '../lib/presence/online';
-import { NEUTRAL_AVATAR, chatAvatarSrc, chatMessageView, type ChatContactView } from '../lib/chat/view';
+import { NEUTRAL_AVATAR, chatAvatarSrc, chatMessageView, formatChatClock, type ChatContactView } from '../lib/chat/view';
 import { blankMailCompose, forwardMailCompose, mailboxSendInput, replyMailCompose } from '../lib/mailbox/compose';
 import { COMMUNICATION_REALTIME_TABLES, communicationChannelName, communicationTenantFilter } from '../lib/communication/realtime';
-import {
-    MAIL_LABEL_NAMES,
-    buildMailAttachmentPath,
-    isMailAttachmentPath,
-    mailTextPreview,
-    parseRecipientList,
-    sanitizeMailHtml,
-    vristoFolder,
-} from '../lib/mailbox/content';
-import { MAILBOX_PATH, isMailboxMessagePath, mailboxMessagePath, messageNoticePath } from '../lib/mailbox/paths';
+import { MAIL_LABEL_NAMES, buildMailAttachmentPath, isMailAttachmentPath, mailTextPreview, parseRecipientList, sanitizeMailHtml, vristoFolder } from '../lib/mailbox/content';
+import { CHAT_PATH, MAILBOX_PATH, isMailboxMessagePath, mailboxMessagePath, messageNoticePath } from '../lib/mailbox/paths';
+import { formatMailboxListTime, formatMailboxOpenedStamp, formatMailboxRelativeTime } from '../lib/mailbox/time';
 import store from '../store';
 
 const root = process.cwd();
@@ -45,6 +38,9 @@ test('envelope links open the mailbox message and View All Activities opens the 
     assert.equal(MAILBOX_PATH, '/apps/mailbox');
     assert.equal(mailboxMessagePath(mailId), `/apps/mailbox?mail=${mailId}`);
     assert.equal(isMailboxMessagePath(mailboxMessagePath(mailId)), true);
+    assert.equal(CHAT_PATH, '/apps/chat');
+    assert.equal(messageNoticePath('/apps/chat'), '/apps/chat');
+    assert.equal(messageNoticePath(' /apps/chat '), '/apps/chat');
     assert.equal(messageNoticePath(`/apps/mailbox?mail=${mailId}`), `/apps/mailbox?mail=${mailId}`);
     assert.equal(messageNoticePath(null), '/apps/mailbox');
     assert.equal(messageNoticePath(''), '/apps/mailbox');
@@ -121,7 +117,13 @@ test('mail and chat helpers stay tenant scoped', () => {
     assert.equal(vristoFolder('inbox'), 'inbox');
     assert.equal(mailTextPreview('<p>Hello <b>dispatch</b></p>'), 'Hello dispatch');
     assert.equal(sanitizeMailHtml('<p onclick="alert(1)">Hi</p><script>bad()</script>'), '<p>Hi</p>');
-    for (const payload of ['<img src=x onerror=alert(1)>', '<svg/onload=alert(1)>', '<div onclick=alert(1)>Hi</div>', '<a href="&#106;avascript:alert(1)">x</a>', '<a href="javascript&#58;alert(1)">x</a>']) {
+    for (const payload of [
+        '<img src=x onerror=alert(1)>',
+        '<svg/onload=alert(1)>',
+        '<div onclick=alert(1)>Hi</div>',
+        '<a href="&#106;avascript:alert(1)">x</a>',
+        '<a href="javascript&#58;alert(1)">x</a>',
+    ]) {
         const clean = sanitizeMailHtml(payload);
         assert.doesNotMatch(clean, /onerror|onload|javascript|alert/i, payload);
     }
@@ -403,10 +405,7 @@ test('typing dispatcher resolves to dispatcher@tevu.app and suggests that teamma
     if (byRole.ok) {
         assert.deepEqual(byRole.emails, ['sam@tevu.app']);
     }
-    const ambiguous = resolveMailboxRecipients('dispatcher', [
-        ...teammates,
-        { userId: 'disp2', name: 'Other Dispatcher', email: 'other.dispatch@tevu.app', role: 'dispatcher' },
-    ]);
+    const ambiguous = resolveMailboxRecipients('dispatcher', [...teammates, { userId: 'disp2', name: 'Other Dispatcher', email: 'other.dispatch@tevu.app', role: 'dispatcher' }]);
     assert.equal(ambiguous.ok, false);
     const mailbox = read('components/apps/mailbox/components-apps-mailbox.tsx');
     const field = read('components/apps/mailbox/recipient-field.tsx');
@@ -430,7 +429,10 @@ test('chat contacts sort by newest message and unread counts follow the read cur
         name: 'Zoe',
         lastMessageAt: '2026-12-19T18:00:00.000Z',
     });
-    assert.deepEqual(sortChatContacts([cara, ada, bea, zoe]).map((person) => person.userId), ['zoe', 'ada', 'bea', 'cara']);
+    assert.deepEqual(
+        sortChatContacts([cara, ada, bea, zoe]).map((person) => person.userId),
+        ['zoe', 'ada', 'bea', 'cara'],
+    );
 
     const risen = appendOptimisticMessage([ada, bea], {
         contactUserId: 'bea',
@@ -439,7 +441,10 @@ test('chat contacts sort by newest message and unread counts follow the read cur
         body: 'Newest',
         createdAt: '2026-12-19T19:00:00.000Z',
     });
-    assert.deepEqual(risen.map((person) => person.userId), ['bea', 'ada']);
+    assert.deepEqual(
+        risen.map((person) => person.userId),
+        ['bea', 'ada'],
+    );
     assert.equal(risen[0]?.lastMessageAt, '2026-12-19T19:00:00.000Z');
 
     assert.equal(
@@ -474,13 +479,18 @@ test('chat contacts sort by newest message and unread counts follow the read cur
         createdAt: '2026-12-19T20:00:00.000Z',
     });
     assert.equal(unread[0]?.unreadCount, 2);
-    const opened = applyIncomingChatMessage(unread, 'me', {
-        id: 'server-10',
-        conversationId: 'conv-ada',
-        senderId: 'ada',
-        body: 'Again',
-        createdAt: '2026-12-19T20:01:00.000Z',
-    }, { openContactUserId: 'ada' });
+    const opened = applyIncomingChatMessage(
+        unread,
+        'me',
+        {
+            id: 'server-10',
+            conversationId: 'conv-ada',
+            senderId: 'ada',
+            body: 'Again',
+            createdAt: '2026-12-19T20:01:00.000Z',
+        },
+        { openContactUserId: 'ada' },
+    );
     assert.equal(opened[0]?.unreadCount, 0);
 });
 
@@ -511,4 +521,133 @@ test('tenant presence collects online user ids for avatar dots across the app', 
     assert.match(read('components/layouts/topbar-notices.tsx'), /userId=\{item\.senderId\}/);
     assert.match(read('components/users/account-settings/components-users-account-settings-tabs.tsx'), /userId=\{profile\.userId\}/);
     assert.match(read('components/users/account-settings/avatar-editor.tsx'), /OnlineStatusDot/);
+});
+
+test('a chat message notifies every other participant and the envelope opens chat', () => {
+    const migration = read('supabase/migrations/20261221180000_notify_chat_messages.sql').replace(/--.*$/gm, '');
+    const chatActions = read('app/(defaults)/apps/chat/actions.ts');
+    const notices = read('components/layouts/topbar-notices.tsx');
+    const realtime = read('lib/notifications/realtime.ts');
+
+    assert.match(migration, /CREATE OR REPLACE FUNCTION public\.notify_chat_message\(\)/);
+    assert.match(migration, /SECURITY DEFINER/);
+    assert.match(migration, /SET row_security = off/);
+    assert.match(migration, /INSERT INTO public\.notifications/);
+    assert.match(migration, /'message'/);
+    assert.match(migration, /'\/apps\/chat'/);
+    assert.match(migration, /sender_id/);
+    assert.match(migration, /user_id IS DISTINCT FROM NEW\.sender_id/);
+    assert.match(migration, /conversation_title/);
+    assert.match(migration, /sender_name/);
+    assert.match(migration, /trg_chat_messages_notify/);
+    assert.match(migration, /AFTER INSERT ON public\.chat_messages/);
+    assert.match(migration, /REVOKE ALL ON FUNCTION public\.notify_chat_message\(\) FROM PUBLIC, anon, authenticated/);
+    assert.doesNotMatch(migration, /GRANT INSERT ON TABLE public\.notifications TO authenticated/);
+    assert.doesNotMatch(migration, /DROP POLICY|CREATE POLICY|protect_notifications/i);
+
+    assert.match(chatActions, /notify_chat_message/);
+    assert.match(chatActions, /from\('chat_messages'\)/);
+    assert.doesNotMatch(chatActions, /from\('notifications'\)/);
+    assert.match(notices, /messageNoticePath\(item\.href\)/);
+    assert.match(notices, /attachTopbarNoticesRealtime/);
+    assert.match(realtime, /listen\('INSERT'\)/);
+    assert.match(realtime, /table: 'notifications'/);
+    assert.equal(messageNoticePath('/apps/chat'), CHAT_PATH);
+    assert.equal(messageNoticePath(`/apps/mailbox?mail=${mailId}`), mailboxMessagePath(mailId));
+});
+
+test('mailbox stamps use the browser clock and a message from today is not 1 days ago', () => {
+    const actions = read('app/(defaults)/apps/mailbox/actions.ts');
+    const mailbox = read('components/apps/mailbox/components-apps-mailbox.tsx');
+    assert.doesNotMatch(actions, /formatChatClock|toLocaleTimeString|toLocaleDateString|timeZone/);
+    assert.match(actions, /date: message\.created_at/);
+    assert.match(actions, /time: message\.created_at/);
+    assert.match(mailbox, /formatMailboxListTime\(mail\.date\)/);
+    assert.match(mailbox, /formatMailboxRelativeTime\(selectedMail\.date\)/);
+    assert.match(mailbox, /formatMailboxOpenedStamp\(selectedMail\.date\)/);
+    assert.doesNotMatch(mailbox, /1 days ago/);
+    assert.doesNotMatch(read('lib/mailbox/time.ts'), /timeZone:\s*['"]UTC['"]/);
+
+    const now = new Date(2026, 11, 19, 15, 0, 0, 0).getTime();
+    const thisMorning = new Date(2026, 11, 19, 8, 46, 0, 0).toISOString();
+    assert.equal(formatMailboxListTime(thisMorning, now), formatChatClock(thisMorning));
+    assert.match(formatMailboxListTime(thisMorning, now), /8:46/);
+    assert.match(formatMailboxOpenedStamp(thisMorning), /Dec 19, 2026/);
+    assert.match(formatMailboxOpenedStamp(thisMorning), /8:46/);
+    const todayText = formatMailboxRelativeTime(thisMorning, now);
+    assert.equal(todayText, '6 hours ago');
+    assert.equal(todayText.includes('day'), false);
+
+    const late = new Date(2026, 11, 19, 23, 30, 0, 0).getTime();
+    const justAfterMidnight = new Date(2026, 11, 19, 0, 20, 0, 0).toISOString();
+    const stillToday = formatMailboxRelativeTime(justAfterMidnight, late);
+    assert.equal(stillToday, '23 hours ago');
+    assert.notEqual(stillToday, '1 days ago');
+    assert.notEqual(stillToday, '1 day ago');
+
+    for (let minutes = 0; minutes <= 20 * 60; minutes += 15) {
+        const then = new Date(late - minutes * 60 * 1000);
+        if (then.toDateString() !== new Date(late).toDateString()) {
+            continue;
+        }
+        const text = formatMailboxRelativeTime(then.toISOString(), late);
+        assert.equal(/day/.test(text), false, text);
+        assert.equal(text.includes('1 days'), false);
+    }
+
+    const yesterday = new Date(2026, 11, 18, 23, 50, 0, 0);
+    const justAfter = new Date(2026, 11, 19, 0, 10, 0, 0).getTime();
+    assert.equal(formatMailboxRelativeTime(yesterday.toISOString(), justAfter), '1 day ago');
+    assert.equal(formatMailboxListTime(yesterday.toISOString(), justAfter), 'Dec 18');
+    assert.equal(formatMailboxRelativeTime(new Date(2026, 11, 16, 8, 46, 0, 0).toISOString(), now), '3 days ago');
+    assert.equal(formatMailboxListTime(new Date(2025, 11, 19, 8, 46, 0, 0).toISOString(), now), '12/19/2025');
+    assert.equal(formatMailboxRelativeTime(new Date(now).toISOString(), now), 'Just now');
+    assert.equal(formatMailboxRelativeTime(new Date(now - 20 * 60 * 1000).toISOString(), now), '20 minutes ago');
+    assert.equal(formatMailboxRelativeTime(new Date(now - 60 * 1000).toISOString(), now), '1 minute ago');
+    assert.equal(formatMailboxRelativeTime(new Date(now + 5 * 60 * 1000).toISOString(), now), 'Just now');
+    assert.equal(formatMailboxRelativeTime('not-a-date', now), '');
+    assert.equal(formatMailboxListTime('', now), '');
+    assert.equal(formatMailboxOpenedStamp('not-a-date'), '');
+
+    const utcAfternoon = '2026-12-19T14:46:00.000Z';
+    const listed = formatMailboxListTime(utcAfternoon, Date.parse('2026-12-19T16:00:00.000Z'));
+    const sameLocalDay = new Date(utcAfternoon).toDateString() === new Date('2026-12-19T16:00:00.000Z').toDateString();
+    if (sameLocalDay) {
+        assert.equal(listed, formatChatClock(utcAfternoon));
+        const utcClock = new Date(utcAfternoon).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+        if (Intl.DateTimeFormat().resolvedOptions().timeZone !== 'UTC') {
+            assert.notEqual(listed, utcClock);
+        }
+    }
+});
+
+test('mailbox rows fit a phone width and the desktop table stays on xl', () => {
+    const mailbox = read('components/apps/mailbox/components-apps-mailbox.tsx');
+    const header = read('components/layouts/header.tsx');
+    const compactAt = mailbox.indexOf('data-mailbox-rows="compact"');
+    const tableAt = mailbox.indexOf('data-mailbox-rows="table"');
+    assert.equal(compactAt > 0 && tableAt > compactAt, true);
+    const compact = mailbox.slice(compactAt, tableAt);
+    const table = mailbox.slice(tableAt, mailbox.indexOf('No data available'));
+
+    assert.match(compact, /xl:hidden/);
+    assert.match(compact, /min-w-0/);
+    assert.match(compact, /max-w-full/);
+    assert.match(compact, /truncate/);
+    assert.match(compact, /overflow-x-hidden/);
+    assert.doesNotMatch(compact, /overflow-x-auto/);
+    assert.match(compact, /formatMailboxListTime\(mail\.date\)/);
+
+    assert.match(table, /xl:block/);
+    assert.match(table, /table-hover/);
+    assert.match(table, /whitespace-nowrap/);
+    assert.match(table, /formatMailboxListTime\(mail\.date\)/);
+
+    assert.match(header, /data-topbar-item="profile"/);
+    assert.match(header, /data-topbar-item="theme"/);
+    assert.doesNotMatch(header, /formatMailbox|data-mailbox-rows/);
+    for (const marker of ['IconSearch', 'IconSun', 'IconMoon', 'IconMailDot', 'IconBellBing']) {
+        const notices = marker === 'IconMailDot' || marker === 'IconBellBing' ? read('components/layouts/topbar-notices.tsx') : header;
+        assert.match(notices, new RegExp(marker));
+    }
 });
