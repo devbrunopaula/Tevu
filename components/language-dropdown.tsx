@@ -2,17 +2,19 @@
 import Dropdown from '@/components/dropdown';
 import IconCaretDown from '@/components/icon/icon-caret-down';
 import { useTranslation } from '@/components/i18n/use-translation';
+import { SIGN_IN_LANGUAGE_BUTTON_CLASS } from '@/lib/auth/passkey-styles';
 import { IRootState } from '@/store';
 import { useRouter } from 'next/navigation';
 import { useSelector } from 'react-redux';
 
 interface LanguageDropdownProps {
     className?: string;
+    variant?: 'default' | 'sign-in';
 }
 
-const LanguageDropdown = ({ className = '' }: LanguageDropdownProps) => {
+const LanguageDropdown = ({ className = '', variant = 'default' }: LanguageDropdownProps) => {
     const router = useRouter();
-    const { locale, setLocale: persistLocale } = useTranslation();
+    const { t, locale, setLocale: persistLocale } = useTranslation();
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const language = locale || 'en';
@@ -27,14 +29,19 @@ const LanguageDropdown = ({ className = '' }: LanguageDropdownProps) => {
             <Dropdown
                 offset={[0, 8]}
                 placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
-                btnClassName="flex items-center gap-2.5 rounded-lg border border-white-dark/30 bg-white px-2 py-1.5 text-white-dark hover:border-primary hover:text-primary dark:bg-black"
+                btnClassName={
+                    variant === 'sign-in'
+                        ? SIGN_IN_LANGUAGE_BUTTON_CLASS
+                        : 'flex items-center gap-2.5 rounded-lg border border-white-dark/30 bg-white px-2 py-1.5 text-white-dark hover:border-primary hover:text-primary dark:bg-black'
+                }
                 button={
                     <>
+                        {variant === 'sign-in' ? <span className="sr-only sm:hidden">{t('language')}</span> : null}
                         <div>
                             <img src={`/assets/images/flags/${language.toUpperCase()}.svg`} alt="" className="h-5 w-5 rounded-full object-cover" />
                         </div>
-                        <div className="text-base font-bold uppercase">{language}</div>
-                        <span className="shrink-0">
+                        <div className={variant === 'sign-in' ? 'hidden text-base font-bold uppercase sm:block' : 'text-base font-bold uppercase'}>{language}</div>
+                        <span className={variant === 'sign-in' ? 'hidden shrink-0 sm:inline-flex' : 'shrink-0'}>
                             <IconCaretDown />
                         </span>
                     </>

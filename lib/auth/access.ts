@@ -31,7 +31,7 @@ export type AccessDecision = { allow: true } | { allow: false; redirectTo: strin
 // Checkout and the billing portal stay authenticated.
 // The service worker and web manifest must load before sign-in so a home-screen
 // install can register them.
-const PUBLIC_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/auth/callback', '/setup', '/api/stripe/webhook', '/sw.js', '/manifest.webmanifest'] as const;
+const PUBLIC_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/auth/callback', '/setup', '/api/stripe/webhook', '/api/auth/passkey/authenticate', '/sw.js', '/manifest.webmanifest'] as const;
 
 const AUTH_ENTRY_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password'] as const;
 

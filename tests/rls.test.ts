@@ -682,3 +682,21 @@ test('RLS keeps push subscriptions on the signed-in user and their tenant', asyn
         await db.close();
     }
 });
+
+test('RLS keeps passkeys on the signed-in user and their tenant, and challenges service-role only', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261224120000_create_user_passkeys.sql'));
+        await db.exec(readSql('supabase/tests/rls_user_passkeys.sql'));
+
+        const passkeys = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.user_passkeys');
+        const challenges = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.webauthn_challenges');
+        assert.equal(passkeys.rows[0]?.n, 0);
+        assert.equal(challenges.rows[0]?.n, 0);
+    } finally {
+        await db.close();
+    }
+});
