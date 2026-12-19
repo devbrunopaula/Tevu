@@ -9,10 +9,17 @@ import { getTranslation } from '@/i18n';
 import { setLocale } from '@/i18n';
 import type { ProfileLanguage } from '@/lib/account/settings';
 import { takeSignedInShell } from '@/lib/theme/profile-theme';
+import type { LayoutPreferences } from '@/lib/theme/layout';
 import { usesDeviceTheme, type ThemePreference } from '@/lib/theme/preference';
 import { nextAccountShell } from '@/lib/theme/shell';
 
-function App({ children, initialProfileTheme, initialHideLeftNav, initialLanguage }: PropsWithChildren<{ initialProfileTheme: ThemePreference | null; initialHideLeftNav: boolean; initialLanguage: ProfileLanguage | null }>) {
+function App({
+    children,
+    initialProfileTheme,
+    initialHideLeftNav,
+    initialLanguage,
+    initialLayout,
+}: PropsWithChildren<{ initialProfileTheme: ThemePreference | null; initialHideLeftNav: boolean; initialLanguage: ProfileLanguage | null; initialLayout: LayoutPreferences }>) {
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const dispatch = useDispatch();
     const pathname = usePathname() || '/';
@@ -50,18 +57,23 @@ function App({ children, initialProfileTheme, initialHideLeftNav, initialLanguag
 
         const decision = nextAccountShell({
             staged: takeSignedInShell(),
-            server: { theme: initialProfileTheme, hideLeftNav: initialHideLeftNav, language: initialLanguage },
+            server: { theme: initialProfileTheme, hideLeftNav: initialHideLeftNav, language: initialLanguage, layout: initialLayout },
             appliedServerKey: appliedServerKey.current,
         });
         if (decision) {
             appliedServerKey.current = decision.rememberServerKey;
             dispatch(setHideLeftNav(decision.shell.hideLeftNav));
             dispatch(toggleTheme(decision.shell.theme));
+            dispatch(toggleMenu(decision.shell.layout.navigationPosition));
+            dispatch(toggleLayout(decision.shell.layout.layoutStyle));
+            dispatch(toggleRTL(decision.shell.layout.direction));
+            dispatch(toggleAnimation(decision.shell.layout.routerTransition));
+            dispatch(toggleNavbar(decision.shell.layout.navbarType));
             setLocale(decision.shell.language);
         }
         setNavReady(true);
         setIsLoading(false);
-    }, [deviceTheme, dispatch, initialHideLeftNav, initialLanguage, initialProfileTheme]);
+    }, [deviceTheme, dispatch, initialHideLeftNav, initialLanguage, initialLayout, initialProfileTheme]);
 
     useEffect(() => {
         const followSystem = deviceTheme || themeConfig.theme === 'system';

@@ -4,6 +4,7 @@ import store from '@/store';
 import { Provider } from 'react-redux';
 import React, { ReactNode } from 'react';
 import type { ProfileLanguage } from '@/lib/account/settings';
+import type { LayoutPreferences } from '@/lib/theme/layout';
 import type { ThemePreference } from '@/lib/theme/preference';
 
 interface IProps {
@@ -11,12 +12,13 @@ interface IProps {
     initialProfileTheme: ThemePreference | null;
     initialHideLeftNav: boolean;
     initialLanguage: ProfileLanguage | null;
+    initialLayout: LayoutPreferences;
 }
 
-const ProviderComponent = ({ children, initialProfileTheme, initialHideLeftNav, initialLanguage }: IProps) => {
+const ProviderComponent = ({ children, initialProfileTheme, initialHideLeftNav, initialLanguage, initialLayout }: IProps) => {
     return (
         <Provider store={store}>
-            <App initialProfileTheme={initialProfileTheme} initialHideLeftNav={initialHideLeftNav} initialLanguage={initialLanguage}>
+            <App initialProfileTheme={initialProfileTheme} initialHideLeftNav={initialHideLeftNav} initialLanguage={initialLanguage} initialLayout={initialLayout}>
                 {children}
             </App>
         </Provider>

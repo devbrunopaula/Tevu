@@ -571,7 +571,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                             <Link href="/users/profile">{t('profile')}</Link>
                                         </li>
                                         <li>
-                                            <Link href="/users/user-account-settings">{t('account_settings')}</Link>
+                                            <Link href="/users/profile?tab=preferences">{t('account_settings')}</Link>
                                         </li>
                                     </ul>
                                 </AnimateHeight>

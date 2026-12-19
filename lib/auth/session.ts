@@ -8,6 +8,7 @@ import { signedAvatarUrl } from '@/lib/account/avatar-url';
 import { avatarUrlFromMetadata, decodeForwardedSession, FORWARDED_SESSION_HEADER, type ForwardedSession } from '@/lib/auth/forwarded-session';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
+import { DEFAULT_LAYOUT, type LayoutPreferences } from '@/lib/theme/layout';
 import type { ThemePreference } from '@/lib/theme/preference';
 
 export type AccessContext = {
@@ -19,6 +20,7 @@ export type AccessContext = {
     theme: ThemePreference | null;
     hideLeftNav: boolean;
     language: ProfileLanguage;
+    layout: LayoutPreferences;
 };
 
 export type ResolvedAccess = {
@@ -30,6 +32,7 @@ export type ResolvedAccess = {
     theme: ThemePreference | null;
     hideLeftNav: boolean;
     language: ProfileLanguage;
+    layout: LayoutPreferences;
 };
 
 function accessFromForwarded(forwarded: ForwardedSession): AccessContext {
@@ -49,6 +52,7 @@ function accessFromForwarded(forwarded: ForwardedSession): AccessContext {
         theme: account.theme,
         hideLeftNav: account.hideLeftNav === true,
         language: isProfileLanguage(account.language) ? account.language : 'en',
+        layout: account.layout ?? DEFAULT_LAYOUT,
     };
 }
 
@@ -75,6 +79,7 @@ const signedOut = (): AccessContext => ({
     theme: null,
     hideLeftNav: false,
     language: 'en',
+    layout: DEFAULT_LAYOUT,
 });
 
 export const getAccessContext = cache(async (): Promise<AccessContext> => {
@@ -88,6 +93,7 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
             theme: null,
             hideLeftNav: false,
             language: 'en',
+            layout: DEFAULT_LAYOUT,
         };
     }
 
@@ -146,5 +152,6 @@ export async function requireAccess(pathname: string): Promise<ResolvedAccess> {
         theme: access.theme,
         hideLeftNav: access.hideLeftNav,
         language: access.language,
+        layout: access.layout,
     };
 }

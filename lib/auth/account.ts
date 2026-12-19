@@ -1,6 +1,7 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { isOwnAvatarPath, isProfileLanguage, type ProfileLanguage } from '@/lib/account/settings';
 import { pickActiveMembership, resolveRoleTier, type AppRole } from '@/lib/auth/access';
+import { layoutFromRow, type LayoutPreferences } from '@/lib/theme/layout';
 import { isThemePreference, type ThemePreference } from '@/lib/theme/preference';
 
 export type LoadedAccount = {
@@ -12,16 +13,23 @@ export type LoadedAccount = {
     avatarPath: string | null;
     hideLeftNav: boolean;
     language: ProfileLanguage;
+    layout: LayoutPreferences;
 };
 
 type ProfileRow = {
     email: string | null;
     full_name: string | null;
+    display_name: string | null;
     is_platform_super_admin: boolean;
     theme: string | null;
     avatar_path: string | null;
     hide_left_nav: boolean | null;
     language: string | null;
+    navigation_position: string | null;
+    layout_style: string | null;
+    direction: string | null;
+    navbar_type: string | null;
+    router_transition: string | null;
 };
 
 type MembershipRow = {
@@ -37,9 +45,9 @@ type TenantRow = {
 };
 
 function displayName(user: User, profile: ProfileRow | null, email: string): string {
-    const profileName = profile?.full_name?.trim() ?? '';
-    if (profileName) {
-        return profileName;
+    const chosen = profile?.display_name?.trim() || profile?.full_name?.trim() || '';
+    if (chosen) {
+        return chosen;
     }
     const metadataName = user.user_metadata?.full_name;
     if (typeof metadataName === 'string' && metadataName.trim()) {
@@ -48,12 +56,13 @@ function displayName(user: User, profile: ProfileRow | null, email: string): str
     return email;
 }
 
-function profileShell(userId: string, profile: ProfileRow | null): Pick<LoadedAccount, 'avatarPath' | 'hideLeftNav' | 'language'> {
+function profileShell(userId: string, profile: ProfileRow | null): Pick<LoadedAccount, 'avatarPath' | 'hideLeftNav' | 'language' | 'layout'> {
     const avatarPath = typeof profile?.avatar_path === 'string' ? profile.avatar_path : null;
     return {
         avatarPath: isOwnAvatarPath(userId, avatarPath) ? avatarPath : null,
         hideLeftNav: profile?.hide_left_nav === true,
         language: isProfileLanguage(profile?.language) ? profile.language : 'en',
+        layout: layoutFromRow(profile),
     };
 }
 
@@ -75,7 +84,11 @@ function savedTheme(profile: ProfileRow | null): ThemePreference | null {
 
 export async function loadAccount(supabase: SupabaseClient, user: User): Promise<LoadedAccount> {
     const [profileResult, membershipResult] = await Promise.all([
-        supabase.from('user_profiles').select('email, full_name, is_platform_super_admin, theme, avatar_path, hide_left_nav, language').eq('id', user.id).maybeSingle(),
+        supabase
+            .from('user_profiles')
+            .select('email, full_name, display_name, is_platform_super_admin, theme, avatar_path, hide_left_nav, language, navigation_position, layout_style, direction, navbar_type, router_transition')
+            .eq('id', user.id)
+            .maybeSingle(),
         supabase.from('tenant_memberships').select('tenant_id, role, status').eq('user_id', user.id).eq('status', 'active'),
     ]);
 

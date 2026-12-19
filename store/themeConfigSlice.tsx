@@ -49,10 +49,10 @@ const themeConfigSlice = createSlice({
             document.querySelector('html')?.setAttribute('dir', state.rtlClass || 'ltr');
         },
         toggleAnimation(state, { payload }) {
-            payload = payload || state.animation; // animate__fadeIn, animate__fadeInDown, animate__fadeInUp, animate__fadeInLeft, animate__fadeInRight, animate__slideInDown, animate__slideInLeft, animate__slideInRight, animate__zoomIn
-            payload = payload?.trim();
-            localStorage.setItem('animation', payload);
-            state.animation = payload;
+            // An empty string is a real choice: no route transition.
+            const next = typeof payload === 'string' ? payload.trim() : state.animation;
+            localStorage.setItem('animation', next);
+            state.animation = next;
         },
         toggleNavbar(state, { payload }) {
             payload = payload || state.navbar; // navbar-sticky, navbar-floating, navbar-static

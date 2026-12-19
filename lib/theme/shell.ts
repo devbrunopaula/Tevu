@@ -1,20 +1,33 @@
 import { isProfileLanguage, type ProfileLanguage } from '@/lib/account/settings';
+import { DEFAULT_LAYOUT, type LayoutPreferences } from '@/lib/theme/layout';
 import { isThemePreference, type ThemePreference } from '@/lib/theme/preference';
 
 export type AccountShell = {
     theme: ThemePreference;
     hideLeftNav: boolean;
     language: ProfileLanguage;
+    layout: LayoutPreferences;
 };
 
 export type ServerShell = {
     theme: ThemePreference | null;
     hideLeftNav: boolean;
     language: ProfileLanguage | null;
+    layout: LayoutPreferences | null;
 };
 
+export function defaultAccountShell(): AccountShell {
+    return {
+        theme: 'light',
+        hideLeftNav: false,
+        language: 'en',
+        layout: DEFAULT_LAYOUT,
+    };
+}
+
 export function serverShellKey(server: ServerShell): string {
-    return `${server.theme ?? ''}|${server.hideLeftNav ? '1' : '0'}|${server.language ?? ''}`;
+    const layout = server.layout ?? DEFAULT_LAYOUT;
+    return [server.theme ?? '', server.hideLeftNav ? '1' : '0', server.language ?? '', layout.navigationPosition, layout.layoutStyle, layout.direction, layout.navbarType, layout.routerTransition].join('|');
 }
 
 /**
@@ -33,7 +46,7 @@ export function nextAccountShell(input: { staged: AccountShell | null; server: S
     const theme = input.server.theme && isThemePreference(input.server.theme) ? input.server.theme : 'light';
     const language = input.server.language && isProfileLanguage(input.server.language) ? input.server.language : 'en';
     return {
-        shell: { theme, hideLeftNav: input.server.hideLeftNav, language },
+        shell: { theme, hideLeftNav: input.server.hideLeftNav, language, layout: input.server.layout ?? DEFAULT_LAYOUT },
         rememberServerKey,
     };
 }

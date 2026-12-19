@@ -1,6 +1,7 @@
 import ComponentsUsersAccountSettingsTabs from '@/components/users/account-settings/components-users-account-settings-tabs';
 import { canSeePaymentDetails } from '@/lib/account/settings';
 import { loadAccountProfile } from '@/lib/account/load-profile';
+import { wantsGeneralEdit } from '@/lib/account/profile-card';
 import { billingReturnNotice, firstQueryValue, resolveAccountSettingsTab } from '@/lib/billing/subscription';
 import { loadTenantSubscription } from '@/lib/billing/load-subscription';
 import { requireAccess } from '@/lib/auth/session';
@@ -12,9 +13,14 @@ export const metadata: Metadata = {
     title: 'Account Setting',
 };
 
-const UserAccountSettings = async ({ searchParams }: { searchParams: { tab?: string | string[]; billing?: string | string[]; checkout?: string | string[] } }) => {
+const UserAccountSettings = async ({
+    searchParams,
+}: {
+    searchParams: { tab?: string | string[]; edit?: string | string[]; billing?: string | string[]; checkout?: string | string[] };
+}) => {
     const access = await requireAccess('/users/user-account-settings');
     const canManageBilling = canSeePaymentDetails(access.account.role);
+    const tab = firstQueryValue(searchParams.tab);
     const [profile, subscription] = await Promise.all([
         loadAccountProfile(access.user.id, {
             name: access.account.name,
@@ -31,7 +37,7 @@ const UserAccountSettings = async ({ searchParams }: { searchParams: { tab?: str
         <div>
             <ul className="flex space-x-2 rtl:space-x-reverse">
                 <li>
-                    <Link href="#" className="text-primary hover:underline">
+                    <Link href="/users/profile" className="text-primary hover:underline">
                         Users
                     </Link>
                 </li>
@@ -42,7 +48,9 @@ const UserAccountSettings = async ({ searchParams }: { searchParams: { tab?: str
             <ComponentsUsersAccountSettingsTabs
                 account={access.account}
                 profile={profile}
-                initialTab={resolveAccountSettingsTab(firstQueryValue(searchParams.tab), access.account.role)}
+                title="Settings"
+                initialTab={resolveAccountSettingsTab(tab, access.account.role)}
+                initialEditing={!tab || wantsGeneralEdit(searchParams?.edit)}
                 subscription={subscription}
                 billingNotice={canManageBilling ? billingReturnNotice(firstQueryValue(searchParams.billing), firstQueryValue(searchParams.checkout)) : null}
             />

@@ -309,3 +309,155 @@ test('RLS isolates operator records, fleet history, and private documents', asyn
         await db.close();
     }
 });
+
+test('profile field migration is idempotent and backfills city from location', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261218210000_user_profile_theme.sql'));
+        await db.exec(readSql('supabase/migrations/20261219020000_account_settings_profile.sql'));
+        await db.exec(`
+          INSERT INTO auth.users (id, email, raw_user_meta_data)
+          VALUES ('00000000-0000-4000-8000-0000000000c1', 'city@dashve.test', '{"full_name":"City Owner"}'::jsonb);
+          UPDATE public.user_profiles SET location = 'Fort Lauderdale, FL' WHERE id = '00000000-0000-4000-8000-0000000000c1';
+        `);
+        await db.exec(readSql('supabase/migrations/20261219050000_add_profile_fields_and_layout_preferences.sql'));
+        await db.exec(readSql('supabase/migrations/20261219050000_add_profile_fields_and_layout_preferences.sql'));
+
+        const columns = await db.query<{ n: number }>(
+            `SELECT count(*)::int AS n
+             FROM information_schema.columns
+             WHERE table_schema = 'public'
+               AND table_name = 'user_profiles'
+               AND column_name IN (
+                 'display_name', 'city', 'zip_code', 'company_name', 'unit_number', 'trailer_number',
+                 'navigation_position', 'layout_style', 'direction', 'navbar_type', 'router_transition'
+               )`,
+        );
+        const city = await db.query<{ city: string | null }>(
+            `SELECT city FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000000c1'`,
+        );
+        const theme = await db.query<{ def: string }>(
+            `SELECT pg_get_constraintdef(oid) AS def
+             FROM pg_constraint
+             WHERE conname = 'user_profiles_theme_check'
+               AND conrelid = 'public.user_profiles'::regclass`,
+        );
+        assert.equal(columns.rows[0]?.n, 11);
+        assert.equal(city.rows[0]?.city, 'Fort Lauderdale, FL');
+        assert.match(theme.rows[0]?.def ?? '', /system/);
+    } finally {
+        await db.close();
+    }
+});
+
+test('an authenticated user can update their profile and layout preferences and cannot update another user', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261218210000_user_profile_theme.sql'));
+        await db.exec(readSql('supabase/migrations/20261219020000_account_settings_profile.sql'));
+        await db.exec(readSql('supabase/migrations/20261219050000_add_profile_fields_and_layout_preferences.sql'));
+
+        const grants = await db.query<{ column_name: string }>(
+            `SELECT column_name
+             FROM information_schema.column_privileges
+             WHERE table_schema = 'public'
+               AND table_name = 'user_profiles'
+               AND grantee = 'authenticated'
+               AND privilege_type = 'UPDATE'
+               AND column_name IN (
+                 'display_name', 'city', 'zip_code', 'company_name', 'unit_number', 'trailer_number',
+                 'navigation_position', 'layout_style', 'direction', 'navbar_type', 'router_transition', 'theme'
+               )`,
+        );
+        const granted = new Set(grants.rows.map((row) => row.column_name));
+        for (const column of [
+            'display_name',
+            'city',
+            'zip_code',
+            'company_name',
+            'unit_number',
+            'trailer_number',
+            'navigation_position',
+            'layout_style',
+            'direction',
+            'navbar_type',
+            'router_transition',
+            'theme',
+        ]) {
+            assert.equal(granted.has(column), true, column);
+        }
+
+        await db.exec(`
+          BEGIN;
+          INSERT INTO auth.users (id, email, raw_user_meta_data)
+          VALUES
+            ('00000000-0000-4000-8000-0000000000a1', 'owner-a@dashve.test', '{"full_name":"Owner A"}'::jsonb),
+            ('00000000-0000-4000-8000-0000000000b2', 'owner-b@dashve.test', '{"full_name":"Owner B"}'::jsonb);
+          SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+          SET LOCAL ROLE authenticated;
+          UPDATE public.user_profiles
+          SET display_name = 'Ada',
+              city = 'Jacksonville, FL',
+              zip_code = '32202',
+              company_name = 'Ada Freight',
+              unit_number = '4120',
+              trailer_number = 'TRL-8821',
+              theme = 'system',
+              navigation_position = 'horizontal',
+              layout_style = 'boxed-layout',
+              direction = 'rtl',
+              navbar_type = 'navbar-floating',
+              router_transition = 'animate__zoomIn'
+          WHERE id = auth.uid();
+          UPDATE public.user_profiles
+          SET display_name = 'Stolen',
+              city = 'Nowhere',
+              theme = 'dark',
+              navigation_position = 'vertical'
+          WHERE id = '00000000-0000-4000-8000-0000000000b2';
+          RESET ROLE;
+          DO $$
+          BEGIN
+            IF (
+              SELECT count(*)
+              FROM public.user_profiles
+              WHERE id = '00000000-0000-4000-8000-0000000000a1'
+                AND display_name = 'Ada'
+                AND city = 'Jacksonville, FL'
+                AND zip_code = '32202'
+                AND company_name = 'Ada Freight'
+                AND unit_number = '4120'
+                AND trailer_number = 'TRL-8821'
+                AND theme = 'system'
+                AND navigation_position = 'horizontal'
+                AND layout_style = 'boxed-layout'
+                AND direction = 'rtl'
+                AND navbar_type = 'navbar-floating'
+                AND router_transition = 'animate__zoomIn'
+            ) <> 1 THEN
+              RAISE EXCEPTION 'own profile fields and layout preferences did not persist';
+            END IF;
+            IF (
+              SELECT count(*)
+              FROM public.user_profiles
+              WHERE id = '00000000-0000-4000-8000-0000000000b2'
+                AND display_name IS NULL
+                AND city IS NULL
+                AND theme IS NULL
+                AND navigation_position = 'vertical'
+            ) <> 1 THEN
+              RAISE EXCEPTION 'authenticated user updated another profile';
+            END IF;
+          END $$;
+          ROLLBACK;
+        `);
+    } finally {
+        await db.close();
+    }
+});

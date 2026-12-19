@@ -4,23 +4,40 @@ export const PROFILE_ROUTE = '/users/profile';
 
 export type ProfileCardInput = {
     fullName: string;
+    displayName: string;
     phone: string;
     address: string;
-    location: string;
+    city: string;
+    zipCode: string;
     country: string;
+    companyName: string;
+    unitNumber: string;
+    trailerNumber: string;
     email: string;
     avatarUrl: string | null;
 };
 
 export type ProfileCardModel = ProfileCardInput;
 
+export function wantsGeneralEdit(value: string | string[] | undefined): boolean {
+    const raw = Array.isArray(value) ? value[0] : value;
+    return raw === 'general';
+}
+
 export function profileCardModel(profile: ProfileCardInput): ProfileCardModel {
+    const fullName = profile.fullName.trim();
+    const displayName = profile.displayName.trim() || fullName;
     return {
-        fullName: profile.fullName.trim(),
+        fullName,
+        displayName,
         phone: formatProfilePhone(profile.phone),
         address: profile.address.trim(),
-        location: profile.location.trim(),
+        city: profile.city.trim(),
+        zipCode: profile.zipCode.trim(),
         country: profile.country.trim(),
+        companyName: profile.companyName.trim(),
+        unitNumber: profile.unitNumber.trim(),
+        trailerNumber: profile.trailerNumber.trim(),
         email: profile.email.trim(),
         avatarUrl: profile.avatarUrl,
     };
