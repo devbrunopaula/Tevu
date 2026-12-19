@@ -103,7 +103,9 @@ export function countUnreadMessages(messages: readonly { senderId: string; creat
 }
 
 export function markChatContactRead(contacts: readonly ChatContactView[], userId: string): ChatContactView[] {
-    return contacts.map((contact) => (contact.userId === userId && contact.unreadCount ? { ...contact, unreadCount: 0 } : contact));
+    return contacts.map((contact) =>
+        contact.userId === userId && (contact.unreadCount || contact.markedUnread) ? { ...contact, unreadCount: 0, markedUnread: false } : contact,
+    );
 }
 
 function mergeMessage(messages: ChatMessageView[], next: ChatMessageView): ChatMessageView[] {
@@ -153,7 +155,15 @@ export function applyIncomingChatMessage(
     if (messages === contact.messages && contact.conversationId === record.conversationId && unreadCount === (contact.unreadCount ?? 0)) {
         return contacts;
     }
-    return sortChatContacts(contacts.map((item) => (item.userId === contact.userId ? withMessages(item, messages, record.conversationId, unreadCount) : item)));
+    return sortChatContacts(
+        contacts.map((item) => {
+            if (item.userId !== contact.userId) {
+                return item;
+            }
+            const nextContact = withMessages(item, messages, record.conversationId, unreadCount);
+            return isOpen ? { ...nextContact, markedUnread: false } : nextContact;
+        }),
+    );
 }
 
 export function appendOptimisticMessage(

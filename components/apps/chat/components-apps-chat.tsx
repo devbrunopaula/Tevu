@@ -23,9 +23,10 @@ import IconUserPlus from '@/components/icon/icon-user-plus';
 import IconVideo from '@/components/icon/icon-video';
 import PerfectScrollbar from 'react-perfect-scrollbar';
 import { IRootState } from '@/store';
-import { loadChat, markChatRead, sendChatMessage } from '@/app/(defaults)/apps/chat/actions';
+import { loadChat, markChatRead, markChatUnread, sendChatMessage } from '@/app/(defaults)/apps/chat/actions';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
-import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealtime, confirmSentMessage, markChatContactRead, preserveChatAvatars, removePendingMessage } from '@/lib/chat/live';
+import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealtime, confirmSentMessage, preserveChatAvatars, removePendingMessage } from '@/lib/chat/live';
+import { applyChatReadMark, applyPeerReadReceipt, attachChatReadReceipts, chatMenuUnreadTotal, isChatUnread, readReceiptForMessage, shouldAutoMarkRead } from '@/lib/chat/receipts';
 import OnlineStatusDot from '@/components/presence/online-dot';
 import { useIsOnline } from '@/components/presence/online-provider';
 import { chatAvatarSrc, formatChatClock, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
@@ -47,9 +48,12 @@ const ComponentsAppsChat = () => {
     const [contacts, setContacts] = useState<ChatContactView[]>([]);
     const [tenantId, setTenantId] = useState<string | null>(null);
     const [filteredItems, setFilteredItems] = useState<ChatContactView[]>([]);
+    const [readMenuFor, setReadMenuFor] = useState<string | null>(null);
     const isOnline = useIsOnline();
     const openUserIdRef = useRef<string | null>(null);
     const openConversationRef = useRef<string | null>(null);
+    const contactsRef = useRef<ChatContactView[]>([]);
+    const heldUnreadRef = useRef<Set<string>>(new Set());
 
     const refreshChat = async () => {
         const next = await loadChat();
@@ -78,11 +82,36 @@ const ComponentsAppsChat = () => {
                 if (!incoming) {
                     return;
                 }
-                const openId = openUserIdRef.current;
+                const held = heldUnreadRef.current.has(incoming.conversationId);
+                const openId = held ? null : openUserIdRef.current;
                 setContacts((current) => applyIncomingChatMessage(current, viewer.id, incoming, { openContactUserId: openId }));
-                if (incoming.senderId !== viewer.id && incoming.conversationId === openConversationRef.current) {
-                    void markChatRead(incoming.conversationId);
+                if (
+                    incoming.senderId !== viewer.id &&
+                    shouldAutoMarkRead({
+                        conversationId: incoming.conversationId,
+                        openConversationId: openConversationRef.current,
+                        heldConversationIds: Array.from(heldUnreadRef.current),
+                    })
+                ) {
+                    const contact = contactsRef.current.find(
+                        (item) => item.conversationId === incoming.conversationId || (item.group && item.userId === incoming.conversationId),
+                    );
+                    void markChatRead(incoming.conversationId, contact && !contact.group ? contact.userId : null);
                 }
+            },
+        });
+    }, [viewer.id, tenantId]);
+
+    useEffect(() => {
+        if (!viewer.id || !tenantId) {
+            return;
+        }
+        return attachChatReadReceipts({
+            supabase: createBrowserSupabaseClient(),
+            userId: viewer.id,
+            tenantId,
+            onPeerRead: (update) => {
+                setContacts((current) => applyPeerReadReceipt(current, update, tenantId));
             },
         });
     }, [viewer.id, tenantId]);
@@ -98,7 +127,8 @@ const ComponentsAppsChat = () => {
     const selectedUser = contacts.find((person) => person.userId === openUserId) ?? null;
     openUserIdRef.current = openUserId;
     openConversationRef.current = selectedUser?.conversationId ?? null;
-    const unreadTotal = contacts.reduce((sum, person) => sum + (person.unreadCount || 0), 0);
+    contactsRef.current = contacts;
+    const unreadTotal = chatMenuUnreadTotal(contacts);
 
     useEffect(() => {
         if (!isShowUserChat) {
@@ -112,15 +142,60 @@ const ComponentsAppsChat = () => {
     }, [isShowUserChat, openUserId, selectedUser?.messages.length]);
 
     const selectUser = (user: ChatContactView) => {
+        const alreadyOpen = openUserIdRef.current === user.userId;
+        const held = user.conversationId ? heldUnreadRef.current.has(user.conversationId) : false;
+        setReadMenuFor(null);
         setOpenUserId(user.userId);
         setIsShowUserChat(true);
         setIsShowChatMenu(false);
         openUserIdRef.current = user.userId;
         openConversationRef.current = user.conversationId;
-        setContacts((current) => markChatContactRead(current, user.userId));
-        if (user.conversationId) {
-            void markChatRead(user.conversationId);
+        if (held && alreadyOpen) {
+            return;
         }
+        if (user.conversationId) {
+            heldUnreadRef.current.delete(user.conversationId);
+            setContacts((current) => applyChatReadMark(current, user.userId, false));
+            void markChatRead(user.conversationId, user.group ? null : user.userId);
+        }
+    };
+    const stopReadAction = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
+        event.preventDefault();
+        event.stopPropagation();
+    };
+    const markConversationRead = (user: ChatContactView) => {
+        if (user.conversationId) {
+            heldUnreadRef.current.delete(user.conversationId);
+        }
+        setContacts((current) => applyChatReadMark(current, user.userId, false));
+        if (user.conversationId) {
+            void markChatRead(user.conversationId, user.group ? null : user.userId);
+        }
+    };
+    const markConversationUnread = (user: ChatContactView) => {
+        if (openUserIdRef.current === user.userId && user.conversationId) {
+            heldUnreadRef.current.add(user.conversationId);
+        }
+        setContacts((current) => applyChatReadMark(current, user.userId, true));
+        void markChatUnread({
+            conversationId: user.conversationId,
+            otherUserId: user.group ? null : user.userId,
+        }).then((result) => {
+            if (!result.ok) {
+                showChatError(result.error);
+                return;
+            }
+            if (openUserIdRef.current === user.userId) {
+                heldUnreadRef.current.add(result.conversationId);
+            }
+            setContacts((current) =>
+                applyChatReadMark(
+                    current.map((item) => (item.userId === user.userId ? { ...item, conversationId: result.conversationId } : item)),
+                    user.userId,
+                    true,
+                ),
+            );
+        });
     };
     const chatMenuButton = (className: string) => (
         <button type="button" onClick={() => setIsShowChatMenu(!isShowChatMenu)} className={className}>
@@ -172,19 +247,27 @@ const ComponentsAppsChat = () => {
                     showChatError(result.error);
                     return;
                 }
+                heldUnreadRef.current.delete(result.message.conversationId);
+                if (conversationId) {
+                    heldUnreadRef.current.delete(conversationId);
+                }
                 setContacts((current) =>
-                    confirmSentMessage(current, {
+                    applyChatReadMark(
+                        confirmSentMessage(current, {
+                            contactUserId,
+                            viewerId: viewer.id,
+                            pendingId,
+                            message: {
+                                id: result.message.id,
+                                conversationId: result.message.conversationId,
+                                senderId: viewer.id,
+                                body: text,
+                                createdAt: result.message.createdAt,
+                            },
+                        }),
                         contactUserId,
-                        viewerId: viewer.id,
-                        pendingId,
-                        message: {
-                            id: result.message.id,
-                            conversationId: result.message.conversationId,
-                            senderId: viewer.id,
-                            body: text,
-                            createdAt: result.message.createdAt,
-                        },
-                    }),
+                        false,
+                    ),
                 );
             })
             .catch(() => {
@@ -275,13 +358,18 @@ const ComponentsAppsChat = () => {
                     <div className="!mt-0 min-h-0 flex-1">
                         <div className="chat-users relative h-full min-h-[100px] space-y-0.5 overflow-x-hidden overflow-y-auto ltr:-mr-3.5 ltr:pr-3.5 rtl:-ml-3.5 rtl:pl-3.5 sm:h-[calc(100vh_-_357px)]">
                             {filteredItems.map((person: ChatContactView) => {
+                                const unread = isChatUnread(person);
+                                const selected = selectedUser && selectedUser.userId === person.userId;
                                 return (
-                                    <div key={person.userId}>
+                                    <div
+                                        key={person.userId}
+                                        className={`relative flex w-full items-center rounded-md hover:bg-gray-100 hover:text-primary dark:hover:bg-[#050b14] dark:hover:text-primary ${
+                                            selected ? 'bg-gray-100 text-primary dark:bg-[#050b14] dark:text-primary' : ''
+                                        }`}
+                                    >
                                         <button
                                             type="button"
-                                            className={`flex w-full items-center justify-between rounded-md p-2 hover:bg-gray-100 hover:text-primary dark:hover:bg-[#050b14] dark:hover:text-primary ${
-                                                selectedUser && selectedUser.userId === person.userId ? 'bg-gray-100 text-primary dark:bg-[#050b14] dark:text-primary' : ''
-                                            }`}
+                                            className="flex min-w-0 flex-1 items-center justify-between p-2"
                                             onMouseDown={(event) => {
                                                 event.preventDefault();
                                                 event.stopPropagation();
@@ -295,13 +383,14 @@ const ComponentsAppsChat = () => {
                                         >
                                             <div className="flex-1">
                                                 <div className="flex items-center">
+                                                    {unread ? <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary ltr:mr-2 rtl:ml-2" data-chat-unread="dot" /> : null}
                                                     <div className="relative flex-shrink-0">
                                                         <img src={chatAvatarSrc(person.path)} className="h-12 w-12 rounded-full object-cover" alt="" />
                                                         {person.group ? null : <OnlineStatusDot userId={person.userId} size="md" />}
                                                     </div>
                                                     <div className="mx-3 ltr:text-left rtl:text-right">
-                                                        <p className="mb-1 font-semibold">{person.name}</p>
-                                                        <p className="max-w-[185px] truncate text-xs text-white-dark">{person.preview}</p>
+                                                        <p className={`mb-1 ${unread ? 'font-bold' : 'font-semibold'}`}>{person.name}</p>
+                                                        <p className={`max-w-[185px] truncate text-xs ${unread ? 'font-medium text-black dark:text-white-light' : 'text-white-dark'}`}>{person.preview}</p>
                                                     </div>
                                                 </div>
                                             </div>
@@ -314,6 +403,38 @@ const ComponentsAppsChat = () => {
                                                 ) : null}
                                             </div>
                                         </button>
+                                        <button
+                                            type="button"
+                                            data-chat-read-action="menu"
+                                            aria-label="Conversation actions"
+                                            className="shrink-0 rounded-full p-1 text-white-dark hover:text-primary ltr:mr-1 rtl:ml-1"
+                                            onMouseDown={stopReadAction}
+                                            onClick={(event) => {
+                                                stopReadAction(event);
+                                                setReadMenuFor((current) => (current === person.userId ? null : person.userId));
+                                            }}
+                                        >
+                                            <IconHorizontalDots className="h-4 w-4 opacity-70" />
+                                        </button>
+                                        {readMenuFor === person.userId ? (
+                                            <button
+                                                type="button"
+                                                data-chat-read-action="toggle"
+                                                className="absolute top-12 z-20 whitespace-nowrap rounded-md bg-white px-2 py-1 text-xs font-medium text-gray-700 shadow ring-1 ring-black/10 ltr:right-2 rtl:left-2 dark:bg-[#0e1726] dark:text-white-dark"
+                                                onMouseDown={stopReadAction}
+                                                onClick={(event) => {
+                                                    stopReadAction(event);
+                                                    setReadMenuFor(null);
+                                                    if (isChatUnread(person)) {
+                                                        markConversationRead(person);
+                                                    } else {
+                                                        markConversationUnread(person);
+                                                    }
+                                                }}
+                                            >
+                                                {isChatUnread(person) ? 'Mark as Read' : 'Mark as Unread'}
+                                            </button>
+                                        ) : null}
                                     </div>
                                 );
                             })}
@@ -514,6 +635,13 @@ const ComponentsAppsChat = () => {
                                     {selectedUser.messages && selectedUser.messages.length ? (
                                         <>
                                             {selectedUser.messages.map((message) => {
+                                                const receipt = readReceiptForMessage({
+                                                    messages: selectedUser.messages,
+                                                    messageId: message.id,
+                                                    contactUserId: selectedUser.userId,
+                                                    peerLastReadAt: selectedUser.peerLastReadAt,
+                                                    group: selectedUser.group,
+                                                });
                                                 return (
                                                     <div key={message.id}>
                                                         <div className={`flex items-start gap-3 ${selectedUser.userId === message.fromUserId ? 'justify-end' : ''}`}>
@@ -552,6 +680,7 @@ const ComponentsAppsChat = () => {
                                                                 </div>
                                                                 <div className={`text-xs text-white-dark ${selectedUser.userId === message.fromUserId ? 'ltr:text-right rtl:text-left' : ''}`}>
                                                                     {formatChatClock(message.createdAt)}
+                                                                    {receipt ? <div data-read-receipt={message.id}>{receipt}</div> : null}
                                                                 </div>
                                                             </div>
                                                         </div>

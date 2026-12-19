@@ -20,6 +20,10 @@ export type ChatContactView = {
     messages: ChatMessageView[];
     /** Messages from other people newer than this user's chat_read_state cursor. */
     unreadCount: number;
+    /** Manual unread flag. Independent of the read cursor so the peer receipt stays. */
+    markedUnread: boolean;
+    /** Peer's last_read_at for this direct conversation. Null until they have a cursor. */
+    peerLastReadAt: string | null;
     active: boolean;
     group: boolean;
 };
