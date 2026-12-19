@@ -1,6 +1,7 @@
 'use client';
 
 import { OTHER_DEVICE_REASON, otherDeviceSignInLocation } from '@/lib/auth/active-session';
+import { isManualSignOutInProgress } from '@/lib/auth/manual-signout-client';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
 
@@ -44,12 +45,12 @@ export default function ActiveSessionGuard() {
 
     useEffect(() => {
         const run = async () => {
-            if (pending.current || document.visibilityState === 'hidden') {
+            if (pending.current || document.visibilityState === 'hidden' || isManualSignOutInProgress()) {
                 return;
             }
             pending.current = true;
             try {
-                if (await probeActiveSession()) {
+                if (await probeActiveSession() && !isManualSignOutInProgress()) {
                     redirectOtherDevice();
                 }
             } finally {

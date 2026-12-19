@@ -2,6 +2,7 @@
 
 import IconLogout from '@/components/icon/icon-logout';
 import { useTranslation } from '@/components/i18n/use-translation';
+import { beginManualSignOut } from '@/lib/auth/manual-signout-client';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -19,6 +20,7 @@ const SignOutButton = ({ className, iconClassName, labelKey = 'sign_out' }: Sign
 
     const signOut = async () => {
         setPending(true);
+        beginManualSignOut();
         try {
             localStorage.removeItem('theme');
         } catch {

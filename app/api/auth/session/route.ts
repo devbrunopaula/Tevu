@@ -1,4 +1,13 @@
-import { ACTIVE_SESSION_COOKIE, decideDisplacedSession, OTHER_DEVICE_REASON, secureCookie } from '@/lib/auth/active-session';
+import {
+    ACTIVE_SESSION_COOKIE,
+    decideDisplacedSession,
+    isAuthVerificationUnavailable,
+    isManualSignOutMarker,
+    MANUAL_SIGNOUT_COOKIE,
+    manualSignOutCookieOptions,
+    OTHER_DEVICE_REASON,
+    secureCookie,
+} from '@/lib/auth/active-session';
 import { clearActiveSessionCookies, SessionStampError, stampSignInSession } from '@/lib/auth/active-session-server';
 import { hasSupabaseAuthCookie } from '@/lib/auth/session-hint';
 import { activeSessionAllows } from '@/lib/auth/session-check';
@@ -32,7 +41,13 @@ export async function GET() {
     const user = verified.data.user;
 
     if (!user) {
-        const displaced = decideDisplacedSession({ pathname: '/loads', cookieNonce, hasSupabaseAuthCookie: hasAuthCookie });
+        const displaced = decideDisplacedSession({
+            pathname: '/loads',
+            cookieNonce,
+            hasSupabaseAuthCookie: hasAuthCookie,
+            manualSignOut: isManualSignOutMarker(jar.get(MANUAL_SIGNOUT_COOKIE)?.value),
+            authVerificationUnavailable: isAuthVerificationUnavailable(verified.error),
+        });
         if (displaced.type === 'unauthorized' || displaced.type === 'redirect') {
             clearActiveSessionCookies(secureCookie(headers().get('x-forwarded-proto')));
             return Response.json({ error: OTHER_DEVICE_REASON }, { status: 401, headers: NO_STORE });
@@ -65,12 +80,16 @@ export async function POST() {
 
 /** Clears Supabase auth and the active-session stamp (intentional sign-out). */
 export async function DELETE() {
+    const secure = secureCookie(headers().get('x-forwarded-proto'));
+    const jar = cookies();
+    jar.set(MANUAL_SIGNOUT_COOKIE, '1', manualSignOutCookieOptions(secure));
+
     const supabase = createClient();
     try {
         await supabase.auth.signOut({ scope: 'local' });
     } catch {
         // Cookies are cleared either way.
     }
-    clearActiveSessionCookies(secureCookie(headers().get('x-forwarded-proto')));
+    clearActiveSessionCookies(secure);
     return Response.json({ ok: true }, { headers: NO_STORE });
 }

@@ -5,6 +5,9 @@ import {
     decideActiveSession,
     decideDisplacedSession,
     expiredAuthCookieOptions,
+    isAuthVerificationUnavailable,
+    isManualSignOutMarker,
+    MANUAL_SIGNOUT_COOKIE,
     OTHER_DEVICE_REASON,
     secureCookie,
     shouldEnforceActiveSession,
@@ -93,11 +96,16 @@ export async function middleware(request: NextRequest) {
             : null;
 
     let user: Awaited<ReturnType<typeof client.supabase.auth.getUser>>['data']['user'] = null;
+    let authVerificationUnavailable = false;
     try {
         const verified = hinted ? await client.supabase.auth.getUser(hinted.accessToken) : await client.supabase.auth.getUser();
         user = verified.data.user;
+        if (!user && isAuthVerificationUnavailable(verified.error)) {
+            authVerificationUnavailable = true;
+        }
     } catch {
         user = null;
+        authVerificationUnavailable = true;
     }
 
     let sessionDowngraded = false;
@@ -137,6 +145,8 @@ export async function middleware(request: NextRequest) {
             pathname: pathWithSearch,
             cookieNonce,
             hasSupabaseAuthCookie: hasSupabaseAuthCookie(request.cookies.getAll(), env.url),
+            manualSignOut: isManualSignOutMarker(request.cookies.get(MANUAL_SIGNOUT_COOKIE)?.value),
+            authVerificationUnavailable,
         });
         const displacedResponse = respondToSessionDecision(request, requestHeaders, displacedDecision);
         if (displacedResponse) {

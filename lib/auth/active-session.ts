@@ -11,6 +11,13 @@ import { isAuthEntryPath, isPublicPath, normalizePath } from '@/lib/auth/access'
  */
 export const ACTIVE_SESSION_COOKIE = 'tevu_active_session';
 
+/**
+ * Short-lived marker set when the user intentionally signs out. In-flight
+ * middleware or session probes can still hold stale auth cookies for a moment;
+ * this prevents them from showing the other-device sign-out banner.
+ */
+export const MANUAL_SIGNOUT_COOKIE = 'tevu_manual_signout';
+
 /** Set by middleware when this request's cookies belong to a replaced session. */
 export const ACTIVE_SESSION_REJECTED_HEADER = 'x-dashve-active-session';
 
@@ -30,6 +37,31 @@ export function otherDeviceSignInLocation(): string {
 
 export function isOtherDeviceSignOut(reason: string | null | undefined): boolean {
     return reason === OTHER_DEVICE_REASON;
+}
+
+export function isManualSignOutMarker(value: string | null | undefined): boolean {
+    return value === '1';
+}
+
+/**
+ * When true, getUser() failed for infrastructure reasons rather than an invalid
+ * session. Displacement must not be inferred in that case.
+ */
+export function isAuthVerificationUnavailable(error: { status?: number } | null | undefined): boolean {
+    if (!error) {
+        return false;
+    }
+    const status = error.status;
+    if (status === undefined || status === null) {
+        return true;
+    }
+    if (status >= 500) {
+        return true;
+    }
+    if (status === 0 || status === 408 || status === 429) {
+        return true;
+    }
+    return false;
 }
 
 /**
@@ -110,8 +142,13 @@ export function decideDisplacedSession(input: {
     pathname: string;
     cookieNonce: string | null;
     hasSupabaseAuthCookie: boolean;
+    manualSignOut?: boolean;
+    authVerificationUnavailable?: boolean;
 }): ActiveSessionDecision {
     if (!shouldEnforceActiveSession(input.pathname)) {
+        return { type: 'allow' };
+    }
+    if (input.manualSignOut === true || input.authVerificationUnavailable === true) {
         return { type: 'allow' };
     }
     if (!input.hasSupabaseAuthCookie || readNonce(input.cookieNonce) === null) {
@@ -139,6 +176,16 @@ export function activeSessionCookieOptions(secure: boolean) {
         secure,
         path: '/',
         maxAge: 60 * 60 * 24 * 400,
+    };
+}
+
+export function manualSignOutCookieOptions(secure: boolean) {
+    return {
+        httpOnly: false,
+        sameSite: 'lax' as const,
+        secure,
+        path: '/',
+        maxAge: 60,
     };
 }
 
