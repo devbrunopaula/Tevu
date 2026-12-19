@@ -3,6 +3,7 @@
 import { signedAvatarUrls } from '@/lib/communication/avatars';
 import { requireCommunicationAccess } from '@/lib/communication/access';
 import { countUnreadMessages, sortChatContacts } from '@/lib/chat/live';
+import { isAllowedChatReaction, mergeMessagesWithReactions, reactionsFromDbRows } from '@/lib/chat/reactions';
 import { chatReadStateRow, chatReadWriteForMark } from '@/lib/chat/receipts';
 import { chatMessageView, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
 import { isUuid } from '@/lib/loads/files';
@@ -43,12 +44,13 @@ export async function loadChat(): Promise<ChatPayload | null> {
         }
         return signedAvatarUrls(((directory.data ?? []) as MemberRow[]).map((member) => ({ userId: member.user_id, avatarPath: member.avatar_path })));
     });
-    const [directory, avatars, conversationsResult, participantsResult, messagesResult, readResult, peerReadResult] = await Promise.all([
+    const [directory, avatars, conversationsResult, participantsResult, messagesResult, reactionsResult, readResult, peerReadResult] = await Promise.all([
         directoryPromise,
         avatarsPromise,
         supabase.from('chat_conversations').select('id, type, title, last_message_at').eq('tenant_id', access.tenantId),
         supabase.from('chat_participants').select('conversation_id, user_id').eq('tenant_id', access.tenantId),
         supabase.from('chat_messages').select('id, conversation_id, sender_id, body, created_at, deleted_at').eq('tenant_id', access.tenantId).order('created_at', { ascending: true }),
+        supabase.from('chat_message_reactions').select('message_id, user_id, emoji').eq('tenant_id', access.tenantId),
         supabase.from('chat_read_state').select('conversation_id, last_read_at, marked_unread').eq('tenant_id', access.tenantId).eq('user_id', access.userId),
         supabase.from('chat_read_state').select('conversation_id, last_read_at').eq('tenant_id', access.tenantId).eq('peer_user_id', access.userId),
     ]);
@@ -61,6 +63,7 @@ export async function loadChat(): Promise<ChatPayload | null> {
     const conversations = (conversationsResult.data ?? []) as ConversationRow[];
     const participants = (participantsResult.data ?? []) as ParticipantRow[];
     const messages = ((messagesResult.data ?? []) as MessageRow[]).filter((message) => !message.deleted_at);
+    const reactionRows = reactionsResult.error ? [] : reactionsFromDbRows((reactionsResult.data ?? []) as { message_id: string; user_id: string; emoji: string }[]);
     const readByConversation = new Map<string, string | null>();
     const markedUnreadByConversation = new Map<string, boolean>();
     if (!readResult.error) {
@@ -112,15 +115,19 @@ export async function loadChat(): Promise<ChatPayload | null> {
             path: avatars.get(member.user_id) ?? '',
             lastMessageAt: last?.created_at ?? '',
             preview: last?.body ?? 'Start a conversation',
-            messages: thread.map((message) =>
-                chatMessageView({
-                    id: message.id,
-                    mine: message.sender_id === access.userId,
-                    contactKey: member.user_id,
-                    callerId: access.userId,
-                    body: message.body,
-                    createdAt: message.created_at,
-                }),
+            messages: mergeMessagesWithReactions(
+                thread.map((message) =>
+                    chatMessageView({
+                        id: message.id,
+                        mine: message.sender_id === access.userId,
+                        contactKey: member.user_id,
+                        callerId: access.userId,
+                        body: message.body,
+                        createdAt: message.created_at,
+                    }),
+                ),
+                reactionRows,
+                access.userId,
             ),
             unreadCount: unreadFor(thread, access.userId, conversation?.id ?? null, readResult.error ? 'failed' : readByConversation),
             markedUnread: conversation ? markedUnreadByConversation.get(conversation.id) === true : false,
@@ -143,15 +150,19 @@ export async function loadChat(): Promise<ChatPayload | null> {
             path: '',
             lastMessageAt: last?.created_at ?? '',
             preview: last?.body ?? 'Group chat',
-            messages: thread.map((message) =>
-                chatMessageView({
-                    id: message.id,
-                    mine: message.sender_id === access.userId,
-                    contactKey: conversation.id,
-                    callerId: access.userId,
-                    body: message.body,
-                    createdAt: message.created_at,
-                }),
+            messages: mergeMessagesWithReactions(
+                thread.map((message) =>
+                    chatMessageView({
+                        id: message.id,
+                        mine: message.sender_id === access.userId,
+                        contactKey: conversation.id,
+                        callerId: access.userId,
+                        body: message.body,
+                        createdAt: message.created_at,
+                    }),
+                ),
+                reactionRows,
+                access.userId,
             ),
             unreadCount: unreadFor(thread, access.userId, conversation.id, readResult.error ? 'failed' : readByConversation),
             markedUnread: markedUnreadByConversation.get(conversation.id) === true,
@@ -350,4 +361,58 @@ export async function markChatUnread(input: { conversationId?: string | null; ot
         return { ok: false, error: 'Could not update that conversation.' };
     }
     return { ok: true, conversationId };
+}
+
+export async function toggleChatReaction(input: { messageId: string; emoji: string }): Promise<{ ok: true; added: boolean } | { ok: false; error: string }> {
+    const gate = await requireCommunicationAccess('/apps/chat');
+    if (!gate.ok) {
+        return gate;
+    }
+    const messageId = input.messageId.trim();
+    const emoji = input.emoji.trim();
+    if (!isUuid(messageId)) {
+        return { ok: false, error: 'That message is not in this carrier.' };
+    }
+    if (!isAllowedChatReaction(emoji)) {
+        return { ok: false, error: 'That reaction is not available.' };
+    }
+    const supabase = createClient();
+    const message = await supabase
+        .from('chat_messages')
+        .select('id, conversation_id')
+        .eq('tenant_id', gate.access.tenantId)
+        .eq('id', messageId)
+        .is('deleted_at', null)
+        .maybeSingle();
+    if (message.error || !message.data) {
+        return { ok: false, error: 'That message is not in this carrier.' };
+    }
+    const existing = await supabase
+        .from('chat_message_reactions')
+        .select('id')
+        .eq('tenant_id', gate.access.tenantId)
+        .eq('message_id', messageId)
+        .eq('user_id', gate.access.userId)
+        .eq('emoji', emoji)
+        .maybeSingle();
+    if (existing.error) {
+        return { ok: false, error: 'Could not update that reaction.' };
+    }
+    if (existing.data) {
+        const removed = await supabase.from('chat_message_reactions').delete().eq('tenant_id', gate.access.tenantId).eq('message_id', messageId).eq('user_id', gate.access.userId).eq('emoji', emoji);
+        if (removed.error) {
+            return { ok: false, error: 'Could not update that reaction.' };
+        }
+        return { ok: true, added: false };
+    }
+    const inserted = await supabase.from('chat_message_reactions').insert({
+        tenant_id: gate.access.tenantId,
+        message_id: messageId,
+        user_id: gate.access.userId,
+        emoji,
+    });
+    if (inserted.error) {
+        return { ok: false, error: 'Could not update that reaction.' };
+    }
+    return { ok: true, added: true };
 }

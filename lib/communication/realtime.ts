@@ -7,7 +7,7 @@ import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } 
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const COMMUNICATION_REALTIME_TABLES = ['chat_messages', 'chat_conversations', 'mail_messages', 'mail_recipients'] as const;
+export const COMMUNICATION_REALTIME_TABLES = ['chat_messages', 'chat_message_reactions', 'chat_conversations', 'mail_messages', 'mail_recipients'] as const;
 
 export function communicationChannelName(userId: string): string {
     return `communication:${userId}`;

@@ -165,7 +165,7 @@ test('mail and chat helpers stay tenant scoped', () => {
     assert.equal(chatAvatarSrc(null), NEUTRAL_AVATAR);
     assert.equal(chatAvatarSrc('https://files.example/avatar.png'), 'https://files.example/avatar.png');
     assert.doesNotMatch(chatAvatarSrc(''), /profile-1\.jpeg|profile-34\.jpeg/);
-    assert.deepEqual(COMMUNICATION_REALTIME_TABLES, ['chat_messages', 'chat_conversations', 'mail_messages', 'mail_recipients']);
+    assert.deepEqual(COMMUNICATION_REALTIME_TABLES, ['chat_messages', 'chat_message_reactions', 'chat_conversations', 'mail_messages', 'mail_recipients']);
     assert.equal(communicationTenantFilter(tenantId), `tenant_id=eq.${tenantId}`);
     assert.equal(communicationChannelName('user-1'), 'communication:user-1');
 });

@@ -1,0 +1,172 @@
+import type { ChatContactView, ChatMessageView, MessageReactionsView } from '@/lib/chat/view';
+
+export const CHAT_REACTION_COMPACT = ['❤️', '😂', '😮', '😢', '😠', '👍'] as const;
+
+export const CHAT_REACTION_FACES = ['❤️', '😂', '😮', '😢', '😠', '👍', '🔥', '🎉', '🙏', '💯', '😍', '🤔', '😅', '👏', '🙌', '😎'] as const;
+
+export const CHAT_REACTION_GESTURES = ['🚛', '🚚', '📦', '✅', '❌', '⚠️', '📍', '🛣️', '⛽', '🔧', '📄', '💰', '📞', '⏰', '👌', '🤝'] as const;
+
+export const CHAT_REACTION_ALLOWED = new Set<string>([...CHAT_REACTION_COMPACT, ...CHAT_REACTION_FACES, ...CHAT_REACTION_GESTURES]);
+
+export const CHAT_REACTION_LONG_PRESS_MS = 400;
+
+export type ChatReactionRow = {
+    messageId: string;
+    userId: string;
+    emoji: string;
+};
+
+type ReactionAggregateRow = {
+    emoji: string;
+    count: number;
+    mine: boolean;
+};
+
+export function isAllowedChatReaction(emoji: string): boolean {
+    return CHAT_REACTION_ALLOWED.has(emoji.trim());
+}
+
+export function summarizeMessageReactions(rows: readonly ChatReactionRow[], messageId: string, viewerId: string): MessageReactionsView | undefined {
+    const forMessage = rows.filter((row) => row.messageId === messageId);
+    if (forMessage.length === 0) {
+        return undefined;
+    }
+    const byEmoji = new Map<string, ReactionAggregateRow>();
+    for (const row of forMessage) {
+        const current = byEmoji.get(row.emoji) ?? { emoji: row.emoji, count: 0, mine: false };
+        current.count += 1;
+        if (row.userId === viewerId) {
+            current.mine = true;
+        }
+        byEmoji.set(row.emoji, current);
+    }
+    const items = Array.from(byEmoji.values()).sort((left, right) => right.count - left.count || left.emoji.localeCompare(right.emoji));
+    const total = items.reduce((sum, item) => sum + item.count, 0);
+    return reactionViewFromItems(items, total);
+}
+
+export function reactionViewFromItems(items: readonly ReactionAggregateRow[], total: number): MessageReactionsView {
+    const badgeEmojis = items.slice(0, 3).map((item) => item.emoji);
+    return {
+        total,
+        items: items.map((item) => ({ emoji: item.emoji, count: item.count, mine: item.mine })),
+        badgeEmojis,
+        showCount: total > 1,
+    };
+}
+
+export function mergeMessagesWithReactions(messages: readonly ChatMessageView[], rows: readonly ChatReactionRow[], viewerId: string): ChatMessageView[] {
+    if (rows.length === 0) {
+        return messages.map((message) => ({ ...message, reactions: undefined }));
+    }
+    return messages.map((message) => ({
+        ...message,
+        reactions: summarizeMessageReactions(rows, message.id, viewerId),
+    }));
+}
+
+export function applyReactionToggleLocal(input: {
+    contacts: readonly ChatContactView[];
+    contactUserId: string;
+    messageId: string;
+    emoji: string;
+    viewerId: string;
+    added: boolean;
+}): ChatContactView[] {
+    return input.contacts.map((contact) => {
+        if (contact.userId !== input.contactUserId) {
+            return contact;
+        }
+        const messages = contact.messages.map((message) => {
+            if (message.id !== input.messageId) {
+                return message;
+            }
+            const rows: ChatReactionRow[] = [];
+            for (const item of message.reactions?.items ?? []) {
+                for (let index = 0; index < item.count; index += 1) {
+                    const userId = item.mine && index === 0 ? input.viewerId : `peer:${item.emoji}:${index}`;
+                    rows.push({ messageId: message.id, userId, emoji: item.emoji });
+                }
+            }
+            const filtered = rows.filter((row) => !(row.userId === input.viewerId && row.emoji === input.emoji));
+            if (input.added) {
+                filtered.push({ messageId: message.id, userId: input.viewerId, emoji: input.emoji });
+            }
+            const reactions = summarizeMessageReactions(filtered, message.id, input.viewerId);
+            return { ...message, reactions };
+        });
+        return { ...contact, messages };
+    });
+}
+
+type RealtimeChange = {
+    eventType?: string;
+    table?: string;
+    new?: Record<string, unknown> | null;
+    old?: Record<string, unknown> | null;
+};
+
+function readReactionRecord(record: Record<string, unknown> | null | undefined): ChatReactionRow | null {
+    if (!record) {
+        return null;
+    }
+    const messageId = typeof record.message_id === 'string' ? record.message_id : '';
+    const userId = typeof record.user_id === 'string' ? record.user_id : '';
+    const emoji = typeof record.emoji === 'string' ? record.emoji : '';
+    if (!messageId || !userId || !emoji || !isAllowedChatReaction(emoji)) {
+        return null;
+    }
+    return { messageId, userId, emoji };
+}
+
+/** INSERT or DELETE on chat_message_reactions for live updates. */
+export function reactionChangeFromRealtime(payload: RealtimeChange | null | undefined): { kind: 'upsert'; row: ChatReactionRow } | { kind: 'remove'; row: ChatReactionRow } | null {
+    if (!payload || payload.table !== 'chat_message_reactions') {
+        return null;
+    }
+    if (payload.eventType === 'INSERT') {
+        const row = readReactionRecord(payload.new);
+        return row ? { kind: 'upsert', row } : null;
+    }
+    if (payload.eventType === 'DELETE') {
+        const row = readReactionRecord(payload.old);
+        return row ? { kind: 'remove', row } : null;
+    }
+    return null;
+}
+
+export function applyReactionRealtime(contacts: readonly ChatContactView[], viewerId: string, change: { kind: 'upsert' | 'remove'; row: ChatReactionRow }): ChatContactView[] {
+    return contacts.map((contact) => {
+        const hit = contact.messages.some((message) => message.id === change.row.messageId);
+        if (!hit) {
+            return contact;
+        }
+        const messages = contact.messages.map((message) => {
+            if (message.id !== change.row.messageId) {
+                return message;
+            }
+            const rows: ChatReactionRow[] = [];
+            for (const item of message.reactions?.items ?? []) {
+                for (let index = 0; index < item.count; index += 1) {
+                    const syntheticUser = item.mine && index === 0 ? viewerId : `synthetic:${item.emoji}:${index}`;
+                    rows.push({ messageId: message.id, userId: syntheticUser, emoji: item.emoji });
+                }
+            }
+            const without = rows.filter((row) => !(row.userId === change.row.userId && row.emoji === change.row.emoji));
+            const nextRows = change.kind === 'upsert' ? [...without, change.row] : without;
+            return { ...message, reactions: summarizeMessageReactions(nextRows, message.id, viewerId) };
+        });
+        return { ...contact, messages };
+    });
+}
+
+export function reactionsFromDbRows(rows: readonly { message_id: string; user_id: string; emoji: string }[]): ChatReactionRow[] {
+    const out: ChatReactionRow[] = [];
+    for (const row of rows) {
+        if (!isAllowedChatReaction(row.emoji)) {
+            continue;
+        }
+        out.push({ messageId: row.message_id, userId: row.user_id, emoji: row.emoji });
+    }
+    return out;
+}
