@@ -467,6 +467,7 @@ test('RLS isolates notifications by tenant and hides billing alerts from drivers
         await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
         await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
         await db.exec(readSql('supabase/migrations/20261219160000_create_notifications.sql'));
+        await db.exec(readSql('supabase/migrations/20261220140000_notifications_driver_alerts_and_dismiss.sql'));
         await db.exec(readSql('supabase/tests/rls_notifications.sql'));
 
         const notifications = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.notifications');
@@ -499,8 +500,7 @@ test('notifications realtime publication keeps tenant RLS and the write guard', 
                      ORDER BY policy.polname`,
                 )
             ).rows;
-        const guard = async () =>
-            (await db.query<{ def: string }>("SELECT pg_get_functiondef('public.protect_notifications()'::regprocedure) AS def")).rows[0]?.def;
+        const guard = async () => (await db.query<{ def: string }>("SELECT pg_get_functiondef('public.protect_notifications()'::regprocedure) AS def")).rows[0]?.def;
 
         const policiesBefore = await policies();
         const guardBefore = await guard();
@@ -574,6 +574,7 @@ test('notifications realtime publication keeps tenant RLS and the write guard', 
         );
         assert.equal(trigger.rows[0]?.n, 1);
 
+        await db.exec(readSql('supabase/migrations/20261220140000_notifications_driver_alerts_and_dismiss.sql'));
         await db.exec(readSql('supabase/tests/rls_notifications.sql'));
         const notifications = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.notifications');
         assert.equal(notifications.rows[0]?.n, 0);

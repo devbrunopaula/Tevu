@@ -13,6 +13,10 @@ export const ALERT_TYPES = ['trial_ending', 'plan_upgraded', 'plan_switched', 't
 
 export type AlertType = (typeof ALERT_TYPES)[number];
 
+export const BILLING_ALERT_TYPES = ['trial_ending', 'plan_upgraded', 'plan_switched', 'trial_started'] as const;
+
+export type BillingAlertType = (typeof BILLING_ALERT_TYPES)[number];
+
 export const SUBSCRIPTION_HREF = '/users/profile?tab=subscription';
 
 export const TRIAL_ENDING_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
@@ -63,12 +67,24 @@ export function isAlertType(type: string): type is AlertType {
     return (ALERT_TYPES as readonly string[]).includes(type);
 }
 
+export function isBillingAlertType(type: string): type is BillingAlertType {
+    return (BILLING_ALERT_TYPES as readonly string[]).includes(type);
+}
+
 /**
- * Billing and system alerts are for the BCO tenant owner and a platform super admin.
- * Company drivers and dispatchers do not see them.
+ * Trial and plan alerts stay with the tenant owner and a platform super admin.
+ * System alerts are separate and are also shown to drivers and dispatchers.
  */
 export function canSeeBillingAlerts(role: AppRole | null | undefined): boolean {
     return role === 'tenant_owner' || role === 'platform_super_admin';
+}
+
+/**
+ * The bell is for owners, platform admins, dispatchers, and drivers.
+ * An unassigned account does not receive operational alerts.
+ */
+export function canSeeNotificationBell(role: AppRole | null | undefined): boolean {
+    return role === 'tenant_owner' || role === 'platform_super_admin' || role === 'dispatcher' || role === 'driver';
 }
 
 /**

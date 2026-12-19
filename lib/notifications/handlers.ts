@@ -1,7 +1,15 @@
 import type { AppRole } from '@/lib/auth/access';
 import type { NotificationDraft } from '@/lib/notifications/billing-copy';
 import { trialEndingDraft, type BillingSnapshot } from '@/lib/notifications/billing-copy';
-import { canSeeBillingAlerts, EMPTY_NOTIFICATIONS, isAlertType, type NotificationsPayload, type TopbarNotification } from '@/lib/notifications/presentation';
+import {
+    canSeeBillingAlerts,
+    canSeeNotificationBell,
+    EMPTY_NOTIFICATIONS,
+    isAlertType,
+    isBillingAlertType,
+    type NotificationsPayload,
+    type TopbarNotification,
+} from '@/lib/notifications/presentation';
 
 export class NotificationHttpError extends Error {
     readonly status: number;
@@ -29,6 +37,7 @@ export type NotificationRepository = {
     find(input: { tenantId: string; userId: string; id: string }): Promise<StoredNotification | null>;
     insert(draft: NotificationDraft): Promise<void>;
     markRead(input: { tenantId: string; userId: string; id?: string; types?: readonly string[] }): Promise<void>;
+    dismiss(input: { tenantId: string; userId: string; id: string }): Promise<void>;
 };
 
 export type NotificationDeps = {
@@ -47,10 +56,16 @@ function visibleToActor(row: StoredNotification, actor: { userId: string; role: 
     if (row.userId !== null && row.userId !== actor.userId) {
         return false;
     }
-    if (isAlertType(row.type)) {
+    if (row.type === 'message') {
+        return true;
+    }
+    if (row.type === 'system') {
+        return canSeeNotificationBell(actor.role);
+    }
+    if (isBillingAlertType(row.type)) {
         return canSeeBillingAlerts(actor.role);
     }
-    return row.type === 'message';
+    return false;
 }
 
 function toView(row: StoredNotification): TopbarNotification {
@@ -161,8 +176,8 @@ export async function markNotificationsRead(actor: NotificationActor, input: Mar
         throw new NotificationHttpError(400, 'No tenant is available for notifications.');
     }
 
-    if (input.channel === 'alerts' && !canSeeBillingAlerts(actor.role)) {
-        throw new NotificationHttpError(403, 'Billing notifications are not available for this role.');
+    if (input.channel === 'alerts' && !canSeeNotificationBell(actor.role)) {
+        throw new NotificationHttpError(403, 'Notifications are not available for this role.');
     }
 
     if (input.id) {
@@ -174,7 +189,44 @@ export async function markNotificationsRead(actor: NotificationActor, input: Mar
         return Response.json({ ok: true });
     }
 
-    const types = input.channel === 'alerts' ? (['trial_ending', 'plan_upgraded', 'plan_switched', 'trial_started', 'system'] as const) : (['message'] as const);
+    const types =
+        input.channel === 'alerts'
+            ? canSeeBillingAlerts(actor.role)
+                ? (['trial_ending', 'plan_upgraded', 'plan_switched', 'trial_started', 'system'] as const)
+                : (['system'] as const)
+            : (['message'] as const);
     await deps.notifications.markRead({ tenantId: actor.tenantId, userId: actor.userId, types });
+    return Response.json({ ok: true });
+}
+
+export type DismissNotificationInput = {
+    id: string;
+};
+
+export function readDismissInput(body: unknown): DismissNotificationInput {
+    if (!body || typeof body !== 'object') {
+        throw new NotificationHttpError(400, 'Request body must be JSON.');
+    }
+    const id = typeof (body as { id?: unknown }).id === 'string' ? (body as { id: string }).id.trim() : '';
+    if (!UUID.test(id)) {
+        throw new NotificationHttpError(400, 'Notification id must be a UUID.');
+    }
+    return { id };
+}
+
+export async function dismissNotification(actor: NotificationActor, input: DismissNotificationInput, deps: NotificationDeps): Promise<Response> {
+    if (!actor.userId || !actor.role) {
+        throw new NotificationHttpError(401, 'Authentication required.');
+    }
+    if (!actor.tenantId) {
+        throw new NotificationHttpError(400, 'No tenant is available for notifications.');
+    }
+
+    const scope = { userId: actor.userId, role: actor.role, tenantId: actor.tenantId };
+    const row = await deps.notifications.find({ tenantId: actor.tenantId, userId: actor.userId, id: input.id });
+    if (!row || !visibleToActor(row, scope)) {
+        throw new NotificationHttpError(404, 'Notification not found.');
+    }
+    await deps.notifications.dismiss({ tenantId: actor.tenantId, userId: actor.userId, id: row.id });
     return Response.json({ ok: true });
 }

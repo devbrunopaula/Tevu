@@ -8,8 +8,19 @@ import type Stripe from 'stripe';
 import { UnreadPulse } from '../components/layouts/unread-pulse';
 import type { AppRole } from '../lib/auth/access';
 import { billingTransitionNotifications, trialEndingDraft, type NotificationDraft } from '../lib/notifications/billing-copy';
-import { getNotifications, markNotificationsRead, NotificationHttpError, type NotificationActor, type NotificationDeps, type StoredNotification } from '../lib/notifications/handlers';
-import { canSeeBillingAlerts, formatNotificationTime, showPulsingUnreadDot, TRIAL_ENDING_WINDOW_MS, trialEndingIsDue } from '../lib/notifications/presentation';
+import { SIGNED_AVATAR_SECONDS } from '../lib/account/settings';
+import {
+    dismissNotification,
+    getNotifications,
+    markNotificationsRead,
+    NotificationHttpError,
+    readDismissInput,
+    type NotificationActor,
+    type NotificationDeps,
+    type StoredNotification,
+} from '../lib/notifications/handlers';
+import { canSeeBillingAlerts, canSeeNotificationBell, formatNotificationTime, showPulsingUnreadDot, TRIAL_ENDING_WINDOW_MS, trialEndingIsDue } from '../lib/notifications/presentation';
+import { resolveSenderAvatarUrl } from '../lib/notifications/sender-avatar';
 import { applyStripeBillingEvent } from '../lib/stripe/events';
 import type { TenantBillingRow, TenantBillingStore, TenantBillingUpdate } from '../lib/stripe/store';
 
@@ -17,6 +28,8 @@ const tenantA = '00000000-0000-4000-8000-0000000000b1';
 const tenantB = '00000000-0000-4000-8000-0000000000b2';
 const ownerA = '00000000-0000-4000-8000-0000000000a1';
 const driverA = '00000000-0000-4000-8000-0000000000a2';
+const dispatcherA = '00000000-0000-4000-8000-0000000000a3';
+const ownerB = '00000000-0000-4000-8000-0000000000a4';
 const adminId = '00000000-0000-4000-8000-0000000000a5';
 const DAY = 24 * 60 * 60 * 1000;
 const prices = { solo: 'price_solo', fleet: 'price_fleet', enterprise: 'price_enterprise' };
@@ -95,18 +108,30 @@ function memoryNotifications(seed: StoredNotification[] = []) {
                     row.read = true;
                 }
             },
+            async dismiss({ tenantId, userId, id }) {
+                const index = rows.findIndex((row) => row.tenantId === tenantId && row.id === id && (row.userId === null || row.userId === userId));
+                if (index >= 0) {
+                    rows.splice(index, 1);
+                }
+            },
         },
     };
     return { rows, deps };
 }
 
-test('billing alerts are visible to the owner and platform admin only', () => {
+test('billing alerts stay with owners while the bell is also shown to drivers and dispatchers', () => {
     assert.equal(canSeeBillingAlerts('tenant_owner'), true);
     assert.equal(canSeeBillingAlerts('platform_super_admin'), true);
     assert.equal(canSeeBillingAlerts('driver'), false);
     assert.equal(canSeeBillingAlerts('dispatcher'), false);
     assert.equal(canSeeBillingAlerts('unassigned'), false);
     assert.equal(canSeeBillingAlerts(null), false);
+
+    for (const role of ['tenant_owner', 'platform_super_admin', 'dispatcher', 'driver'] as const) {
+        assert.equal(canSeeNotificationBell(role), true, role);
+    }
+    assert.equal(canSeeNotificationBell('unassigned'), false);
+    assert.equal(canSeeNotificationBell(null), false);
 });
 
 test('the green dot pulses only when unread count is above zero', () => {
@@ -189,12 +214,14 @@ test('a trialing tenant inside three days gets one trial-ending notification', (
     assert.equal(early, null);
 });
 
-test('owners see billing alerts and drivers only see their messages', async () => {
-    const { deps } = memoryNotifications([
+test('owners see billing alerts while drivers and dispatchers receive system alerts', async () => {
+    const { rows, deps } = memoryNotifications([
         stored({ id: '00000000-0000-4000-8000-0000000000c1', type: 'trial_ending', title: 'Free trial ends in 3 days', tenantId: tenantA, createdAt: '2026-12-19T03:00:00.000Z' }),
         stored({ id: '00000000-0000-4000-8000-0000000000c2', type: 'message', title: 'Owner A', body: 'BOL please', userId: ownerA, tenantId: tenantA, createdAt: '2026-12-19T02:00:00.000Z' }),
         stored({ id: '00000000-0000-4000-8000-0000000000c3', type: 'message', title: 'Driver A', body: 'On the way', userId: driverA, tenantId: tenantA, createdAt: '2026-12-19T01:00:00.000Z' }),
         stored({ id: '00000000-0000-4000-8000-0000000000c4', type: 'plan_upgraded', title: 'Plan upgraded to Fleet', tenantId: tenantB, createdAt: '2026-12-19T04:00:00.000Z' }),
+        stored({ id: '00000000-0000-4000-8000-0000000000c5', type: 'system', title: 'Maintenance window', tenantId: tenantA, createdAt: '2026-12-19T05:00:00.000Z' }),
+        stored({ id: '00000000-0000-4000-8000-0000000000c8', type: 'system', title: 'Owner task', userId: ownerA, tenantId: tenantA, createdAt: '2026-12-19T04:30:00.000Z' }),
     ]);
 
     const owner = await getNotifications(actor('tenant_owner', ownerA), deps, Date.now());
@@ -202,9 +229,9 @@ test('owners see billing alerts and drivers only see their messages', async () =
     assert.equal(owner.status, 200);
     assert.deepEqual(
         ownerBody.alerts.map((row: { id: string }) => row.id),
-        ['00000000-0000-4000-8000-0000000000c1'],
+        ['00000000-0000-4000-8000-0000000000c5', '00000000-0000-4000-8000-0000000000c8', '00000000-0000-4000-8000-0000000000c1'],
     );
-    assert.equal(ownerBody.alertUnreadCount, 1);
+    assert.equal(ownerBody.alertUnreadCount, 3);
     assert.deepEqual(
         ownerBody.messages.map((row: { id: string }) => row.id),
         ['00000000-0000-4000-8000-0000000000c2'],
@@ -212,20 +239,40 @@ test('owners see billing alerts and drivers only see their messages', async () =
 
     const driver = await getNotifications(actor('driver', driverA), deps, Date.now());
     const driverBody = await driver.json();
-    assert.deepEqual(driverBody.alerts, []);
-    assert.equal(driverBody.alertUnreadCount, 0);
+    assert.deepEqual(
+        driverBody.alerts.map((row: { id: string; type: string }) => row.id),
+        ['00000000-0000-4000-8000-0000000000c5'],
+    );
+    assert.equal(driverBody.alerts[0]?.type, 'system');
+    assert.equal(driverBody.alertUnreadCount, 1);
+    assert.equal(
+        driverBody.alerts.some((row: { type: string }) => row.type === 'trial_ending' || row.type === 'plan_upgraded'),
+        false,
+    );
     assert.deepEqual(
         driverBody.messages.map((row: { id: string }) => row.id),
         ['00000000-0000-4000-8000-0000000000c3'],
     );
 
+    const dispatcher = await getNotifications(actor('dispatcher', dispatcherA), deps, Date.now());
+    const dispatcherBody = await dispatcher.json();
+    assert.deepEqual(
+        dispatcherBody.alerts.map((row: { id: string; type: string }) => ({ id: row.id, type: row.type })),
+        [{ id: '00000000-0000-4000-8000-0000000000c5', type: 'system' }],
+    );
+    assert.equal(dispatcherBody.alertUnreadCount, 1);
+    assert.deepEqual(dispatcherBody.messages, []);
+
     const admin = await getNotifications(actor('platform_super_admin', adminId), deps, Date.now());
     const adminBody = await admin.json();
-    assert.equal(adminBody.alerts.length, 1);
+    assert.deepEqual(
+        adminBody.alerts.map((row: { id: string }) => row.id),
+        ['00000000-0000-4000-8000-0000000000c5', '00000000-0000-4000-8000-0000000000c1'],
+    );
     assert.equal(adminBody.messages.length, 0);
 
     await assert.rejects(
-        () => markNotificationsRead(actor('driver', driverA), { all: true, channel: 'alerts' }, deps),
+        () => markNotificationsRead(actor('unassigned', driverA), { all: true, channel: 'alerts' }, deps),
         (error: unknown) => error instanceof NotificationHttpError && error.status === 403,
     );
     await assert.rejects(
@@ -233,13 +280,125 @@ test('owners see billing alerts and drivers only see their messages', async () =
         (error: unknown) => error instanceof NotificationHttpError && error.status === 404,
     );
 
+    const driverMark = await markNotificationsRead(actor('driver', driverA), { all: true, channel: 'alerts' }, deps);
+    assert.equal(driverMark.status, 200);
+    assert.equal(rows.find((row) => row.id === '00000000-0000-4000-8000-0000000000c5')?.read, true);
+    assert.equal(rows.find((row) => row.id === '00000000-0000-4000-8000-0000000000c1')?.read, false);
+    assert.equal(rows.find((row) => row.id === '00000000-0000-4000-8000-0000000000c8')?.read, false);
+
     const marked = await markNotificationsRead(actor('tenant_owner', ownerA), { all: true, channel: 'alerts' }, deps);
     assert.equal(marked.status, 200);
     const after = await getNotifications(actor('tenant_owner', ownerA), deps, Date.now());
     const afterBody = await after.json();
     assert.equal(afterBody.alertUnreadCount, 0);
-    assert.equal(afterBody.alerts[0]?.read, true);
+    assert.equal(
+        afterBody.alerts.every((row: { read: boolean }) => row.read),
+        true,
+    );
     assert.equal(afterBody.messageUnreadCount, 1);
+});
+
+test('dismiss removes a visible alert and refuses billing or another tenant', async () => {
+    const systemId = '00000000-0000-4000-8000-0000000000c5';
+    const billingId = '00000000-0000-4000-8000-0000000000c1';
+    const ownerSystemId = '00000000-0000-4000-8000-0000000000c8';
+    const otherTenantId = '00000000-0000-4000-8000-0000000000c4';
+    const { rows, deps } = memoryNotifications([
+        stored({ id: billingId, type: 'trial_ending', title: 'Free trial ends in 3 days', tenantId: tenantA }),
+        stored({ id: systemId, type: 'system', title: 'Maintenance window', tenantId: tenantA }),
+        stored({ id: ownerSystemId, type: 'system', title: 'Owner task', userId: ownerA, tenantId: tenantA }),
+        stored({ id: otherTenantId, type: 'plan_upgraded', title: 'Plan upgraded to Fleet', tenantId: tenantB }),
+    ]);
+
+    assert.throws(
+        () => readDismissInput({}),
+        (error: unknown) => error instanceof NotificationHttpError && error.status === 400,
+    );
+    assert.equal(readDismissInput({ id: systemId }).id, systemId);
+
+    await assert.rejects(
+        () => dismissNotification({ userId: null, role: 'driver', tenantId: tenantA }, { id: systemId }, deps),
+        (error: unknown) => error instanceof NotificationHttpError && error.status === 401,
+    );
+
+    const dismissed = await dismissNotification(actor('driver', driverA), { id: systemId }, deps);
+    assert.equal(dismissed.status, 200);
+    assert.equal(
+        rows.some((row) => row.id === systemId),
+        false,
+    );
+
+    const driverFeed = await getNotifications(actor('driver', driverA), deps, Date.now());
+    const driverBody = await driverFeed.json();
+    assert.deepEqual(driverBody.alerts, []);
+    assert.equal(driverBody.alertUnreadCount, 0);
+
+    await assert.rejects(
+        () => dismissNotification(actor('driver', driverA), { id: billingId }, deps),
+        (error: unknown) => error instanceof NotificationHttpError && error.status === 404,
+    );
+    await assert.rejects(
+        () => dismissNotification(actor('driver', driverA), { id: ownerSystemId }, deps),
+        (error: unknown) => error instanceof NotificationHttpError && error.status === 404,
+    );
+    await assert.rejects(
+        () => dismissNotification(actor('tenant_owner', ownerA), { id: otherTenantId }, deps),
+        (error: unknown) => error instanceof NotificationHttpError && error.status === 404,
+    );
+    assert.equal(
+        rows.some((row) => row.id === billingId),
+        true,
+    );
+    assert.equal(
+        rows.some((row) => row.id === ownerSystemId),
+        true,
+    );
+    assert.equal(
+        rows.some((row) => row.id === otherTenantId),
+        true,
+    );
+
+    const ownerDismiss = await dismissNotification(actor('tenant_owner', ownerB, tenantB), { id: otherTenantId }, deps);
+    assert.equal(ownerDismiss.status, 200);
+    assert.equal(
+        rows.some((row) => row.id === otherTenantId),
+        false,
+    );
+    assert.equal(
+        rows.some((row) => row.id === billingId),
+        true,
+    );
+});
+
+test('sender avatars use a signed url and fall back when the path is missing or signing fails', async () => {
+    const sender = ownerA;
+    let signedPath = '';
+    let expiresIn = 0;
+    const url = await resolveSenderAvatarUrl(sender, `${sender}/avatar.png`, async (path, seconds) => {
+        signedPath = path;
+        expiresIn = seconds;
+        return { signedUrl: 'https://cdn.example/avatar' };
+    });
+    assert.equal(url, 'https://cdn.example/avatar');
+    assert.equal(signedPath, `${sender}/avatar.png`);
+    assert.equal(expiresIn, SIGNED_AVATAR_SECONDS);
+
+    assert.equal(await resolveSenderAvatarUrl(sender, null, async () => ({ signedUrl: 'https://cdn.example/avatar' })), null);
+    assert.equal(await resolveSenderAvatarUrl(sender, '   ', async () => ({ signedUrl: 'https://cdn.example/avatar' })), null);
+    assert.equal(await resolveSenderAvatarUrl(sender, `${driverA}/avatar.png`, async () => ({ signedUrl: 'https://cdn.example/avatar' })), null);
+    assert.equal(await resolveSenderAvatarUrl(sender, `${sender}/avatar.png`, async () => ({ error: new Error('denied'), signedUrl: null })), null);
+    assert.equal(
+        await resolveSenderAvatarUrl(sender, `${sender}/avatar.webp`, async () => {
+            throw new Error('storage down');
+        }),
+        null,
+    );
+
+    const repository = readFileSync(path.join(process.cwd(), 'lib/notifications/repository.ts'), 'utf8');
+    assert.match(repository, /avatar_path/);
+    assert.match(repository, /resolveSenderAvatarUrl/);
+    assert.match(repository, /AVATAR_BUCKET/);
+    assert.doesNotMatch(repository, /senderAvatarUrl:\s*null/);
 });
 
 test('listing a due trial inserts one deduped alert and refreshes the day count', async () => {
@@ -420,7 +579,16 @@ test('the webhook route records notifications and the menus split mail from the 
     assert.match(route, /createNotificationWriter/);
     assert.match(notices, /data-topbar-item="messages"[\s\S]*IconMailDot[\s\S]*tone="primary"/);
     assert.match(notices, /data-topbar-item="alerts"[\s\S]*IconBellBing[\s\S]*UnreadPulse unreadCount=\{alertUnread\}/);
-    assert.match(notices, /canSeeBillingAlerts/);
+    assert.match(notices, /canSeeNotificationBell/);
+    assert.match(notices, /IconXCircle/);
+    assert.match(notices, /event\.stopPropagation\(\)/);
+    assert.match(notices, /\/api\/notifications\/dismiss/);
+    assert.match(notices, /openAlert\(item\)/);
+    assert.match(notices, /btn btn-primary btn-small block w-full/);
+    assert.match(notices, /read_all_notifications/);
+    assert.match(notices, /view_all_activities/);
+    assert.doesNotMatch(notices, /manage_subscription/);
+    assert.doesNotMatch(notices, /\/apps\/mailbox/);
     assert.match(notices, /IconSettings/);
     assert.match(notices, /IconClock/);
     assert.match(notices, /IconInfoTriangle/);

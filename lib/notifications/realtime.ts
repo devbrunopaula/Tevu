@@ -14,7 +14,10 @@ export type NotificationFeed = NotificationsPayload & {
     tenantId: string | null;
 };
 
-export type NotificationFetcher = (input: string, init?: { cache?: RequestCache }) => Promise<{
+export type NotificationFetcher = (
+    input: string,
+    init?: { cache?: RequestCache },
+) => Promise<{
     ok: boolean;
     json(): Promise<unknown>;
 }>;
@@ -27,10 +30,7 @@ export function topbarNoticesTenantFilter(tenantId: string): string {
     return `tenant_id=eq.${tenantId}`;
 }
 
-export function withNotificationSubscriber(
-    payload: NotificationsPayload,
-    subscriber: { userId: string; tenantId: string | null },
-): NotificationsPayload & { userId: string; tenantId: string | null } {
+export function withNotificationSubscriber(payload: NotificationsPayload, subscriber: { userId: string; tenantId: string | null }): NotificationsPayload & { userId: string; tenantId: string | null } {
     return {
         alerts: payload.alerts,
         alertUnreadCount: payload.alertUnreadCount,
@@ -159,13 +159,16 @@ export function attachTopbarNoticesRealtime(input: {
         void supabase.removeChannel(current).catch(() => undefined);
     };
 
-    const refresh = createCoalescedRefresh(async (stillCurrent) => {
-        const feed = await loadNotificationFeed(fetcher);
-        if (!stillCurrent() || !feed) {
-            return;
-        }
-        input.onPayload(feed);
-    }, () => !stopped);
+    const refresh = createCoalescedRefresh(
+        async (stillCurrent) => {
+            const feed = await loadNotificationFeed(fetcher);
+            if (!stillCurrent() || !feed) {
+                return;
+            }
+            input.onPayload(feed);
+        },
+        () => !stopped,
+    );
 
     const handleChange = (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
         if (stopped || !notificationChangeMatchesTenant(input.tenantId, payload)) {
@@ -184,7 +187,7 @@ export function attachTopbarNoticesRealtime(input: {
 
             const filter = input.tenantId ? topbarNoticesTenantFilter(input.tenantId) : undefined;
             const next = supabase.channel(topbarNoticesChannelName(input.userId));
-            const listen = <EventName extends 'INSERT' | 'UPDATE'>(event: EventName) => {
+            const listen = <EventName extends 'INSERT' | 'UPDATE' | 'DELETE'>(event: EventName) => {
                 next.on(
                     'postgres_changes',
                     {
@@ -198,6 +201,7 @@ export function attachTopbarNoticesRealtime(input: {
             };
             listen('INSERT');
             listen('UPDATE');
+            listen('DELETE');
             next.subscribe((status) => {
                 if (status === 'SUBSCRIBED') {
                     refresh();
