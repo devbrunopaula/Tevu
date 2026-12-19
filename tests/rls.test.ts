@@ -475,3 +475,109 @@ test('RLS isolates notifications by tenant and hides billing alerts from drivers
         await db.close();
     }
 });
+
+test('notifications realtime publication keeps tenant RLS and the write guard', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261219160000_create_notifications.sql'));
+        await db.exec('CREATE PUBLICATION supabase_realtime');
+
+        const policies = async () =>
+            (
+                await db.query<{ name: string; using_expr: string | null; check_expr: string | null }>(
+                    `SELECT policy.polname AS name,
+                            pg_get_expr(policy.polqual, policy.polrelid) AS using_expr,
+                            pg_get_expr(policy.polwithcheck, policy.polrelid) AS check_expr
+                     FROM pg_catalog.pg_policy AS policy
+                     JOIN pg_catalog.pg_class AS relation ON relation.oid = policy.polrelid
+                     JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+                     WHERE namespace.nspname = 'public'
+                       AND relation.relname = 'notifications'
+                     ORDER BY policy.polname`,
+                )
+            ).rows;
+        const guard = async () =>
+            (await db.query<{ def: string }>("SELECT pg_get_functiondef('public.protect_notifications()'::regprocedure) AS def")).rows[0]?.def;
+
+        const policiesBefore = await policies();
+        const guardBefore = await guard();
+        const migration = readSql('supabase/migrations/20261220000000_enable_notifications_realtime.sql');
+        await db.exec(migration);
+        await db.exec(migration);
+
+        assert.deepEqual(await policies(), policiesBefore);
+        assert.equal(await guard(), guardBefore);
+        assert.deepEqual(
+            policiesBefore.map((policy) => policy.name),
+            ['notifications_select_visible', 'notifications_update_visible'],
+        );
+
+        const published = await db.query<{ n: number }>(
+            `SELECT count(*)::int AS n
+             FROM pg_catalog.pg_publication_tables
+             WHERE pubname = 'supabase_realtime'
+               AND schemaname = 'public'
+               AND tablename = 'notifications'`,
+        );
+        const forced = await db.query<{ n: number }>(
+            `SELECT count(*)::int AS n
+             FROM pg_catalog.pg_class AS relation
+             JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+             WHERE namespace.nspname = 'public'
+               AND relation.relname = 'notifications'
+               AND relation.relrowsecurity
+               AND relation.relforcerowsecurity`,
+        );
+        const tableGrants = await db.query<{ grantee: string; privilege_type: string }>(
+            `SELECT grantee, privilege_type
+             FROM information_schema.table_privileges
+             WHERE table_schema = 'public'
+               AND table_name = 'notifications'
+               AND grantee IN ('authenticated', 'anon')
+             ORDER BY grantee, privilege_type`,
+        );
+        const readableColumns = await db.query<{ n: number }>(
+            `SELECT count(DISTINCT column_name)::int AS n
+             FROM information_schema.column_privileges
+             WHERE table_schema = 'public'
+               AND table_name = 'notifications'
+               AND grantee = 'authenticated'
+               AND privilege_type = 'SELECT'`,
+        );
+        const updateColumns = await db.query<{ column_name: string }>(
+            `SELECT column_name
+             FROM information_schema.column_privileges
+             WHERE table_schema = 'public'
+               AND table_name = 'notifications'
+               AND grantee = 'authenticated'
+               AND privilege_type = 'UPDATE'
+             ORDER BY column_name`,
+        );
+        const trigger = await db.query<{ n: number }>(
+            `SELECT count(DISTINCT trigger_name)::int AS n
+             FROM information_schema.triggers
+             WHERE event_object_schema = 'public'
+               AND event_object_table = 'notifications'
+               AND trigger_name = 'trg_notifications_protect'`,
+        );
+
+        assert.equal(published.rows[0]?.n, 1);
+        assert.equal(forced.rows[0]?.n, 1);
+        assert.deepEqual(tableGrants.rows, [{ grantee: 'authenticated', privilege_type: 'SELECT' }]);
+        assert.equal(readableColumns.rows[0]?.n, 12);
+        assert.deepEqual(
+            updateColumns.rows.map((row) => row.column_name),
+            ['read', 'read_at'],
+        );
+        assert.equal(trigger.rows[0]?.n, 1);
+
+        await db.exec(readSql('supabase/tests/rls_notifications.sql'));
+        const notifications = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.notifications');
+        assert.equal(notifications.rows[0]?.n, 0);
+    } finally {
+        await db.close();
+    }
+});

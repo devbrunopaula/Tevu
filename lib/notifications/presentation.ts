@@ -47,6 +47,14 @@ export const EMPTY_NOTIFICATIONS: NotificationsPayload = {
     messageUnreadCount: 0,
 };
 
+export function isNotificationsPayload(value: unknown): value is NotificationsPayload {
+    if (!value || typeof value !== 'object') {
+        return false;
+    }
+    const record = value as Partial<NotificationsPayload>;
+    return Array.isArray(record.alerts) && Array.isArray(record.messages) && typeof record.alertUnreadCount === 'number' && typeof record.messageUnreadCount === 'number';
+}
+
 export function isNotificationType(value: unknown): value is NotificationType {
     return typeof value === 'string' && (NOTIFICATION_TYPES as readonly string[]).includes(value);
 }
