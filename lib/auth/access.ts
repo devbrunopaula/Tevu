@@ -27,7 +27,9 @@ export type MembershipRecord = {
 
 export type AccessDecision = { allow: true } | { allow: false; redirectTo: string };
 
-const PUBLIC_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/auth/callback', '/setup'] as const;
+// Stripe signs POST /api/stripe/webhook itself. The route checks that signature.
+// Checkout and the billing portal stay authenticated.
+const PUBLIC_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/auth/callback', '/setup', '/api/stripe/webhook'] as const;
 
 const AUTH_ENTRY_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password'] as const;
 
