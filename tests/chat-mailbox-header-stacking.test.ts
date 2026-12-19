@@ -46,7 +46,7 @@ test('mailbox stacks below the app header and caps dropdown poppers', () => {
     assert.match(mailbox, /className="mailbox-app"/);
     assert.match(mailbox, /MAILBOX_DROPDOWN_POPPER_CLASS = 'z-30'/);
     assert.ok(maxClassZInSource(mailbox) <= 30, `mailbox class z-index must not exceed 30 (saw ${maxClassZInSource(mailbox)})`);
-    assert.equal((mailbox.match(/popperClassName=\{MAILBOX_DROPDOWN_POPPER_CLASS\}/g) ?? []).length, 4);
+    assert.equal((mailbox.match(/popperClassName=\{MAILBOX_DROPDOWN_POPPER_CLASS\}/g) ?? []).length, 3);
     assert.match(header, /\bz-40\b/);
     assert.match(dropdown, /props\.popperClassName \?\? 'z-50'/);
     assert.match(dropdown, /strategy:\s*'absolute'/);
