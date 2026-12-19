@@ -1,6 +1,7 @@
 import type { AppRole } from '@/lib/auth/access';
 import type { NotificationDraft } from '@/lib/notifications/billing-copy';
 import { trialEndingDraft, type BillingSnapshot } from '@/lib/notifications/billing-copy';
+import { messageIdsFromDedupe } from '@/lib/notifications/envelope-link';
 import {
     canSeeBillingAlerts,
     canSeeNotificationBell,
@@ -69,6 +70,7 @@ function visibleToActor(row: StoredNotification, actor: { userId: string; role: 
 }
 
 function toView(row: StoredNotification): TopbarNotification {
+    const linked = row.type === 'message' ? messageIdsFromDedupe(row.dedupeKey) : { chatMessageId: null, mailMessageId: null };
     return {
         id: row.id,
         type: row.type,
@@ -80,6 +82,8 @@ function toView(row: StoredNotification): TopbarNotification {
         senderName: row.senderName,
         senderAvatarUrl: row.senderAvatarUrl,
         senderId: row.senderId ?? null,
+        chatMessageId: linked.chatMessageId,
+        mailMessageId: linked.mailMessageId,
     };
 }
 
