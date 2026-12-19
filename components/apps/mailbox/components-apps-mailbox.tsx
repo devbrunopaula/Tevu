@@ -98,7 +98,7 @@ const ComponentsAppsMailbox = () => {
     const [composeKey, setComposeKey] = useState(0);
     const [mailboxReady, setMailboxReady] = useState(false);
     const [pendingAttachments, setPendingAttachments] = useState<PendingComposeAttachment[]>([]);
-    const [composeSubmitting, setComposeSubmitting] = useState(false);
+    const [composeSubmitting, setComposeSubmitting] = useState<'save' | 'send' | null>(null);
     const composeFileInputRef = useRef<HTMLInputElement>(null);
 
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
@@ -452,7 +452,7 @@ const ComponentsAppsMailbox = () => {
         if (!form) {
             return false;
         }
-        setComposeSubmitting(true);
+        setComposeSubmitting(type === 'send' ? 'send' : 'save');
         void sendMailbox(form)
             .then((result) => {
                 if (!result?.ok) {
@@ -473,7 +473,7 @@ const ComponentsAppsMailbox = () => {
                 const message = error instanceof Error && error.message ? error.message : 'Could not send that message.';
                 showMessage(message, 'error');
             })
-            .finally(() => setComposeSubmitting(false));
+            .finally(() => setComposeSubmitting(null));
         return true;
     };
 
@@ -1641,7 +1641,7 @@ const ComponentsAppsMailbox = () => {
                                             className="form-input p-0 file:border-0 file:bg-primary/90 file:px-4 file:py-2 file:font-semibold file:text-white file:hover:bg-primary ltr:file:mr-5 rtl:file:ml-5"
                                             multiple
                                             accept="image/*,.heic,.heif,.zip,.pdf,.xls,.xlsx,.txt,.doc,.docx"
-                                            disabled={pendingAttachments.some((row) => row.uploading) || composeSubmitting}
+                                            disabled={pendingAttachments.some((row) => row.uploading) || composeSubmitting !== null}
                                             onChange={(event) => {
                                                 const picked = normalizeComposeFiles(event.target.files);
                                                 if (picked.length) {
@@ -1653,15 +1653,15 @@ const ComponentsAppsMailbox = () => {
                                     </div>
                                 </div>
                                 <div className="mt-8 flex items-center ltr:ml-auto rtl:mr-auto">
-                                    <button type="button" className="btn btn-outline-danger ltr:mr-3 rtl:ml-3" onClick={closeMsgPopUp} disabled={composeSubmitting}>
+                                    <button type="button" className="btn btn-outline-danger ltr:mr-3 rtl:ml-3" onClick={closeMsgPopUp} disabled={composeSubmitting !== null}>
                                         Close
                                     </button>
-                                    <button type="button" className="btn btn-success flex items-center gap-2 ltr:mr-3 rtl:ml-3" onClick={() => saveMail('save')} disabled={composeSubmitting}>
-                                        {composeSubmitting ? <IconRefresh className="h-5 w-5 animate-spin" /> : null}
+                                    <button type="button" className="btn btn-success flex items-center gap-2 ltr:mr-3 rtl:ml-3" onClick={() => saveMail('save')} disabled={composeSubmitting !== null}>
+                                        {composeSubmitting === 'save' ? <IconRefresh className="h-5 w-5 animate-spin" /> : null}
                                         Save
                                     </button>
-                                    <button type="button" className="btn btn-primary flex items-center gap-2" onClick={() => saveMail('send')} disabled={composeSubmitting}>
-                                        {composeSubmitting ? <IconRefresh className="h-5 w-5 animate-spin" /> : null}
+                                    <button type="button" className="btn btn-primary flex items-center gap-2" onClick={() => saveMail('send')} disabled={composeSubmitting !== null}>
+                                        {composeSubmitting === 'send' ? <IconRefresh className="h-5 w-5 animate-spin" /> : null}
                                         Send
                                     </button>
                                 </div>
