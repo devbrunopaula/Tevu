@@ -1,0 +1,1310 @@
+'use client';
+import Dropdown from '@/components/dropdown';
+import IconArchive from '@/components/icon/icon-archive';
+import IconArrowBackward from '@/components/icon/icon-arrow-backward';
+import IconArrowForward from '@/components/icon/icon-arrow-forward';
+import IconArrowLeft from '@/components/icon/icon-arrow-left';
+import IconBook from '@/components/icon/icon-book';
+import IconBookmark from '@/components/icon/icon-bookmark';
+import IconCaretDown from '@/components/icon/icon-caret-down';
+import IconChartSquare from '@/components/icon/icon-chart-square';
+import IconDownload from '@/components/icon/icon-download';
+import IconFile from '@/components/icon/icon-file';
+import IconFolder from '@/components/icon/icon-folder';
+import IconGallery from '@/components/icon/icon-gallery';
+import IconHelpCircle from '@/components/icon/icon-help-circle';
+import IconHorizontalDots from '@/components/icon/icon-horizontal-dots';
+import IconInfoHexagon from '@/components/icon/icon-info-hexagon';
+import IconMail from '@/components/icon/icon-mail';
+import IconMenu from '@/components/icon/icon-menu';
+import IconMessage2 from '@/components/icon/icon-message2';
+import IconOpenBook from '@/components/icon/icon-open-book';
+import IconPaperclip from '@/components/icon/icon-paperclip';
+import IconPlus from '@/components/icon/icon-plus';
+import IconPrinter from '@/components/icon/icon-printer';
+import IconRefresh from '@/components/icon/icon-refresh';
+import IconRestore from '@/components/icon/icon-restore';
+import IconSearch from '@/components/icon/icon-search';
+import IconSend from '@/components/icon/icon-send';
+import IconSettings from '@/components/icon/icon-settings';
+import IconStar from '@/components/icon/icon-star';
+import IconTag from '@/components/icon/icon-tag';
+import IconTrash from '@/components/icon/icon-trash';
+import IconTrashLines from '@/components/icon/icon-trash-lines';
+import IconTxtFile from '@/components/icon/icon-txt-file';
+import IconUser from '@/components/icon/icon-user';
+import IconUserPlus from '@/components/icon/icon-user-plus';
+import IconUsers from '@/components/icon/icon-users';
+import IconVideo from '@/components/icon/icon-video';
+import IconWheel from '@/components/icon/icon-wheel';
+import IconZipFile from '@/components/icon/icon-zip-file';
+import { deleteMailbox, loadMailbox, sendMailbox, updateMailbox } from '@/app/(defaults)/apps/mailbox/actions';
+import { attachCommunicationRealtime } from '@/lib/communication/realtime';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { IRootState } from '@/store';
+import { Disclosure } from '@headlessui/react';
+import Tippy from '@tippyjs/react';
+import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
+import React, { useEffect, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import Swal from 'sweetalert2';
+import PerfectScrollbar from 'react-perfect-scrollbar';
+
+const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
+
+const ComponentsAppsMailbox = () => {
+    const [mailList, setMailList] = useState<any>([]);
+
+    const defaultParams = {
+        id: null,
+        from: 'vristo@mail.com',
+        to: '',
+        cc: '',
+        title: '',
+        file: null,
+        description: '',
+        displayDescription: '',
+    };
+
+    const [isShowMailMenu, setIsShowMailMenu] = useState(false);
+    const [isEdit, setIsEdit] = useState(false);
+    const [selectedTab, setSelectedTab] = useState('inbox');
+    const [filteredMailList, setFilteredMailList] = useState<any>(mailList.filter((d: any) => d.type === 'inbox'));
+    const [ids, setIds] = useState<any>([]);
+    const [searchText, setSearchText] = useState<any>('');
+    const [selectedMail, setSelectedMail] = useState<any>(null);
+    const [params, setParams] = useState<any>(JSON.parse(JSON.stringify(defaultParams)));
+    const [pagedMails, setPagedMails] = useState<any>([]);
+
+    const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
+    const requestedMailId = useSearchParams().get('mail');
+    const openedMail = useRef<string | null>(null);
+    const [viewer, setViewer] = useState({ userId: '', tenantId: '', email: '', name: '' });
+
+    const [pager] = useState<any>({
+        currentPage: 1,
+        totalPages: 0,
+        pageSize: 10,
+        startIndex: 0,
+        endIndex: 0,
+    });
+
+    const refreshMailbox = async () => {
+        const next = await loadMailbox();
+        if (!next) {
+            return;
+        }
+        setViewer((current) => (current.userId === next.viewer.userId && current.tenantId === next.viewer.tenantId ? current : next.viewer));
+        setMailList(next.mails);
+    };
+
+    useEffect(() => {
+        void refreshMailbox();
+        // The mailbox loads once, then Realtime asks for a refresh.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        if (!viewer.userId || !viewer.tenantId) {
+            return;
+        }
+        return attachCommunicationRealtime({
+            supabase: createBrowserSupabaseClient(),
+            userId: viewer.userId,
+            tenantId: viewer.tenantId,
+            onChange: () => {
+                void refreshMailbox();
+            },
+        });
+    }, [viewer.userId, viewer.tenantId]);
+
+    useEffect(() => {
+        searchMails();
+        if (!requestedMailId || openedMail.current === requestedMailId) {
+            return;
+        }
+        const matches = mailList.filter((row: any) => row.mailId === requestedMailId);
+        const item = matches.find((row: any) => row.type === 'inbox') ?? matches[0];
+        if (!item) {
+            return;
+        }
+        openedMail.current = requestedMailId;
+        selectMail(item);
+        // Vristo filters the list whenever the folder, search text, or rows change.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedTab, searchText, mailList, requestedMailId]);
+
+    const refreshMails = () => {
+        setSearchText('');
+        searchMails(false);
+    };
+
+    const remember = (result: { ok: boolean; error?: string }, success: string) => {
+        if (!result.ok) {
+            showMessage(result.error || 'Could not update that message.', 'error');
+            return;
+        }
+        showMessage(success);
+        void refreshMailbox();
+    };
+
+    const setArchive = () => {
+        if (ids.length) {
+            const folder = selectedTab === 'archive' ? 'inbox' : 'archive';
+            const selected = [...ids];
+            void updateMailbox({ rowIds: selected, folder }).then((result) => {
+                remember(result, selected.length + (folder === 'archive' ? ' Mail has been added to Archive.' : ' Mail has been removed from Archive.'));
+            });
+        }
+    };
+
+    const setSpam = () => {
+        if (ids.length) {
+            const folder = selectedTab === 'spam' ? 'inbox' : 'spam';
+            const selected = [...ids];
+            void updateMailbox({ rowIds: selected, folder }).then((result) => {
+                remember(result, selected.length + (folder === 'spam' ? ' Mail has been added to Spam.' : ' Mail has been removed from Spam.'));
+            });
+        }
+    };
+
+    const setGroup = (group: any) => {
+        if (ids.length) {
+            const selected = [...ids];
+            const mailIds = mailList.filter((d: any) => selected.includes(d.id)).map((d: any) => d.mailId);
+            void updateMailbox({ mailIds, label: group }).then((result) => {
+                clearSelection();
+                remember(result, selected.length + ' Mail has been grouped as ' + group.toUpperCase());
+            });
+        }
+    };
+
+    const setAction = (type: any) => {
+        if (ids.length) {
+            const totalSelected = ids.length;
+            const selected = [...ids];
+            const finish = (result: { ok: boolean; error?: string }, success: string) => {
+                clearSelection();
+                remember(result, success);
+            };
+            if (type === 'trash') {
+                void updateMailbox({ rowIds: selected, folder: 'trash' }).then((result) => finish(result, totalSelected + ' Mail has been deleted.'));
+            } else if (type === 'read') {
+                void updateMailbox({ rowIds: selected, isRead: true }).then((result) => finish(result, totalSelected + ' Mail has been marked as Read.'));
+            } else if (type === 'unread') {
+                void updateMailbox({ rowIds: selected, isRead: false }).then((result) => finish(result, totalSelected + ' Mail has been marked as UnRead.'));
+            } else if (type === 'important') {
+                void updateMailbox({ rowIds: selected, isImportant: true }).then((result) => finish(result, totalSelected + ' Mail has been marked as Important.'));
+            } else if (type === 'unimportant') {
+                void updateMailbox({ rowIds: selected, isImportant: false }).then((result) => finish(result, totalSelected + ' Mail has been marked as UnImportant.'));
+            } else if (type === 'star') {
+                void updateMailbox({ rowIds: selected, isStarred: true }).then((result) => finish(result, totalSelected + ' Mail has been marked as Star.'));
+            } else if (type === 'restore') {
+                void updateMailbox({ rowIds: selected, folder: 'inbox' }).then((result) => finish(result, totalSelected + ' Mail Restored.'));
+            } else if (type === 'delete') {
+                void deleteMailbox({ rowIds: selected }).then((result) => finish(result, totalSelected + ' Mail Permanently Deleted.'));
+            }
+        }
+    };
+
+    const selectMail = (item: any) => {
+        if (item) {
+            if (item.type !== 'draft') {
+                if (item && item.isUnread) {
+                    item.isUnread = false;
+                    void updateMailbox({ rowIds: [item.id], isRead: true });
+                }
+                setSelectedMail(item);
+            } else {
+                openMail('draft', item);
+            }
+        } else {
+            setSelectedMail('');
+        }
+    };
+
+    const setStar = (mailId: any) => {
+        if (mailId) {
+            const item = filteredMailList.find((d: any) => d.id === mailId);
+            if (!item) {
+                return;
+            }
+            const next = !item.isStar;
+            item.isStar = next;
+            void updateMailbox({ rowIds: [mailId], isStarred: next });
+            setTimeout(() => {
+                searchMails(false);
+            });
+        }
+    };
+
+    const setImportant = (mailId: any) => {
+        if (mailId) {
+            const item = filteredMailList.find((d: any) => d.id === mailId);
+            if (!item) {
+                return;
+            }
+            const next = !item.isImportant;
+            item.isImportant = next;
+            void updateMailbox({ rowIds: [mailId], isImportant: next });
+            setTimeout(() => {
+                searchMails(false);
+            });
+        }
+    };
+
+    const showTime = (item: any) => {
+        const displayDt: any = new Date(item.date);
+        const cDt: any = new Date();
+        if (displayDt.toDateString() === cDt.toDateString()) {
+            return item.time;
+        } else {
+            if (displayDt.getFullYear() === cDt.getFullYear()) {
+                var monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                return monthNames[displayDt.getMonth()] + ' ' + String(displayDt.getDate()).padStart(2, '0');
+            } else {
+                return String(displayDt.getMonth() + 1).padStart(2, '0') + '/' + String(displayDt.getDate()).padStart(2, '0') + '/' + displayDt.getFullYear();
+            }
+        }
+    };
+
+    const openMail = (type: string, item: any) => {
+        const from = viewer.email || defaultParams.from;
+        if (type === 'add') {
+            setIsShowMailMenu(false);
+            setParams({ ...JSON.parse(JSON.stringify(defaultParams)), from, parentMailId: null });
+        } else if (type === 'draft') {
+            let data = JSON.parse(JSON.stringify(item));
+            setParams({
+                ...data,
+                from,
+                to: data.email,
+                displayDescription: data.email,
+                parentMailId: null,
+            });
+        } else if (type === 'reply') {
+            let data = JSON.parse(JSON.stringify(item));
+            setParams({
+                ...data,
+                from,
+                to: data.email,
+                title: 'Re: ' + data.title,
+                displayDescription: 'Re: ' + data.title,
+                parentMailId: data.mailId,
+            });
+        } else if (type === 'forward') {
+            let data = JSON.parse(JSON.stringify(item));
+            setParams({
+                ...data,
+                from,
+                to: data.email,
+                title: 'Fwd: ' + data.title,
+                displayDescription: 'Fwd: ' + data.title,
+                parentMailId: data.mailId,
+            });
+        }
+        setIsEdit(true);
+    };
+
+    const searchMails = (isResetPage = true) => {
+        if (isResetPage) {
+            pager.currentPage = 1;
+        }
+
+        let res;
+        if (selectedTab === 'important') {
+            res = mailList.filter((d: any) => d.isImportant);
+        } else if (selectedTab === 'star') {
+            res = mailList.filter((d: any) => d.isStar);
+        } else if (selectedTab === 'dispatch' || selectedTab === 'billing' || selectedTab === 'safety' || selectedTab === 'maintenance') {
+            res = mailList.filter((d: any) => d.group === selectedTab);
+        } else {
+            res = mailList.filter((d: any) => d.type === selectedTab);
+        }
+
+        let filteredRes = res.filter(
+            (d: any) =>
+                (d.title && d.title.toLowerCase().includes(searchText)) ||
+                (d.firstName && d.firstName.toLowerCase().includes(searchText)) ||
+                (d.lastName && d.lastName.toLowerCase().includes(searchText)) ||
+                (d.displayDescription && d.displayDescription.toLowerCase().includes(searchText))
+        );
+
+        setFilteredMailList([
+            ...res.filter(
+                (d: any) =>
+                    (d.title && d.title.toLowerCase().includes(searchText)) ||
+                    (d.firstName && d.firstName.toLowerCase().includes(searchText)) ||
+                    (d.lastName && d.lastName.toLowerCase().includes(searchText)) ||
+                    (d.displayDescription && d.displayDescription.toLowerCase().includes(searchText))
+            ),
+        ]);
+
+        if (filteredRes.length) {
+            pager.totalPages = pager.pageSize < 1 ? 1 : Math.ceil(filteredRes.length / pager.pageSize);
+            if (pager.currentPage > pager.totalPages) {
+                pager.currentPage = 1;
+            }
+            pager.startIndex = (pager.currentPage - 1) * pager.pageSize;
+            pager.endIndex = Math.min(pager.startIndex + pager.pageSize - 1, filteredRes.length - 1);
+            setPagedMails([...filteredRes.slice(pager.startIndex, pager.endIndex + 1)]);
+        } else {
+            setPagedMails([]);
+            pager.startIndex = -1;
+            pager.endIndex = -1;
+        }
+        clearSelection();
+    };
+
+    const saveMail = (type: any, id: any) => {
+        if (!params.to) {
+            showMessage('To email address is required.', 'error');
+            return false;
+        }
+        if (!params.title) {
+            showMessage('Title of email is required.', 'error');
+            return false;
+        }
+
+        const draft = type === 'save' || type === 'save_reply' || type === 'save_forward';
+        const form = new FormData();
+        form.set('to', params.to);
+        form.set('cc', params.cc || '');
+        form.set('subject', params.title);
+        form.set('html', params.description || '');
+        form.set('draft', draft ? '1' : '0');
+        if (params.parentMailId) {
+            form.set('parentMailId', params.parentMailId);
+        }
+        if (params.type === 'draft' && params.mailId) {
+            form.set('draftMailId', params.mailId);
+        }
+        if (params.file && params.file.length) {
+            for (const file of params.file) {
+                form.append('file', file);
+            }
+        }
+        void sendMailbox(form).then((result) => {
+            if (!result.ok) {
+                showMessage(result.error, 'error');
+                return;
+            }
+            showMessage(draft ? 'Mail has been saved successfully to draft.' : 'Mail has been sent successfully.');
+            setSelectedMail(null);
+            setIsEdit(false);
+            void refreshMailbox();
+        });
+        return id;
+    };
+
+    const getFileSize = (file_type: any) => {
+        let type = 'file';
+        if (file_type.includes('image/')) {
+            type = 'image';
+        } else if (file_type.includes('application/x-zip')) {
+            type = 'zip';
+        }
+        return type;
+    };
+
+    const getFileType = (total_bytes: number) => {
+        let size = '';
+        if (total_bytes < 1000000) {
+            size = Math.floor(total_bytes / 1000) + 'KB';
+        } else {
+            size = Math.floor(total_bytes / 1000000) + 'MB';
+        }
+        return size;
+    };
+
+    const clearSelection = () => {
+        setIds([]);
+    };
+
+    const tabChanged = (tabType: any) => {
+        setIsEdit(false);
+        setIsShowMailMenu(false);
+        setSelectedMail(null);
+    };
+
+    const changeValue = (e: any) => {
+        const { value, id } = e.target;
+        setParams({ ...params, [id]: value });
+    };
+
+    const handleCheckboxChange = (id: any) => {
+        if (ids.includes(id)) {
+            setIds((value: any) => value.filter((d: any) => d !== id));
+        } else {
+            setIds([...ids, id]);
+        }
+    };
+
+    const checkAllCheckbox = () => {
+        if (filteredMailList.length && ids.length === filteredMailList.length) {
+            return true;
+        } else {
+            return false;
+        }
+    };
+
+    const closeMsgPopUp = () => {
+        setIsEdit(false);
+        setSelectedTab('inbox');
+        searchMails();
+    };
+
+    const showMessage = (msg = '', type = 'success') => {
+        const toast: any = Swal.mixin({
+            toast: true,
+            position: 'top',
+            showConfirmButton: false,
+            timer: 3000,
+            customClass: { container: 'toast' },
+        });
+        toast.fire({
+            icon: type,
+            title: msg,
+            padding: '10px 20px',
+        });
+    };
+
+    return (
+        <div>
+            <div className="relative flex h-full gap-5 sm:h-[calc(100vh_-_150px)]">
+                <div
+                    className={`overlay absolute z-[5] hidden h-full w-full rounded-md bg-black/60 ${isShowMailMenu ? '!block xl:!hidden' : ''}`}
+                    onClick={() => setIsShowMailMenu(!isShowMailMenu)}
+                ></div>
+                <div
+                    className={`panel dark:gray-50 absolute z-10 hidden h-full w-[250px] max-w-full flex-none space-y-3 overflow-hidden p-4 ltr:rounded-r-none rtl:rounded-l-none xl:relative xl:block xl:h-auto ltr:xl:rounded-r-md rtl:xl:rounded-l-md ${
+                        isShowMailMenu ? '!block' : ''
+                    }`}
+                >
+                    <div className="flex h-full flex-col pb-16">
+                        <div className="pb-5">
+                            <button className="btn btn-primary w-full" type="button" onClick={() => openMail('add', null)}>
+                                New Message
+                            </button>
+                        </div>
+                        <PerfectScrollbar className="relative h-full grow ltr:-mr-3.5 ltr:pr-3.5 rtl:-ml-3.5 rtl:pl-3.5">
+                            <div className="space-y-1">
+                                <button
+                                    type="button"
+                                    className={`flex h-10 w-full items-center justify-between rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary ${
+                                        !isEdit && selectedTab === 'inbox' ? 'bg-gray-100 text-primary dark:bg-[#181F32] dark:text-primary' : ''
+                                    }`}
+                                    onClick={() => {
+                                        setSelectedTab('inbox');
+                                        tabChanged('inbox');
+                                    }}
+                                >
+                                    <div className="flex items-center">
+                                        <IconMail className="h-5 w-5 shrink-0" />
+                                        <div className="ltr:ml-3 rtl:mr-3">Inbox</div>
+                                    </div>
+                                    <div className="whitespace-nowrap rounded-md bg-primary-light px-2 py-0.5 font-semibold dark:bg-[#060818]">
+                                        {mailList && mailList.filter((d: any) => d.type === 'inbox').length}
+                                    </div>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={`flex h-10 w-full items-center justify-between rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary ${
+                                        !isEdit && selectedTab === 'star' ? 'bg-gray-100 text-primary dark:bg-[#181F32] dark:text-primary' : ''
+                                    }`}
+                                    onClick={() => {
+                                        setSelectedTab('star');
+                                        tabChanged('star');
+                                    }}
+                                >
+                                    <div className="flex items-center">
+                                        <IconStar className="shrink-0" />
+                                        <div className="ltr:ml-3 rtl:mr-3">Marked</div>
+                                    </div>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={`flex h-10 w-full items-center justify-between rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary ${
+                                        !isEdit && selectedTab === 'sent_mail' ? 'bg-gray-100 text-primary dark:bg-[#181F32] dark:text-primary' : ''
+                                    }`}
+                                    onClick={() => {
+                                        setSelectedTab('sent_mail');
+                                        tabChanged('sent_mail');
+                                    }}
+                                >
+                                    <div className="flex items-center">
+                                        <IconSend className="shrink-0" />
+
+                                        <div className="ltr:ml-3 rtl:mr-3">Sent</div>
+                                    </div>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={`flex h-10 w-full items-center justify-between rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary ${
+                                        !isEdit && selectedTab === 'spam' ? 'bg-gray-100 text-primary dark:bg-[#181F32] dark:text-primary' : ''
+                                    }`}
+                                    onClick={() => {
+                                        setSelectedTab('spam');
+                                        tabChanged('spam');
+                                    }}
+                                >
+                                    <div className="flex items-center">
+                                        <IconInfoHexagon className="shrink-0" />
+                                        <div className="ltr:ml-3 rtl:mr-3">Spam</div>
+                                    </div>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={`flex h-10 w-full items-center justify-between rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary ${
+                                        !isEdit && selectedTab === 'draft' ? 'bg-gray-100 text-primary dark:bg-[#181F32] dark:text-primary' : ''
+                                    }`}
+                                    onClick={() => {
+                                        setSelectedTab('draft');
+                                        tabChanged('draft');
+                                    }}
+                                >
+                                    <div className="flex items-center">
+                                        <IconFile className="h-4.5 w-4.5" />
+                                        <div className="ltr:ml-3 rtl:mr-3">Drafts</div>
+                                    </div>
+                                    <div className="whitespace-nowrap rounded-md bg-primary-light px-2 py-0.5 font-semibold dark:bg-[#060818]">
+                                        {mailList && mailList.filter((d: any) => d.type === 'draft').length}
+                                    </div>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className={`flex h-10 w-full items-center justify-between rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary ${
+                                        !isEdit && selectedTab === 'trash' ? 'bg-gray-100 text-primary dark:bg-[#181F32] dark:text-primary' : ''
+                                    }`}
+                                    onClick={() => {
+                                        setSelectedTab('trash');
+                                        tabChanged('trash');
+                                    }}
+                                >
+                                    <div className="flex items-center">
+                                        <IconTrashLines className="shrink-0" />
+                                        <div className="ltr:ml-3 rtl:mr-3">Trash</div>
+                                    </div>
+                                </button>
+
+                                <Disclosure as="div">
+                                    {({ open }) => (
+                                        <>
+                                            <Disclosure.Button className="flex h-10 w-full items-center rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary">
+                                                <IconCaretDown className={`h-5 w-5 shrink-0 ${open && 'rotate-180'}`} />
+
+                                                <div className="ltr:ml-3 rtl:mr-3">{open ? 'Less' : 'More'}</div>
+                                            </Disclosure.Button>
+
+                                            <Disclosure.Panel as="ul" unmount={false} className="mt-1 space-y-1">
+                                                <li>
+                                                    <button
+                                                        type="button"
+                                                        className={`flex h-10 w-full items-center rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary ${
+                                                            !isEdit && selectedTab === 'archive' ? 'bg-gray-100 text-primary dark:bg-[#181F32] dark:text-primary' : ''
+                                                        }`}
+                                                        onClick={() => {
+                                                            setSelectedTab('archive');
+                                                            tabChanged('archive');
+                                                        }}
+                                                    >
+                                                        <IconArchive className="shrink-0" />
+                                                        <div className="ltr:ml-3 rtl:mr-3">Archive</div>
+                                                    </button>
+                                                </li>
+                                                <li>
+                                                    <button
+                                                        type="button"
+                                                        className={`flex h-10 w-full items-center rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary ${
+                                                            !isEdit && selectedTab === 'important' ? 'bg-gray-100 text-primary dark:bg-[#181F32] dark:text-primary' : ''
+                                                        }`}
+                                                        onClick={() => {
+                                                            setSelectedTab('important');
+                                                            tabChanged('important');
+                                                        }}
+                                                    >
+                                                        <IconBookmark className="shrink-0" />
+                                                        <div className="ltr:ml-3 rtl:mr-3">Important</div>
+                                                    </button>
+                                                </li>
+                                            </Disclosure.Panel>
+                                        </>
+                                    )}
+                                </Disclosure>
+
+                                <div className="h-px border-b border-white-light dark:border-[#1b2e4b]"></div>
+
+                                <button
+                                    type="button"
+                                    className={`flex h-10 w-full items-center justify-between rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary`}
+                                >
+                                    <div className="flex items-center">
+                                        <IconVideo className="shrink-0" />
+                                        <div className="ltr:ml-3 rtl:mr-3">New meeting</div>
+                                    </div>
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`flex h-10 w-full items-center justify-between rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary`}
+                                >
+                                    <div className="flex items-center">
+                                        <IconChartSquare className="shrink-0 rotate-180" />
+                                        <div className="ltr:ml-3 rtl:mr-3">Join a meeting</div>
+                                    </div>
+                                </button>
+                                <div className="h-px border-b border-white-light dark:border-[#1b2e4b]"></div>
+                            </div>
+                        </PerfectScrollbar>
+
+                        <div className="absolute bottom-0 w-full p-4 ltr:left-0 rtl:right-0">
+                            <button
+                                type="button"
+                                className="group flex w-full items-center justify-between rounded-md p-2 font-medium hover:bg-white-dark/10 hover:text-primary dark:hover:bg-[#181F32] dark:hover:text-primary"
+                                onClick={() => setIsShowMailMenu(false)}
+                            >
+                                <div className="flex items-center">
+                                    <IconUserPlus className="shrink-0" />
+                                    <div className="ltr:ml-3 rtl:mr-3">Add Account</div>
+                                </div>
+                                <div className="rounded-md bg-primary-light px-2 py-1 dark:bg-[#060818]">
+                                    <IconPlus />
+                                </div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="panel h-full flex-1 overflow-x-hidden p-0">
+                    {!selectedMail && !isEdit && (
+                        <div className="flex h-full flex-col">
+                            <div className="flex flex-wrap-reverse items-center justify-between gap-4 p-4">
+                                <div className="flex w-full items-center sm:w-auto">
+                                    <div className="ltr:mr-4 rtl:ml-4">
+                                        <input
+                                            type="checkbox"
+                                            className="form-checkbox"
+                                            checked={checkAllCheckbox()}
+                                            value={ids}
+                                            onChange={() => {
+                                                if (ids.length === filteredMailList.length) {
+                                                    setIds([]);
+                                                } else {
+                                                    let checkedIds = filteredMailList.map((d: any) => {
+                                                        return d.id;
+                                                    });
+                                                    setIds([...checkedIds]);
+                                                }
+                                            }}
+                                            onClick={(event) => event.stopPropagation()}
+                                        />
+                                    </div>
+
+                                    <div className="ltr:mr-4 rtl:ml-4">
+                                        <Tippy content="Refresh">
+                                            <button type="button" className="flex items-center hover:text-primary" onClick={() => refreshMails()}>
+                                                <IconRefresh />
+                                            </button>
+                                        </Tippy>
+                                    </div>
+
+                                    {selectedTab !== 'trash' && (
+                                        <ul className="flex grow items-center gap-4 sm:flex-none ltr:sm:mr-4 rtl:sm:ml-4">
+                                            <li>
+                                                <div>
+                                                    <Tippy content="Archive">
+                                                        <button type="button" className="flex items-center hover:text-primary" onClick={setArchive}>
+                                                            <IconArchive />
+                                                        </button>
+                                                    </Tippy>
+                                                </div>
+                                            </li>
+                                            <li>
+                                                <div>
+                                                    <Tippy content="Spam">
+                                                        <button type="button" className="flex items-center hover:text-primary" onClick={setSpam}>
+                                                            <IconInfoHexagon />
+                                                        </button>
+                                                    </Tippy>
+                                                </div>
+                                            </li>
+                                            <li>
+                                                <div className="dropdown">
+                                                    <Dropdown
+                                                        offset={[0, 1]}
+                                                        placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
+                                                        btnClassName="hover:text-primary flex items-center"
+                                                        button={
+                                                            <Tippy content="Group">
+                                                                <span>
+                                                                    <IconWheel />
+                                                                </span>
+                                                            </Tippy>
+                                                        }
+                                                    >
+                                                        <ul className="text-sm font-medium">
+                                                            <li>
+                                                                <button type="button" className="w-full" onClick={() => setGroup('dispatch')}>
+                                                                    <div className="h-2 w-2 shrink-0 rounded-full bg-primary ltr:mr-3 rtl:ml-3"></div>
+                                                                    Dispatch
+                                                                </button>
+                                                            </li>
+                                                            <li>
+                                                                <button type="button" className="w-full" onClick={() => setGroup('billing')}>
+                                                                    <div className="h-2 w-2 shrink-0 rounded-full bg-warning ltr:mr-3 rtl:ml-3"></div>
+                                                                    Billing
+                                                                </button>
+                                                            </li>
+                                                            <li>
+                                                                <button type="button" className="w-full" onClick={() => setGroup('safety')}>
+                                                                    <div className="h-2 w-2 shrink-0 rounded-full bg-success ltr:mr-3 rtl:ml-3"></div>
+                                                                    Safety
+                                                                </button>
+                                                            </li>
+                                                            <li>
+                                                                <button type="button" className="w-full" onClick={() => setGroup('maintenance')}>
+                                                                    <div className="h-2 w-2 shrink-0 rounded-full bg-danger ltr:mr-3 rtl:ml-3"></div>
+                                                                    Maintenance
+                                                                </button>
+                                                            </li>
+                                                        </ul>
+                                                    </Dropdown>
+                                                </div>
+                                            </li>
+                                            <li>
+                                                <div className="dropdown">
+                                                    <Dropdown
+                                                        offset={[0, 1]}
+                                                        placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
+                                                        btnClassName="hover:text-primary flex items-center"
+                                                        button={<IconHorizontalDots className="rotate-90 opacity-70" />}
+                                                    >
+                                                        <ul className="whitespace-nowrap">
+                                                            <li>
+                                                                <button type="button" className="w-full" onClick={() => setAction('read')}>
+                                                                    <IconOpenBook className="shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                                    Mark as Read
+                                                                </button>
+                                                            </li>
+                                                            <li>
+                                                                <button type="button" className="w-full" onClick={() => setAction('unread')}>
+                                                                    <IconBook className="shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                                    Mark as Unread
+                                                                </button>
+                                                            </li>
+                                                            <li>
+                                                                <button type="button" className="w-full" onClick={() => setAction('trash')}>
+                                                                    <IconTrashLines className="shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                                    Trash
+                                                                </button>
+                                                            </li>
+                                                        </ul>
+                                                    </Dropdown>
+                                                </div>
+                                            </li>
+                                        </ul>
+                                    )}
+
+                                    {selectedTab === 'trash' && (
+                                        <ul className="flex flex-1 items-center gap-4 sm:flex-none ltr:sm:mr-3 rtl:sm:ml-4">
+                                            <li>
+                                                <div>
+                                                    <Tippy content="Permanently Delete">
+                                                        <button type="button" className="block hover:text-primary" onClick={() => setAction('delete')}>
+                                                            <IconTrash />
+                                                        </button>
+                                                    </Tippy>
+                                                </div>
+                                            </li>
+                                            <li>
+                                                <div>
+                                                    <Tippy content="Restore">
+                                                        <button type="button" className="block hover:text-primary" onClick={() => setAction('restore')}>
+                                                            <IconRestore />
+                                                        </button>
+                                                    </Tippy>
+                                                </div>
+                                            </li>
+                                        </ul>
+                                    )}
+                                </div>
+
+                                <div className="flex w-full items-center justify-between sm:w-auto">
+                                    <div className="flex items-center ltr:mr-4 rtl:ml-4">
+                                        <button type="button" className="block hover:text-primary ltr:mr-3 rtl:ml-3 xl:hidden" onClick={() => setIsShowMailMenu(!isShowMailMenu)}>
+                                            <IconMenu />
+                                        </button>
+                                        <div className="group relative">
+                                            <input
+                                                type="text"
+                                                className="peer form-input ltr:pr-8 rtl:pl-8"
+                                                placeholder="Search Mail"
+                                                value={searchText}
+                                                onChange={(e) => setSearchText(e.target.value)}
+                                                onKeyUp={() => searchMails()}
+                                            />
+                                            <div className="absolute top-1/2 -translate-y-1/2 peer-focus:text-primary ltr:right-[11px] rtl:left-[11px]">
+                                                <IconSearch />
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center">
+                                        <div className="ltr:mr-4 rtl:ml-4">
+                                            <Tippy content="Settings">
+                                                <button type="button" className="hover:text-primary">
+                                                    <IconSettings />
+                                                </button>
+                                            </Tippy>
+                                        </div>
+                                        <div>
+                                            <Tippy content="Help">
+                                                <button type="button" className="hover:text-primary">
+                                                    <IconHelpCircle className="h-6 w-6" />
+                                                </button>
+                                            </Tippy>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="h-px border-b border-white-light dark:border-[#1b2e4b]"></div>
+
+                            <div className="flex flex-col flex-wrap items-center justify-between px-4 pb-4 md:flex-row xl:w-auto">
+                                <div className="mt-4 grid w-full grid-cols-2 gap-3 sm:w-auto sm:grid-cols-4">
+                                    <button
+                                        type="button"
+                                        className={`btn btn-outline-primary flex ${selectedTab === 'dispatch' ? 'bg-primary text-white' : ''}`}
+                                        onClick={() => {
+                                            setSelectedTab('dispatch');
+                                            tabChanged('dispatch');
+                                        }}
+                                    >
+                                        <IconUser className="h-5 w-5 ltr:mr-2 rtl:ml-2" />
+                                        Dispatch
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className={`btn btn-outline-warning flex ${selectedTab === 'billing' ? 'bg-warning text-white' : ''}`}
+                                        onClick={() => {
+                                            setSelectedTab('billing');
+                                            tabChanged('billing');
+                                        }}
+                                    >
+                                        <IconMessage2 className="h-5 w-5 ltr:mr-2 rtl:ml-2" />
+                                        Billing
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className={`btn btn-outline-success flex ${selectedTab === 'safety' ? 'bg-success text-white' : ''}`}
+                                        onClick={() => {
+                                            setSelectedTab('safety');
+                                            tabChanged('safety');
+                                        }}
+                                    >
+                                        <IconUsers className="ltr:mr-2 rtl:ml-2" />
+                                        Safety
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className={`btn btn-outline-danger flex ${selectedTab === 'maintenance' ? 'bg-danger text-white' : ''}`}
+                                        onClick={() => {
+                                            setSelectedTab('maintenance');
+                                            tabChanged('maintenance');
+                                        }}
+                                    >
+                                        <IconTag className="ltr:mr-2 rtl:ml-2" />
+                                        Maintenance
+                                    </button>
+                                </div>
+
+                                <div className="mt-4 flex-1 md:flex-auto">
+                                    <div className="flex items-center justify-center md:justify-end">
+                                        <div className="ltr:mr-3 rtl:ml-3">{pager.startIndex + 1 + '-' + (pager.endIndex + 1) + ' of ' + filteredMailList.length}</div>
+                                        <button
+                                            type="button"
+                                            disabled={pager.currentPage === 1}
+                                            className="rounded-md bg-[#f4f4f4] p-1 enabled:hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-60 ltr:mr-3 rtl:ml-3 dark:bg-white-dark/20 enabled:dark:hover:bg-white-dark/30"
+                                            onClick={() => {
+                                                pager.currentPage--;
+                                                searchMails(false);
+                                            }}
+                                        >
+                                            <IconCaretDown className="h-5 w-5 rotate-90 rtl:-rotate-90" />
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={pager.currentPage === pager.totalPages}
+                                            className="rounded-md bg-[#f4f4f4] p-1 enabled:hover:bg-primary-light disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white-dark/20 enabled:dark:hover:bg-white-dark/30"
+                                            onClick={() => {
+                                                pager.currentPage++;
+                                                searchMails(false);
+                                            }}
+                                        >
+                                            <IconCaretDown className="h-5 w-5 -rotate-90 rtl:rotate-90" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="h-px border-b border-white-light dark:border-[#1b2e4b]"></div>
+
+                            {pagedMails.length ? (
+                                <div className="table-responsive min-h-[400px] grow overflow-y-auto sm:min-h-[300px]">
+                                    <table className="table-hover">
+                                        <tbody>
+                                            {pagedMails.map((mail: any) => {
+                                                return (
+                                                    <tr key={mail.id} className="cursor-pointer" onClick={() => selectMail(mail)}>
+                                                        <td>
+                                                            <div className="flex items-center whitespace-nowrap">
+                                                                <div className="ltr:mr-3 rtl:ml-3">
+                                                                    {ids.includes(mail.id)}
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        id={`chk-${mail.id}`}
+                                                                        value={mail.id}
+                                                                        checked={ids.length ? ids.includes(mail.id) : false}
+                                                                        onChange={() => handleCheckboxChange(mail.id)}
+                                                                        onClick={(event) => event.stopPropagation()}
+                                                                        className="form-checkbox"
+                                                                    />
+                                                                </div>
+                                                                <div className="ltr:mr-3 rtl:ml-3">
+                                                                    <Tippy content="Star">
+                                                                        <button
+                                                                            type="button"
+                                                                            className={`flex items-center enabled:hover:text-warning disabled:opacity-60 ${mail.isStar ? 'text-warning' : ''}`}
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                setStar(mail.id);
+                                                                            }}
+                                                                            disabled={selectedTab === 'trash'}
+                                                                        >
+                                                                            <IconStar className={mail.isStar ? 'fill-warning' : ''} />
+                                                                        </button>
+                                                                    </Tippy>
+                                                                </div>
+                                                                <div className="ltr:mr-3 rtl:ml-3">
+                                                                    <Tippy content="Important">
+                                                                        <button
+                                                                            type="button"
+                                                                            className={`flex rotate-90 items-center enabled:hover:text-primary disabled:opacity-60 ${
+                                                                                mail.isImportant ? 'text-primary' : ''
+                                                                            }`}
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                setImportant(mail.id);
+                                                                            }}
+                                                                            disabled={selectedTab === 'trash'}
+                                                                        >
+                                                                            <IconBookmark bookmark={false} className={`h-4.5 w-4.5 ${mail.isImportant && 'fill-primary'}`} />
+                                                                        </button>
+                                                                    </Tippy>
+                                                                </div>
+                                                                <div className={`whitespace-nowrap font-semibold dark:text-gray-300 ${!mail.isUnread ? 'text-gray-500 dark:text-gray-500' : ''}`}>
+                                                                    {mail.firstName ? mail.firstName + ' ' + mail.lastName : mail.email}
+                                                                </div>
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            <div className="line-clamp-1 min-w-[300px] overflow-hidden font-medium text-white-dark">
+                                                                <span className={`${mail.isUnread ? 'font-semibold text-gray-800 dark:text-gray-300' : ''}`}>
+                                                                    <span>{mail.title}</span> &minus;
+                                                                    <span> {mail.displayDescription}</span>
+                                                                </span>
+                                                            </div>
+                                                        </td>
+                                                        <td>
+                                                            <div className="flex items-center">
+                                                                <div
+                                                                    className={`h-2 w-2 rounded-full ${
+                                                                        (mail.group === 'dispatch' && 'bg-primary') ||
+                                                                        (mail.group === 'billing' && 'bg-warning') ||
+                                                                        (mail.group === 'safety' && 'bg-success') ||
+                                                                        (mail.group === 'maintenance' && 'bg-danger')
+                                                                    }`}
+                                                                ></div>
+                                                                {mail.attachments && (
+                                                                    <div className="ltr:ml-4 rtl:mr-4">
+                                                                        <IconPaperclip />
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                        <td className="whitespace-nowrap font-medium ltr:text-right rtl:text-left">{showTime(mail)}</td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : (
+                                <div className="grid h-full min-h-[300px] place-content-center text-lg font-semibold">No data available</div>
+                            )}
+                        </div>
+                    )}
+
+                    {selectedMail && !isEdit && (
+                        <div>
+                            <div className="flex flex-wrap items-center justify-between p-4">
+                                <div className="flex items-center">
+                                    <button type="button" className="hover:text-primary ltr:mr-2 rtl:ml-2" onClick={() => setSelectedMail(null)}>
+                                        <IconArrowLeft className="h-5 w-5 rotate-180" />
+                                    </button>
+                                    <h4 className="text-base font-medium ltr:mr-2 rtl:ml-2 md:text-lg">{selectedMail.title}</h4>
+                                    <div className="badge bg-info hover:top-0">{selectedMail.type}</div>
+                                </div>
+                                <div>
+                                    <Tippy content="Print">
+                                        <button type="button">
+                                            <IconPrinter />
+                                        </button>
+                                    </Tippy>
+                                </div>
+                            </div>
+                            <div className="h-px border-b border-white-light dark:border-[#1b2e4b]"></div>
+                            <div className="relative p-4">
+                                <div className="flex flex-wrap">
+                                    <div className="flex-shrink-0 ltr:mr-2 rtl:ml-2">
+                                        {selectedMail.path ? (
+                                            <img src={selectedMail.avatarUrl || `/assets/images/${selectedMail.path || 'profile-1.jpeg'}`} className="h-12 w-12 rounded-full object-cover" alt="avatar" />
+                                        ) : (
+                                            <div className="rounded-full border border-gray-300 p-3 dark:border-gray-800">
+                                                <IconUser className="h-5 w-5" />
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="flex-1 ltr:mr-2 rtl:ml-2">
+                                        <div className="flex items-center">
+                                            <div className="whitespace-nowrap text-lg ltr:mr-4 rtl:ml-4">
+                                                {selectedMail.firstName ? selectedMail.firstName + ' ' + selectedMail.lastName : selectedMail.email}
+                                            </div>
+                                            {selectedMail.group && (
+                                                <div className="ltr:mr-4 rtl:ml-4">
+                                                    <Tippy content={selectedMail.group} className="capitalize">
+                                                        <div
+                                                            className={`h-2 w-2 rounded-full ${
+                                                                (selectedMail.group === 'dispatch' && 'bg-primary') ||
+                                                                (selectedMail.group === 'billing' && 'bg-warning') ||
+                                                                (selectedMail.group === 'safety' && 'bg-success') ||
+                                                                (selectedMail.group === 'maintenance' && 'bg-danger')
+                                                            }`}
+                                                        ></div>
+                                                    </Tippy>
+                                                </div>
+                                            )}
+                                            <div className="whitespace-nowrap text-white-dark">1 days ago</div>
+                                        </div>
+                                        <div className="flex items-center text-white-dark">
+                                            <div className="ltr:mr-1 rtl:ml-1">{selectedMail.type === 'sent_mail' ? selectedMail.email : 'to me'}</div>
+                                            <div className="dropdown">
+                                                <Dropdown
+                                                    offset={[0, 5]}
+                                                    placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
+                                                    btnClassName="hover:text-primary flex items-center"
+                                                    button={<IconCaretDown className="h-5 w-5" />}
+                                                >
+                                                    <ul className="sm:w-56">
+                                                        <li>
+                                                            <div className="flex items-center px-4 py-2">
+                                                                <div className="w-1/4 text-white-dark ltr:mr-2 rtl:ml-2">From:</div>
+                                                                <div className="flex-1 truncate">{selectedMail.type === 'sent_mail' ? 'vristo@gmail.com' : selectedMail.email}</div>
+                                                            </div>
+                                                        </li>
+                                                        <li>
+                                                            <div className="flex items-center px-4 py-2">
+                                                                <div className="w-1/4 text-white-dark ltr:mr-2 rtl:ml-2">To:</div>
+                                                                <div className="flex-1 truncate">{selectedMail.type !== 'sent_mail' ? 'vristo@gmail.com' : selectedMail.email}</div>
+                                                            </div>
+                                                        </li>
+                                                        <li>
+                                                            <div className="flex items-center px-4 py-2">
+                                                                <div className="w-1/4 text-white-dark ltr:mr-2 rtl:ml-2">Date:</div>
+                                                                <div className="flex-1">{selectedMail.date + ', ' + selectedMail.time}</div>
+                                                            </div>
+                                                        </li>
+                                                        <li>
+                                                            <div className="flex items-center px-4 py-2">
+                                                                <div className="w-1/4 text-white-dark ltr:mr-2 rtl:ml-2">Subject:</div>
+                                                                <div className="flex-1">{selectedMail.title}</div>
+                                                            </div>
+                                                        </li>
+                                                    </ul>
+                                                </Dropdown>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <div className="flex items-center justify-center space-x-3 rtl:space-x-reverse">
+                                            <Tippy content="Star">
+                                                <button
+                                                    type="button"
+                                                    className={`enabled:hover:text-warning disabled:opacity-60 ${selectedMail.isStar ? 'text-warning' : ''}`}
+                                                    onClick={() => setStar(selectedMail.id)}
+                                                    disabled={selectedTab === 'trash'}
+                                                >
+                                                    <IconStar className={selectedMail.isStar ? 'fill-warning' : ''} />
+                                                </button>
+                                            </Tippy>
+                                            <Tippy content="Important">
+                                                <button
+                                                    type="button"
+                                                    className={`enabled:hover:text-primary disabled:opacity-60 ${selectedMail.isImportant ? 'text-primary' : ''}`}
+                                                    onClick={() => setImportant(selectedMail.id)}
+                                                    disabled={selectedTab === 'trash'}
+                                                >
+                                                    <IconBookmark bookmark={false} className={`h-4.5 w-4.5 rotate-90 ${selectedMail.isImportant && 'fill-primary'}`} />
+                                                </button>
+                                            </Tippy>
+                                            <Tippy content="Reply">
+                                                <button type="button" className="hover:text-info" onClick={() => openMail('reply', selectedMail)}>
+                                                    <IconArrowBackward className="rtl:hidden" />
+                                                    <IconArrowForward className="ltr:hidden" />
+                                                </button>
+                                            </Tippy>
+                                            <Tippy content="Forward">
+                                                <button type="button" className="hover:text-info" onClick={() => openMail('forward', selectedMail)}>
+                                                    <IconArrowBackward className="ltr:hidden" />
+                                                    <IconArrowForward className="rtl:hidden" />
+                                                </button>
+                                            </Tippy>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div
+                                    className="prose mt-8 max-w-full prose-p:text-sm prose-img:m-0 prose-img:inline-block dark:prose-p:text-white md:prose-p:text-sm"
+                                    dangerouslySetInnerHTML={{ __html: selectedMail.description }}
+                                ></div>
+                                <p className="mt-4">Best Regards,</p>
+                                <p>{selectedMail.firstName + ' ' + selectedMail.lastName}</p>
+
+                                {selectedMail.attachments && (
+                                    <div className="mt-8">
+                                        <div className="mb-4 text-base">Attachments</div>
+                                        <div className="h-px border-b border-white-light dark:border-[#1b2e4b]"></div>
+                                        <div className="mt-6 flex flex-wrap items-center">
+                                            {selectedMail.attachments.map((attachment: any, i: number) => {
+                                                return (
+                                                    <button
+                                                        key={i}
+                                                        type="button"
+                                                        className="group relative mb-4 flex items-center rounded-md border border-white-light px-4 py-2.5 transition-all duration-300 hover:border-primary hover:text-primary ltr:mr-4 rtl:ml-4 dark:border-[#1b2e4b]"
+                                                        onClick={() => {
+                                                            if (attachment.url) {
+                                                                window.open(attachment.url, '_blank', 'noopener,noreferrer');
+                                                            }
+                                                        }}
+                                                    >
+                                                        {attachment.type === 'image' && <IconGallery />}
+                                                        {attachment.type === 'folder' && <IconFolder />}
+                                                        {attachment.type === 'zip' && <IconZipFile />}
+                                                        {attachment.type !== 'zip' && attachment.type !== 'image' && attachment.type !== 'folder' && <IconTxtFile className="h-5 w-5" />}
+
+                                                        <div className="ltr:ml-3 rtl:mr-3">
+                                                            <p className="text-xs font-semibold text-primary">{attachment.name}</p>
+                                                            <p className="text-[11px] text-gray-400 dark:text-gray-600">{attachment.size}</p>
+                                                        </div>
+                                                        <div className="absolute top-0 z-[5] hidden h-full w-full rounded-md bg-dark-light/40 group-hover:block ltr:left-0 rtl:right-0"></div>
+                                                        <div className="btn btn-primary absolute left-1/2 top-1/2 z-10 hidden -translate-x-1/2 -translate-y-1/2 rounded-full p-1 group-hover:block">
+                                                            <IconDownload className="h-4.5 w-4.5" />
+                                                        </div>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {isEdit && (
+                        <div className="relative">
+                            <div className="flex items-center px-6 py-4">
+                                <button type="button" className="block hover:text-primary ltr:mr-3 rtl:ml-3 xl:hidden" onClick={() => setIsShowMailMenu(!isShowMailMenu)}>
+                                    <IconMenu />
+                                </button>
+                                <h4 className="text-lg font-medium text-gray-600 dark:text-gray-400">Message</h4>
+                            </div>
+                            <div className="h-px bg-gradient-to-l from-indigo-900/20 via-black to-indigo-900/20 opacity-[0.1] dark:via-white"></div>
+                            <form className="grid gap-6 p-6">
+                                <div>
+                                    <input
+                                        id="to"
+                                        type="text"
+                                        className="form-input"
+                                        placeholder="Enter To"
+                                        defaultValue={params.to}
+                                        onChange={(e) => {
+                                            changeValue(e);
+                                        }}
+                                    />
+                                </div>
+
+                                <div>
+                                    <input id="cc" type="text" className="form-input" placeholder="Enter Cc" defaultValue={params.cc} onChange={(e) => changeValue(e)} />
+                                </div>
+
+                                <div>
+                                    <input id="title" type="text" className="form-input" placeholder="Enter Subject" defaultValue={params.title} onChange={(e) => changeValue(e)} />
+                                </div>
+
+                                <div className="h-fit">
+                                    <ReactQuill
+                                        theme="snow"
+                                        value={params.description || ''}
+                                        defaultValue={params.description || ''}
+                                        onChange={(content, delta, source, editor) => {
+                                            params.description = content;
+                                            params.displayDescription = editor.getText();
+                                            setParams({
+                                                ...params,
+                                            });
+                                        }}
+                                        style={{ minHeight: '200px' }}
+                                    />
+                                </div>
+
+                                <div>
+                                    <input
+                                        type="file"
+                                        className="form-input p-0 file:border-0 file:bg-primary/90 file:px-4 file:py-2 file:font-semibold file:text-white file:hover:bg-primary ltr:file:mr-5 rtl:file:ml-5"
+                                        multiple
+                                        accept="image/*,.zip,.pdf,.xls,.xlsx,.txt,.doc,.docx"
+                                        onChange={(event) => {
+                                            params.file = event.target.files;
+                                            setParams({ ...params });
+                                        }}
+                                    />
+                                </div>
+                                <div className="mt-8 flex items-center ltr:ml-auto rtl:mr-auto">
+                                    <button type="button" className="btn btn-outline-danger ltr:mr-3 rtl:ml-3" onClick={closeMsgPopUp}>
+                                        Close
+                                    </button>
+                                    <button type="button" className="btn btn-success ltr:mr-3 rtl:ml-3" onClick={() => saveMail('save', null)}>
+                                        Save
+                                    </button>
+                                    <button type="button" className="btn btn-primary" onClick={() => saveMail('send', params.id)}>
+                                        Send
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default ComponentsAppsMailbox;

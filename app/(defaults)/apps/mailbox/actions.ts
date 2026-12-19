@@ -1,0 +1,391 @@
+'use server';
+
+import { signedAvatarUrls } from '@/lib/communication/avatars';
+import { requireCommunicationAccess } from '@/lib/communication/access';
+import { isUuid } from '@/lib/loads/files';
+import { mailboxMessagePath } from '@/lib/mailbox/paths';
+import {
+    MAIL_ATTACHMENTS_BUCKET,
+    MAIL_SIGNED_URL_TTL_SECONDS,
+    assertAttachment,
+    attachmentPresentation,
+    buildMailAttachmentPath,
+    isMailAttachmentPath,
+    isMailFolder,
+    isMailLabel,
+    mailTextPreview,
+    sanitizeMailHtml,
+    splitPersonName,
+    storageFolder,
+    vristoFolder,
+    parseRecipientList,
+    type MailLabel,
+} from '@/lib/mailbox/content';
+import { formatChatClock } from '@/lib/chat/view';
+import { createClient } from '@/lib/supabase/server';
+
+export type MailboxViewer = {
+    userId: string;
+    tenantId: string;
+    email: string;
+    name: string;
+};
+
+export type MailboxAttachment = {
+    name: string;
+    size: string;
+    type: string;
+    url: string | null;
+};
+
+export type MailboxMail = {
+    id: string;
+    mailId: string;
+    path: string;
+    avatarUrl: string | null;
+    firstName: string;
+    lastName: string;
+    email: string;
+    date: string;
+    time: string;
+    title: string;
+    displayDescription: string;
+    type: string;
+    isImportant: boolean;
+    isStar: boolean;
+    group: string;
+    isUnread: boolean;
+    description: string;
+    attachments: MailboxAttachment[] | null;
+};
+
+export type MailboxPayload = {
+    viewer: MailboxViewer;
+    mails: MailboxMail[];
+};
+
+type ActionResult = { ok: true; mailId?: string } | { ok: false; error: string };
+
+type MemberRow = { user_id: string; full_name: string | null; email: string | null; avatar_path?: string | null };
+
+type RecipientRow = {
+    id: string;
+    mail_id: string;
+    folder: string;
+    is_read: boolean;
+    is_starred: boolean;
+    is_important: boolean;
+    created_at: string;
+    mail_messages: {
+        id: string;
+        subject: string;
+        body: string;
+        label: string | null;
+        sender_id: string;
+        created_at: string;
+        draft_recipient_ids?: string[] | null;
+    } | null;
+};
+
+function friendly(message: string, fallback: string): string {
+    if (/subject is required/i.test(message)) {
+        return 'Subject is required.';
+    }
+    if (/not a member|not in this tenant|recipient/i.test(message)) {
+        return 'Choose someone in this carrier.';
+    }
+    if (/reply target/i.test(message)) {
+        return 'That message is not in this carrier.';
+    }
+    if (/draft is not yours|already sent/i.test(message)) {
+        return 'That draft is no longer available.';
+    }
+    return fallback;
+}
+
+export async function loadMailbox(): Promise<MailboxPayload | null> {
+    const gate = await requireCommunicationAccess('/apps/mailbox');
+    if (!gate.ok) {
+        return null;
+    }
+    const supabase = createClient();
+    const { access } = gate;
+    const { data, error } = await supabase
+        .from('mail_recipients')
+        .select('id, mail_id, folder, is_read, is_starred, is_important, created_at')
+        .eq('tenant_id', access.tenantId)
+        .order('created_at', { ascending: false });
+    if (error || !data) {
+        return { viewer: viewerFrom(access), mails: [] };
+    }
+    const recipientRows = data as Array<Omit<RecipientRow, 'mail_messages'>>;
+    const messageIds = recipientRows.map((row) => row.mail_id);
+    const messages = new Map<string, NonNullable<RecipientRow['mail_messages']>>();
+    if (messageIds.length > 0) {
+        const messageResult = await supabase
+            .from('mail_messages')
+            .select('id, subject, body, label, sender_id, created_at, draft_recipient_ids')
+            .eq('tenant_id', access.tenantId)
+            .in('id', messageIds);
+        for (const message of (messageResult.data ?? []) as Array<NonNullable<RecipientRow['mail_messages']>>) {
+            messages.set(message.id, message);
+        }
+    }
+    const rows: RecipientRow[] = recipientRows.map((row) => ({ ...row, mail_messages: messages.get(row.mail_id) ?? null }));
+    const { data: directory } = await supabase.rpc('list_tenant_members', { p_tenant_id: access.tenantId });
+    const { data: counterparties } = await supabase.rpc('mail_counterparties', { p_tenant_id: access.tenantId });
+    const members = new Map<string, MemberRow>();
+    for (const member of (directory ?? []) as MemberRow[]) {
+        members.set(member.user_id, member);
+    }
+    const addressed = new Map<string, MemberRow>();
+    for (const row of (counterparties ?? []) as Array<{ mail_id: string; user_id: string; full_name: string | null; email: string | null; avatar_path?: string | null }>) {
+        if (!addressed.has(row.mail_id)) {
+            addressed.set(row.mail_id, { user_id: row.user_id, full_name: row.full_name, email: row.email, avatar_path: row.avatar_path ?? null });
+        }
+    }
+    const avatars = await signedAvatarUrls(
+        Array.from(members.values()).map((member) => ({
+            userId: member.user_id,
+            avatarPath: member.avatar_path,
+        })),
+    );
+
+    const mailIds = rows.map((row) => row.mail_id);
+    const attachments = new Map<string, MailboxAttachment[]>();
+    if (mailIds.length > 0) {
+        const { data: files } = await supabase.from('mail_attachments').select('mail_id, file_name, mime_type, size_bytes, storage_path').in('mail_id', mailIds).eq('tenant_id', access.tenantId);
+        for (const file of (files ?? []) as Array<{ mail_id: string; file_name: string; mime_type: string; size_bytes: number; storage_path: string }>) {
+            if (!isMailAttachmentPath(access.tenantId, file.storage_path)) {
+                continue;
+            }
+            const signed = await supabase.storage.from(MAIL_ATTACHMENTS_BUCKET).createSignedUrl(file.storage_path, MAIL_SIGNED_URL_TTL_SECONDS);
+            const presentation = attachmentPresentation(file.file_name, file.mime_type, file.size_bytes);
+            const list = attachments.get(file.mail_id) ?? [];
+            list.push({ ...presentation, url: signed.data?.signedUrl ?? null });
+            attachments.set(file.mail_id, list);
+        }
+    }
+
+    const mails = rows.flatMap((row) => {
+        const message = row.mail_messages;
+        if (!message) {
+            return [];
+        }
+        const draftPeople = (message.draft_recipient_ids ?? [])
+            .map((userId) => members.get(userId))
+            .filter((member): member is MemberRow => Boolean(member));
+        const draftPerson = draftPeople.find((member) => member.user_id !== message.sender_id) ?? draftPeople[0];
+        const person = row.folder === 'draft' ? (draftPerson ?? members.get(message.sender_id)) : row.folder === 'sent' ? (addressed.get(row.mail_id) ?? members.get(message.sender_id)) : members.get(message.sender_id);
+        const email = row.folder === 'draft' && draftPeople.length > 0 ? draftPeople.map((member) => member.email).filter(Boolean).join(', ') : (person?.email ?? '');
+        const name = splitPersonName(person?.full_name, person?.email);
+        const avatarUrl = person ? (avatars.get(person.user_id) ?? null) : null;
+        const files = attachments.get(row.mail_id) ?? [];
+        return [
+            {
+                id: row.id,
+                mailId: row.mail_id,
+                path: avatarUrl ? 'photo' : '',
+                avatarUrl,
+                firstName: name.firstName,
+                lastName: name.lastName,
+                email,
+                date: message.created_at,
+                time: formatChatClock(message.created_at),
+                title: message.subject,
+                displayDescription: mailTextPreview(message.body),
+                type: vristoFolder(row.folder),
+                isImportant: row.is_important,
+                isStar: row.is_starred,
+                group: message.label ?? '',
+                isUnread: !row.is_read,
+                description: message.body,
+                attachments: files.length > 0 ? files : null,
+            },
+        ];
+    });
+
+    return { viewer: viewerFrom(access), mails };
+}
+
+function viewerFrom(access: { userId: string; tenantId: string; email: string; account: { name: string } }): MailboxViewer {
+    return {
+        userId: access.userId,
+        tenantId: access.tenantId,
+        email: access.email,
+        name: access.account.name,
+    };
+}
+
+export async function sendMailbox(formData: FormData): Promise<ActionResult> {
+    const gate = await requireCommunicationAccess('/apps/mailbox');
+    if (!gate.ok) {
+        return gate;
+    }
+    const subject = String(formData.get('subject') ?? '').trim();
+    if (!subject) {
+        return { ok: false, error: 'Subject is required.' };
+    }
+    const emails = [...parseRecipientList(String(formData.get('to') ?? '')), ...parseRecipientList(String(formData.get('cc') ?? ''))];
+    if (emails.length === 0) {
+        return { ok: false, error: 'To email address is required.' };
+    }
+    const supabase = createClient();
+    const { data: directory, error: directoryError } = await supabase.rpc('list_tenant_members', { p_tenant_id: gate.access.tenantId });
+    if (directoryError) {
+        return { ok: false, error: 'Could not read people in this carrier.' };
+    }
+    const byEmail = new Map<string, string>();
+    for (const member of (directory ?? []) as MemberRow[]) {
+        if (member.email) {
+            byEmail.set(member.email.trim().toLowerCase(), member.user_id);
+        }
+    }
+    const recipientIds: string[] = [];
+    for (const email of emails) {
+        const userId = byEmail.get(email);
+        if (!userId) {
+            return { ok: false, error: 'Choose someone in this carrier.' };
+        }
+        if (!recipientIds.includes(userId)) {
+            recipientIds.push(userId);
+        }
+    }
+
+    const parentRaw = String(formData.get('parentMailId') ?? '').trim();
+    const parentMailId = parentRaw.length > 0 ? parentRaw : null;
+    const asDraft = String(formData.get('draft') ?? '') === '1';
+    const draftRaw = String(formData.get('draftMailId') ?? '').trim();
+    const draftMailId = draftRaw.length > 0 ? draftRaw : null;
+    if (draftMailId && !isUuid(draftMailId)) {
+        return { ok: false, error: 'That draft is no longer available.' };
+    }
+    const html = sanitizeMailHtml(String(formData.get('html') ?? ''));
+    const { data: mailId, error } = draftMailId
+        ? await supabase.rpc(asDraft ? 'save_mail_draft' : 'send_saved_draft', {
+              p_tenant_id: gate.access.tenantId,
+              p_mail_id: draftMailId,
+              p_subject: subject,
+              p_body: html,
+              p_label: null,
+              p_parent_id: parentMailId,
+              p_recipient_ids: recipientIds,
+          })
+        : await supabase.rpc('deliver_mail', {
+              p_tenant_id: gate.access.tenantId,
+              p_subject: subject,
+              p_body: html,
+              p_label: null,
+              p_parent_id: parentMailId,
+              p_recipient_ids: recipientIds,
+              p_as_draft: asDraft,
+          });
+    if (error || typeof mailId !== 'string') {
+        return { ok: false, error: friendly(error?.message ?? '', 'Could not send that message.') };
+    }
+
+    const files = formData.getAll('file').filter((entry): entry is File => entry instanceof File && entry.size > 0);
+    for (const file of files) {
+        const problem = assertAttachment({ name: file.name, type: file.type, size: file.size });
+        if (problem) {
+            return { ok: false, error: problem };
+        }
+        const storagePath = buildMailAttachmentPath(gate.access.tenantId, mailId, file.name);
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const uploaded = await supabase.storage.from(MAIL_ATTACHMENTS_BUCKET).upload(storagePath, bytes, { contentType: file.type, upsert: false });
+        if (uploaded.error) {
+            return { ok: false, error: 'Could not store that attachment.' };
+        }
+        const inserted = await supabase.from('mail_attachments').insert({
+            tenant_id: gate.access.tenantId,
+            mail_id: mailId,
+            storage_path: storagePath,
+            file_name: file.name.slice(0, 180),
+            mime_type: file.type,
+            size_bytes: file.size,
+        });
+        if (inserted.error) {
+            return { ok: false, error: 'Could not store that attachment.' };
+        }
+    }
+
+    return { ok: true, mailId };
+}
+
+export async function updateMailbox(input: {
+    rowIds?: string[];
+    mailIds?: string[];
+    folder?: string;
+    isRead?: boolean;
+    isStarred?: boolean;
+    isImportant?: boolean;
+    label?: MailLabel | null;
+}): Promise<ActionResult> {
+    const gate = await requireCommunicationAccess('/apps/mailbox');
+    if (!gate.ok) {
+        return gate;
+    }
+    const supabase = createClient();
+    const rowIds = (input.rowIds ?? []).filter((id) => id.length > 0);
+    const mailIds = (input.mailIds ?? []).filter((id) => id.length > 0);
+    if (rowIds.length > 0) {
+        const patch: { folder?: string; is_read?: boolean; read_at?: string | null; is_starred?: boolean; is_important?: boolean } = {};
+        if (input.folder) {
+            const folder = storageFolder(input.folder);
+            if (!folder || !isMailFolder(folder)) {
+                return { ok: false, error: 'That folder is not available.' };
+            }
+            patch.folder = folder;
+        }
+        if (typeof input.isRead === 'boolean') {
+            patch.is_read = input.isRead;
+            patch.read_at = input.isRead ? new Date().toISOString() : null;
+        }
+        if (typeof input.isStarred === 'boolean') {
+            patch.is_starred = input.isStarred;
+        }
+        if (typeof input.isImportant === 'boolean') {
+            patch.is_important = input.isImportant;
+        }
+        if (Object.keys(patch).length > 0) {
+            const { error } = await supabase.from('mail_recipients').update(patch).eq('tenant_id', gate.access.tenantId).in('id', rowIds);
+            if (error) {
+                return { ok: false, error: 'Could not update that message.' };
+            }
+        }
+        if (input.isRead) {
+            const { data } = await supabase.from('mail_recipients').select('mail_id').eq('tenant_id', gate.access.tenantId).in('id', rowIds);
+            const hrefs = ((data ?? []) as Array<{ mail_id: string }>).map((row) => mailboxMessagePath(row.mail_id));
+            if (hrefs.length > 0) {
+                await supabase.from('notifications').update({ read: true, read_at: new Date().toISOString() }).eq('tenant_id', gate.access.tenantId).eq('type', 'message').in('href', hrefs);
+            }
+        }
+    }
+    if (mailIds.length > 0 && input.label !== undefined) {
+        if (input.label !== null && !isMailLabel(input.label)) {
+            return { ok: false, error: 'That category is not available.' };
+        }
+        const { error } = await supabase.from('mail_messages').update({ label: input.label }).eq('tenant_id', gate.access.tenantId).in('id', mailIds);
+        if (error) {
+            return { ok: false, error: 'Could not update that category.' };
+        }
+    }
+    return { ok: true };
+}
+
+export async function deleteMailbox(input: { rowIds: string[] }): Promise<ActionResult> {
+    const gate = await requireCommunicationAccess('/apps/mailbox');
+    if (!gate.ok) {
+        return gate;
+    }
+    const rowIds = input.rowIds.filter((id) => id.length > 0);
+    if (rowIds.length === 0) {
+        return { ok: true };
+    }
+    const supabase = createClient();
+    const { error } = await supabase.from('mail_recipients').delete().eq('tenant_id', gate.access.tenantId).in('id', rowIds);
+    if (error) {
+        return { ok: false, error: 'Could not delete that message.' };
+    }
+    return { ok: true };
+}

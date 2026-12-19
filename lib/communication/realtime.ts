@@ -1,0 +1,97 @@
+import type { RealtimeChannel, RealtimePostgresChangesPayload, SupabaseClient } from '@supabase/supabase-js';
+
+/**
+ * Live mailbox and chat updates. Postgres RLS still decides which rows
+ * this signed-in user can see. The channel only narrows by tenant.
+ */
+
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const COMMUNICATION_REALTIME_TABLES = ['chat_messages', 'chat_conversations', 'mail_messages', 'mail_recipients'] as const;
+
+export function communicationChannelName(userId: string): string {
+    return `communication:${userId}`;
+}
+
+export function communicationTenantFilter(tenantId: string): string {
+    return `tenant_id=eq.${tenantId}`;
+}
+
+function readTenantId(record: unknown): string | null {
+    if (!record || typeof record !== 'object') {
+        return null;
+    }
+    const value = (record as { tenant_id?: unknown }).tenant_id;
+    return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+export function communicationChangeMatchesTenant(tenantId: string, payload: { new?: unknown; old?: unknown }): boolean {
+    const ids = [readTenantId(payload.new), readTenantId(payload.old)].filter((id): id is string => id !== null);
+    if (ids.length === 0) {
+        return true;
+    }
+    return ids.every((id) => id === tenantId);
+}
+
+export function attachCommunicationRealtime(input: {
+    supabase: SupabaseClient | null;
+    userId: string;
+    tenantId: string | null;
+    onChange: () => void;
+}): () => void {
+    const supabase = input.supabase;
+    if (!supabase || !ID.test(input.userId) || !input.tenantId || !ID.test(input.tenantId)) {
+        return () => undefined;
+    }
+
+    const tenantId = input.tenantId;
+    let stopped = false;
+    let channel: RealtimeChannel | null = null;
+    let removed = false;
+
+    const remove = () => {
+        if (removed || !channel) {
+            return;
+        }
+        removed = true;
+        const current = channel;
+        channel = null;
+        void supabase.removeChannel(current).catch(() => undefined);
+    };
+
+    const handleChange = (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
+        if (stopped || !communicationChangeMatchesTenant(tenantId, payload)) {
+            return;
+        }
+        input.onChange();
+    };
+
+    void (async () => {
+        try {
+            const { data } = await supabase.auth.getSession();
+            const session = data.session;
+            if (stopped || !session?.access_token || session.user?.id !== input.userId) {
+                return;
+            }
+            const filter = communicationTenantFilter(tenantId);
+            const next = supabase.channel(communicationChannelName(input.userId));
+            for (const table of COMMUNICATION_REALTIME_TABLES) {
+                for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
+                    next.on('postgres_changes', { event, schema: 'public', table, filter }, handleChange);
+                }
+            }
+            next.subscribe();
+            channel = next;
+            if (stopped) {
+                remove();
+            }
+        } catch {
+            // The screen keeps the last payload when Realtime cannot connect.
+        }
+    })();
+
+    return () => {
+        stopped = true;
+        remove();
+    };
+}
