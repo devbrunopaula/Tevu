@@ -383,6 +383,34 @@ test('realtime does not subscribe without this user session', async () => {
     assert.equal(JSON.stringify(unfiltered.channels[0]?.bindings).includes('user_id'), false);
 });
 
+test('a second listener can use its own channel name and a blank name stays on the top bar', async () => {
+    const fake = createRealtimeFake({ access_token: 'session-token', user: { id: ownerA } });
+    const stop = attachTopbarNoticesRealtime({
+        supabase: fake.client,
+        userId: ownerA,
+        tenantId: tenantA,
+        channelName: `tab-unread:${ownerA}`,
+        onPayload: () => undefined,
+        fetcher: async () => ({ ok: true, json: async () => feed() }),
+    });
+    await flush();
+    assert.equal(fake.channels[0]?.name, `tab-unread:${ownerA}`);
+    stop();
+    assert.deepEqual(fake.removed, [`tab-unread:${ownerA}`]);
+
+    const blank = createRealtimeFake({ access_token: 'session-token', user: { id: ownerA } });
+    attachTopbarNoticesRealtime({
+        supabase: blank.client,
+        userId: ownerA,
+        tenantId: tenantA,
+        channelName: '   ',
+        onPayload: () => undefined,
+        fetcher: async () => ({ ok: true, json: async () => feed() }),
+    });
+    await flush();
+    assert.equal(blank.channels[0]?.name, `topbar-notices:${ownerA}`);
+});
+
 test('the notifications route returns the server-resolved user and tenant', () => {
     const payload = withNotificationSubscriber(
         {
