@@ -13,6 +13,7 @@ import {
     reactionViewFromItems,
     summarizeMessageReactions,
 } from '../lib/chat/reactions';
+import { chatMessageView, type ChatMessageView } from '../lib/chat/view';
 import { COMMUNICATION_REALTIME_TABLES } from '../lib/communication/realtime';
 
 const root = process.cwd();
@@ -66,6 +67,40 @@ test('compact picker exposes six defaults plus expand segments', () => {
     assert.match(chat, /isOwnMessage/);
     assert.match(chat, /allowReactions: !isOwnMessage/);
     assert.match(chat, /readOnly=\{isOwnMessage\}/);
+});
+
+test('chatMessageView mine flag aligns outgoing messages with reaction guards', () => {
+    const contactUserId = 'ada';
+    const callerId = 'me';
+    const own = chatMessageView({
+        id: 'm-own',
+        mine: true,
+        contactKey: contactUserId,
+        callerId,
+        body: 'On site',
+        createdAt: '2026-12-19T12:00:00.000Z',
+    });
+    const incoming = chatMessageView({
+        id: 'm-in',
+        mine: false,
+        contactKey: contactUserId,
+        callerId,
+        body: 'Copy that',
+        createdAt: '2026-12-19T12:01:00.000Z',
+    });
+
+    const isOwnMessage = (contactKey: string, message: ChatMessageView) => contactKey === message.fromUserId;
+
+    assert.equal(own.fromUserId, contactUserId);
+    assert.equal(incoming.fromUserId, callerId);
+    assert.equal(isOwnMessage(contactUserId, own), true, 'mine:true is outgoing — reactions disabled');
+    assert.equal(isOwnMessage(contactUserId, incoming), false, 'mine:false is incoming — reactions enabled');
+    assert.notEqual(incoming.fromUserId === callerId, isOwnMessage(contactUserId, incoming), 'viewer.id check inverts incoming vs own');
+
+    const chat = read('components/apps/chat/components-apps-chat.tsx');
+    assert.match(chat, /const isOwnMessage = outgoing/);
+    assert.match(chat, /const receipt = outgoing/);
+    assert.doesNotMatch(chat, /message\.fromUserId === viewer\.id/);
 });
 
 test('toggleChatReaction rejects reacting to own messages', () => {

@@ -395,7 +395,7 @@ const ComponentsAppsChat = () => {
     };
 
     const toggleBadgeReaction = async (message: ChatMessageView) => {
-        if (message.fromUserId === viewer.id) {
+        if (!selectedUser || selectedUser.userId === message.fromUserId) {
             return;
         }
         const mine = message.reactions?.items.find((item) => item.mine);
@@ -922,8 +922,8 @@ const ComponentsAppsChat = () => {
                                         <>
                                             {selectedUser.messages.map((message) => {
                                                 const outgoing = selectedUser.userId === message.fromUserId;
-                                                const isOwnMessage = message.fromUserId === viewer.id;
-                                                const receipt = isOwnMessage
+                                                const isOwnMessage = outgoing;
+                                                const receipt = outgoing
                                                     ? readReceiptForMessage({
                                                           messages: selectedUser.messages,
                                                           messageId: message.id,
