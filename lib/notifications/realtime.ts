@@ -135,6 +135,8 @@ export function attachTopbarNoticesRealtime(input: {
     tenantId: string | null;
     onPayload: (payload: NotificationsPayload) => void;
     fetcher?: NotificationFetcher;
+    /** Defaults to the top-bar channel. Pass another name so a second listener does not remove that channel. */
+    channelName?: string;
 }): () => void {
     const supabase = input.supabase;
     if (!supabase || !SUBSCRIBER_ID.test(input.userId)) {
@@ -186,7 +188,8 @@ export function attachTopbarNoticesRealtime(input: {
             }
 
             const filter = input.tenantId ? topbarNoticesTenantFilter(input.tenantId) : undefined;
-            const next = supabase.channel(topbarNoticesChannelName(input.userId));
+            const requested = input.channelName?.trim();
+            const next = supabase.channel(requested ? requested : topbarNoticesChannelName(input.userId));
             const listen = <EventName extends 'INSERT' | 'UPDATE' | 'DELETE'>(event: EventName) => {
                 next.on(
                     'postgres_changes',

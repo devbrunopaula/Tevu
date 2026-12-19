@@ -1,4 +1,5 @@
 import SetupNotice from '@/components/auth/setup-notice';
+import { TabUnreadIndicator } from '@/components/notifications/tab-unread-indicator';
 import OnlineProvider from '@/components/presence/online-provider';
 import ContentAnimation from '@/components/layouts/content-animation';
 import Footer from '@/components/layouts/footer';
@@ -29,6 +30,7 @@ export default async function DefaultLayout({ children }: { children: React.Reac
     const trial = subscription ? trialBannerFromSnapshot(access.account.role, subscription) : null;
     return (
         <OnlineProvider userId={access.user.id} tenantId={access.tenant?.id ?? null}>
+            <TabUnreadIndicator role={access.account.role} />
             {/* BEGIN MAIN CONTAINER */}
             <div className="relative">
                 <Overlay />
