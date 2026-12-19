@@ -1,6 +1,8 @@
 import { loadAccount } from '@/lib/auth/account';
 import { decideAccess, type AppRole } from '@/lib/auth/access';
 import { avatarUrlFromMetadata, encodeForwardedSession, FORWARDED_SESSION_HEADER } from '@/lib/auth/forwarded-session';
+import { hintedUserFromAuthCookies, hintedUserRecord } from '@/lib/auth/session-hint';
+import { resolveVerifiedAccount } from '@/lib/auth/verified-account';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { createMiddlewareClient } from '@/lib/supabase/middleware';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -24,7 +26,8 @@ export async function middleware(request: NextRequest) {
     const { pathname, search } = request.nextUrl;
     const pathWithSearch = `${pathname}${search}`;
 
-    if (!getSupabaseEnv()) {
+    const env = getSupabaseEnv();
+    if (!env) {
         if (pathname === '/setup') {
             return NextResponse.next();
         }
@@ -39,27 +42,38 @@ export async function middleware(request: NextRequest) {
         return rewriteSetup(request);
     }
 
+    const hinted = hintedUserFromAuthCookies(request.cookies.getAll(), env.url);
+    const hintedAccount = hinted ? loadAccount(client.supabase, hintedUserRecord(hinted)) : null;
+    if (hintedAccount) {
+        void hintedAccount.catch(() => undefined);
+    }
+
     let user: Awaited<ReturnType<typeof client.supabase.auth.getUser>>['data']['user'] = null;
     try {
-        const { data } = await client.supabase.auth.getUser();
-        user = data.user;
+        const verified = hinted ? await client.supabase.auth.getUser(hinted.accessToken) : await client.supabase.auth.getUser();
+        user = verified.data.user;
     } catch {
         user = null;
     }
 
     let role: AppRole | null = null;
     if (user) {
+        const verifiedUser = user;
         try {
-            const account = await loadAccount(client.supabase, user);
-            role = account.role;
-            requestHeaders.set(
-                FORWARDED_SESSION_HEADER,
-                encodeForwardedSession({
-                    userId: user.id,
-                    account,
-                    avatarUrl: avatarUrlFromMetadata(user.user_metadata),
-                }),
-            );
+            const account = await resolveVerifiedAccount(verifiedUser.id, hinted?.id ?? null, hintedAccount, () => loadAccount(client.supabase, verifiedUser));
+            if (!account) {
+                role = 'unassigned';
+            } else {
+                role = account.role;
+                requestHeaders.set(
+                    FORWARDED_SESSION_HEADER,
+                    encodeForwardedSession({
+                        userId: verifiedUser.id,
+                        account,
+                        avatarUrl: avatarUrlFromMetadata(verifiedUser.user_metadata),
+                    }),
+                );
+            }
         } catch {
             role = 'unassigned';
         }
