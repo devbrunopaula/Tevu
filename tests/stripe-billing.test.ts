@@ -9,7 +9,7 @@ import { decideAccess, type AppRole } from '../lib/auth/access';
 import type { BillingStripeClient } from '../lib/stripe/client';
 import { applyStripeBillingEvent } from '../lib/stripe/events';
 import { postCheckout, postPortal, postWebhook, type BillingActor } from '../lib/stripe/handlers';
-import { TRIAL_PERIOD_DAYS, assertStripeSecretKey, billingClientFromStripe, buildCheckoutSessionParams, createStripeClient, isStripeTestKey } from '../lib/stripe/server';
+import { TRIAL_PERIOD_DAYS, assertStripeSecretKey, billingClientFromStripe, billingReturnUrls, buildCheckoutSessionParams, createStripeClient, isStripeTestKey } from '../lib/stripe/server';
 import type { TenantBillingRow, TenantBillingStore, TenantBillingUpdate } from '../lib/stripe/store';
 
 const root = process.cwd();
@@ -180,14 +180,24 @@ test('test-mode guard rejects live keys by default and accepts test keys', async
     });
 });
 
+test('portal and checkout return URLs land on the profile subscription tab', () => {
+    const urls = billingReturnUrls('https://dev.tevu.app');
+    assert.equal(urls.portalReturnUrl, 'https://dev.tevu.app/users/profile?tab=subscription');
+    assert.equal(urls.successUrl, 'https://dev.tevu.app/users/profile?tab=subscription&billing=success');
+    assert.equal(urls.cancelUrl, 'https://dev.tevu.app/users/profile?tab=subscription&billing=canceled');
+    assert.equal(urls.portalReturnUrl.includes('/users/user-account-settings'), false);
+    assert.equal(urls.successUrl.includes('/users/user-account-settings'), false);
+    assert.equal(urls.cancelUrl.includes('/users/user-account-settings'), false);
+});
+
 test('checkout payload collects a card, starts a 14-day trial, and omits payment_method_types', () => {
     const params = buildCheckoutSessionParams({
         customerId: 'cus_123',
         tenantId: tenantA,
         planTier: 'fleet',
         priceId: 'price_fleet',
-        successUrl: 'https://dev.tevu.app/users/user-account-settings?tab=subscription&billing=success',
-        cancelUrl: 'https://dev.tevu.app/users/user-account-settings?tab=subscription&billing=canceled',
+        successUrl: 'https://dev.tevu.app/users/profile?tab=subscription&billing=success',
+        cancelUrl: 'https://dev.tevu.app/users/profile?tab=subscription&billing=canceled',
     });
 
     assert.equal(params.mode, 'subscription');
@@ -271,8 +281,8 @@ test('driver is rejected from checkout and an owner can start a subscription ses
         assert.equal(params.subscription_data?.trial_period_days, 14);
         assert.deepEqual(params.line_items, [{ price: 'price_solo', quantity: 1 }]);
         assert.equal(params.integration_identifier, 'tevu_saas_billing_k9m2p7qx');
-        assert.equal(params.success_url, 'https://dev.tevu.app/users/user-account-settings?tab=subscription&billing=success');
-        assert.equal(params.cancel_url, 'https://dev.tevu.app/users/user-account-settings?tab=subscription&billing=canceled');
+        assert.equal(params.success_url, 'https://dev.tevu.app/users/profile?tab=subscription&billing=success');
+        assert.equal(params.cancel_url, 'https://dev.tevu.app/users/profile?tab=subscription&billing=canceled');
         assert.equal('payment_method_types' in params, false);
         assert.equal(JSON.stringify(params).includes('payment_method_types'), false);
 
@@ -332,7 +342,7 @@ test('billing portal requires a Stripe customer and passes the portal configurat
     });
     assert.equal(sessions[0]?.customer, 'cus_ready');
     assert.equal(sessions[0]?.configuration, 'bpc_test_config');
-    assert.equal(sessions[0]?.return_url, 'https://dev.tevu.app/users/user-account-settings?tab=subscription');
+    assert.equal(sessions[0]?.return_url, 'https://dev.tevu.app/users/profile?tab=subscription');
 
     await withEnv({ STRIPE_PORTAL_CONFIGURATION_ID: undefined }, async () => {
         const opened = await postPortal(request, { actor: owner, stripe, store });

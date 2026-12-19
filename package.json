@@ -7,7 +7,7 @@
         "build": "next build",
         "start": "next start",
         "lint": "next lint",
-        "test": "TSX_TSCONFIG_PATH=./tsconfig.test.json node --import tsx --test tests/access.test.ts tests/rls.test.ts tests/auth-wiring.test.ts tests/dev-sign-in.test.ts tests/header-bar.test.ts tests/seed-guard.test.ts tests/ratecon-parser.test.ts tests/load-files.test.ts tests/ratecon-pdf.test.ts tests/dispatch.test.ts tests/theme-preference.test.ts tests/account-settings.test.ts tests/stripe-billing.test.ts tests/subscription-tab.test.ts tests/i18n-screens.test.ts",
+        "test": "TSX_TSCONFIG_PATH=./tsconfig.test.json node --import tsx --test tests/access.test.ts tests/rls.test.ts tests/auth-wiring.test.ts tests/dev-sign-in.test.ts tests/header-bar.test.ts tests/seed-guard.test.ts tests/ratecon-parser.test.ts tests/load-files.test.ts tests/ratecon-pdf.test.ts tests/dispatch.test.ts tests/theme-preference.test.ts tests/account-settings.test.ts tests/stripe-billing.test.ts tests/subscription-tab.test.ts tests/trial-banner.test.ts tests/i18n-screens.test.ts",
         "seed:test-accounts": "node scripts/seed-test-accounts.mjs"
     },
     "dependencies": {
