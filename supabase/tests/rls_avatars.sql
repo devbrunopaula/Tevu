@@ -160,8 +160,60 @@ EXCEPTION
 END
 $wrong_name$;
 
-SELECT set_config('storage.operation', 'storage.object.get_authenticated', true);
-SELECT public._dashve_test_expect('owner cannot download the avatar directly', (SELECT count(*) FROM storage.objects), 0);
+SELECT set_config('storage.operation', '', true);
+SELECT public._dashve_test_expect(
+  'owner can select their avatar during upsert',
+  (SELECT count(*) FROM storage.objects WHERE name = '00000000-0000-4000-8000-0000000000a1/avatar.jpg'),
+  1
+);
+
+UPDATE storage.objects
+SET owner_id = auth.uid()::text
+WHERE bucket_id = 'avatars'
+  AND name = '00000000-0000-4000-8000-0000000000a1/avatar.jpg';
+
+SELECT public._dashve_test_expect(
+  'owner can update their avatar for upsert',
+  (SELECT count(*) FROM storage.objects WHERE name = '00000000-0000-4000-8000-0000000000a1/avatar.jpg' AND owner_id = auth.uid()::text),
+  1
+);
+
+WITH removed AS (
+  DELETE FROM storage.objects
+  WHERE bucket_id = 'avatars'
+    AND name = '00000000-0000-4000-8000-0000000000a1/avatar.jpg'
+  RETURNING 1
+)
+SELECT public._dashve_test_expect('owner can delete their avatar before replacing it', (SELECT count(*) FROM removed), 1);
+
+INSERT INTO storage.objects (bucket_id, name, owner_id)
+VALUES ('avatars', '00000000-0000-4000-8000-0000000000a1/avatar.png', auth.uid()::text);
+
+SELECT public._dashve_test_expect(
+  'owner can insert a replacement avatar',
+  (SELECT count(*) FROM storage.objects WHERE name = '00000000-0000-4000-8000-0000000000a1/avatar.png'),
+  1
+);
+
+SELECT public._dashve_test_expect(
+  'avatars select policy is not limited to signed urls',
+  (
+    SELECT count(*)
+    FROM pg_catalog.pg_policies
+    WHERE schemaname = 'storage'
+      AND tablename = 'objects'
+      AND policyname = 'avatars_storage_select'
+      AND qual NOT LIKE '%allow_any_operation%'
+      AND qual LIKE '%foldername%'
+  ),
+  1
+);
+
+SELECT public._dashve_test_expect(
+  'avatars bucket stays private',
+  (SELECT count(*) FROM storage.buckets WHERE id = 'avatars' AND public = false),
+  1
+);
 
 SELECT set_config('storage.operation', 'storage.object.sign', true);
 RESET ROLE;

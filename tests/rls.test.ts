@@ -94,6 +94,8 @@ test('account settings migration applies without the storage schema', async () =
         await db.exec(readSql('supabase/migrations/20261218210000_user_profile_theme.sql'));
         await db.exec(readSql('supabase/migrations/20261219020000_account_settings_profile.sql'));
         await db.exec(readSql('supabase/migrations/20261219020000_account_settings_profile.sql'));
+        await db.exec(readSql('supabase/migrations/20261219030000_fix_avatars_storage_rls.sql'));
+        await db.exec(readSql('supabase/migrations/20261219030000_fix_avatars_storage_rls.sql'));
 
         const columns = await db.query<{ n: number }>(
             `SELECT count(*)::int AS n
@@ -130,6 +132,7 @@ test('avatars stay in the signed-in user folder', async () => {
         await db.exec(readSql('supabase/migrations/20261218210000_user_profile_theme.sql'));
         await db.exec(readSql('supabase/tests/storage_stub.sql'));
         await db.exec(readSql('supabase/migrations/20261219020000_account_settings_profile.sql'));
+        await db.exec(readSql('supabase/migrations/20261219030000_fix_avatars_storage_rls.sql'));
         await db.exec(readSql('supabase/tests/rls_avatars.sql'));
 
         const profiles = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.user_profiles');

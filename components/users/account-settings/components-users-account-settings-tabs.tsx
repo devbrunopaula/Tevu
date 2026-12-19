@@ -1,11 +1,7 @@
 'use client';
 import IconDollarSignCircle from '@/components/icon/icon-dollar-sign-circle';
-import IconFacebook from '@/components/icon/icon-facebook';
-import IconGithub from '@/components/icon/icon-github';
 import IconHome from '@/components/icon/icon-home';
-import IconLinkedin from '@/components/icon/icon-linkedin';
 import IconPhone from '@/components/icon/icon-phone';
-import IconTwitter from '@/components/icon/icon-twitter';
 import IconUser from '@/components/icon/icon-user';
 import IconX from '@/components/icon/icon-x';
 import AvatarEditor from '@/components/users/account-settings/avatar-editor';
@@ -110,8 +106,8 @@ const INITIAL_ADDRESSES: BillingAddress[] = [
 ];
 
 const INITIAL_PAYMENTS: PaymentMethod[] = [
-    { id: 'payment-1', brand: 'Mastercard', maskedNumber: 'XXXX XXXX XXXX 9704', image: '/assets/images/card-americanexpress.svg' },
-    { id: 'payment-2', brand: 'American Express', maskedNumber: 'XXXX XXXX XXXX 310', image: '/assets/images/card-mastercard.svg' },
+    { id: 'payment-1', brand: 'Mastercard', maskedNumber: 'XXXX XXXX XXXX 9704', image: '/assets/images/card-mastercard.svg' },
+    { id: 'payment-2', brand: 'American Express', maskedNumber: 'XXXX XXXX XXXX 310', image: '/assets/images/card-americanexpress.svg' },
     { id: 'payment-3', brand: 'Visa', maskedNumber: 'XXXX XXXX XXXX 5264', image: '/assets/images/card-visa.svg' },
 ];
 
@@ -503,35 +499,6 @@ const ComponentsUsersAccountSettingsTabs = ({ account, profile }: { account: Acc
                                     {generalMessage ? <span className="text-sm text-success ltr:ml-4 rtl:mr-4">{generalMessage}</span> : null}
                                     {generalError ? <span className="text-sm text-danger ltr:ml-4 rtl:mr-4">{generalError}</span> : null}
                                 </div>
-                            </div>
-                        </div>
-                    </form>
-                    <form className="rounded-md border border-[#ebedf2] bg-white p-4 dark:border-[#191e3a] dark:bg-black">
-                        <h6 className="mb-5 text-lg font-bold">Social</h6>
-                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                            <div className="flex">
-                                <div className="flex items-center justify-center rounded bg-[#eee] px-3 font-semibold ltr:mr-2 rtl:ml-2 dark:bg-[#1b2e4b]">
-                                    <IconLinkedin className="h-5 w-5" />
-                                </div>
-                                <input type="text" placeholder="jimmy_turner" className="form-input" />
-                            </div>
-                            <div className="flex">
-                                <div className="flex items-center justify-center rounded bg-[#eee] px-3 font-semibold ltr:mr-2 rtl:ml-2 dark:bg-[#1b2e4b]">
-                                    <IconTwitter className="h-5 w-5" />
-                                </div>
-                                <input type="text" placeholder="jimmy_turner" className="form-input" />
-                            </div>
-                            <div className="flex">
-                                <div className="flex items-center justify-center rounded bg-[#eee] px-3 font-semibold ltr:mr-2 rtl:ml-2 dark:bg-[#1b2e4b]">
-                                    <IconFacebook className="h-5 w-5" />
-                                </div>
-                                <input type="text" placeholder="jimmy_turner" className="form-input" />
-                            </div>
-                            <div className="flex">
-                                <div className="flex items-center justify-center rounded bg-[#eee] px-3 font-semibold ltr:mr-2 rtl:ml-2 dark:bg-[#1b2e4b]">
-                                    <IconGithub />
-                                </div>
-                                <input type="text" placeholder="jimmy_turner" className="form-input" />
                             </div>
                         </div>
                     </form>
