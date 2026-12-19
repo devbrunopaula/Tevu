@@ -93,6 +93,11 @@ export function sanitizeMailHtml(value: string): string {
     return sanitizeHtml(value, MAIL_HTML).slice(0, 50000);
 }
 
+/** True when the subject line is a forward (single Fwd: prefix or more). */
+export function isForwardedMailSubject(subject: string | null | undefined): boolean {
+    return /^\s*fwd:/i.test((subject ?? '').trim());
+}
+
 export function mailTextPreview(value: string): string {
     const text = value
         .replace(/<[^>]+>/g, ' ')

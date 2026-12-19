@@ -50,6 +50,7 @@ import { MailboxRowsSkeleton } from '@/components/layouts/route-skeletons';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
 import { blankMailCompose, draftMailCompose, forwardMailCompose, replyAllMailCompose, replyMailCompose } from '@/lib/mailbox/compose';
 import { mailboxEmailsForIds, mailboxIdsFromEmails, type MailTeammate } from '@/lib/mailbox/directory';
+import { isForwardedMailSubject } from '@/lib/mailbox/content';
 import { MAIL_UNREAD_DOT_CLASS, applyMailboxReadState, inboxUnreadCount, mailRowClass, mailSenderClass, mailSubjectClass } from '@/lib/mailbox/rows';
 import { mailboxDeepLinkId, shouldOpenMailboxDeepLink } from '@/lib/notifications/envelope-link';
 import { formatMailboxListTime, formatMailboxOpenedStamp, formatMailboxRelativeTime } from '@/lib/mailbox/time';
@@ -1239,6 +1240,11 @@ const ComponentsAppsMailbox = () => {
                                                                     />
                                                                 ) : null}
                                                                 <p className="min-w-0 flex-1 truncate text-sm font-medium text-white-dark">
+                                                                    {isForwardedMailSubject(mail.title) ? (
+                                                                        <span className="shrink-0 rounded bg-white-dark/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white-dark ltr:mr-1.5 rtl:ml-1.5">
+                                                                            Fwd
+                                                                        </span>
+                                                                    ) : null}
                                                                     <span className={mailSubjectClass(Boolean(mail.isUnread))}>{mail.title}</span>
                                                                     <span> &minus; {mail.displayDescription}</span>
                                                                 </p>
@@ -1311,6 +1317,11 @@ const ComponentsAppsMailbox = () => {
                                                             <td>
                                                                 <div className="line-clamp-1 min-w-0 overflow-hidden font-medium text-white-dark">
                                                                     <span className={mailSubjectClass(Boolean(mail.isUnread))}>
+                                                                        {isForwardedMailSubject(mail.title) ? (
+                                                                            <span className="rounded bg-white-dark/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ltr:mr-1.5 rtl:ml-1.5">
+                                                                                Fwd
+                                                                            </span>
+                                                                        ) : null}
                                                                         <span>{mail.title}</span> &minus;
                                                                         <span> {mail.displayDescription}</span>
                                                                     </span>
@@ -1357,6 +1368,9 @@ const ComponentsAppsMailbox = () => {
                                         <IconArrowLeft className="h-5 w-5 rotate-180" />
                                     </button>
                                     <h4 className="text-base font-medium ltr:mr-2 rtl:ml-2 md:text-lg">{selectedMail.title}</h4>
+                                    {isForwardedMailSubject(selectedMail.title) ? (
+                                        <span className="badge badge-outline-secondary hover:top-0 ltr:mr-2 rtl:ml-2">Forwarded</span>
+                                    ) : null}
                                     <div className="badge bg-info hover:top-0">{selectedMail.type}</div>
                                 </div>
                                 <div>

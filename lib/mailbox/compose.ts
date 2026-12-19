@@ -120,9 +120,42 @@ function quotedFrom(mail: MailComposeSource, members: readonly MailTeammate[]): 
     });
 }
 
-/** Quoted copy used by Reply, Reply All, and Forward. */
+function quoteSenderEmail(mail: MailComposeSource, members: readonly MailTeammate[]): string {
+    if (mail.senderId) {
+        const sender = members.find((member) => member.userId === mail.senderId);
+        if (sender?.email.trim()) {
+            return sender.email.trim().toLowerCase();
+        }
+    }
+    const emails = parseRecipientList(mail.email);
+    return emails[0] ?? '';
+}
+
+/**
+ * Plain-text lines for the standard forwarded-message header (tests and prefill).
+ * Uses sender_id when present so Sent-folder rows still attribute the original author, not the To: recipient shown in the list.
+ */
+export function forwardMailAttribution(mail: MailComposeSource, members: readonly MailTeammate[] = []): { from: string; date: string; subject: string } {
+    const name = quoteSenderName(mail, members);
+    const email = quoteSenderEmail(mail, members);
+    const from = email ? `${name} &lt;${email}&gt;` : name;
+    const date = mail.date ? formatMailboxOpenedStamp(mail.date) : '';
+    const subject = (mail.title ?? '').replace(/\s+/g, ' ').trim() || '(no subject)';
+    return { from, date, subject };
+}
+
+/** Blank note room, a forwarded-message header, then the previous body in a blockquote. */
 export function forwardMailBody(mail: MailComposeSource, members: readonly MailTeammate[] = []): string {
-    return quotedFrom(mail, members);
+    const { from, date, subject } = forwardMailAttribution(mail, members);
+    const header = [
+        '<p>---------- Forwarded message ----------</p>',
+        `<p>From: ${from}</p>`,
+        date ? `<p>Date: ${date}</p>` : '',
+        `<p>Subject: ${subject}</p>`,
+    ]
+        .filter(Boolean)
+        .join('');
+    return sanitizeMailHtml(`<p><br></p><p><br></p>${header}<blockquote>${mail.description ?? ''}</blockquote>`);
 }
 
 function emptyCompose(from: string): MailComposeDraft {
