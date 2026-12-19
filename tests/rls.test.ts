@@ -336,9 +336,7 @@ test('profile field migration is idempotent and backfills city from location', a
                  'navigation_position', 'layout_style', 'direction', 'navbar_type', 'router_transition'
                )`,
         );
-        const city = await db.query<{ city: string | null }>(
-            `SELECT city FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000000c1'`,
-        );
+        const city = await db.query<{ city: string | null }>(`SELECT city FROM public.user_profiles WHERE id = '00000000-0000-4000-8000-0000000000c1'`);
         const theme = await db.query<{ def: string }>(
             `SELECT pg_get_constraintdef(oid) AS def
              FROM pg_constraint
@@ -457,6 +455,22 @@ test('an authenticated user can update their profile and layout preferences and 
           END $$;
           ROLLBACK;
         `);
+    } finally {
+        await db.close();
+    }
+});
+
+test('RLS isolates notifications by tenant and hides billing alerts from drivers', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261219160000_create_notifications.sql'));
+        await db.exec(readSql('supabase/tests/rls_notifications.sql'));
+
+        const notifications = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.notifications');
+        assert.equal(notifications.rows[0]?.n, 0);
     } finally {
         await db.close();
     }

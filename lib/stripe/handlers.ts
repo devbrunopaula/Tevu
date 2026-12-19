@@ -3,7 +3,7 @@ import { canSeePaymentDetails } from '@/lib/account/settings';
 import type { AppRole } from '@/lib/auth/access';
 import type { BillingStripeClient } from '@/lib/stripe/client';
 import { BillingConfigError, BillingHttpError } from '@/lib/stripe/errors';
-import { applyStripeBillingEvent } from '@/lib/stripe/events';
+import { applyStripeBillingEvent, type NotificationWriter } from '@/lib/stripe/events';
 import { billingReturnUrls, buildCheckoutSessionParams, buildPortalSessionParams, isPlanTier, priceIdForPlan, type PlanTier } from '@/lib/stripe/server';
 import type { TenantBillingStore } from '@/lib/stripe/store';
 
@@ -165,6 +165,7 @@ export async function postWebhook(
         stripe: BillingStripeClient;
         webhookSecret: string;
         getStore: () => TenantBillingStore;
+        getNotifications?: () => NotificationWriter;
     },
 ): Promise<Response> {
     try {
@@ -190,6 +191,7 @@ export async function postWebhook(
         await applyStripeBillingEvent(event, {
             stripe: deps.stripe,
             store: deps.getStore(),
+            getNotifications: deps.getNotifications,
         });
         return Response.json({ received: true });
     } catch (error) {
