@@ -1,11 +1,12 @@
 import { AVATAR_BUCKET, isOwnAvatarPath, SIGNED_AVATAR_SECONDS } from '@/lib/account/settings';
 import { createClient } from '@/lib/supabase/server';
+import { cache } from '@/lib/react-cache';
 
 /**
  * Short-lived URL for the signed-in user's own avatar object.
  * A path that is not `{userId}/avatar.{ext}` is never signed.
  */
-export async function signedAvatarUrl(userId: string, avatarPath: string | null | undefined): Promise<string | null> {
+async function signedAvatarUrlUncached(userId: string, avatarPath: string | null | undefined): Promise<string | null> {
     if (!isOwnAvatarPath(userId, avatarPath)) {
         return null;
     }
@@ -20,3 +21,5 @@ export async function signedAvatarUrl(userId: string, avatarPath: string | null 
         return null;
     }
 }
+
+export const signedAvatarUrl = cache(signedAvatarUrlUncached);

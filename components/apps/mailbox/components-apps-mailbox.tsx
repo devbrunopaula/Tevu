@@ -39,6 +39,7 @@ import IconVideo from '@/components/icon/icon-video';
 import IconWheel from '@/components/icon/icon-wheel';
 import IconZipFile from '@/components/icon/icon-zip-file';
 import { deleteMailbox, loadMailbox, sendMailbox, updateMailbox } from '@/app/(defaults)/apps/mailbox/actions';
+import { MailboxRowsSkeleton } from '@/components/layouts/route-skeletons';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
 import { blankMailCompose, draftMailCompose, forwardMailCompose, replyMailCompose } from '@/lib/mailbox/compose';
 import type { MailTeammate } from '@/lib/mailbox/directory';
@@ -83,6 +84,7 @@ const ComponentsAppsMailbox = () => {
     const [directory, setDirectory] = useState<MailTeammate[]>([]);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [composeKey, setComposeKey] = useState(0);
+    const [mailboxReady, setMailboxReady] = useState(false);
 
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
     const requestedMailId = useSearchParams().get('mail');
@@ -98,13 +100,17 @@ const ComponentsAppsMailbox = () => {
     });
 
     const refreshMailbox = async () => {
-        const next = await loadMailbox();
-        if (!next) {
-            return;
+        try {
+            const next = await loadMailbox();
+            if (!next) {
+                return;
+            }
+            setViewer((current) => (current.userId === next.viewer.userId && current.tenantId === next.viewer.tenantId ? current : next.viewer));
+            setMailList(next.mails);
+            setDirectory(next.directory);
+        } finally {
+            setMailboxReady(true);
         }
-        setViewer((current) => (current.userId === next.viewer.userId && current.tenantId === next.viewer.tenantId ? current : next.viewer));
-        setMailList(next.mails);
-        setDirectory(next.directory);
     };
 
     useEffect(() => {
@@ -302,7 +308,7 @@ const ComponentsAppsMailbox = () => {
                 (d.title && d.title.toLowerCase().includes(searchText)) ||
                 (d.firstName && d.firstName.toLowerCase().includes(searchText)) ||
                 (d.lastName && d.lastName.toLowerCase().includes(searchText)) ||
-                (d.displayDescription && d.displayDescription.toLowerCase().includes(searchText))
+                (d.displayDescription && d.displayDescription.toLowerCase().includes(searchText)),
         );
 
         setFilteredMailList([
@@ -311,7 +317,7 @@ const ComponentsAppsMailbox = () => {
                     (d.title && d.title.toLowerCase().includes(searchText)) ||
                     (d.firstName && d.firstName.toLowerCase().includes(searchText)) ||
                     (d.lastName && d.lastName.toLowerCase().includes(searchText)) ||
-                    (d.displayDescription && d.displayDescription.toLowerCase().includes(searchText))
+                    (d.displayDescription && d.displayDescription.toLowerCase().includes(searchText)),
             ),
         ]);
 
@@ -458,10 +464,7 @@ const ComponentsAppsMailbox = () => {
     return (
         <div>
             <div className="relative flex h-[calc(100dvh-150px)] min-h-0 max-w-full gap-5 overflow-hidden">
-                <div
-                    className={`overlay absolute z-[5] hidden h-full w-full rounded-md bg-black/60 ${isShowMailMenu ? '!block xl:!hidden' : ''}`}
-                    onClick={() => setIsShowMailMenu(false)}
-                ></div>
+                <div className={`overlay absolute z-[5] hidden h-full w-full rounded-md bg-black/60 ${isShowMailMenu ? '!block xl:!hidden' : ''}`} onClick={() => setIsShowMailMenu(false)}></div>
                 <div
                     className={`panel dark:gray-50 absolute z-10 hidden h-full min-h-0 w-[250px] max-w-full flex-none flex-col space-y-3 overflow-hidden p-4 ltr:rounded-r-none rtl:rounded-l-none xl:relative xl:flex xl:h-full ltr:xl:rounded-r-md rtl:xl:rounded-l-md ${
                         isShowMailMenu ? '!flex' : ''
@@ -668,7 +671,12 @@ const ComponentsAppsMailbox = () => {
                 <div className="panel flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-0">
                     <div className="shrink-0 xl:hidden">
                         <div className="flex items-center justify-between gap-3 border-b border-[#ebedf2] px-4 py-3 dark:border-[#191e3a]">
-                            <Dropdown offset={[0, 8]} placement={`${isRtl ? 'bottom-end' : 'bottom-start'}`} btnClassName="flex h-9 w-9 items-center justify-center rounded-md hover:bg-white-dark/10 hover:text-primary" button={<IconMenu />}>
+                            <Dropdown
+                                offset={[0, 8]}
+                                placement={`${isRtl ? 'bottom-end' : 'bottom-start'}`}
+                                btnClassName="flex h-9 w-9 items-center justify-center rounded-md hover:bg-white-dark/10 hover:text-primary"
+                                button={<IconMenu />}
+                            >
                                 <ul className="w-48 py-1 font-semibold text-black dark:text-white-dark">
                                     <li>
                                         <button type="button" className="w-full px-4 py-2 text-left hover:bg-primary/10 hover:text-primary" onClick={() => showFolder('archive')}>
@@ -1161,6 +1169,8 @@ const ComponentsAppsMailbox = () => {
                                         </table>
                                     </div>
                                 </>
+                            ) : !mailboxReady ? (
+                                <MailboxRowsSkeleton />
                             ) : (
                                 <div className="grid h-full min-h-[300px] place-content-center text-lg font-semibold">No data available</div>
                             )}

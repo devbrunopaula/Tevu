@@ -1,3 +1,4 @@
+import { MailboxRouteSkeleton } from '@/components/layouts/route-skeletons';
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
 import { Suspense } from 'react';
@@ -8,11 +9,14 @@ export const metadata: Metadata = {
     title: 'Mailbox',
 };
 
-const ComponentsAppsMailbox = dynamic(() => import('@/components/apps/mailbox/components-apps-mailbox'), { ssr: false });
+const ComponentsAppsMailbox = dynamic(() => import('@/components/apps/mailbox/components-apps-mailbox'), {
+    ssr: false,
+    loading: () => <MailboxRouteSkeleton />,
+});
 
 const MailboxPage = () => {
     return (
-        <Suspense fallback={null}>
+        <Suspense fallback={<MailboxRouteSkeleton />}>
             <ComponentsAppsMailbox />
         </Suspense>
     );

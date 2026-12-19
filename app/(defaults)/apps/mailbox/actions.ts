@@ -120,51 +120,55 @@ export async function loadMailbox(): Promise<MailboxPayload | null> {
     }
     const recipientRows = data as Array<Omit<RecipientRow, 'mail_messages'>>;
     const messageIds = recipientRows.map((row) => row.mail_id);
+    const [messageResult, directoryResult, counterpartyResult, attachmentResult] = await Promise.all([
+        messageIds.length > 0
+            ? supabase.from('mail_messages').select('id, subject, body, label, sender_id, created_at, draft_recipient_ids').eq('tenant_id', access.tenantId).in('id', messageIds)
+            : Promise.resolve({ data: [] as Array<NonNullable<RecipientRow['mail_messages']>> }),
+        supabase.rpc('list_tenant_members', { p_tenant_id: access.tenantId }),
+        supabase.rpc('mail_counterparties', { p_tenant_id: access.tenantId }),
+        messageIds.length > 0
+            ? supabase.from('mail_attachments').select('mail_id, file_name, mime_type, size_bytes, storage_path').in('mail_id', messageIds).eq('tenant_id', access.tenantId)
+            : Promise.resolve({ data: [] as Array<{ mail_id: string; file_name: string; mime_type: string; size_bytes: number; storage_path: string }> }),
+    ]);
     const messages = new Map<string, NonNullable<RecipientRow['mail_messages']>>();
-    if (messageIds.length > 0) {
-        const messageResult = await supabase
-            .from('mail_messages')
-            .select('id, subject, body, label, sender_id, created_at, draft_recipient_ids')
-            .eq('tenant_id', access.tenantId)
-            .in('id', messageIds);
-        for (const message of (messageResult.data ?? []) as Array<NonNullable<RecipientRow['mail_messages']>>) {
-            messages.set(message.id, message);
-        }
+    for (const message of (messageResult.data ?? []) as Array<NonNullable<RecipientRow['mail_messages']>>) {
+        messages.set(message.id, message);
     }
     const rows: RecipientRow[] = recipientRows.map((row) => ({ ...row, mail_messages: messages.get(row.mail_id) ?? null }));
-    const { data: directory } = await supabase.rpc('list_tenant_members', { p_tenant_id: access.tenantId });
-    const { data: counterparties } = await supabase.rpc('mail_counterparties', { p_tenant_id: access.tenantId });
     const members = new Map<string, MemberRow>();
-    for (const member of (directory ?? []) as MemberRow[]) {
+    for (const member of (directoryResult.data ?? []) as MemberRow[]) {
         members.set(member.user_id, member);
     }
     const addressed = new Map<string, MemberRow>();
-    for (const row of (counterparties ?? []) as Array<{ mail_id: string; user_id: string; full_name: string | null; email: string | null; avatar_path?: string | null }>) {
+    for (const row of (counterpartyResult.data ?? []) as Array<{ mail_id: string; user_id: string; full_name: string | null; email: string | null; avatar_path?: string | null }>) {
         if (!addressed.has(row.mail_id)) {
             addressed.set(row.mail_id, { user_id: row.user_id, full_name: row.full_name, email: row.email, avatar_path: row.avatar_path ?? null });
         }
     }
-    const avatars = await signedAvatarUrls(
+    const avatarPromise = signedAvatarUrls(
         Array.from(members.values()).map((member) => ({
             userId: member.user_id,
             avatarPath: member.avatar_path,
         })),
     );
-
-    const mailIds = rows.map((row) => row.mail_id);
-    const attachments = new Map<string, MailboxAttachment[]>();
-    if (mailIds.length > 0) {
-        const { data: files } = await supabase.from('mail_attachments').select('mail_id, file_name, mime_type, size_bytes, storage_path').in('mail_id', mailIds).eq('tenant_id', access.tenantId);
-        for (const file of (files ?? []) as Array<{ mail_id: string; file_name: string; mime_type: string; size_bytes: number; storage_path: string }>) {
-            if (!isMailAttachmentPath(access.tenantId, file.storage_path)) {
-                continue;
-            }
+    const files = ((attachmentResult.data ?? []) as Array<{ mail_id: string; file_name: string; mime_type: string; size_bytes: number; storage_path: string }>).filter((file) =>
+        isMailAttachmentPath(access.tenantId, file.storage_path),
+    );
+    const signedFiles = await Promise.all(
+        files.map(async (file) => {
             const signed = await supabase.storage.from(MAIL_ATTACHMENTS_BUCKET).createSignedUrl(file.storage_path, MAIL_SIGNED_URL_TTL_SECONDS);
-            const presentation = attachmentPresentation(file.file_name, file.mime_type, file.size_bytes);
-            const list = attachments.get(file.mail_id) ?? [];
-            list.push({ ...presentation, url: signed.data?.signedUrl ?? null });
-            attachments.set(file.mail_id, list);
-        }
+            return {
+                mailId: file.mail_id,
+                attachment: { ...attachmentPresentation(file.file_name, file.mime_type, file.size_bytes), url: signed.data?.signedUrl ?? null },
+            };
+        }),
+    );
+    const avatars = await avatarPromise;
+    const attachments = new Map<string, MailboxAttachment[]>();
+    for (const file of signedFiles) {
+        const list = attachments.get(file.mailId) ?? [];
+        list.push(file.attachment);
+        attachments.set(file.mailId, list);
     }
 
     const mails = rows.flatMap((row) => {
@@ -172,12 +176,21 @@ export async function loadMailbox(): Promise<MailboxPayload | null> {
         if (!message) {
             return [];
         }
-        const draftPeople = (message.draft_recipient_ids ?? [])
-            .map((userId) => members.get(userId))
-            .filter((member): member is MemberRow => Boolean(member));
+        const draftPeople = (message.draft_recipient_ids ?? []).map((userId) => members.get(userId)).filter((member): member is MemberRow => Boolean(member));
         const draftPerson = draftPeople.find((member) => member.user_id !== message.sender_id) ?? draftPeople[0];
-        const person = row.folder === 'draft' ? (draftPerson ?? members.get(message.sender_id)) : row.folder === 'sent' ? (addressed.get(row.mail_id) ?? members.get(message.sender_id)) : members.get(message.sender_id);
-        const email = row.folder === 'draft' && draftPeople.length > 0 ? draftPeople.map((member) => member.email).filter(Boolean).join(', ') : (person?.email ?? '');
+        const person =
+            row.folder === 'draft'
+                ? (draftPerson ?? members.get(message.sender_id))
+                : row.folder === 'sent'
+                  ? (addressed.get(row.mail_id) ?? members.get(message.sender_id))
+                  : members.get(message.sender_id);
+        const email =
+            row.folder === 'draft' && draftPeople.length > 0
+                ? draftPeople
+                      .map((member) => member.email)
+                      .filter(Boolean)
+                      .join(', ')
+                : (person?.email ?? '');
         const name = splitPersonName(person?.full_name, person?.email);
         const avatarUrl = person ? (avatars.get(person.user_id) ?? null) : null;
         const files = attachments.get(row.mail_id) ?? [];

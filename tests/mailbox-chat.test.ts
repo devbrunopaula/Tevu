@@ -90,7 +90,9 @@ test('chat keeps the Vristo hamburger and mailbox uses the carrier labels', asyn
     const { default: ComponentsAppsChat } = await import('../components/apps/chat/components-apps-chat');
     const html = render(createElement(ComponentsAppsChat));
     assert.match(html, /xl:hidden/);
-    assert.match(html, /Click User To Chat/);
+    assert.match(html, /data-chat-threads="loading"/);
+    assert.match(html, /data-chat-pane="loading"/);
+    assert.match(chat, /Click User To Chat/);
     assert.match(html, /<button[^>]*class="[^"]*xl:hidden/);
 
     for (const label of ['Dispatch', 'Billing', 'Safety', 'Maintenance']) {
