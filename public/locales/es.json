@@ -436,5 +436,18 @@
     "trial_banner_ends_in": "Prueba {plan} termina en {time}",
     "trial_banner_plain_ends_in": "La prueba termina en {time}",
     "trial_days": "{count} días",
-    "trial_day": "1 día"
+    "trial_day": "1 día",
+    "push_notifications": "Notificaciones push",
+    "push_notifications_description": "Alertas en la pantalla de bloqueo cuando alguien te escribe en el chat.",
+    "push_enable": "Activar notificaciones push",
+    "push_disable": "Desactivar",
+    "push_enabled": "Las notificaciones push están activas en este dispositivo.",
+    "push_not_configured": "Las notificaciones push todavía no están configuradas en este servidor.",
+    "push_unavailable": "Este navegador no puede mostrar notificaciones en la pantalla de bloqueo.",
+    "push_denied": "Las notificaciones están bloqueadas en este navegador. Permítelas en los ajustes del sistema para activarlas.",
+    "push_prompt_title": "Activar alertas de mensajes",
+    "push_prompt_body": "Recibe alertas en la pantalla de bloqueo cuando alguien te escriba.",
+    "push_prompt_later": "Ahora no",
+    "push_working": "Guardando…",
+    "push_error": "No se pudieron activar las notificaciones push en este dispositivo."
 }

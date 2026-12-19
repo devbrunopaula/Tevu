@@ -2,7 +2,7 @@
 const nextConfig = {
     reactStrictMode: true,
     experimental: {
-        serverComponentsExternalPackages: ['unpdf'],
+        serverComponentsExternalPackages: ['unpdf', 'web-push'],
         serverActions: {
             bodySizeLimit: '12mb',
         },

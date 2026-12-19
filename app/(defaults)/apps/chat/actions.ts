@@ -6,6 +6,8 @@ import { countUnreadMessages, sortChatContacts } from '@/lib/chat/live';
 import { chatReadStateRow, chatReadWriteForMark } from '@/lib/chat/receipts';
 import { chatMessageView, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
 import { isUuid } from '@/lib/loads/files';
+import { recipientIdsForChat } from '@/lib/push/payload';
+import { sendChatPush } from '@/lib/push/send-chat-push';
 import { splitPersonName } from '@/lib/mailbox/content';
 import { createClient } from '@/lib/supabase/server';
 
@@ -244,6 +246,20 @@ export async function sendChatMessage(input: {
         }),
         { onConflict: 'conversation_id,user_id' },
     );
+    const participants = await supabase.from('chat_participants').select('user_id').eq('tenant_id', gate.access.tenantId).eq('conversation_id', conversationId);
+    const participantIds = participants.error ? [] : ((participants.data ?? []) as { user_id: string }[]).map((person) => person.user_id);
+    await sendChatPush({
+        tenantId: gate.access.tenantId,
+        senderId: gate.access.userId,
+        senderName: gate.access.account.name,
+        recipientIds: recipientIdsForChat({
+            participantIds,
+            senderId: gate.access.userId,
+            otherUserId: isUuid(otherUserId) ? otherUserId : null,
+        }),
+        messageId: row.id,
+        body,
+    });
     return { ok: true, message: { id: row.id, conversationId: row.conversation_id, createdAt: row.created_at } };
 }
 
