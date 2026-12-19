@@ -24,10 +24,19 @@
     .panel {
         @apply relative rounded-md bg-white p-5 shadow dark:bg-black;
     }
-    /* Navbar */
+    /* Navbar — top bar (z-40) sits above page content (z-0) and mailbox UI (max z-30). */
     .navbar-sticky header,
     .navbar-floating header {
-        @apply sticky top-0 z-20;
+        @apply sticky top-0 z-40;
+    }
+    .navbar-static header {
+        @apply relative z-40;
+    }
+    .main-content > header {
+        @apply z-40;
+    }
+    .main-content > *:not(header) {
+        @apply relative z-0;
     }
     .navbar-floating header {
         @apply bg-[#fafafa]/90 px-6 pt-4 dark:bg-[#060818]/90;
@@ -810,10 +819,21 @@ img.dark-img {
  * Mailbox compose. Quill's snow theme sizes the editor to its text, which
  * collapses an empty note to a thin strip. The editor itself carries the height.
  */
+/*
+ * Mailbox sits under the app header (z-40). Sticky chrome may share viewport
+ * top:0 while scrolling; keep it capped so nothing paints over the top bar.
+ * Still above Quill toolbars inside .mailbox-compose (z-index 2).
+ */
+.mailbox-app {
+    position: relative;
+    z-index: 0;
+    isolation: isolate;
+}
+
 .mailbox-mobile-chrome {
     position: sticky;
     top: 0;
-    z-index: 20;
+    z-index: 10;
 }
 
 .mailbox-compose {
