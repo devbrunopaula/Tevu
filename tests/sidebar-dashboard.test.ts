@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { createElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Provider } from 'react-redux';
+import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime.js';
+import { PathnameContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime.js';
+import Sidebar from '../components/layouts/sidebar';
+import Header from '../components/layouts/header';
+import { setLocale } from '../i18n';
+import type { AccountSummary } from '../lib/auth/access';
+import store from '../store';
+
+const caretPath = 'M19 9L12 15L5 9';
+const removedLabels = ['Sales', 'Analytics', 'Finance', 'Crypto'];
+
+const owner: AccountSummary = {
+    name: 'Ada Owner',
+    email: 'ada@tevu.app',
+    role: 'tenant_owner',
+    roleLabel: 'BCO Tenant Owner',
+    avatarUrl: null,
+};
+
+const router = {
+    back() {},
+    forward() {},
+    refresh() {},
+    push() {},
+    replace() {},
+    prefetch() {},
+};
+
+function reduxStore() {
+    return 'getState' in store ? store : (store as { default: typeof store }).default;
+}
+
+function renderAt(pathname: string, node: ReactNode) {
+    return renderToStaticMarkup(
+        createElement(
+            PathnameContext.Provider,
+            { value: pathname },
+            createElement(AppRouterContext.Provider, { value: router as never }, createElement(Provider, { store: reduxStore() } as never, node)),
+        ),
+    );
+}
+
+function dashboardItem(html: string) {
+    const start = html.indexOf('class="menu nav-item"');
+    const end = html.indexOf('>Apps<');
+    assert.ok(start > -1 && end > start, 'dashboard item sits above the Apps heading');
+    return html.slice(start, end);
+}
+
+function linkFor(html: string, label: string) {
+    const links = [...html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map((match) => match[0]);
+    const link = links.find((anchor) => anchor.includes(`>${label}<`));
+    assert.ok(link, `missing link labeled ${label}`);
+    return link;
+}
+
+test('Dashboard renders as a direct home link with no submenu and no caret', () => {
+    setLocale('en');
+    const html = renderAt('/', createElement(Sidebar, { account: owner }));
+    const item = dashboardItem(html);
+    const link = linkFor(item, 'Dashboard');
+
+    assert.match(link, /href="\/"/);
+    assert.match(link, /\bactive\b/);
+    assert.match(html, /class="main-logo/);
+    assert.match(html, /alt="tevu"/);
+    assert.equal(item.includes('<button'), false);
+    assert.equal(item.includes('sub-menu'), false);
+    assert.equal(item.includes(caretPath), false);
+    for (const label of removedLabels) {
+        assert.equal(item.includes(label), false, label);
+        assert.equal(item.includes(`/${label.toLowerCase()}`), false, label);
+    }
+    assert.equal(item.includes('href="/analytics"'), false);
+    assert.equal(item.includes('href="/finance"'), false);
+    assert.equal(item.includes('href="/crypto"'), false);
+
+    const appsAt = html.indexOf('>Apps<');
+    const dispatchAt = html.indexOf('>Dispatch<');
+    const roleAt = html.indexOf('>Role Test View<');
+    assert.ok(dispatchAt > appsAt, 'Dispatch stays in the sidebar');
+    assert.ok(roleAt > dispatchAt, 'Role Test View stays last');
+    assert.match(html, /href="\/loads"/);
+    assert.match(html, /href="\/bco-driver-test"/);
+    assert.match(html.slice(appsAt), new RegExp(caretPath));
+});
+
+test('Dashboard is highlighted only on the home path and keeps the dashboard translation', () => {
+    setLocale('en');
+    const away = dashboardItem(renderAt('/loads', createElement(Sidebar, { account: owner })));
+    const awayLink = linkFor(away, 'Dashboard');
+    assert.match(awayLink, /href="\/"/);
+    assert.doesNotMatch(awayLink, /\bactive\b/);
+
+    setLocale('pt');
+    const portugueseHtml = renderAt('/', createElement(Sidebar, { account: owner }));
+    const portugueseAt = portugueseHtml.indexOf('>Painel<');
+    assert.ok(portugueseAt > -1, 'dashboard translation key still renders in Portuguese');
+    const portuguese = portugueseHtml.slice(portugueseHtml.lastIndexOf('<li', portugueseAt), portugueseHtml.indexOf('</li>', portugueseAt));
+    const portugueseLink = linkFor(portuguese, 'Painel');
+    assert.match(portugueseLink, /href="\/"/);
+    assert.match(portugueseLink, /\bactive\b/);
+    assert.equal(portuguese.includes('sub-menu'), false);
+    assert.equal(portuguese.includes(caretPath), false);
+    assert.equal(portuguese.includes('Vendas'), false);
+    assert.equal(portuguese.includes('Análises'), false);
+    assert.equal(portuguese.includes('Finanças'), false);
+    assert.equal(portuguese.includes('Cripto'), false);
+    setLocale('en');
+});
+
+test('the horizontal menu keeps Dashboard as a direct home link without those submenus', () => {
+    setLocale('en');
+    const html = renderAt('/', createElement(Header, { account: owner }));
+    const start = html.indexOf('horizontal-menu');
+    const end = html.indexOf('</ul>', start);
+    assert.ok(start > -1 && end > start);
+    const menu = html.slice(start, end);
+    const link = linkFor(menu, 'Dashboard');
+
+    assert.match(link, /href="\/"/);
+    assert.equal(menu.includes(caretPath), false);
+    assert.equal(menu.includes('sub-menu'), false);
+    for (const label of removedLabels) {
+        assert.equal(menu.includes(`>${label}<`), false, label);
+    }
+    assert.match(menu, /href="\/loads"/);
+    assert.match(menu, /href="\/bco-driver-test"/);
+
+    const source = readFileSync(path.join(process.cwd(), 'components/layouts/sidebar.tsx'), 'utf8');
+    const dashboardSource = source.slice(source.indexOf('IconMenuDashboard'), source.indexOf("{t('apps')}"));
+    assert.match(dashboardSource, /t\('dashboard'\)/);
+    assert.match(dashboardSource, /href="\/"/);
+    assert.doesNotMatch(dashboardSource, /toggleMenu\('dashboard'\)/);
+    assert.doesNotMatch(dashboardSource, /t\('sales'\)|t\('analytics'\)|t\('finance'\)|t\('crypto'\)/);
+});
