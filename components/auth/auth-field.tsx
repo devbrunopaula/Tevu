@@ -57,12 +57,14 @@ export function formatAuthError(message: string) {
     return message;
 }
 
-export function AuthAlert({ tone, children, onDismiss }: { tone: 'error' | 'success'; children: ReactNode; onDismiss?: () => void }) {
+export function AuthAlert({ tone, children, onDismiss }: { tone: 'error' | 'success' | 'info'; children: ReactNode; onDismiss?: () => void }) {
     const { t } = useTranslation();
     const className =
         tone === 'error'
             ? 'rounded-md border border-danger/40 bg-danger-light px-3 py-2 text-sm font-semibold text-danger'
-            : 'rounded-md border border-success/40 bg-success-light px-3 py-2 text-sm font-semibold text-success';
+            : tone === 'info'
+              ? 'rounded-md border border-primary/40 bg-primary-light px-3 py-2 text-sm font-semibold text-primary'
+              : 'rounded-md border border-success/40 bg-success-light px-3 py-2 text-sm font-semibold text-success';
     return (
         <div role={tone === 'error' ? 'alert' : 'status'} className={`${className} flex items-start justify-between gap-3`}>
             <span className="flex-1">{children}</span>

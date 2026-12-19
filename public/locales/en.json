@@ -68,6 +68,8 @@
     "password_updated": "Password updated. You can continue into Tevu.",
     "continue": "Continue",
     "invalid_sign_in_link": "That sign-in link is invalid or expired. Request a new one.",
+    "signed_out_other_device": "You were signed out because your account was signed in on another device.",
+    "session_start_failed": "Could not start your session. Try signing in again.",
     "supabase_not_configured": "Supabase is not configured. Add the public URL and anon key, then try again.",
     "supabase_env_missing": "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.",
     "enter_email_and_password": "Enter your email and password.",

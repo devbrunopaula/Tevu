@@ -68,6 +68,8 @@
     "password_updated": "Senha atualizada. Você pode continuar no Tevu.",
     "continue": "Continuar",
     "invalid_sign_in_link": "Esse link de acesso é inválido ou expirou. Peça um novo.",
+    "signed_out_other_device": "Sua sessão foi encerrada porque sua conta entrou em outro dispositivo.",
+    "session_start_failed": "Não foi possível iniciar a sessão. Tente entrar novamente.",
     "supabase_not_configured": "O Supabase não está configurado. Adicione a URL pública e a chave anônima e tente de novo.",
     "supabase_env_missing": "O Supabase não está configurado. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY.",
     "enter_email_and_password": "Digite seu e-mail e senha.",

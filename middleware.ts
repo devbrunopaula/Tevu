@@ -1,3 +1,13 @@
+import {
+    ACTIVE_SESSION_COOKIE,
+    ACTIVE_SESSION_REJECTED_HEADER,
+    authCookieNamesToClear,
+    decideActiveSession,
+    expiredAuthCookieOptions,
+    OTHER_DEVICE_REASON,
+    secureCookie,
+    shouldEnforceActiveSession,
+} from '@/lib/auth/active-session';
 import { loadAccount } from '@/lib/auth/account';
 import { decideAccess, type AppRole } from '@/lib/auth/access';
 import { avatarUrlFromMetadata, encodeForwardedSession, FORWARDED_SESSION_HEADER } from '@/lib/auth/forwarded-session';
@@ -22,6 +32,14 @@ function withSessionCookies(from: NextResponse, to: NextResponse) {
     return to;
 }
 
+function clearReplacedSession(request: NextRequest, response: NextResponse) {
+    const options = expiredAuthCookieOptions(secureCookie(request.headers.get('x-forwarded-proto') ?? request.nextUrl.protocol.replace(':', '')));
+    for (const name of authCookieNamesToClear(request.cookies.getAll().map((cookie) => cookie.name))) {
+        response.cookies.set(name, '', options);
+    }
+    return response;
+}
+
 export async function middleware(request: NextRequest) {
     const { pathname, search } = request.nextUrl;
     const pathWithSearch = `${pathname}${search}`;
@@ -36,6 +54,7 @@ export async function middleware(request: NextRequest) {
 
     const requestHeaders = new Headers(request.headers);
     requestHeaders.delete(FORWARDED_SESSION_HEADER);
+    requestHeaders.delete(ACTIVE_SESSION_REJECTED_HEADER);
     requestHeaders.set('x-dashve-pathname', pathWithSearch);
     const client = createMiddlewareClient(request, requestHeaders);
     if (!client) {
@@ -48,12 +67,62 @@ export async function middleware(request: NextRequest) {
         void hintedAccount.catch(() => undefined);
     }
 
+    const enforceSession = shouldEnforceActiveSession(pathname);
+    const hintedNonce =
+        enforceSession && hinted
+            ? client.supabase.from('user_active_sessions').select('session_nonce').eq('user_id', hinted.id).maybeSingle()
+            : null;
+
     let user: Awaited<ReturnType<typeof client.supabase.auth.getUser>>['data']['user'] = null;
     try {
         const verified = hinted ? await client.supabase.auth.getUser(hinted.accessToken) : await client.supabase.auth.getUser();
         user = verified.data.user;
     } catch {
         user = null;
+    }
+
+    let sessionDowngraded = false;
+    if (user && enforceSession) {
+        let storedNonce: string | null = null;
+        let lookupFailed = false;
+        try {
+            const nonce = hinted?.id === user.id && hintedNonce ? await hintedNonce : await client.supabase.from('user_active_sessions').select('session_nonce').eq('user_id', user.id).maybeSingle();
+            if (nonce.error) {
+                lookupFailed = true;
+            } else {
+                const row = nonce.data as { session_nonce?: string | null } | null;
+                storedNonce = row?.session_nonce ?? null;
+            }
+        } catch {
+            lookupFailed = true;
+        }
+
+        const sessionDecision = decideActiveSession({
+            authenticated: true,
+            pathname: pathWithSearch,
+            cookieNonce: request.cookies.get(ACTIVE_SESSION_COOKIE)?.value ?? null,
+            storedNonce,
+            lookupFailed,
+        });
+        if (sessionDecision.type === 'redirect') {
+            return clearReplacedSession(request, NextResponse.redirect(new URL(sessionDecision.location, request.url)));
+        }
+        if (sessionDecision.type === 'unauthorized') {
+            return clearReplacedSession(
+                request,
+                NextResponse.json({ error: OTHER_DEVICE_REASON }, { status: 401, headers: { 'cache-control': 'no-store' } }),
+            );
+        }
+        if (sessionDecision.type === 'continue-signed-out') {
+            user = null;
+            sessionDowngraded = true;
+            requestHeaders.set(ACTIVE_SESSION_REJECTED_HEADER, 'rejected');
+        }
+    } else if (hintedNonce) {
+        void hintedNonce.then(
+            () => undefined,
+            () => undefined,
+        );
     }
 
     let role: AppRole | null = null;
@@ -91,6 +160,10 @@ export async function middleware(request: NextRequest) {
         url.pathname = redirectUrl.pathname;
         url.search = redirectUrl.search;
         return withSessionCookies(client.getResponse(), NextResponse.redirect(url));
+    }
+
+    if (sessionDowngraded) {
+        return clearReplacedSession(request, NextResponse.next({ request: { headers: requestHeaders } }));
     }
 
     return withSessionCookies(client.getResponse(), NextResponse.next({ request: { headers: requestHeaders } }));
