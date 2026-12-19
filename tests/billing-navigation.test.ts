@@ -10,8 +10,9 @@ import {
     externalBillingTraversalActive,
     planAccountTabChange,
     planBillingQueryCleanup,
+    hasBillingReturnMarker,
+    isStripeBillingReferrer,
     planExternalBillingRepair,
-    readBillingHistoryAnchor,
     resetExternalBillingRepairForTests,
     runExternalBillingRepair,
     safeBillingReturnHref,
@@ -89,32 +90,43 @@ test('billing return params are removed with replace so Back does not restore th
     assert.deepEqual(calls, [{ method: 'replace', href: '/users/profile?tab=subscription' }]);
 });
 
-test('a pushed portal return rewinds onto the opener and replaces the hosted entry', () => {
+function repairInput(
+    storage: { dump: () => string | null },
+    patch: { historyLength: number; href?: string; referrer?: string; persisted?: boolean; navigationType?: 'navigate' | 'reload' | 'back_forward' | 'prerender' },
+) {
+    return {
+        rawFlag: storage.dump(),
+        navigationType: patch.navigationType ?? ('navigate' as const),
+        historyLength: patch.historyLength,
+        href: patch.href ?? '/users/profile?tab=subscription',
+        referrer: patch.referrer ?? '',
+        persisted: patch.persisted ?? false,
+    };
+}
+
+test('a pushed portal return rewinds by the history.length delta and replaces the hosted entry', () => {
     resetExternalBillingRepairForTests();
     const storage = memory();
     const calls: unknown[] = [];
-    const anchor = readBillingHistoryAnchor({ historyLength: 10, historyIndex: 4 });
-    assert.deepEqual(anchor, { anchor: 4, kind: 'index' });
     assert.equal(
         beginExternalBillingNavigation('https://billing.stripe.com/p/session/test', {
             storage,
             assign: (url) => calls.push(['assign', url]),
-            anchor,
+            historyLength: 4,
+            returnHref: '/users/profile?tab=subscription',
         }),
         true,
     );
     assert.deepEqual(calls, [['assign', 'https://billing.stripe.com/p/session/test']]);
-    assert.equal(JSON.parse(storage.dump() || '{}').phase, 'away');
+    const pending = JSON.parse(storage.dump() || '{}') as { phase: string; historyLength: number; href: string };
+    assert.equal(pending.phase, 'pending');
+    assert.equal(pending.historyLength, 4);
+    assert.equal(pending.href, '/users/profile?tab=subscription');
 
-    const rewind = planExternalBillingRepair({
-        rawFlag: storage.dump(),
-        navigationType: 'navigate',
-        historyLength: 6,
-        historyIndex: 6,
-        href: '/users/profile?tab=subscription',
-        persisted: false,
-    });
-    assert.deepEqual(rewind, { type: 'rewind', href: '/users/profile?tab=subscription' });
+    // Chrome resets navigation.currentEntry.index to 0 after billing.stripe.com.
+    // history.length still grew by 2 (leave, then return), so cleanup must run.
+    const rewind = planExternalBillingRepair(repairInput(storage, { historyLength: 6, referrer: 'https://billing.stripe.com/p/session/test' }));
+    assert.deepEqual(rewind, { type: 'rewind', href: '/users/profile?tab=subscription', delta: 2 });
     applyExternalBillingRepair(rewind, {
         storage,
         go: (delta) => calls.push(['go', delta]),
@@ -122,18 +134,11 @@ test('a pushed portal return rewinds onto the opener and replaces the hosted ent
     });
     assert.equal(externalBillingTraversalActive(), true);
     assert.deepEqual(calls[1], ['go', -2]);
-    assert.equal(JSON.parse(storage.dump() || '{}').phase, 'rewind');
+    assert.equal(JSON.parse(storage.dump() || '{}').phase, 'restore');
 
     // The opener comes back from the back-forward cache. Its navigation type
-    // is still "navigate"; the flag is what says the hosted entry must go.
-    const restored = planExternalBillingRepair({
-        rawFlag: storage.dump(),
-        navigationType: 'navigate',
-        historyLength: 6,
-        historyIndex: 4,
-        href: '/users/profile?tab=subscription',
-        persisted: true,
-    });
+    // is still "navigate"; the restore flag is what drops the hosted entry.
+    const restored = planExternalBillingRepair(repairInput(storage, { historyLength: 6, persisted: true, referrer: 'https://billing.stripe.com/' }));
     assert.deepEqual(restored, { type: 'replace', href: '/users/profile?tab=subscription' });
     applyExternalBillingRepair(restored, {
         storage,
@@ -144,22 +149,63 @@ test('a pushed portal return rewinds onto the opener and replaces the hosted ent
     assert.deepEqual(calls[2], ['replace', '/users/profile?tab=subscription']);
 });
 
+test('extra pages inside hosted billing are skipped with the full history.length delta', () => {
+    const storage = memory();
+    beginExternalBillingNavigation('https://billing.stripe.com/p/session/test', {
+        storage,
+        assign: () => undefined,
+        historyLength: 4,
+        returnHref: '/users/profile?tab=subscription',
+    });
+    const action = planExternalBillingRepair(repairInput(storage, { historyLength: 7, referrer: 'https://billing.stripe.com/p/session/test' }));
+    assert.deepEqual(action, { type: 'rewind', href: '/users/profile?tab=subscription', delta: 3 });
+    const calls: number[] = [];
+    applyExternalBillingRepair(action, {
+        storage,
+        go: (delta) => calls.push(delta),
+        replace: () => undefined,
+    });
+    assert.deepEqual(calls, [-3]);
+});
+
+test('a capped history length falls back two entries when the return is from Stripe', () => {
+    assert.equal(isStripeBillingReferrer('https://billing.stripe.com/p/session/test'), true);
+    assert.equal(isStripeBillingReferrer('https://checkout.stripe.com/c/pay/cs_test'), true);
+    assert.equal(isStripeBillingReferrer('https://evilstripe.com/phish'), false);
+    assert.equal(hasBillingReturnMarker('/users/profile?tab=subscription&billing=return'), true);
+    assert.equal(hasBillingReturnMarker('/users/profile?tab=subscription&billing=success'), false);
+
+    const storage = memory();
+    beginExternalBillingNavigation('https://billing.stripe.com/p/session/test', {
+        storage,
+        assign: () => undefined,
+        historyLength: 50,
+        returnHref: '/users/profile?tab=subscription',
+    });
+    const fromReferrer = planExternalBillingRepair(repairInput(storage, { historyLength: 50, referrer: 'https://billing.stripe.com/' }));
+    assert.deepEqual(fromReferrer, { type: 'rewind', href: '/users/profile?tab=subscription', delta: 2 });
+    const shrunk = planExternalBillingRepair(repairInput(storage, { historyLength: 49, referrer: 'https://checkout.stripe.com/c/pay/cs_test' }));
+    assert.deepEqual(shrunk, { type: 'rewind', href: '/users/profile?tab=subscription', delta: 2 });
+
+    const marked = planExternalBillingRepair(repairInput(storage, { historyLength: 50, href: '/users/profile?tab=subscription&billing=return' }));
+    assert.deepEqual(marked, { type: 'rewind', href: '/users/profile?tab=subscription', delta: 2 });
+
+    const unmarked = planExternalBillingRepair(repairInput(storage, { historyLength: 50 }));
+    assert.deepEqual(unmarked, { type: 'clear' });
+});
+
 test('checkout success keeps its notice url until the hosted entry is dropped', () => {
     const storage = memory();
     beginExternalBillingNavigation('https://checkout.stripe.com/c/pay/cs_test', {
         storage,
         assign: () => undefined,
-        anchor: { anchor: 2, kind: 'length' },
+        historyLength: 2,
+        returnHref: '/users/profile?tab=subscription',
     });
-    const action = planExternalBillingRepair({
-        rawFlag: storage.dump(),
-        navigationType: 'navigate',
-        historyLength: 4,
-        historyIndex: null,
-        href: '/users/profile?tab=subscription&billing=success',
-        persisted: false,
-    });
-    assert.deepEqual(action, { type: 'rewind', href: '/users/profile?tab=subscription&billing=success' });
+    const action = planExternalBillingRepair(
+        repairInput(storage, { historyLength: 4, href: '/users/profile?tab=subscription&billing=success', referrer: 'https://checkout.stripe.com/c/pay/cs_test' }),
+    );
+    assert.deepEqual(action, { type: 'rewind', href: '/users/profile?tab=subscription&billing=success', delta: 2 });
 });
 
 test('a return that replaced the hosted page does not skip the in-app page behind it', () => {
@@ -167,16 +213,10 @@ test('a return that replaced the hosted page does not skip the in-app page behin
     beginExternalBillingNavigation('https://billing.stripe.com/p/session/test', {
         storage,
         assign: () => undefined,
-        anchor: { anchor: 3, kind: 'index' },
+        historyLength: 3,
+        returnHref: '/users/profile?tab=subscription',
     });
-    const action = planExternalBillingRepair({
-        rawFlag: storage.dump(),
-        navigationType: 'navigate',
-        historyLength: 4,
-        historyIndex: 4,
-        href: '/users/profile?tab=subscription',
-        persisted: false,
-    });
+    const action = planExternalBillingRepair(repairInput(storage, { historyLength: 4, referrer: 'https://billing.stripe.com/' }));
     assert.deepEqual(action, { type: 'clear' });
 });
 
@@ -185,59 +225,13 @@ test('Back from the hosted page restores the opener instead of rewinding again',
     beginExternalBillingNavigation('https://billing.stripe.com/p/session/test', {
         storage,
         assign: () => undefined,
-        anchor: { anchor: 1, kind: 'index' },
-    });
-    const fromCache = planExternalBillingRepair({
-        rawFlag: storage.dump(),
-        navigationType: 'navigate',
         historyLength: 3,
-        historyIndex: 3,
-        href: '/users/profile?tab=subscription',
-        persisted: true,
+        returnHref: '/users/profile?tab=subscription',
     });
+    const fromCache = planExternalBillingRepair(repairInput(storage, { historyLength: 5, persisted: true, referrer: 'https://billing.stripe.com/' }));
     assert.deepEqual(fromCache, { type: 'clear' });
-    const reloaded = planExternalBillingRepair({
-        rawFlag: storage.dump(),
-        navigationType: 'back_forward',
-        historyLength: 3,
-        historyIndex: 1,
-        href: '/users/profile?tab=subscription',
-        persisted: false,
-    });
+    const reloaded = planExternalBillingRepair(repairInput(storage, { historyLength: 5, navigationType: 'back_forward', referrer: 'https://billing.stripe.com/' }));
     assert.deepEqual(reloaded, { type: 'clear' });
-});
-
-test('length is only compared when the browser has no history index', () => {
-    assert.deepEqual(readBillingHistoryAnchor({ historyLength: 8, historyIndex: null }), { anchor: 8, kind: 'length' });
-    const storage = memory();
-    beginExternalBillingNavigation('https://billing.stripe.com/p/session/test', {
-        storage,
-        assign: () => undefined,
-        anchor: { anchor: 8, kind: 'length' },
-    });
-    // Forward entries were discarded, so length shrank. Do not guess.
-    assert.deepEqual(
-        planExternalBillingRepair({
-            rawFlag: storage.dump(),
-            navigationType: 'navigate',
-            historyLength: 6,
-            historyIndex: 5,
-            href: '/users/profile?tab=subscription',
-            persisted: false,
-        }),
-        { type: 'clear' },
-    );
-    assert.deepEqual(
-        planExternalBillingRepair({
-            rawFlag: storage.dump(),
-            navigationType: 'navigate',
-            historyLength: 10,
-            historyIndex: null,
-            href: '/users/profile?tab=subscription',
-            persisted: false,
-        }),
-        { type: 'rewind', href: '/users/profile?tab=subscription' },
-    );
 });
 
 test('a short history and a tampered return flag do not leave the app', () => {
@@ -245,37 +239,22 @@ test('a short history and a tampered return flag do not leave the app', () => {
     beginExternalBillingNavigation('https://billing.stripe.com/p/session/test', {
         storage,
         assign: () => undefined,
-        anchor: { anchor: 0, kind: 'index' },
+        historyLength: 1,
+        returnHref: '/users/profile?tab=subscription',
     });
-    assert.deepEqual(
-        planExternalBillingRepair({
-            rawFlag: storage.dump(),
-            navigationType: 'navigate',
-            historyLength: 1,
-            historyIndex: 1,
-            href: '/users/profile?tab=subscription',
-            persisted: false,
-        }),
-        { type: 'clear' },
-    );
+    // Length grew by one and this is not the history cap, so do not guess.
+    assert.deepEqual(planExternalBillingRepair(repairInput(storage, { historyLength: 2, referrer: 'https://billing.stripe.com/' })), { type: 'clear' });
 
-    storage.setItem(BILLING_HISTORY_STORAGE_KEY, JSON.stringify({ phase: 'rewind', href: 'https://billing.stripe.com/p/session/expired' }));
+    storage.setItem(BILLING_HISTORY_STORAGE_KEY, JSON.stringify({ phase: 'away', anchor: 3, kind: 'index' }));
+    assert.deepEqual(planExternalBillingRepair(repairInput(storage, { historyLength: 0 })), { type: 'clear' });
+
+    storage.setItem(BILLING_HISTORY_STORAGE_KEY, JSON.stringify({ phase: 'restore', href: 'https://billing.stripe.com/p/session/expired' }));
     const calls: string[] = [];
-    applyExternalBillingRepair(
-        planExternalBillingRepair({
-            rawFlag: storage.dump(),
-            navigationType: 'navigate',
-            historyLength: 3,
-            historyIndex: 2,
-            href: '/users/profile?tab=subscription',
-            persisted: false,
-        }),
-        {
-            storage,
-            go: () => calls.push('go'),
-            replace: () => calls.push('replace'),
-        },
-    );
+    applyExternalBillingRepair(planExternalBillingRepair(repairInput(storage, { historyLength: 3 })), {
+        storage,
+        go: () => calls.push('go'),
+        replace: () => calls.push('replace'),
+    });
     assert.deepEqual(calls, []);
     assert.equal(storage.dump(), null);
 });
@@ -283,20 +262,20 @@ test('a short history and a tampered return flag do not leave the app', () => {
 test('repair runs once so a strict-mode remount cannot rewind twice', () => {
     resetExternalBillingRepairForTests();
     const storage = memory();
-    storage.setItem(BILLING_HISTORY_STORAGE_KEY, JSON.stringify({ phase: 'away', anchor: 2, kind: 'index' }));
+    storage.setItem(BILLING_HISTORY_STORAGE_KEY, JSON.stringify({ phase: 'pending', historyLength: 3, href: '/users/profile?tab=subscription' }));
     const calls: unknown[] = [];
     const env = {
         rawFlag: storage.dump(),
         navigationType: 'navigate' as const,
         historyLength: 5,
-        historyIndex: 4,
         href: '/users/profile?tab=subscription',
+        referrer: 'https://billing.stripe.com/',
         storage,
         go: (delta: number) => calls.push(['go', delta]),
         replace: (href: string) => calls.push(['replace', href]),
     };
     const state = { started: false };
-    assert.equal(runExternalBillingRepair(false, env, state).type, 'rewind');
+    assert.deepEqual(runExternalBillingRepair(false, env, state), { type: 'rewind', href: '/users/profile?tab=subscription', delta: 2 });
     env.rawFlag = storage.dump();
     assert.equal(runExternalBillingRepair(false, env, state).type, 'none');
     assert.deepEqual(calls, [['go', -2]]);
@@ -305,7 +284,7 @@ test('repair runs once so a strict-mode remount cannot rewind twice', () => {
 test('hosted billing only opens https urls and refuses to navigate otherwise', () => {
     const storage = memory();
     const calls: string[] = [];
-    assert.equal(beginExternalBillingNavigation('http://billing.stripe.com/p/session/test', { storage, assign: (url) => calls.push(url), anchor: { anchor: 1, kind: 'index' } }), false);
+    assert.equal(beginExternalBillingNavigation('http://billing.stripe.com/p/session/test', { storage, assign: (url) => calls.push(url), historyLength: 1 }), false);
     assert.equal(beginExternalBillingNavigation('javascript:alert(1)', { storage, assign: (url) => calls.push(url) }), false);
     assert.deepEqual(calls, []);
     assert.equal(storage.dump(), null);
@@ -329,5 +308,7 @@ test('profile tabs and the portal button use the history helpers', () => {
     const navigation = readFileSync(path.join(process.cwd(), 'lib/billing/navigation.ts'), 'utf8');
     assert.match(navigation, /location\.assign/);
     assert.match(navigation, /location\.replace/);
-    assert.match(navigation, /go\(-2\)/);
+    assert.match(navigation, /history\.length/);
+    assert.match(navigation, /go\(-action\.delta\)/);
+    assert.equal(navigation.includes('currentEntry'), false);
 });

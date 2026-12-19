@@ -8,14 +8,22 @@ import type { AccountSettingsTabId } from '@/lib/billing/subscription';
  * The provider's return link pushes /users/profile again. Back would open
  * the expired hosted session.
  *
- * On that return, the history position has moved forward by exactly two
- * entries. history.go(-2) lands on the page that opened billing (the hosted
- * entry is not loaded). location.replace then loads the return URL over
- * that entry and drops the hosted page from the forward stack, so Back
- * stays inside the app.
+ * Chrome's Navigation API history index is origin-scoped. After a trip to
+ * billing.stripe.com it comes back as 0, so it cannot tell how far the
+ * hosted session sits behind the return page. window.history.length still
+ * counts those entries. Before leaving we store that length with a pending
+ * return flag. On the way back, delta is the growth in history.length.
+ * history.go(-delta) lands on the in-app page that opened billing (hosted
+ * entries are not loaded). location.replace then loads the subscription tab
+ * over that entry and drops the hosted session from the forward stack, so
+ * Back stays inside the app.
  *
- * If the return replaced the hosted entry instead (the position moved by
- * one), Back already points at the app and this repair does nothing.
+ * When history.length is already at the browser cap, delta does not grow.
+ * A return from Stripe (billing=return, or a stripe.com referrer) then
+ * steps back two entries, which is the hosted page plus this return.
+ *
+ * If the return replaced the hosted entry instead (length grew by one),
+ * Back already points at the app and this repair does nothing.
  *
  * Tab changes go through the App Router. history.replaceState(null) writes
  * an entry Next.js cannot restore: its popstate handler ignores a null
@@ -33,28 +41,23 @@ export type BillingHistoryStorage = {
     removeItem: (key: string) => void;
 };
 
-export type BillingHistoryAnchor = {
-    anchor: number;
-    kind: 'index' | 'length';
-};
-
 export type ExternalBillingNavigationType = 'navigate' | 'reload' | 'back_forward' | 'prerender';
 
-export type ExternalBillingRepair = { type: 'none' } | { type: 'clear' } | { type: 'rewind'; href: string } | { type: 'replace'; href: string };
+export type ExternalBillingRepair = { type: 'none' } | { type: 'clear' } | { type: 'rewind'; href: string; delta: number } | { type: 'replace'; href: string };
 
 export type AccountHistoryUpdate = {
     method: 'push' | 'replace';
     href: string;
 };
 
-type AwayFlag = {
-    phase: 'away';
-    anchor: number;
-    kind: 'index' | 'length';
+type PendingFlag = {
+    phase: 'pending';
+    historyLength: number;
+    href: string;
 };
 
-type RewindFlag = {
-    phase: 'rewind';
+type RestoreFlag = {
+    phase: 'restore';
     href: string;
 };
 
@@ -93,32 +96,67 @@ export function safeBillingReturnHref(href: string): string | null {
     return `${url.pathname}${url.search}`;
 }
 
-export function readBillingHistoryAnchor(env: { historyLength: number; historyIndex: number | null }): BillingHistoryAnchor {
-    if (env.historyIndex !== null) {
-        return { anchor: env.historyIndex, kind: 'index' };
-    }
-    return { anchor: env.historyLength, kind: 'length' };
-}
-
-function isAnchor(value: unknown): value is number {
+function isHistoryLength(value: unknown): value is number {
     return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
-function readFlag(raw: string | null): AwayFlag | RewindFlag | 'invalid' | null {
+/** A stripe.com referrer means this document was opened from hosted billing. */
+export function isStripeBillingReferrer(referrer: string): boolean {
+    try {
+        const host = new URL(referrer).hostname;
+        return host === 'stripe.com' || host.endsWith('.stripe.com');
+    } catch {
+        return false;
+    }
+}
+
+export function hasBillingReturnMarker(href: string): boolean {
+    try {
+        return new URL(href, 'https://tevu.local').searchParams.get('billing') === 'return';
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Drop the one-time return marker. Checkout success and cancel hints stay so
+ * the subscription tab can still show them.
+ */
+export function billingLandingHref(href: string): string | null {
+    const safe = safeBillingReturnHref(href);
+    if (!safe) {
+        return null;
+    }
+    const url = new URL(safe, 'https://tevu.local');
+    if (url.searchParams.get('billing') === 'return') {
+        url.searchParams.delete('billing');
+        if (!url.searchParams.get('tab')) {
+            url.searchParams.set('tab', 'subscription');
+        }
+    }
+    const query = url.searchParams.toString();
+    return query ? `${url.pathname}?${query}` : url.pathname;
+}
+
+function readFlag(raw: string | null): PendingFlag | RestoreFlag | 'invalid' | null {
     if (!raw) {
         return null;
     }
     try {
-        const parsed = JSON.parse(raw) as { phase?: unknown; anchor?: unknown; kind?: unknown; href?: unknown };
-        if (parsed.phase === 'away' && isAnchor(parsed.anchor) && (parsed.kind === 'index' || parsed.kind === 'length')) {
-            return { phase: 'away', anchor: parsed.anchor, kind: parsed.kind };
-        }
-        if (parsed.phase === 'rewind' && typeof parsed.href === 'string') {
-            const href = safeBillingReturnHref(parsed.href);
+        const parsed = JSON.parse(raw) as { phase?: unknown; historyLength?: unknown; href?: unknown };
+        if (parsed.phase === 'pending' && isHistoryLength(parsed.historyLength) && typeof parsed.href === 'string') {
+            const href = billingLandingHref(parsed.href);
             if (!href) {
                 return 'invalid';
             }
-            return { phase: 'rewind', href };
+            return { phase: 'pending', historyLength: parsed.historyLength, href };
+        }
+        if (parsed.phase === 'restore' && typeof parsed.href === 'string') {
+            const href = billingLandingHref(parsed.href);
+            if (!href) {
+                return 'invalid';
+            }
+            return { phase: 'restore', href };
         }
     } catch {
         return 'invalid';
@@ -130,8 +168,8 @@ export function planExternalBillingRepair(input: {
     rawFlag: string | null;
     navigationType: ExternalBillingNavigationType;
     historyLength: number;
-    historyIndex: number | null;
     href: string;
+    referrer: string;
     persisted: boolean;
 }): ExternalBillingRepair {
     const flag = readFlag(input.rawFlag);
@@ -141,7 +179,7 @@ export function planExternalBillingRepair(input: {
     if (flag === 'invalid') {
         return { type: 'clear' };
     }
-    if (flag.phase === 'rewind') {
+    if (flag.phase === 'restore') {
         return { type: 'replace', href: flag.href };
     }
     // Browser Back restores the page that opened billing. Its navigation type
@@ -152,15 +190,20 @@ export function planExternalBillingRepair(input: {
     if (input.navigationType !== 'navigate' && input.navigationType !== 'reload') {
         return { type: 'clear' };
     }
-    const current = flag.kind === 'index' ? input.historyIndex : input.historyLength;
-    if (current === null || current - flag.anchor !== 2) {
-        return { type: 'clear' };
+    const href = billingLandingHref(input.href) ?? flag.href;
+    const delta = input.historyLength - flag.historyLength;
+    if (delta >= 2) {
+        return { type: 'rewind', href, delta };
     }
-    const href = safeBillingReturnHref(input.href);
-    if (!href) {
-        return { type: 'clear' };
+    // history.length stops growing at the browser cap, so a real Stripe
+    // return can report a zero or negative delta. Step over the hosted page
+    // and this return. The Navigation API history index is not used here:
+    // Chrome resets it to 0 after the cross-origin trip.
+    const returnedFromStripe = hasBillingReturnMarker(input.href) || isStripeBillingReferrer(input.referrer);
+    if (delta <= 0 && returnedFromStripe) {
+        return { type: 'rewind', href, delta: 2 };
     }
-    return { type: 'rewind', href };
+    return { type: 'clear' };
 }
 
 export function applyExternalBillingRepair(
@@ -184,19 +227,19 @@ export function applyExternalBillingRepair(
     }
     suppressQueryCleanup = true;
     if (action.type === 'rewind') {
-        const href = safeBillingReturnHref(action.href);
+        const href = billingLandingHref(action.href);
         if (!href) {
             return;
         }
         try {
-            io.storage.setItem(BILLING_HISTORY_STORAGE_KEY, JSON.stringify({ phase: 'rewind', href }));
+            io.storage.setItem(BILLING_HISTORY_STORAGE_KEY, JSON.stringify({ phase: 'restore', href }));
         } catch {
             return;
         }
-        io.go(-2);
+        io.go(-action.delta);
         return;
     }
-    const href = safeBillingReturnHref(action.href);
+    const href = billingLandingHref(action.href);
     try {
         io.storage.removeItem(BILLING_HISTORY_STORAGE_KEY);
     } catch {
@@ -213,7 +256,8 @@ export function beginExternalBillingNavigation(
     io?: {
         storage?: BillingHistoryStorage;
         assign?: (url: string) => void;
-        anchor?: BillingHistoryAnchor;
+        historyLength?: number;
+        returnHref?: string;
     },
 ): boolean {
     let target: URL;
@@ -230,10 +274,12 @@ export function beginExternalBillingNavigation(
         return false;
     }
     const storage = io?.storage ?? (typeof window !== 'undefined' ? window.sessionStorage : null);
-    const anchor = io?.anchor ?? (typeof window !== 'undefined' ? readBillingHistoryAnchor({ historyLength: window.history.length, historyIndex: historyIndex(window) }) : null);
-    if (storage && anchor) {
+    const historyLength = io?.historyLength ?? (typeof window !== 'undefined' ? window.history.length : null);
+    const returnHref = io?.returnHref ?? (typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '/users/profile?tab=subscription');
+    const href = billingLandingHref(returnHref) ?? '/users/profile?tab=subscription';
+    if (storage && historyLength !== null && isHistoryLength(historyLength)) {
         try {
-            storage.setItem(BILLING_HISTORY_STORAGE_KEY, JSON.stringify({ phase: 'away', anchor: anchor.anchor, kind: anchor.kind }));
+            storage.setItem(BILLING_HISTORY_STORAGE_KEY, JSON.stringify({ phase: 'pending', historyLength, href }));
         } catch {
             // Repair is best-effort. Billing should still open.
         }
@@ -246,8 +292,8 @@ type RepairEnv = {
     rawFlag: string | null;
     navigationType: ExternalBillingNavigationType;
     historyLength: number;
-    historyIndex: number | null;
     href: string;
+    referrer: string;
     storage: BillingHistoryStorage;
     go: (delta: number) => void;
     replace: (href: string) => void;
@@ -261,8 +307,8 @@ export function runExternalBillingRepair(persisted: boolean, env: RepairEnv, sta
         rawFlag: env.rawFlag,
         navigationType: env.navigationType,
         historyLength: env.historyLength,
-        historyIndex: env.historyIndex,
         href: env.href,
+        referrer: env.referrer,
         persisted,
     });
     if (action.type === 'rewind' || action.type === 'replace') {
@@ -270,12 +316,6 @@ export function runExternalBillingRepair(persisted: boolean, env: RepairEnv, sta
     }
     applyExternalBillingRepair(action, env);
     return action;
-}
-
-function historyIndex(target: Window): number | null {
-    const navigation = (target as Window & { navigation?: { currentEntry?: { index?: number } | null } }).navigation;
-    const index = navigation?.currentEntry?.index;
-    return isAnchor(index) ? index : null;
 }
 
 function navigationTypeOf(type: string | undefined): ExternalBillingNavigationType {
@@ -300,8 +340,8 @@ export function repairExternalBillingReturn(persisted: boolean): void {
         rawFlag,
         navigationType: navigationTypeOf(nav?.type),
         historyLength: window.history.length,
-        historyIndex: historyIndex(window),
         href: `${window.location.pathname}${window.location.search}`,
+        referrer: document.referrer,
         storage: window.sessionStorage,
         go: (delta) => window.history.go(delta),
         replace: (href) => window.location.replace(href),
