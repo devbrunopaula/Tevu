@@ -12,6 +12,7 @@ import { translateKnown } from '@/lib/i18n/known-copy';
 import { accountDataExport, canSeePaymentDetails, formatProfilePhone, languageLabel, PROFILE_COUNTRIES, PROFILE_LANGUAGES, type AccountProfile, type PreferenceSettings } from '@/lib/account/settings';
 import { saveAccountPreferences, saveAccountProfile } from '@/lib/account/client-settings';
 import { goToSavedProfile, profileCardModel } from '@/lib/account/profile-card';
+import { commitAccountHistory, externalBillingTraversalActive, installExternalBillingReturnRepair, planAccountTabChange, planBillingQueryCleanup } from '@/lib/billing/navigation';
 import { EMPTY_SUBSCRIPTION, resolveAccountSettingsTab, type AccountSettingsTabId, type BillingReturnNotice, type SubscriptionSnapshot } from '@/lib/billing/subscription';
 import type { AccountSummary } from '@/lib/auth/access';
 import {
@@ -31,7 +32,7 @@ import { IRootState } from '@/store';
 import { setHideLeftNav, toggleAnimation, toggleLayout, toggleMenu, toggleNavbar, toggleRTL, toggleTheme } from '@/store/themeConfigSlice';
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
 import { useRouter } from 'next/navigation';
-import React, { Fragment, useEffect, useState } from 'react';
+import React, { Fragment, useEffect, useLayoutEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 type BillingAddress = {
@@ -440,6 +441,20 @@ const ComponentsUsersAccountSettingsTabs = ({
     const [addressModal, setAddressModal] = useState<{ open: boolean; editingId: string | null; draft: AddressDraft }>({ open: false, editingId: null, draft: emptyAddress() });
     const [paymentModal, setPaymentModal] = useState<{ open: boolean; editingId: string | null; draft: PaymentDraft }>({ open: false, editingId: null, draft: emptyPayment() });
 
+    useLayoutEffect(() => installExternalBillingReturnRepair(), []);
+
+    useEffect(() => {
+        const syncTab = () => {
+            const next = resolveAccountSettingsTab(new URLSearchParams(window.location.search).get('tab'), account.role);
+            setTabs(next);
+            if (next !== 'subscription') {
+                setReturnNotice(null);
+            }
+        };
+        window.addEventListener('popstate', syncTab);
+        return () => window.removeEventListener('popstate', syncTab);
+    }, [account.role]);
+
     const toggleTabs = (name: AccountSettingsTabId) => {
         setTabs(name);
         if (name !== 'subscription') {
@@ -447,28 +462,15 @@ const ComponentsUsersAccountSettingsTabs = ({
         }
         setAddressModal({ open: false, editingId: null, draft: emptyAddress() });
         setPaymentModal({ open: false, editingId: null, draft: emptyPayment() });
-        const url = new URL(window.location.href);
-        url.searchParams.set('tab', name);
-        url.searchParams.delete('billing');
-        url.searchParams.delete('checkout');
-        window.history.replaceState(null, '', `${url.pathname}?${url.searchParams.toString()}`);
+        commitAccountHistory(router, planAccountTabChange({ pathname: window.location.pathname, search: window.location.search, activeTab: tabs }, name));
     };
 
     useEffect(() => {
-        if (!returnNotice) {
+        if (!returnNotice || externalBillingTraversalActive()) {
             return;
         }
-        const url = new URL(window.location.href);
-        if (!url.searchParams.has('billing') && !url.searchParams.has('checkout')) {
-            return;
-        }
-        url.searchParams.delete('billing');
-        url.searchParams.delete('checkout');
-        if (!url.searchParams.get('tab')) {
-            url.searchParams.set('tab', 'subscription');
-        }
-        window.history.replaceState(null, '', `${url.pathname}?${url.searchParams.toString()}`);
-    }, [returnNotice]);
+        commitAccountHistory(router, planBillingQueryCleanup({ pathname: window.location.pathname, search: window.location.search }));
+    }, [returnNotice, router]);
 
     const closeAddressModal = () => setAddressModal({ open: false, editingId: null, draft: emptyAddress() });
     const closePaymentModal = () => setPaymentModal({ open: false, editingId: null, draft: emptyPayment() });
@@ -695,7 +697,7 @@ const ComponentsUsersAccountSettingsTabs = ({
     };
 
     return (
-        <div className="pt-5">
+        <div className="min-w-0 max-w-full pt-5">
             {titleKey ? (
                 <div className="mb-5 flex items-center justify-between">
                     <h5 className="text-lg font-semibold dark:text-white-light">{t(titleKey)}</h5>
