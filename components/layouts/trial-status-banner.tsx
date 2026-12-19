@@ -59,8 +59,8 @@ const TONE = {
     },
 } as const;
 
-function ClockIcon({ src }: { src: string }) {
-    return <img src={src} alt="" width={16} height={16} className="shrink-0" aria-hidden="true" />;
+function ClockIcon({ src, compact }: { src: string; compact?: boolean }) {
+    return <img src={src} alt="" width={16} height={16} className={`shrink-0 ${compact ? 'h-3.5 w-3.5 lg:h-4 lg:w-4' : ''}`} aria-hidden="true" />;
 }
 
 function UpgradeArrow() {
@@ -97,14 +97,14 @@ export function TrialStatusBanner({ trial, placement }: { trial: TrialBannerMode
     if (placement === 'pill') {
         return (
             <div
-                className={`hidden w-auto shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg border py-1 pl-3 pr-1 md:inline-flex ${tone.shell}`}
+                className={`hidden w-auto max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-0.5 lg:gap-2.5 lg:px-3 lg:py-1 md:inline-flex ${tone.shell}`}
                 data-trial-banner="pill"
                 data-trial-state={state}
                 data-days-left={trial.daysLeft ?? ''}
             >
-                <ClockIcon src={tone.clock} />
-                <span className="shrink-0 whitespace-nowrap text-sm font-bold">{label}</span>
-                <UpgradeLink trial={trial} className={`h-[28px] pl-3.5 pr-3 text-[13px] ${tone.button}`} />
+                <ClockIcon src={tone.clock} compact />
+                <span className="shrink-0 whitespace-nowrap text-[11px] font-bold lg:text-xs">{label}</span>
+                <UpgradeLink trial={trial} className={`h-6 gap-1 px-2 text-[11px] lg:h-[28px] lg:gap-1.5 lg:pl-3.5 lg:pr-3 lg:text-[13px] ${tone.button}`} />
             </div>
         );
     }
