@@ -4,6 +4,14 @@ import type { ChatContactView } from '@/lib/chat/view';
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+type ChatReadClear = {
+    kind: 'clear';
+    tenantId: string;
+    conversationId: string;
+    userId: string;
+    peerUserId: string | null;
+};
+
 export type ChatReadWrite =
     | {
           kind: 'unread';
@@ -12,6 +20,7 @@ export type ChatReadWrite =
           userId: string;
           peerUserId: string | null;
       }
+    | ChatReadClear
     | {
           kind: 'read';
           tenantId: string;
@@ -27,6 +36,16 @@ export type PeerReadUpdate = {
     lastReadAt: string | null;
     tenantId: string | null;
 };
+
+export type OwnReadUpdate = {
+    conversationId: string;
+    markedUnread: boolean;
+    lastReadAt: string | null;
+    tenantId: string | null;
+};
+
+/** Inline WhatsApp ticks. Pending is one gray tick. Saved is two gray ticks until the peer cursor passes the message. */
+export type DeliveryCheck = 'sending' | 'delivered' | 'read';
 
 type ReceiptMessage = {
     id: string;
@@ -78,9 +97,54 @@ export function shouldAutoMarkRead(input: { conversationId: string | null; openC
     return !input.heldConversationIds.includes(input.conversationId);
 }
 
+/** True when an incoming message is strictly newer than the read cursor. No cursor means every incoming message counts. */
+export function hasUnreadIncoming(input: { lastReadAt: string | null; incomingCreatedAt: readonly string[] }): boolean {
+    const cursor = input.lastReadAt ? Date.parse(input.lastReadAt) : Number.NEGATIVE_INFINITY;
+    const floor = Number.isNaN(cursor) ? Number.NEGATIVE_INFINITY : cursor;
+    return input.incomingCreatedAt.some((iso) => {
+        const at = Date.parse(iso);
+        return !Number.isNaN(at) && at > floor;
+    });
+}
+
 /**
- * Upsert payload. Mark as Unread omits last_read_at so the peer's Read receipt
- * is not revoked. Mark as Read stamps last_read_at and clears the flag.
+ * Mark as Read advances last_read_at only when incoming messages are still unread.
+ * A thread that is only flagged unread keeps the existing cursor.
+ */
+export function chatReadWriteForMark(input: {
+    tenantId: string;
+    conversationId: string;
+    userId: string;
+    peerUserId: string | null;
+    lastReadAt: string | null;
+    incomingCreatedAt: readonly string[];
+    latestMessageId: string | null;
+    now: string;
+}): ChatReadWrite {
+    if (hasUnreadIncoming({ lastReadAt: input.lastReadAt, incomingCreatedAt: input.incomingCreatedAt })) {
+        return {
+            kind: 'read',
+            tenantId: input.tenantId,
+            conversationId: input.conversationId,
+            userId: input.userId,
+            peerUserId: input.peerUserId,
+            lastReadMessageId: input.latestMessageId,
+            lastReadAt: input.now,
+        };
+    }
+    return {
+        kind: 'clear',
+        tenantId: input.tenantId,
+        conversationId: input.conversationId,
+        userId: input.userId,
+        peerUserId: input.peerUserId,
+    };
+}
+
+/**
+ * Upsert payload. Mark as Unread and a caught-up Mark as Read both omit
+ * last_read_at so the peer receipt clock stays. Advancing a real unread
+ * cursor stamps last_read_at and clears the flag.
  */
 export function chatReadStateRow(input: ChatReadWrite): Record<string, unknown> {
     const row: Record<string, unknown> = {
@@ -99,85 +163,70 @@ export function chatReadStateRow(input: ChatReadWrite): Record<string, unknown> 
     return row;
 }
 
-function localDayStart(date: Date): number {
-    return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-
-function formatLocalClock(date: Date): string {
-    return date
-        .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-        .replace(/\u202f/g, ' ')
-        .replace(/\u00a0/g, ' ');
-}
-
-/** Read 10:42 AM today, Read Yesterday, or Read Dec 18 in the viewer's timezone. */
-export function formatReadReceiptStamp(iso: string, now: Date = new Date()): string {
-    const then = new Date(iso);
-    if (Number.isNaN(then.getTime())) {
-        return 'Read';
+/** One gray tick while the send is still local. Two blue ticks once the peer cursor reaches the message. */
+export function deliveryCheck(input: { pending?: boolean; createdAt: string; peerLastReadAt: string | null }): DeliveryCheck {
+    if (input.pending) {
+        return 'sending';
     }
-    const days = Math.round((localDayStart(now) - localDayStart(then)) / 86_400_000);
-    if (days <= 0) {
-        return `Read ${formatLocalClock(then)}`;
-    }
-    if (days === 1) {
-        return 'Read Yesterday';
-    }
-    const date = then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    return `Read ${date}`;
-}
-
-export function readReceiptLabel(input: { messageCreatedAt: string; peerLastReadAt: string | null; now?: Date }): string {
-    const sent = Date.parse(input.messageCreatedAt);
-    if (Number.isNaN(sent)) {
-        return 'Delivered';
-    }
+    const sent = Date.parse(input.createdAt);
     const read = input.peerLastReadAt ? Date.parse(input.peerLastReadAt) : Number.NaN;
-    if (!Number.isNaN(read) && read >= sent) {
-        return formatReadReceiptStamp(input.peerLastReadAt as string, input.now ?? new Date());
+    if (!Number.isNaN(sent) && !Number.isNaN(read) && read >= sent) {
+        return 'read';
     }
-    return 'Delivered';
+    return 'delivered';
 }
 
 /**
- * Outgoing bubbles use the contact id as fromUserId (see chatMessageView).
- * Pending sends are skipped so the receipt stays on the last message that landed.
+ * Tick state for one outgoing bubble. Every message the viewer sent gets one,
+ * including older bubbles and the optimistic pending send.
  */
-export function latestOutgoingMessage<T extends ReceiptMessage>(messages: readonly T[], contactUserId: string): T | null {
-    for (let index = messages.length - 1; index >= 0; index -= 1) {
-        const message = messages[index];
-        if (message && message.fromUserId === contactUserId && !message.pending) {
-            return message;
-        }
-    }
-    return null;
-}
-
-/** Receipt text for one bubble. Only the latest outgoing message in a 1-on-1 thread gets one. */
 export function readReceiptForMessage(input: {
     messages: readonly ReceiptMessage[];
     messageId: string;
     contactUserId: string;
     peerLastReadAt: string | null;
     group?: boolean;
-    now?: Date;
-}): string | null {
+}): DeliveryCheck | null {
+    const message = input.messages.find((item) => item.id === input.messageId);
+    if (!message || message.fromUserId !== input.contactUserId) {
+        return null;
+    }
     if (input.group) {
-        return null;
+        return message.pending ? 'sending' : 'delivered';
     }
-    const latest = latestOutgoingMessage(input.messages, input.contactUserId);
-    if (!latest || latest.id !== input.messageId) {
-        return null;
-    }
-    return readReceiptLabel({
-        messageCreatedAt: latest.createdAt,
+    return deliveryCheck({
+        pending: message.pending,
+        createdAt: message.createdAt,
         peerLastReadAt: input.peerLastReadAt,
-        now: input.now,
+    });
+}
+
+/** Ticks in the conversation list, only when the viewer sent the latest message. */
+export function conversationPreviewCheck(person: {
+    userId: string;
+    messages: readonly ReceiptMessage[];
+    peerLastReadAt: string | null;
+    group?: boolean;
+}): DeliveryCheck | null {
+    const last = person.messages[person.messages.length - 1];
+    if (!last || last.fromUserId !== person.userId) {
+        return null;
+    }
+    return readReceiptForMessage({
+        messages: person.messages,
+        messageId: last.id,
+        contactUserId: person.userId,
+        peerLastReadAt: person.peerLastReadAt,
+        group: person.group,
     });
 }
 
 export function chatReadReceiptFilter(userId: string): string {
     return `peer_user_id=eq.${userId}`;
+}
+
+export function ownChatReadFilter(userId: string): string {
+    return `user_id=eq.${userId}`;
 }
 
 export function peerReadFromRealtime(payload: { eventType?: string; table?: string; new?: Record<string, unknown> | null } | null | undefined): PeerReadUpdate | null {
@@ -195,6 +244,49 @@ export function peerReadFromRealtime(payload: { eventType?: string; table?: stri
     const lastReadAt = typeof row.last_read_at === 'string' ? row.last_read_at : null;
     const tenantId = typeof row.tenant_id === 'string' ? row.tenant_id : null;
     return { conversationId, lastReadAt, tenantId };
+}
+
+export function ownReadFromRealtime(payload: { eventType?: string; table?: string; new?: Record<string, unknown> | null } | null | undefined): OwnReadUpdate | null {
+    if (!payload || (payload.eventType !== 'INSERT' && payload.eventType !== 'UPDATE') || payload.table !== 'chat_read_state') {
+        return null;
+    }
+    const row = payload.new;
+    if (!row) {
+        return null;
+    }
+    const conversationId = typeof row.conversation_id === 'string' ? row.conversation_id : '';
+    if (!conversationId) {
+        return null;
+    }
+    const lastReadAt = typeof row.last_read_at === 'string' ? row.last_read_at : null;
+    const tenantId = typeof row.tenant_id === 'string' ? row.tenant_id : null;
+    return { conversationId, markedUnread: row.marked_unread === true, lastReadAt, tenantId };
+}
+
+/** Envelope and Mark as Read land on this user's cursor. Clearing the flag also clears the badge. */
+export function applyOwnChatRead(contacts: readonly ChatContactView[], update: OwnReadUpdate, tenantId: string): ChatContactView[] {
+    if (update.tenantId && update.tenantId !== tenantId) {
+        return contacts as ChatContactView[];
+    }
+    let changed = false;
+    const next = contacts.map((contact) => {
+        if (contact.conversationId !== update.conversationId) {
+            return contact;
+        }
+        if (update.markedUnread) {
+            if (contact.markedUnread) {
+                return contact;
+            }
+            changed = true;
+            return { ...contact, markedUnread: true };
+        }
+        if (!contact.markedUnread && (contact.unreadCount || 0) === 0) {
+            return contact;
+        }
+        changed = true;
+        return { ...contact, markedUnread: false, unreadCount: 0 };
+    });
+    return changed ? next : (contacts as ChatContactView[]);
 }
 
 export function applyPeerReadReceipt(contacts: readonly ChatContactView[], update: PeerReadUpdate, tenantId: string): ChatContactView[] {
@@ -271,6 +363,71 @@ export function attachChatReadReceipts(input: {
             }
         } catch {
             // The thread keeps the last receipt when Realtime cannot connect.
+        }
+    })();
+
+    return () => {
+        stopped = true;
+        remove();
+    };
+}
+
+/** This user's own cursor, so the conversation list follows the envelope and Mark as Read. */
+export function attachOwnChatRead(input: {
+    supabase: SupabaseClient | null;
+    userId: string;
+    tenantId: string | null;
+    onOwnRead: (update: OwnReadUpdate) => void;
+}): () => void {
+    const supabase = input.supabase;
+    if (!supabase || !ID.test(input.userId) || !input.tenantId || !ID.test(input.tenantId)) {
+        return () => undefined;
+    }
+
+    const tenantId = input.tenantId;
+    let stopped = false;
+    let channel: RealtimeChannel | null = null;
+    let removed = false;
+
+    const remove = () => {
+        if (removed || !channel) {
+            return;
+        }
+        removed = true;
+        const current = channel;
+        channel = null;
+        void supabase.removeChannel(current).catch(() => undefined);
+    };
+
+    const handleChange = (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
+        if (stopped) {
+            return;
+        }
+        const update = ownReadFromRealtime(payload);
+        if (!update || (update.tenantId && update.tenantId !== tenantId)) {
+            return;
+        }
+        input.onOwnRead(update);
+    };
+
+    void (async () => {
+        try {
+            const { data } = await supabase.auth.getSession();
+            const session = data.session;
+            if (stopped || !session?.access_token || session.user?.id !== input.userId) {
+                return;
+            }
+            const filter = ownChatReadFilter(input.userId);
+            const next = supabase.channel(`chat-own-read:${input.userId}`);
+            next.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_read_state', filter }, handleChange);
+            next.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'chat_read_state', filter }, handleChange);
+            next.subscribe();
+            channel = next;
+            if (stopped) {
+                remove();
+            }
+        } catch {
+            // The list keeps the last badge when Realtime cannot connect.
         }
     })();
 

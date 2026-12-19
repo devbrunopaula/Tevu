@@ -26,7 +26,7 @@ import { IRootState } from '@/store';
 import { loadChat, markChatRead, markChatUnread, sendChatMessage } from '@/app/(defaults)/apps/chat/actions';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
 import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealtime, confirmSentMessage, preserveChatAvatars, removePendingMessage } from '@/lib/chat/live';
-import { applyChatReadMark, applyPeerReadReceipt, attachChatReadReceipts, chatMenuUnreadTotal, isChatUnread, readReceiptForMessage, shouldAutoMarkRead } from '@/lib/chat/receipts';
+import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, chatMenuUnreadTotal, conversationPreviewCheck, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
 import OnlineStatusDot from '@/components/presence/online-dot';
 import { useIsOnline } from '@/components/presence/online-provider';
 import { chatAvatarSrc, formatChatClock, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
@@ -34,6 +34,37 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import Swal from 'sweetalert2';
+
+const READ_BLUE = '#53BDEB';
+const TICK_GRAY = '#8696A0';
+
+function ChatDeliveryChecks({ state }: { state: DeliveryCheck }) {
+    const read = state === 'read';
+    const label = read ? 'Read' : state === 'sending' ? 'Sending' : 'Delivered';
+    return (
+        <span
+            data-read-receipt={state}
+            role="img"
+            aria-label={label}
+            title={label}
+            className={`inline-flex shrink-0 items-center ${read ? '' : 'text-white-dark'}`}
+            style={{ color: read ? READ_BLUE : TICK_GRAY }}
+        >
+            {state === 'sending' ? (
+                <svg viewBox="0 0 12 11" width="14" height="11" aria-hidden="true">
+                    <path fill="currentColor" d="M10.8.9 4.1 8.2 1.2 5.3.3 6.2l3.9 3.9L11.8 1.7z" />
+                </svg>
+            ) : (
+                <svg viewBox="0 0 16 15" width="16" height="15" aria-hidden="true">
+                    <path
+                        fill="currentColor"
+                        d="M15.01 3.316l-.478-.372a.365.365 0 0 0-.51.063L8.666 9.879a.32.32 0 0 1-.484.033l-.358-.325a.319.319 0 0 0-.484.032l-.378.483a.418.418 0 0 0 .036.541l1.32 1.266c.143.14.361.125.484-.033l6.272-8.048a.366.366 0 0 0-.064-.512zm-4.1 0l-.478-.372a.365.365 0 0 0-.51.063L4.566 9.879a.32.32 0 0 1-.484.033L1.891 7.769a.366.366 0 0 0-.515.006l-.423.433a.364.364 0 0 0 .006.514l3.258 3.185c.143.14.361.125.484-.033l6.272-8.048a.365.365 0 0 0-.063-.51z"
+                    />
+                </svg>
+            )}
+        </span>
+    );
+}
 
 const ComponentsAppsChat = () => {
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
@@ -112,6 +143,27 @@ const ComponentsAppsChat = () => {
             tenantId,
             onPeerRead: (update) => {
                 setContacts((current) => applyPeerReadReceipt(current, update, tenantId));
+            },
+        });
+    }, [viewer.id, tenantId]);
+
+    useEffect(() => {
+        if (!viewer.id || !tenantId) {
+            return;
+        }
+        return attachOwnChatRead({
+            supabase: createBrowserSupabaseClient(),
+            userId: viewer.id,
+            tenantId,
+            onOwnRead: (update) => {
+                if (update.markedUnread) {
+                    if (openConversationRef.current === update.conversationId) {
+                        heldUnreadRef.current.add(update.conversationId);
+                    }
+                } else {
+                    heldUnreadRef.current.delete(update.conversationId);
+                }
+                setContacts((current) => applyOwnChatRead(current, update, tenantId));
             },
         });
     }, [viewer.id, tenantId]);
@@ -359,17 +411,19 @@ const ComponentsAppsChat = () => {
                         <div className="chat-users relative h-full min-h-[100px] space-y-0.5 overflow-x-hidden overflow-y-auto ltr:-mr-3.5 ltr:pr-3.5 rtl:-ml-3.5 rtl:pl-3.5 sm:h-[calc(100vh_-_357px)]">
                             {filteredItems.map((person: ChatContactView) => {
                                 const unread = isChatUnread(person);
+                                const manualUnread = person.markedUnread && person.unreadCount === 0;
+                                const previewCheck = conversationPreviewCheck(person);
                                 const selected = selectedUser && selectedUser.userId === person.userId;
                                 return (
                                     <div
                                         key={person.userId}
-                                        className={`relative flex w-full items-center rounded-md hover:bg-gray-100 hover:text-primary dark:hover:bg-[#050b14] dark:hover:text-primary ${
+                                        className={`relative flex w-full items-center gap-1 rounded-md hover:bg-gray-100 hover:text-primary dark:hover:bg-[#050b14] dark:hover:text-primary ${
                                             selected ? 'bg-gray-100 text-primary dark:bg-[#050b14] dark:text-primary' : ''
                                         }`}
                                     >
                                         <button
                                             type="button"
-                                            className="flex min-w-0 flex-1 items-center justify-between p-2"
+                                            className="flex min-w-0 flex-1 items-center gap-2 p-2"
                                             onMouseDown={(event) => {
                                                 event.preventDefault();
                                                 event.stopPropagation();
@@ -381,60 +435,66 @@ const ComponentsAppsChat = () => {
                                                 selectUser(person);
                                             }}
                                         >
-                                            <div className="flex-1">
-                                                <div className="flex items-center">
-                                                    {unread ? <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary ltr:mr-2 rtl:ml-2" data-chat-unread="dot" /> : null}
-                                                    <div className="relative flex-shrink-0">
-                                                        <img src={chatAvatarSrc(person.path)} className="h-12 w-12 rounded-full object-cover" alt="" />
-                                                        {person.group ? null : <OnlineStatusDot userId={person.userId} size="md" />}
-                                                    </div>
-                                                    <div className="mx-3 ltr:text-left rtl:text-right">
-                                                        <p className={`mb-1 ${unread ? 'font-bold' : 'font-semibold'}`}>{person.name}</p>
-                                                        <p className={`max-w-[185px] truncate text-xs ${unread ? 'font-medium text-black dark:text-white-light' : 'text-white-dark'}`}>{person.preview}</p>
-                                                    </div>
+                                            {manualUnread ? <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" data-chat-unread="dot" /> : null}
+                                            <div className="relative shrink-0">
+                                                <img src={chatAvatarSrc(person.path)} className="h-12 w-12 rounded-full object-cover" alt="" />
+                                                {person.group ? null : <OnlineStatusDot userId={person.userId} size="md" />}
+                                            </div>
+                                            <div className="min-w-0 flex-1 ltr:text-left rtl:text-right">
+                                                <div className="flex items-center gap-2">
+                                                    <p className={`min-w-0 flex-1 truncate ${unread ? 'font-bold' : 'font-semibold'}`}>{person.name}</p>
+                                                    <p className="shrink-0 whitespace-nowrap text-xs font-semibold">{formatChatClock(person.lastMessageAt)}</p>
+                                                </div>
+                                                <div className="mt-0.5 flex items-center gap-2">
+                                                    <p className={`flex min-w-0 flex-1 items-center gap-1 text-xs ${unread ? 'font-bold text-black dark:text-white-light' : 'text-white-dark'}`}>
+                                                        {previewCheck ? <ChatDeliveryChecks state={previewCheck} /> : null}
+                                                        <span className="min-w-0 truncate">{person.preview}</span>
+                                                    </p>
+                                                    {person.unreadCount > 0 ? (
+                                                        <span
+                                                            data-chat-unread="count"
+                                                            className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[#25D366] px-1 text-[10px] font-bold leading-none text-white"
+                                                        >
+                                                            {person.unreadCount > 99 ? '99+' : person.unreadCount}
+                                                        </span>
+                                                    ) : null}
                                                 </div>
                                             </div>
-                                            <div className="flex flex-col items-end whitespace-nowrap text-xs font-semibold">
-                                                <p>{formatChatClock(person.lastMessageAt)}</p>
-                                                {person.unreadCount > 0 ? (
-                                                    <span className="mt-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white">
-                                                        {person.unreadCount > 99 ? '99+' : person.unreadCount}
-                                                    </span>
-                                                ) : null}
-                                            </div>
                                         </button>
-                                        <button
-                                            type="button"
-                                            data-chat-read-action="menu"
-                                            aria-label="Conversation actions"
-                                            className="shrink-0 rounded-full p-1 text-white-dark hover:text-primary ltr:mr-1 rtl:ml-1"
-                                            onMouseDown={stopReadAction}
-                                            onClick={(event) => {
-                                                stopReadAction(event);
-                                                setReadMenuFor((current) => (current === person.userId ? null : person.userId));
-                                            }}
-                                        >
-                                            <IconHorizontalDots className="h-4 w-4 opacity-70" />
-                                        </button>
-                                        {readMenuFor === person.userId ? (
+                                        <div className="relative shrink-0">
                                             <button
                                                 type="button"
-                                                data-chat-read-action="toggle"
-                                                className="absolute top-12 z-20 whitespace-nowrap rounded-md bg-white px-2 py-1 text-xs font-medium text-gray-700 shadow ring-1 ring-black/10 ltr:right-2 rtl:left-2 dark:bg-[#0e1726] dark:text-white-dark"
+                                                data-chat-read-action="menu"
+                                                aria-label="Conversation actions"
+                                                className="grid h-8 w-8 shrink-0 place-content-center rounded-full text-white-dark hover:text-primary"
                                                 onMouseDown={stopReadAction}
                                                 onClick={(event) => {
                                                     stopReadAction(event);
-                                                    setReadMenuFor(null);
-                                                    if (isChatUnread(person)) {
-                                                        markConversationRead(person);
-                                                    } else {
-                                                        markConversationUnread(person);
-                                                    }
+                                                    setReadMenuFor((current) => (current === person.userId ? null : person.userId));
                                                 }}
                                             >
-                                                {isChatUnread(person) ? 'Mark as Read' : 'Mark as Unread'}
+                                                <IconHorizontalDots className="h-4 w-4 opacity-70" />
                                             </button>
-                                        ) : null}
+                                            {readMenuFor === person.userId ? (
+                                                <button
+                                                    type="button"
+                                                    data-chat-read-action="toggle"
+                                                    className="absolute top-full z-20 mt-1 whitespace-nowrap rounded-md bg-white px-2 py-1 text-xs font-medium text-gray-700 shadow ring-1 ring-black/10 ltr:right-0 rtl:left-0 dark:bg-[#0e1726] dark:text-white-dark"
+                                                    onMouseDown={stopReadAction}
+                                                    onClick={(event) => {
+                                                        stopReadAction(event);
+                                                        setReadMenuFor(null);
+                                                        if (isChatUnread(person)) {
+                                                            markConversationRead(person);
+                                                        } else {
+                                                            markConversationUnread(person);
+                                                        }
+                                                    }}
+                                                >
+                                                    {isChatUnread(person) ? 'Mark as Read' : 'Mark as Unread'}
+                                                </button>
+                                            ) : null}
+                                        </div>
                                     </div>
                                 );
                             })}
@@ -635,13 +695,16 @@ const ComponentsAppsChat = () => {
                                     {selectedUser.messages && selectedUser.messages.length ? (
                                         <>
                                             {selectedUser.messages.map((message) => {
-                                                const receipt = readReceiptForMessage({
-                                                    messages: selectedUser.messages,
-                                                    messageId: message.id,
-                                                    contactUserId: selectedUser.userId,
-                                                    peerLastReadAt: selectedUser.peerLastReadAt,
-                                                    group: selectedUser.group,
-                                                });
+                                                const outgoing = selectedUser.userId === message.fromUserId;
+                                                const receipt = outgoing
+                                                    ? readReceiptForMessage({
+                                                          messages: selectedUser.messages,
+                                                          messageId: message.id,
+                                                          contactUserId: selectedUser.userId,
+                                                          peerLastReadAt: selectedUser.peerLastReadAt,
+                                                          group: selectedUser.group,
+                                                      })
+                                                    : null;
                                                 return (
                                                     <div key={message.id}>
                                                         <div className={`flex items-start gap-3 ${selectedUser.userId === message.fromUserId ? 'justify-end' : ''}`}>
@@ -678,9 +741,9 @@ const ComponentsAppsChat = () => {
                                                                         <IconMoodSmile className="hover:text-primary" />
                                                                     </div>
                                                                 </div>
-                                                                <div className={`text-xs text-white-dark ${selectedUser.userId === message.fromUserId ? 'ltr:text-right rtl:text-left' : ''}`}>
-                                                                    {formatChatClock(message.createdAt)}
-                                                                    {receipt ? <div data-read-receipt={message.id}>{receipt}</div> : null}
+                                                                <div className={`flex items-center gap-1 text-xs text-white-dark ${outgoing ? 'justify-end' : ''}`}>
+                                                                    <span>{formatChatClock(message.createdAt)}</span>
+                                                                    {receipt ? <ChatDeliveryChecks state={receipt} /> : null}
                                                                 </div>
                                                             </div>
                                                         </div>
