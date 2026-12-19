@@ -96,11 +96,11 @@ export function portalConfigurationId(): string | null {
 
 export function billingReturnUrls(origin: string): { successUrl: string; cancelUrl: string; portalReturnUrl: string } {
     const portal = new URL(BILLING_SETTINGS_PATH, origin);
-    portal.searchParams.set('tab', 'payment-details');
+    portal.searchParams.set('tab', 'subscription');
     const success = new URL(portal.toString());
-    success.searchParams.set('checkout', 'success');
+    success.searchParams.set('billing', 'success');
     const cancel = new URL(portal.toString());
-    cancel.searchParams.set('checkout', 'canceled');
+    cancel.searchParams.set('billing', 'canceled');
     return {
         successUrl: success.toString(),
         cancelUrl: cancel.toString(),

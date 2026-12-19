@@ -1,5 +1,8 @@
 import ComponentsUsersAccountSettingsTabs from '@/components/users/account-settings/components-users-account-settings-tabs';
+import { canSeePaymentDetails } from '@/lib/account/settings';
 import { loadAccountProfile } from '@/lib/account/load-profile';
+import { billingReturnNotice, firstQueryValue, resolveAccountSettingsTab } from '@/lib/billing/subscription';
+import { loadTenantSubscription } from '@/lib/billing/load-subscription';
 import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
 import Link from 'next/link';
@@ -9,16 +12,20 @@ export const metadata: Metadata = {
     title: 'Account Setting',
 };
 
-const UserAccountSettings = async () => {
+const UserAccountSettings = async ({ searchParams }: { searchParams: { tab?: string | string[]; billing?: string | string[]; checkout?: string | string[] } }) => {
     const access = await requireAccess('/users/user-account-settings');
-    const profile = await loadAccountProfile(access.user.id, {
-        name: access.account.name,
-        email: access.account.email,
-        theme: access.theme,
-        avatarUrl: access.account.avatarUrl,
-        hideLeftNav: access.hideLeftNav,
-        language: access.language,
-    });
+    const canManageBilling = canSeePaymentDetails(access.account.role);
+    const [profile, subscription] = await Promise.all([
+        loadAccountProfile(access.user.id, {
+            name: access.account.name,
+            email: access.account.email,
+            theme: access.theme,
+            avatarUrl: access.account.avatarUrl,
+            hideLeftNav: access.hideLeftNav,
+            language: access.language,
+        }),
+        canManageBilling ? loadTenantSubscription(access.tenant?.id ?? null) : Promise.resolve(undefined),
+    ]);
 
     return (
         <div>
@@ -32,7 +39,13 @@ const UserAccountSettings = async () => {
                     <span>Account Settings</span>
                 </li>
             </ul>
-            <ComponentsUsersAccountSettingsTabs account={access.account} profile={profile} />
+            <ComponentsUsersAccountSettingsTabs
+                account={access.account}
+                profile={profile}
+                initialTab={resolveAccountSettingsTab(firstQueryValue(searchParams.tab), access.account.role)}
+                subscription={subscription}
+                billingNotice={canManageBilling ? billingReturnNotice(firstQueryValue(searchParams.billing), firstQueryValue(searchParams.checkout)) : null}
+            />
         </div>
     );
 };
