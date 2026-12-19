@@ -79,6 +79,7 @@ function toView(row: StoredNotification): TopbarNotification {
         createdAt: row.createdAt,
         senderName: row.senderName,
         senderAvatarUrl: row.senderAvatarUrl,
+        senderId: row.senderId ?? null,
     };
 }
 

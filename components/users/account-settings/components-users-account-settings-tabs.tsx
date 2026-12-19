@@ -717,6 +717,7 @@ const ComponentsUsersAccountSettingsTabs = ({
                                     name={card.displayName || profile.email}
                                     avatarUrl={profile.avatarUrl}
                                     avatarPath={avatarPath}
+                                    userId={profile.userId}
                                     onUploaded={(next) => {
                                         setAvatarPath(next.path);
                                         router.refresh();
@@ -798,7 +799,7 @@ const ComponentsUsersAccountSettingsTabs = ({
                     <section className="panel">
                         <div className="flex flex-col items-center gap-4 text-center md:flex-row md:items-center md:text-left">
                             <div className="relative">
-                                <AccountAvatar name={card.displayName || profile.email} src={card.avatarUrl} className="h-28 w-28 rounded-full text-2xl" />
+                                <AccountAvatar name={card.displayName || profile.email} src={card.avatarUrl} userId={profile.userId} dotSide="start" dotSize="md" className="h-28 w-28 rounded-full text-2xl" />
                                 <button
                                     type="button"
                                     className="absolute bottom-0 grid h-8 w-8 place-content-center rounded-full border-[3px] border-white bg-primary text-white shadow ltr:right-0 rtl:left-0"

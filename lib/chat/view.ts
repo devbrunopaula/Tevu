@@ -1,18 +1,25 @@
 export type ChatMessageView = {
+    id: string;
     fromUserId: string;
     toUserId: string;
     text: string;
-    time: string;
+    /** ISO timestamp. Format it in the browser so the clock is the viewer's timezone, not UTC. */
+    createdAt: string;
+    pending?: boolean;
 };
 
 export type ChatContactView = {
     userId: string;
     conversationId: string | null;
     name: string;
+    /** Signed avatar URL from the initial load. Later message updates keep this value. */
     path: string;
-    time: string;
+    /** ISO timestamp of the latest message. Empty when the thread has no messages yet. */
+    lastMessageAt: string;
     preview: string;
     messages: ChatMessageView[];
+    /** Messages from other people newer than this user's chat_read_state cursor. */
+    unreadCount: number;
     active: boolean;
     group: boolean;
 };
@@ -30,12 +37,14 @@ export type ChatViewer = {
  * caller sent use the contact id. Messages from the other person use the
  * caller id so they stay on the left.
  */
-export function chatMessageView(input: { mine: boolean; contactKey: string; callerId: string; body: string; createdAt: string }): ChatMessageView {
+export function chatMessageView(input: { id: string; mine: boolean; contactKey: string; callerId: string; body: string; createdAt: string; pending?: boolean }): ChatMessageView {
     return {
+        id: input.id,
         fromUserId: input.mine ? input.contactKey : input.callerId,
         toUserId: input.mine ? input.callerId : input.contactKey,
         text: input.body,
-        time: formatChatClock(input.createdAt),
+        createdAt: input.createdAt,
+        pending: input.pending,
     };
 }
 

@@ -23,12 +23,16 @@ import IconUserPlus from '@/components/icon/icon-user-plus';
 import IconVideo from '@/components/icon/icon-video';
 import PerfectScrollbar from 'react-perfect-scrollbar';
 import { IRootState } from '@/store';
-import { loadChat, sendChatMessage } from '@/app/(defaults)/apps/chat/actions';
+import { loadChat, markChatRead, sendChatMessage } from '@/app/(defaults)/apps/chat/actions';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
-import { chatAvatarSrc, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
+import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealtime, confirmSentMessage, markChatContactRead, preserveChatAvatars, removePendingMessage } from '@/lib/chat/live';
+import OnlineStatusDot from '@/components/presence/online-dot';
+import { useIsOnline } from '@/components/presence/online-provider';
+import { chatAvatarSrc, formatChatClock, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
+import Swal from 'sweetalert2';
 
 const ComponentsAppsChat = () => {
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
@@ -37,27 +41,24 @@ const ComponentsAppsChat = () => {
     const [isShowChatMenu, setIsShowChatMenu] = useState(false);
     const [searchUser, setSearchUser] = useState('');
     const [isShowUserChat, setIsShowUserChat] = useState(false);
-    const [selectedUser, setSelectedUser] = useState<any>(null);
+    const [openUserId, setOpenUserId] = useState<string | null>(null);
     const [textMessage, setTextMessage] = useState('');
     const [viewer, setViewer] = useState<ChatViewer>({ id: '', name: '', path: 'profile-34.jpeg', designation: '' });
     const [contacts, setContacts] = useState<ChatContactView[]>([]);
     const [tenantId, setTenantId] = useState<string | null>(null);
     const [filteredItems, setFilteredItems] = useState<ChatContactView[]>([]);
+    const isOnline = useIsOnline();
+    const openUserIdRef = useRef<string | null>(null);
+    const openConversationRef = useRef<string | null>(null);
 
     const refreshChat = async () => {
         const next = await loadChat();
         if (!next) {
             return;
         }
-        setViewer(next.viewer);
-        setContacts(next.contacts);
+        setViewer((current) => ({ ...next.viewer, path: next.viewer.path || current.path }));
+        setContacts((current) => preserveChatAvatars(current, next.contacts));
         setTenantId(next.tenantId);
-        setSelectedUser((current: ChatContactView | null) => {
-            if (!current) {
-                return current;
-            }
-            return next.contacts.find((person) => person.userId === current.userId) ?? current;
-        });
     };
 
     useEffect(() => {
@@ -72,8 +73,16 @@ const ComponentsAppsChat = () => {
             supabase: createBrowserSupabaseClient(),
             userId: viewer.id,
             tenantId,
-            onChange: () => {
-                void refreshChat();
+            onChange: (payload) => {
+                const incoming = chatInsertFromRealtime(payload);
+                if (!incoming) {
+                    return;
+                }
+                const openId = openUserIdRef.current;
+                setContacts((current) => applyIncomingChatMessage(current, viewer.id, incoming, { openContactUserId: openId }));
+                if (incoming.senderId !== viewer.id && incoming.conversationId === openConversationRef.current) {
+                    void markChatRead(incoming.conversationId);
+                }
             },
         });
     }, [viewer.id, tenantId]);
@@ -86,34 +95,103 @@ const ComponentsAppsChat = () => {
         });
     }, [searchUser, contacts]);
 
-    const scrollToBottom = () => {
-        if (isShowUserChat) {
-            setTimeout(() => {
-                const element: any = document.querySelector('.chat-conversation-box');
-                element.behavior = 'smooth';
-                element.scrollTop = element.scrollHeight;
-            });
+    const selectedUser = contacts.find((person) => person.userId === openUserId) ?? null;
+    openUserIdRef.current = openUserId;
+    openConversationRef.current = selectedUser?.conversationId ?? null;
+    const unreadTotal = contacts.reduce((sum, person) => sum + (person.unreadCount || 0), 0);
+
+    useEffect(() => {
+        if (!isShowUserChat) {
+            return;
+        }
+        const element = document.querySelector('.chat-conversation-box');
+        if (!element) {
+            return;
+        }
+        element.scrollTop = element.scrollHeight;
+    }, [isShowUserChat, openUserId, selectedUser?.messages.length]);
+
+    const selectUser = (user: ChatContactView) => {
+        setOpenUserId(user.userId);
+        setIsShowUserChat(true);
+        setIsShowChatMenu(false);
+        openUserIdRef.current = user.userId;
+        openConversationRef.current = user.conversationId;
+        setContacts((current) => markChatContactRead(current, user.userId));
+        if (user.conversationId) {
+            void markChatRead(user.conversationId);
         }
     };
-    const selectUser = (user: any) => {
-        setSelectedUser(user);
-        setIsShowUserChat(true);
-        scrollToBottom();
-        setIsShowChatMenu(false);
+    const chatMenuButton = (className: string) => (
+        <button type="button" onClick={() => setIsShowChatMenu(!isShowChatMenu)} className={className}>
+            <span className="relative inline-flex">
+                <IconMenu />
+                {unreadTotal > 0 ? (
+                    <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white">
+                        {unreadTotal > 99 ? '99+' : unreadTotal}
+                    </span>
+                ) : null}
+            </span>
+        </button>
+    );
+    const showChatError = (message: string) => {
+        const toast: any = Swal.mixin({
+            toast: true,
+            position: 'top',
+            showConfirmButton: false,
+            timer: 3000,
+            customClass: { container: 'toast' },
+        });
+        toast.fire({
+            icon: 'error',
+            title: message,
+            padding: '10px 20px',
+        });
     };
     const sendMessage = () => {
         const text = textMessage.trim();
-        if (text && selectedUser) {
-            setTextMessage('');
-            void sendChatMessage({
-                conversationId: selectedUser.conversationId,
-                otherUserId: selectedUser.group ? null : selectedUser.userId,
-                body: text,
-            }).then(() => {
-                void refreshChat();
-                scrollToBottom();
-            });
+        if (!text || !selectedUser || !viewer.id) {
+            return;
         }
+        const contactUserId = selectedUser.userId;
+        const conversationId = selectedUser.conversationId;
+        const group = selectedUser.group;
+        const pendingId = `pending:${crypto.randomUUID()}`;
+        const createdAt = new Date().toISOString();
+        setTextMessage('');
+        setContacts((current) => appendOptimisticMessage(current, { contactUserId, viewerId: viewer.id, pendingId, body: text, createdAt }));
+        void sendChatMessage({
+            conversationId,
+            otherUserId: group ? null : contactUserId,
+            body: text,
+        })
+            .then((result) => {
+                if (!result.ok) {
+                    setContacts((current) => removePendingMessage(current, contactUserId, pendingId));
+                    setTextMessage(text);
+                    showChatError(result.error);
+                    return;
+                }
+                setContacts((current) =>
+                    confirmSentMessage(current, {
+                        contactUserId,
+                        viewerId: viewer.id,
+                        pendingId,
+                        message: {
+                            id: result.message.id,
+                            conversationId: result.message.conversationId,
+                            senderId: viewer.id,
+                            body: text,
+                            createdAt: result.message.createdAt,
+                        },
+                    }),
+                );
+            })
+            .catch(() => {
+                setContacts((current) => removePendingMessage(current, contactUserId, pendingId));
+                setTextMessage(text);
+                showChatError('Could not send that message.');
+            });
     };
     const sendMessageHandle = (event: any) => {
         if (event.key === 'Enter') {
@@ -123,12 +201,13 @@ const ComponentsAppsChat = () => {
 
     return (
         <div>
-            <div className={`relative flex h-full gap-5 sm:h-[calc(100vh_-_150px)] sm:min-h-0 ${isShowChatMenu ? 'min-h-[999px]' : ''}`}>
-                <div className={`panel absolute z-10 hidden h-full w-full max-w-xs flex-none space-y-4 overflow-hidden p-4 xl:relative xl:block ${isShowChatMenu ? '!block' : ''}`}>
+            <div className={`relative flex h-full min-h-0 gap-5 overflow-hidden sm:h-[calc(100vh_-_150px)] ${isShowChatMenu ? 'min-h-[999px]' : ''}`}>
+                <div className={`panel absolute z-30 hidden h-full w-full max-w-xs shrink-0 flex-col space-y-4 overflow-hidden p-4 xl:relative xl:z-auto xl:flex xl:w-80 ${isShowChatMenu ? '!flex' : ''}`}>
                     <div className="flex items-center justify-between">
                         <div className="flex items-center">
-                            <div className="flex-none">
+                            <div className="relative flex-none">
                                 <img src={chatAvatarSrc(viewer.path)} className="h-12 w-12 rounded-full object-cover" alt="" />
+                                <OnlineStatusDot userId={viewer.id} size="md" />
                             </div>
                             <div className="mx-3">
                                 <p className="mb-1 font-semibold">{viewer.name}</p>
@@ -193,9 +272,9 @@ const ComponentsAppsChat = () => {
                         </button>
                     </div>
                     <div className="h-px w-full border-b border-white-light dark:border-[#1b2e4b]"></div>
-                    <div className="!mt-0">
-                        <PerfectScrollbar className="chat-users relative h-full min-h-[100px] space-y-0.5 ltr:-mr-3.5 ltr:pr-3.5 rtl:-ml-3.5 rtl:pl-3.5 sm:h-[calc(100vh_-_357px)]">
-                            {filteredItems.map((person: any) => {
+                    <div className="!mt-0 min-h-0 flex-1">
+                        <div className="chat-users relative h-full min-h-[100px] space-y-0.5 overflow-x-hidden overflow-y-auto ltr:-mr-3.5 ltr:pr-3.5 rtl:-ml-3.5 rtl:pl-3.5 sm:h-[calc(100vh_-_357px)]">
+                            {filteredItems.map((person: ChatContactView) => {
                                 return (
                                     <div key={person.userId}>
                                         <button
@@ -203,19 +282,22 @@ const ComponentsAppsChat = () => {
                                             className={`flex w-full items-center justify-between rounded-md p-2 hover:bg-gray-100 hover:text-primary dark:hover:bg-[#050b14] dark:hover:text-primary ${
                                                 selectedUser && selectedUser.userId === person.userId ? 'bg-gray-100 text-primary dark:bg-[#050b14] dark:text-primary' : ''
                                             }`}
-                                            onClick={() => selectUser(person)}
+                                            onMouseDown={(event) => {
+                                                event.preventDefault();
+                                                event.stopPropagation();
+                                                selectUser(person);
+                                            }}
+                                            onClick={(event) => {
+                                                event.preventDefault();
+                                                event.stopPropagation();
+                                                selectUser(person);
+                                            }}
                                         >
                                             <div className="flex-1">
                                                 <div className="flex items-center">
                                                     <div className="relative flex-shrink-0">
                                                         <img src={chatAvatarSrc(person.path)} className="h-12 w-12 rounded-full object-cover" alt="" />
-                                                        {person.active && (
-                                                            <div>
-                                                                <div className="absolute bottom-0 ltr:right-0 rtl:left-0">
-                                                                    <div className="h-4 w-4 rounded-full bg-success"></div>
-                                                                </div>
-                                                            </div>
-                                                        )}
+                                                        {person.group ? null : <OnlineStatusDot userId={person.userId} size="md" />}
                                                     </div>
                                                     <div className="mx-3 ltr:text-left rtl:text-right">
                                                         <p className="mb-1 font-semibold">{person.name}</p>
@@ -223,23 +305,27 @@ const ComponentsAppsChat = () => {
                                                     </div>
                                                 </div>
                                             </div>
-                                            <div className="whitespace-nowrap text-xs font-semibold">
-                                                <p>{person.time}</p>
+                                            <div className="flex flex-col items-end whitespace-nowrap text-xs font-semibold">
+                                                <p>{formatChatClock(person.lastMessageAt)}</p>
+                                                {person.unreadCount > 0 ? (
+                                                    <span className="mt-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white">
+                                                        {person.unreadCount > 99 ? '99+' : person.unreadCount}
+                                                    </span>
+                                                ) : null}
                                             </div>
                                         </button>
                                     </div>
                                 );
                             })}
-                        </PerfectScrollbar>
+                        </div>
                     </div>
                 </div>
-                <div className={`absolute z-[5] hidden h-full w-full rounded-md bg-black/60 ${isShowChatMenu ? '!block xl:!hidden' : ''}`} onClick={() => setIsShowChatMenu(!isShowChatMenu)}></div>
-                <div className="panel flex-1 p-0">
+                <div className="relative z-0 min-w-0 flex-1">
+                <div className={`absolute inset-0 z-10 bg-black/60 xl:hidden ${isShowChatMenu ? '' : 'hidden'}`} onClick={() => setIsShowChatMenu(false)}></div>
+                <div className="panel h-full p-0">
                     {!isShowUserChat && (
                         <div className="relative flex h-full items-center justify-center p-4">
-                            <button type="button" onClick={() => setIsShowChatMenu(!isShowChatMenu)} className="absolute top-4 hover:text-primary ltr:left-4 rtl:right-4 xl:hidden">
-                                <IconMenu />
-                            </button>
+                            {chatMenuButton('absolute top-4 hover:text-primary ltr:left-4 rtl:right-4 xl:hidden')}
 
                             <div className="flex flex-col items-center justify-center py-8">
                                 <div className="mb-8 h-[calc(100vh_-_320px)] min-h-[120px] w-[280px] text-white dark:text-black md:w-[430px]">
@@ -356,18 +442,14 @@ const ComponentsAppsChat = () => {
                         <div className="relative h-full">
                             <div className="flex items-center justify-between p-4">
                                 <div className="flex items-center space-x-2 rtl:space-x-reverse">
-                                    <button type="button" className="hover:text-primary xl:hidden" onClick={() => setIsShowChatMenu(!isShowChatMenu)}>
-                                        <IconMenu />
-                                    </button>
+                                    {chatMenuButton('hover:text-primary xl:hidden')}
                                     <div className="relative flex-none">
                                         <img src={chatAvatarSrc(selectedUser.path)} className="h-10 w-10 rounded-full object-cover sm:h-12 sm:w-12" alt="" />
-                                        <div className="absolute bottom-0 ltr:right-0 rtl:left-0">
-                                            <div className="h-4 w-4 rounded-full bg-success"></div>
-                                        </div>
+                                        {selectedUser.group ? null : <OnlineStatusDot userId={selectedUser.userId} size="md" />}
                                     </div>
                                     <div className="mx-3">
                                         <p className="font-semibold">{selectedUser.name}</p>
-                                        <p className="text-xs text-white-dark">{selectedUser.active ? 'Active now' : 'Last seen at ' + selectedUser.time}</p>
+                                        <p className="text-xs text-white-dark">{!selectedUser.group && isOnline(selectedUser.userId) ? 'Active now' : 'Last seen at ' + formatChatClock(selectedUser.lastMessageAt)}</p>
                                     </div>
                                 </div>
                                 <div className="flex gap-3 sm:gap-5">
@@ -426,23 +508,29 @@ const ComponentsAppsChat = () => {
                                 <div className="min-h-[400px] space-y-5 p-4 pb-[68px] sm:min-h-[300px] sm:pb-0">
                                     <div className="m-6 mt-0 block">
                                         <h4 className="relative border-b border-[#f4f4f4] text-center text-xs dark:border-gray-800">
-                                            <span className="relative top-2 bg-white px-3 dark:bg-black">{'Today, ' + selectedUser.time}</span>
+                                            <span className="relative top-2 bg-white px-3 dark:bg-black">{'Today, ' + formatChatClock(selectedUser.lastMessageAt)}</span>
                                         </h4>
                                     </div>
                                     {selectedUser.messages && selectedUser.messages.length ? (
                                         <>
-                                            {selectedUser.messages.map((message: any, index: any) => {
+                                            {selectedUser.messages.map((message) => {
                                                 return (
-                                                    <div key={index}>
+                                                    <div key={message.id}>
                                                         <div className={`flex items-start gap-3 ${selectedUser.userId === message.fromUserId ? 'justify-end' : ''}`}>
                                                             <div className={`flex-none ${selectedUser.userId === message.fromUserId ? 'order-2' : ''}`}>
                                                                 {selectedUser.userId === message.fromUserId ? (
-                                                                    <img src={chatAvatarSrc(viewer.path)} className="h-10 w-10 rounded-full object-cover" alt="" />
+                                                                    <span className="relative inline-flex">
+                                                                        <img src={chatAvatarSrc(viewer.path)} className="h-10 w-10 rounded-full object-cover" alt="" />
+                                                                        <OnlineStatusDot userId={viewer.id} />
+                                                                    </span>
                                                                 ) : (
                                                                     ''
                                                                 )}
                                                                 {selectedUser.userId !== message.fromUserId ? (
-                                                                    <img src={chatAvatarSrc(selectedUser.path)} className="h-10 w-10 rounded-full object-cover" alt="" />
+                                                                    <span className="relative inline-flex">
+                                                                        <img src={chatAvatarSrc(selectedUser.path)} className="h-10 w-10 rounded-full object-cover" alt="" />
+                                                                        {selectedUser.group ? null : <OnlineStatusDot userId={selectedUser.userId} />}
+                                                                    </span>
                                                                 ) : (
                                                                     ''
                                                                 )}
@@ -463,7 +551,7 @@ const ComponentsAppsChat = () => {
                                                                     </div>
                                                                 </div>
                                                                 <div className={`text-xs text-white-dark ${selectedUser.userId === message.fromUserId ? 'ltr:text-right rtl:text-left' : ''}`}>
-                                                                    {message.time ? message.time : '5h ago'}
+                                                                    {formatChatClock(message.createdAt)}
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -513,6 +601,7 @@ const ComponentsAppsChat = () => {
                     ) : (
                         ''
                     )}
+                </div>
                 </div>
             </div>
         </div>

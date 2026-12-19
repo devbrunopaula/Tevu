@@ -316,7 +316,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                                     }}
                                                 >
                                                     <span className="relative shrink-0">
-                                                        <AccountAvatar name={sender} src={item.senderAvatarUrl} className="h-9 w-9 rounded-full text-xs" />
+                                                        <AccountAvatar name={sender} src={item.senderAvatarUrl} userId={item.senderId} className="h-9 w-9 rounded-full text-xs" />
                                                         {item.read ? null : <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-primary" />}
                                                     </span>
                                                     <span className="min-w-0 flex-1">
