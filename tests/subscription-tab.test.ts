@@ -40,12 +40,12 @@ function buttonAttrs(html: string, tier: string) {
 }
 
 test('subscription tab is visible to owners and platform admins and hidden from company drivers', () => {
-    const ownerTabs = ['home', 'payment-details', 'subscription', 'preferences', 'danger-zone'];
+    const ownerTabs = ['home', 'payment-details', 'subscription', 'preferences', 'security', 'danger-zone'];
     assert.deepEqual(visibleAccountSettingsTabs('tenant_owner'), ownerTabs);
     assert.deepEqual(visibleAccountSettingsTabs('platform_super_admin'), ownerTabs);
     // d@tevu.app signs in as the company driver role.
-    assert.deepEqual(visibleAccountSettingsTabs('driver'), ['home', 'preferences', 'danger-zone']);
-    assert.deepEqual(visibleAccountSettingsTabs('dispatcher'), ['home', 'preferences', 'danger-zone']);
+    assert.deepEqual(visibleAccountSettingsTabs('driver'), ['home', 'preferences', 'security', 'danger-zone']);
+    assert.deepEqual(visibleAccountSettingsTabs('dispatcher'), ['home', 'preferences', 'security', 'danger-zone']);
     assert.equal(resolveAccountSettingsTab('subscription', 'driver'), 'home');
     assert.equal(resolveAccountSettingsTab('payment-details', 'driver'), 'home');
     assert.equal(resolveAccountSettingsTab('subscription', 'tenant_owner'), 'subscription');
@@ -53,7 +53,7 @@ test('subscription tab is visible to owners and platform admins and hidden from 
 
     const tabBar = readFileSync(path.join(process.cwd(), 'components/users/account-settings/account-settings-tab-bar.tsx'), 'utf8');
     assert.match(tabBar, /visibleAccountSettingsTabs\(role\)/);
-    const labels = ['account_tab_home', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_danger_zone'];
+    const labels = ['account_tab_home', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_security', 'account_tab_danger_zone'];
     let cursor = -1;
     for (const label of labels) {
         const index = tabBar.indexOf(`'${label}'`);

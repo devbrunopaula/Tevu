@@ -9,7 +9,6 @@ import { authenticateWithPasskey, passkeyClientMessage, passkeysSupported } from
 import { PASSKEY_BUTTON_CLASS } from '@/lib/auth/passkey-styles';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { FormEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { loadSignInProfile, stageSignedInShell } from '@/lib/theme/profile-theme';
@@ -36,8 +35,11 @@ function passkeyEmailHint(email: string, signInContext: DevSignInContext): strin
     return resolved;
 }
 
+function navigateAfterSignIn(destination: string) {
+    window.location.replace(destination);
+}
+
 const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signInContext = {} }: LoginFormProps) => {
-    const router = useRouter();
     const { t } = useTranslation();
     const aliasesEnabled = devSignInAliasesEnabled(signInContext);
     const [email, setEmail] = useState('');
@@ -132,9 +134,9 @@ const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signIn
             }
         }
         stageSignedInShell(shell);
-        // One navigation. Refreshing the login URL lets the middleware redirect paint
-        // the destination without changing the address, and fetches the home page twice.
-        router.replace(signInDestination(nextPath, isPlatformSuperAdmin ? 'platform_super_admin' : 'tenant_owner'));
+        // Full-page navigation avoids the client router cache that records "/" → /auth/login
+        // while signed out (common for Home Screen PWAs opened at /).
+        navigateAfterSignIn(signInDestination(nextPath, isPlatformSuperAdmin ? 'platform_super_admin' : 'tenant_owner'));
     };
 
     const signInWithPasskey = async () => {
@@ -167,7 +169,7 @@ const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signIn
                 }
             }
             stageSignedInShell(shell);
-            router.replace(redirectTo);
+            navigateAfterSignIn(redirectTo);
         } catch (caught) {
             setPasskeyPending(false);
             setPasskeyError(t(passkeyClientMessage(caught)));

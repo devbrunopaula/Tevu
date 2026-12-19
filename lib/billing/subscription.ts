@@ -11,7 +11,7 @@ export const SUBSCRIPTION_PLAN_TIERS = ['solo', 'fleet', 'enterprise'] as const;
 
 export type SubscriptionPlanTier = (typeof SUBSCRIPTION_PLAN_TIERS)[number];
 
-export const ACCOUNT_SETTINGS_TABS = ['home', 'payment-details', 'subscription', 'preferences', 'danger-zone'] as const;
+export const ACCOUNT_SETTINGS_TABS = ['home', 'payment-details', 'subscription', 'preferences', 'security', 'danger-zone'] as const;
 
 export type AccountSettingsTabId = (typeof ACCOUNT_SETTINGS_TABS)[number];
 

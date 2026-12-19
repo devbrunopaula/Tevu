@@ -2,6 +2,7 @@
 
 import IconFaceId from '@/components/icon/icon-face-id';
 import { useTranslation } from '@/components/i18n/use-translation';
+import { SecurityCardHeader, securityCardClassName } from '@/components/users/account-settings/security-card-header';
 import { listSavedPasskeys, passkeyClientMessage, passkeysSupported, registerPasskey, removePasskey, type PasskeyRecord } from '@/lib/auth/passkey-client';
 import { formatPasskeyDate } from '@/lib/auth/passkey-name';
 import { useEffect, useState } from 'react';
@@ -22,7 +23,7 @@ function DeviceIcon({ name }: { name: string }) {
     );
 }
 
-export function PasskeySettings() {
+export function PasskeySettings({ variant = 'section' }: { variant?: 'section' | 'card' }) {
     const { t, locale } = useTranslation();
     const [supported, setSupported] = useState<boolean | null>(null);
     const [passkeys, setPasskeys] = useState<PasskeyRecord[] | null>(null);
@@ -89,23 +90,45 @@ export function PasskeySettings() {
         }
     };
 
-    return (
-        <section className="mt-2 border-t border-[#ebedf2] pt-5 dark:border-[#1b2e4b]" aria-labelledby="passkey-heading">
-            <h6 id="passkey-heading" className="text-xs font-bold uppercase tracking-wide text-white-dark">
-                {t('passkey_section')}
-            </h6>
-            <p className="mt-2 text-white-dark">{t('passkey_helper')}</p>
-            {supported === false ? <p className="mt-3 text-sm text-white-dark">{t('passkey_unsupported')}</p> : null}
-            <button type="button" className="btn btn-primary mt-4 inline-flex items-center justify-center gap-2" onClick={() => void setup()} disabled={busy || supported === false} aria-busy={busy}>
-                {busy ? (
-                    <>
-                        <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden />
-                        <span>{t('passkey_setting_up')}</span>
-                    </>
-                ) : (
-                    t('passkey_setup')
-                )}
-            </button>
+    const setupButton = (
+        <button
+            type="button"
+            className={`btn btn-primary inline-flex items-center justify-center gap-2 ${variant === 'section' ? 'mt-4 w-full sm:w-auto' : 'w-full sm:w-auto'}`}
+            onClick={() => void setup()}
+            disabled={busy || supported === false}
+            aria-busy={busy}
+        >
+            {busy ? (
+                <>
+                    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden />
+                    <span>{t('passkey_setting_up')}</span>
+                </>
+            ) : (
+                t('passkey_setup')
+            )}
+        </button>
+    );
+
+    const body = (
+        <>
+            {variant === 'section' ? (
+                <>
+                    <h6 id="passkey-heading" className="text-xs font-bold uppercase tracking-wide text-white-dark">
+                        {t('passkey_section')}
+                    </h6>
+                    <p className="mt-2 text-white-dark">{t('passkey_helper')}</p>
+                </>
+            ) : (
+                <SecurityCardHeader
+                    eyebrowKey="security_passkeys_eyebrow"
+                    titleKey="passkey_section"
+                    descriptionKey="passkey_helper"
+                    action={setupButton}
+                />
+            )}
+            {variant === 'section' && supported === false ? <p className="mt-3 text-sm text-white-dark">{t('passkey_unsupported')}</p> : null}
+            {variant === 'section' ? setupButton : null}
+            {variant === 'card' && supported === false ? <p className="mb-3 text-sm text-white-dark">{t('passkey_unsupported')}</p> : null}
             {notice ? (
                 <p role="status" className="mt-3 text-sm text-success">
                     {t(notice)}
@@ -143,6 +166,20 @@ export function PasskeySettings() {
                     </ul>
                 ) : null}
             </div>
+        </>
+    );
+
+    if (variant === 'card') {
+        return (
+            <section className={securityCardClassName()} aria-labelledby="passkey-heading">
+                {body}
+            </section>
+        );
+    }
+
+    return (
+        <section className="mt-2 border-t border-[#ebedf2] pt-5 dark:border-[#1b2e4b]" aria-labelledby="passkey-heading">
+            {body}
         </section>
     );
 }

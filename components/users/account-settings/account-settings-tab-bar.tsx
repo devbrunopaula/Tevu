@@ -4,6 +4,7 @@ import IconCreditCard from '@/components/icon/icon-credit-card';
 import IconDollarSignCircle from '@/components/icon/icon-dollar-sign-circle';
 import IconHome from '@/components/icon/icon-home';
 import IconPhone from '@/components/icon/icon-phone';
+import IconShield from '@/components/icon/icon-shield';
 import IconUser from '@/components/icon/icon-user';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { visibleAccountSettingsTabs, type AccountSettingsTabId } from '@/lib/billing/subscription';
@@ -15,6 +16,7 @@ const TAB_LABEL: Record<AccountSettingsTabId, string> = {
     'payment-details': 'account_tab_payment_details',
     subscription: 'account_tab_subscription',
     preferences: 'account_tab_preferences',
+    security: 'account_tab_security',
     'danger-zone': 'account_tab_danger_zone',
 };
 
@@ -32,6 +34,9 @@ function TabIcon({ tab }: { tab: AccountSettingsTabId }) {
     }
     if (tab === 'preferences') {
         return <IconUser className={tabIconClass} />;
+    }
+    if (tab === 'security') {
+        return <IconShield className={tabIconClass} />;
     }
     return <IconPhone className={tabIconClass} />;
 }
