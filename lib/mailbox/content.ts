@@ -12,6 +12,22 @@ export const MAIL_LABEL_NAMES: Record<MailLabel, string> = {
     maintenance: 'Maintenance',
 };
 
+/** Vristo category dot colors. Dispatch uses secondary (purple) so it does not match the unread primary dot. */
+export function mailLabelDotClass(label: string | null | undefined): string {
+    switch (label) {
+        case 'dispatch':
+            return 'bg-secondary';
+        case 'billing':
+            return 'bg-warning';
+        case 'safety':
+            return 'bg-success';
+        case 'maintenance':
+            return 'bg-danger';
+        default:
+            return '';
+    }
+}
+
 export const MAIL_FOLDERS = ['inbox', 'sent', 'draft', 'trash', 'spam', 'archive'] as const;
 
 export type MailFolder = (typeof MAIL_FOLDERS)[number];
