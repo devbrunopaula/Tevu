@@ -3,15 +3,17 @@ import {
     ACTIVE_SESSION_REJECTED_HEADER,
     authCookieNamesToClear,
     decideActiveSession,
+    decideDisplacedSession,
     expiredAuthCookieOptions,
     OTHER_DEVICE_REASON,
     secureCookie,
     shouldEnforceActiveSession,
+    type ActiveSessionDecision,
 } from '@/lib/auth/active-session';
 import { loadAccount } from '@/lib/auth/account';
 import { decideAccess, type AppRole } from '@/lib/auth/access';
 import { avatarUrlFromMetadata, encodeForwardedSession, FORWARDED_SESSION_HEADER } from '@/lib/auth/forwarded-session';
-import { hintedUserFromAuthCookies, hintedUserRecord } from '@/lib/auth/session-hint';
+import { hasSupabaseAuthCookie, hintedUserFromAuthCookies, hintedUserRecord } from '@/lib/auth/session-hint';
 import { resolveVerifiedAccount } from '@/lib/auth/verified-account';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { createMiddlewareClient } from '@/lib/supabase/middleware';
@@ -38,6 +40,23 @@ function clearReplacedSession(request: NextRequest, response: NextResponse) {
         response.cookies.set(name, '', options);
     }
     return response;
+}
+
+function respondToSessionDecision(request: NextRequest, requestHeaders: Headers, decision: ActiveSessionDecision) {
+    if (decision.type === 'redirect') {
+        return clearReplacedSession(request, NextResponse.redirect(new URL(decision.location, request.url)));
+    }
+    if (decision.type === 'unauthorized') {
+        return clearReplacedSession(
+            request,
+            NextResponse.json({ error: OTHER_DEVICE_REASON }, { status: 401, headers: { 'cache-control': 'no-store' } }),
+        );
+    }
+    if (decision.type === 'continue-signed-out') {
+        requestHeaders.set(ACTIVE_SESSION_REJECTED_HEADER, 'rejected');
+        return clearReplacedSession(request, NextResponse.next({ request: { headers: requestHeaders } }));
+    }
+    return null;
 }
 
 export async function middleware(request: NextRequest) {
@@ -104,19 +123,30 @@ export async function middleware(request: NextRequest) {
             storedNonce,
             lookupFailed,
         });
-        if (sessionDecision.type === 'redirect') {
-            return clearReplacedSession(request, NextResponse.redirect(new URL(sessionDecision.location, request.url)));
-        }
-        if (sessionDecision.type === 'unauthorized') {
-            return clearReplacedSession(
-                request,
-                NextResponse.json({ error: OTHER_DEVICE_REASON }, { status: 401, headers: { 'cache-control': 'no-store' } }),
-            );
+        const sessionResponse = respondToSessionDecision(request, requestHeaders, sessionDecision);
+        if (sessionResponse) {
+            return sessionResponse;
         }
         if (sessionDecision.type === 'continue-signed-out') {
             user = null;
             sessionDowngraded = true;
-            requestHeaders.set(ACTIVE_SESSION_REJECTED_HEADER, 'rejected');
+        }
+    } else if (enforceSession) {
+        const cookieNonce = request.cookies.get(ACTIVE_SESSION_COOKIE)?.value ?? null;
+        const displacedDecision = decideDisplacedSession({
+            pathname: pathWithSearch,
+            cookieNonce,
+            hasSupabaseAuthCookie: hasSupabaseAuthCookie(request.cookies.getAll(), env.url),
+        });
+        const displacedResponse = respondToSessionDecision(request, requestHeaders, displacedDecision);
+        if (displacedResponse) {
+            return displacedResponse;
+        }
+        if (hintedNonce) {
+            void hintedNonce.then(
+                () => undefined,
+                () => undefined,
+            );
         }
     } else if (hintedNonce) {
         void hintedNonce.then(

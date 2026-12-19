@@ -13,6 +13,7 @@ import { decideAccess, isPublicPath } from '../lib/auth/access';
 import {
     authCookieNamesToClear,
     decideActiveSession,
+    decideDisplacedSession,
     isOtherDeviceSignOut,
     nonceMatches,
     otherDeviceSignInLocation,
@@ -20,6 +21,7 @@ import {
     sessionClaimsFromAccessToken,
     shouldEnforceActiveSession,
 } from '../lib/auth/active-session';
+import { hasSupabaseAuthCookie } from '../lib/auth/session-hint';
 import store from '../store';
 
 const root = process.cwd();
@@ -82,6 +84,15 @@ test('a replaced session is rejected immediately on pages and APIs', () => {
     assert.deepEqual(decideActiveSession({ ...deviceA, pathname: '/auth/boxed-signin?reason=signed_out_other_device' }), { type: 'continue-signed-out' });
     assert.deepEqual(decideActiveSession({ ...deviceA, pathname: '/auth/login' }), { type: 'continue-signed-out' });
     assert.deepEqual(decideActiveSession({ authenticated: false, pathname: '/loads', cookieNonce: nonceA, storedNonce: nonceB }), { type: 'allow' });
+
+    const displaced = { pathname: '/loads', cookieNonce: nonceA, hasSupabaseAuthCookie: true };
+    assert.deepEqual(decideDisplacedSession(displaced), { type: 'redirect', location: '/auth/boxed-signin?reason=signed_out_other_device' });
+    assert.deepEqual(decideDisplacedSession({ ...displaced, pathname: '/api/loads' }), { type: 'unauthorized' });
+    assert.deepEqual(decideDisplacedSession({ ...displaced, hasSupabaseAuthCookie: false }), { type: 'allow' });
+    assert.deepEqual(decideDisplacedSession({ ...displaced, cookieNonce: null }), { type: 'allow' });
+    assert.deepEqual(decideDisplacedSession({ ...displaced, pathname: '/auth/login' }), { type: 'continue-signed-out' });
+    assert.equal(hasSupabaseAuthCookie([{ name: 'sb-example-auth-token', value: 'x' }], 'https://example.supabase.co'), true);
+    assert.equal(hasSupabaseAuthCookie([], 'https://example.supabase.co'), false);
     assert.equal(shouldEnforceActiveSession('/api/auth/session'), false);
     assert.equal(shouldEnforceActiveSession('/api/auth/passkey/authenticate/verify'), false);
     assert.equal(shouldEnforceActiveSession('/api/stripe/webhook'), false);
@@ -134,9 +145,20 @@ test('password and passkey sign-in both stamp the active session and revoke the 
     assert.match(cookie, /httpOnly: true/);
     assert.match(cookie, /sameSite: 'lax'/);
     assert.match(read('middleware.ts'), /decideActiveSession/);
+    assert.match(read('middleware.ts'), /decideDisplacedSession/);
     assert.match(read('middleware.ts'), /clearReplacedSession/);
     assert.match(read('middleware.ts'), /signed_out_other_device|OTHER_DEVICE_REASON/);
     assert.doesNotMatch(read('middleware.ts'), /signOut\(\{ scope: 'global' \}\)/);
+
+    const sessionRoute = read('app/api/auth/session/route.ts');
+    assert.match(sessionRoute, /export async function GET/);
+    assert.match(sessionRoute, /active: true/);
+    assert.match(sessionRoute, /OTHER_DEVICE_REASON/);
+    assert.match(sessionRoute, /export async function DELETE/);
+    assert.match(read('components/auth/sign-out-button.tsx'), /method: 'DELETE'/);
+    assert.match(read('app/(defaults)/layout.tsx'), /ActiveSessionGuard/);
+    assert.match(read('components/auth/active-session-guard.tsx'), /window\.location\.replace/);
+    assert.match(read('components/auth/active-session-guard.tsx'), /OTHER_DEVICE_REASON/);
 });
 
 test('the sign-in screen explains a sign-out caused by another device', () => {

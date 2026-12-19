@@ -27,6 +27,15 @@ export function supabaseAuthCookieName(supabaseUrl: string): string | null {
     }
 }
 
+/** True when Supabase auth storage cookies are still present (even if the session was revoked). */
+export function hasSupabaseAuthCookie(cookies: CookiePair[], supabaseUrl: string): boolean {
+    const cookieName = supabaseAuthCookieName(supabaseUrl);
+    if (!cookieName) {
+        return false;
+    }
+    return readAuthCookieValue(cookieName, cookies) !== null;
+}
+
 export function readAuthCookieValue(cookieName: string, cookies: CookiePair[]): string | null {
     const direct = cookies.find((cookie) => cookie.name === cookieName)?.value;
     if (direct) {
