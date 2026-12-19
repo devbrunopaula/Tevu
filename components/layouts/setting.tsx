@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useDispatch, useSelector } from 'react-redux';
 import { IRootState } from '@/store';
 import { saveProfileTheme } from '@/lib/theme/profile-theme';
@@ -15,13 +16,21 @@ import { useTranslation } from '@/components/i18n/use-translation';
 const Setting = () => {
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const dispatch = useDispatch();
+    const router = useRouter();
     const { t } = useTranslation();
 
     const [showCustomizer, setShowCustomizer] = useState(false);
 
     const chooseTheme = (theme: ThemePreference) => {
+        const previous = themeConfig.theme;
         dispatch(toggleTheme(theme));
-        void saveProfileTheme(theme);
+        void saveProfileTheme(theme).then((result) => {
+            if (!result.ok) {
+                dispatch(toggleTheme(previous));
+                return;
+            }
+            router.refresh();
+        });
     };
 
     return (

@@ -8,6 +8,7 @@ import AvatarEditor from '@/components/users/account-settings/avatar-editor';
 import { setLocale } from '@/i18n';
 import { accountDataExport, canSeePaymentDetails, languageLabel, PROFILE_COUNTRIES, PROFILE_LANGUAGES, type AccountProfile, type PreferenceSettings } from '@/lib/account/settings';
 import { saveAccountPreferences, saveAccountProfile } from '@/lib/account/client-settings';
+import { goToSavedProfile } from '@/lib/account/profile-card';
 import type { AccountSummary } from '@/lib/auth/access';
 import { IRootState } from '@/store';
 import { setHideLeftNav, toggleTheme } from '@/store/themeConfigSlice';
@@ -224,7 +225,6 @@ const ComponentsUsersAccountSettingsTabs = ({ account, profile }: { account: Acc
         location: profile.location,
         country: profile.country,
     });
-    const [generalMessage, setGeneralMessage] = useState('');
     const [generalError, setGeneralError] = useState('');
     const [savingGeneral, setSavingGeneral] = useState(false);
     const [preferences, setPreferences] = useState<PreferenceSettings>({
@@ -238,6 +238,29 @@ const ComponentsUsersAccountSettingsTabs = ({ account, profile }: { account: Acc
     });
     const [preferenceError, setPreferenceError] = useState('');
     const [avatarPath, setAvatarPath] = useState(profile.avatarPath);
+
+    useEffect(() => {
+        setGeneral({
+            fullName: profile.fullName,
+            phone: profile.phone,
+            address: profile.address,
+            location: profile.location,
+            country: profile.country,
+        });
+        setAvatarPath(profile.avatarPath);
+    }, [profile.fullName, profile.phone, profile.address, profile.location, profile.country, profile.avatarPath]);
+
+    useEffect(() => {
+        setPreferences({
+            theme: profile.theme,
+            language: profile.language,
+            hideLeftNav: profile.hideLeftNav,
+            emailNotifications: profile.emailNotifications,
+            settlementAlerts: profile.settlementAlerts,
+            complianceReminders: profile.complianceReminders,
+            maintenanceReminders: profile.maintenanceReminders,
+        });
+    }, [profile.theme, profile.language, profile.hideLeftNav, profile.emailNotifications, profile.settlementAlerts, profile.complianceReminders, profile.maintenanceReminders]);
 
     useEffect(() => {
         setPreferences((current) => (current.hideLeftNav === liveHideLeftNav ? current : { ...current, hideLeftNav: liveHideLeftNav }));
@@ -269,16 +292,14 @@ const ComponentsUsersAccountSettingsTabs = ({ account, profile }: { account: Acc
     const saveGeneral = async (event: React.FormEvent) => {
         event.preventDefault();
         setSavingGeneral(true);
-        setGeneralMessage('');
         setGeneralError('');
         const result = await saveAccountProfile(general);
-        setSavingGeneral(false);
         if (!result.ok) {
+            setSavingGeneral(false);
             setGeneralError(result.error);
             return;
         }
-        setGeneralMessage('Saved.');
-        router.refresh();
+        goToSavedProfile(router);
     };
 
     const persistPreferences = async (patch: Partial<PreferenceSettings>) => {
@@ -291,6 +312,10 @@ const ComponentsUsersAccountSettingsTabs = ({ account, profile }: { account: Acc
             setPreferenceError(result.error);
             return false;
         }
+        if (patch.language) {
+            setLocale(patch.language);
+        }
+        router.refresh();
         return true;
     };
 
@@ -303,11 +328,7 @@ const ComponentsUsersAccountSettingsTabs = ({ account, profile }: { account: Acc
     };
 
     const chooseLanguage = async (language: PreferenceSettings['language']) => {
-        const saved = await persistPreferences({ language });
-        if (saved) {
-            setLocale(language);
-            router.refresh();
-        }
+        await persistPreferences({ language });
     };
 
     const chooseHideLeftNav = async (hideLeftNav: boolean) => {
@@ -496,7 +517,6 @@ const ComponentsUsersAccountSettingsTabs = ({ account, profile }: { account: Acc
                                     <button type="submit" className="btn btn-primary" disabled={savingGeneral}>
                                         {savingGeneral ? 'Saving…' : 'Save'}
                                     </button>
-                                    {generalMessage ? <span className="text-sm text-success ltr:ml-4 rtl:mr-4">{generalMessage}</span> : null}
                                     {generalError ? <span className="text-sm text-danger ltr:ml-4 rtl:mr-4">{generalError}</span> : null}
                                 </div>
                             </div>

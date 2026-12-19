@@ -1,6 +1,20 @@
 'use client';
 
-import { contentTypeFromFileName, isOwnAvatarPath, preferencePatch, profilePayload, SIGNED_AVATAR_SECONDS, validateAvatarUpload, AVATAR_BUCKET, type PreferenceSettings, type ProfileSettings } from '@/lib/account/settings';
+import {
+    contentTypeFromFileName,
+    isOwnAvatarPath,
+    preferencePatch,
+    profilePayload,
+    savedPreferenceMatches,
+    savedProfileMatches,
+    SIGNED_AVATAR_SECONDS,
+    validateAvatarUpload,
+    AVATAR_BUCKET,
+    type PreferenceRowUpdate,
+    type PreferenceSettings,
+    type ProfileRowUpdate,
+    type ProfileSettings,
+} from '@/lib/account/settings';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 type SaveResult = { ok: true } | { ok: false; error: string };
@@ -30,9 +44,18 @@ export async function saveAccountProfile(input: ProfileSettings): Promise<SaveRe
     if (!supabase) {
         return { ok: false, error: 'Account storage is not configured.' };
     }
-    const { error } = await supabase.from('user_profiles').update(parsed.value).eq('id', user.id);
+    const { data, error } = await supabase
+        .from('user_profiles')
+        .update(parsed.value)
+        .eq('id', user.id)
+        .select('full_name, phone, address, location, country')
+        .maybeSingle();
     if (error) {
-        return { ok: false, error: 'Could not save your profile.' };
+        const message = error.message?.trim();
+        return { ok: false, error: message || 'Could not save your profile.' };
+    }
+    if (!savedProfileMatches(parsed.value, data as Partial<ProfileRowUpdate> | null)) {
+        return { ok: false, error: 'Could not save your profile. Phone and location were not stored.' };
     }
     return { ok: true };
 }
@@ -53,9 +76,18 @@ export async function saveAccountPreferences(input: Partial<PreferenceSettings>)
     if (!supabase) {
         return { ok: false, error: 'Account storage is not configured.' };
     }
-    const { error } = await supabase.from('user_profiles').update(parsed.value).eq('id', user.id);
+    const { data, error } = await supabase
+        .from('user_profiles')
+        .update(parsed.value)
+        .eq('id', user.id)
+        .select('theme, language, hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders')
+        .maybeSingle();
     if (error) {
-        return { ok: false, error: 'Could not save your preferences.' };
+        const message = error.message?.trim();
+        return { ok: false, error: message || 'Could not save your preferences.' };
+    }
+    if (!savedPreferenceMatches(parsed.value, data as Partial<PreferenceRowUpdate> | null)) {
+        return { ok: false, error: 'Could not save your preferences. The database did not store this change.' };
     }
     return { ok: true };
 }

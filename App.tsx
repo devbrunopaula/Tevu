@@ -8,8 +8,9 @@ import Loading from '@/components/layouts/loading';
 import { getTranslation } from '@/i18n';
 import { setLocale } from '@/i18n';
 import type { ProfileLanguage } from '@/lib/account/settings';
-import { loadProfileTheme, takeStagedProfileTheme } from '@/lib/theme/profile-theme';
-import { isThemePreference, usesDeviceTheme, type ThemePreference } from '@/lib/theme/preference';
+import { takeSignedInShell } from '@/lib/theme/profile-theme';
+import { usesDeviceTheme, type ThemePreference } from '@/lib/theme/preference';
+import { nextAccountShell } from '@/lib/theme/shell';
 
 function App({ children, initialProfileTheme, initialHideLeftNav, initialLanguage }: PropsWithChildren<{ initialProfileTheme: ThemePreference | null; initialHideLeftNav: boolean; initialLanguage: ProfileLanguage | null }>) {
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
@@ -18,7 +19,7 @@ function App({ children, initialProfileTheme, initialHideLeftNav, initialLanguag
     const [isLoading, setIsLoading] = useState(initialProfileTheme !== null);
     const [navReady, setNavReady] = useState(false);
     const settingsReady = useRef(false);
-    const profileApplied = useRef(false);
+    const appliedServerKey = useRef<string | null>(null);
     const initialConfig = useRef(themeConfig);
     const deviceTheme = usesDeviceTheme(pathname);
 
@@ -40,51 +41,26 @@ function App({ children, initialProfileTheme, initialHideLeftNav, initialLanguag
             }
         }
 
-        dispatch(setHideLeftNav(initialHideLeftNav));
-        setNavReady(true);
-        if (initialLanguage) {
-            setLocale(initialLanguage);
-        }
-
         if (deviceTheme) {
-            profileApplied.current = false;
             dispatch(toggleTheme('system'));
+            setNavReady(true);
             setIsLoading(false);
             return;
         }
 
-        if (profileApplied.current) {
-            setIsLoading(false);
-            return;
-        }
-
-        const staged = takeStagedProfileTheme();
-        if (staged) {
-            profileApplied.current = true;
-            dispatch(toggleTheme(staged));
-            setIsLoading(false);
-            return;
-        }
-
-        if (initialProfileTheme && isThemePreference(initialProfileTheme)) {
-            profileApplied.current = true;
-            dispatch(toggleTheme(initialProfileTheme));
-            setIsLoading(false);
-            return;
-        }
-
-        let cancelled = false;
-        void loadProfileTheme().then((preference) => {
-            if (cancelled) {
-                return;
-            }
-            profileApplied.current = true;
-            dispatch(toggleTheme(preference));
-            setIsLoading(false);
+        const decision = nextAccountShell({
+            staged: takeSignedInShell(),
+            server: { theme: initialProfileTheme, hideLeftNav: initialHideLeftNav, language: initialLanguage },
+            appliedServerKey: appliedServerKey.current,
         });
-        return () => {
-            cancelled = true;
-        };
+        if (decision) {
+            appliedServerKey.current = decision.rememberServerKey;
+            dispatch(setHideLeftNav(decision.shell.hideLeftNav));
+            dispatch(toggleTheme(decision.shell.theme));
+            setLocale(decision.shell.language);
+        }
+        setNavReady(true);
+        setIsLoading(false);
     }, [deviceTheme, dispatch, initialHideLeftNav, initialLanguage, initialProfileTheme]);
 
     useEffect(() => {
