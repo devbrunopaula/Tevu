@@ -1,4 +1,5 @@
 import type Stripe from 'stripe';
+import { billingTransitionNotifications, type NotificationDraft } from '@/lib/notifications/billing-copy';
 import type { BillingStripeClient } from '@/lib/stripe/client';
 import { BillingConfigError } from '@/lib/stripe/errors';
 import { PLAN_PRICE_ENV } from '@/lib/stripe/server';
@@ -10,9 +11,14 @@ const TENANT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 
 type IdRef = string | { id: string } | null | undefined;
 
+export type NotificationWriter = {
+    insert(draft: NotificationDraft): Promise<void>;
+};
+
 export type BillingEventDeps = {
     stripe: Pick<BillingStripeClient, 'subscriptions' | 'invoices' | 'charges' | 'invoicePayments'>;
     store: TenantBillingStore;
+    getNotifications?: () => NotificationWriter;
 };
 
 export function tenantIdFromMetadata(value: string | null | undefined): string | null {
@@ -88,7 +94,7 @@ export async function resolveBillingTenant(
     return null;
 }
 
-async function syncSubscription(store: TenantBillingStore, subscription: Stripe.Subscription, fallbackTenantId?: string | null): Promise<void> {
+async function syncSubscription(store: TenantBillingStore, subscription: Stripe.Subscription, fallbackTenantId?: string | null, getNotifications?: () => NotificationWriter): Promise<void> {
     const customerId = idOf(subscription.customer);
     const tenant = await resolveBillingTenant(store, {
         customerId,
@@ -115,6 +121,31 @@ async function syncSubscription(store: TenantBillingStore, subscription: Stripe.
     const periodEnd = periodEndFromSubscription(subscription);
     if (periodEnd) {
         patch.current_period_end = periodEnd;
+    }
+
+    const drafts = billingTransitionNotifications({
+        tenantId: tenant.id,
+        subscriptionId: subscription.id,
+        previous: {
+            status: tenant.subscription_status,
+            priceId: tenant.stripe_price_id,
+            trialEndsAt: tenant.trial_ends_at,
+            subscriptionId: tenant.stripe_subscription_id,
+        },
+        next: {
+            status: patch.subscription_status ?? tenant.subscription_status,
+            priceId: patch.stripe_price_id ?? tenant.stripe_price_id,
+            trialEndsAt: patch.trial_ends_at === undefined ? tenant.trial_ends_at : patch.trial_ends_at,
+            subscriptionId: patch.stripe_subscription_id ?? tenant.stripe_subscription_id,
+        },
+    });
+    if (drafts.length > 0) {
+        const writer = getNotifications?.();
+        if (writer) {
+            for (const draft of drafts) {
+                await writer.insert(draft);
+            }
+        }
     }
     await store.update(tenant.id, patch);
 }
@@ -204,7 +235,7 @@ async function syncRiskEvent(event: Stripe.Event, deps: BillingEventDeps): Promi
     }
     for (const subscriptionId of subscriptionIds) {
         const subscription = await deps.stripe.subscriptions.retrieve(subscriptionId);
-        await syncSubscription(deps.store, subscription);
+        await syncSubscription(deps.store, subscription, null, deps.getNotifications);
     }
 }
 
@@ -222,7 +253,7 @@ async function fulfillCheckoutSession(session: Stripe.Checkout.Session, deps: Bi
     if (subscriptionId) {
         const subscription = await deps.stripe.subscriptions.retrieve(subscriptionId);
         try {
-            await syncSubscription(deps.store, subscription, fallbackTenantId);
+            await syncSubscription(deps.store, subscription, fallbackTenantId, deps.getNotifications);
         } catch (error) {
             if (error instanceof BillingConfigError && error.message === 'No tenant matches this Stripe subscription.') {
                 console.error(`Stripe event ${eventId} (checkout session) did not match a tenant.`);
@@ -264,7 +295,7 @@ export async function applyStripeBillingEvent(event: Stripe.Event, deps: Billing
         case 'customer.subscription.created':
         case 'customer.subscription.updated':
         case 'customer.subscription.deleted':
-            await syncSubscription(deps.store, event.data.object);
+            await syncSubscription(deps.store, event.data.object, null, deps.getNotifications);
             return;
         case 'invoice.paid':
         case 'invoice.payment_failed': {
@@ -273,7 +304,7 @@ export async function applyStripeBillingEvent(event: Stripe.Event, deps: Billing
                 return;
             }
             const subscription = await deps.stripe.subscriptions.retrieve(subscriptionId);
-            await syncSubscription(deps.store, subscription, tenantIdFromMetadata(event.data.object.parent?.subscription_details?.metadata?.tenant_id));
+            await syncSubscription(deps.store, subscription, tenantIdFromMetadata(event.data.object.parent?.subscription_details?.metadata?.tenant_id), deps.getNotifications);
             return;
         }
         case 'customer.updated': {
