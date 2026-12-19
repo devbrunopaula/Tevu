@@ -1,4 +1,5 @@
 'use client';
+import AccountAvatar from '@/components/account/account-avatar';
 import SignOutButton from '@/components/auth/sign-out-button';
 import { TevuIcon, TevuWordmark } from '@/components/brand/tevu-mark';
 import Dropdown from '@/components/dropdown';
@@ -22,10 +23,12 @@ import IconXCircle from '@/components/icon/icon-x-circle';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { navItems } from '@/components/layouts/nav-items';
 import { activeNavHref, canAccessPath, type AccountSummary } from '@/lib/auth/access';
+import { saveHideLeftNav } from '@/lib/account/client-settings';
+import { initialsFromName } from '@/lib/account/settings';
 import { saveProfileTheme } from '@/lib/theme/profile-theme';
 import type { ThemePreference } from '@/lib/theme/preference';
 import { IRootState } from '@/store';
-import { toggleSidebar, toggleTheme } from '@/store/themeConfigSlice';
+import { setHideLeftNav, toggleSidebar, toggleTheme } from '@/store/themeConfigSlice';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
@@ -56,30 +59,6 @@ const TONE_CLASS: Record<(typeof SAMPLE_MESSAGES)[number]['tone'], string> = {
     danger: 'bg-danger-light text-danger dark:bg-danger dark:text-danger-light',
     warning: 'bg-warning-light text-warning dark:bg-warning dark:text-warning-light',
 };
-
-function initials(name: string) {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) {
-        return '?';
-    }
-    if (parts.length === 1) {
-        return parts[0].slice(0, 2).toUpperCase();
-    }
-    return `${parts[0][0] ?? ''}${parts[1][0] ?? ''}`.toUpperCase();
-}
-
-function AccountAvatar({ account, className, rounded }: { account: AccountSummary | null; className: string; rounded: 'full' | 'md' }) {
-    const label = account?.name ?? '';
-    const shape = rounded === 'full' ? 'rounded-full' : 'rounded-md';
-    if (account?.avatarUrl) {
-        return <img src={account.avatarUrl} alt="" className={`${className} ${shape} object-cover`} />;
-    }
-    return (
-        <span aria-hidden="true" className={`grid place-content-center bg-white-light font-semibold text-primary dark:bg-dark/40 ${className} ${shape}`}>
-            {initials(label)}
-        </span>
-    );
-}
 
 const Header = ({ account }: { account: AccountSummary | null }) => {
     const pathname = usePathname();
@@ -132,9 +111,17 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                         </Link>
                         <button
                             type="button"
-                            className="collapse-icon flex flex-none rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary ltr:ml-2 rtl:mr-2 dark:bg-dark/40 dark:text-[#d0d2d6] dark:hover:bg-dark/60 dark:hover:text-primary lg:hidden"
-                            onClick={() => dispatch(toggleSidebar())}
-                            aria-label="Open menu"
+                            className={`collapse-icon flex flex-none rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary ltr:ml-2 rtl:mr-2 dark:bg-dark/40 dark:text-[#d0d2d6] dark:hover:bg-dark/60 dark:hover:text-primary ${themeConfig.hideLeftNav ? '' : 'lg:hidden'}`}
+                            onClick={() => {
+                                if (window.innerWidth >= 1024) {
+                                    const next = !themeConfig.hideLeftNav;
+                                    dispatch(setHideLeftNav(next));
+                                    void saveHideLeftNav(next);
+                                    return;
+                                }
+                                dispatch(toggleSidebar());
+                            }}
+                            aria-label={themeConfig.hideLeftNav ? 'Show navigation' : 'Open menu'}
                         >
                             <IconMenu className="h-5 w-5" />
                         </button>
@@ -339,7 +326,7 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                                                 <li key={notification.id} className="dark:text-white-light/90" onClick={(event) => event.stopPropagation()}>
                                                     <div className="group flex items-center px-4 py-2">
                                                         <span className="grid h-12 w-12 shrink-0 place-content-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                                                            {initials(notification.name)}
+                                                            {initialsFromName(notification.name)}
                                                         </span>
                                                         <div className="flex flex-auto ltr:pl-3 rtl:pr-3">
                                                             <div className="ltr:pr-3 rtl:pl-3">
@@ -389,7 +376,7 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                                 btnClassName="group relative block"
                                 button={
                                     <>
-                                        <AccountAvatar account={account} rounded="full" className="h-9 w-9 text-sm saturate-50 group-hover:saturate-100" />
+                                        <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-9 w-9 rounded-full text-sm saturate-50 group-hover:saturate-100" />
                                         <span className="sr-only">{account?.name ?? t('account')}</span>
                                     </>
                                 }
@@ -397,7 +384,7 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                                 <ul className="w-[230px] !py-0 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
                                     <li>
                                         <div className="flex items-center px-4 py-4">
-                                            <AccountAvatar account={account} rounded="md" className="h-10 w-10 shrink-0 text-sm" />
+                                            <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-10 w-10 shrink-0 rounded-md text-sm" />
                                             <div className="min-w-0 ltr:pl-4 rtl:pr-4">
                                                 <h4 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
                                                     <span className="truncate">{account?.name ?? t('account')}</span>

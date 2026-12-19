@@ -150,6 +150,16 @@ hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark
     .vertical.toggle-sidebar .sidebar {
         @apply ltr:translate-x-0 rtl:translate-x-0 lg:ltr:-translate-x-full lg:rtl:translate-x-full;
     }
+    .vertical.hide-left-nav .horizontal-logo,
+    .vertical.hide-left-nav .collapse-icon {
+        @apply flex;
+    }
+    .vertical.hide-left-nav .main-container .main-content {
+        @apply lg:ltr:ml-0 lg:rtl:mr-0;
+    }
+    .vertical.hide-left-nav .sidebar {
+        @apply lg:ltr:-translate-x-full lg:rtl:translate-x-full;
+    }
 
     /* Collapsible vertical layouts */
     .collapsible-vertical .sidebar {

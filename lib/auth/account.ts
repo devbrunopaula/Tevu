@@ -1,4 +1,5 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { isOwnAvatarPath, isProfileLanguage, type ProfileLanguage } from '@/lib/account/settings';
 import { pickActiveMembership, resolveRoleTier, type AppRole } from '@/lib/auth/access';
 import { isThemePreference, type ThemePreference } from '@/lib/theme/preference';
 
@@ -8,6 +9,9 @@ export type LoadedAccount = {
     email: string;
     tenant: { id: string; name: string; slug: string } | null;
     theme: ThemePreference | null;
+    avatarPath: string | null;
+    hideLeftNav: boolean;
+    language: ProfileLanguage;
 };
 
 type ProfileRow = {
@@ -15,6 +19,9 @@ type ProfileRow = {
     full_name: string | null;
     is_platform_super_admin: boolean;
     theme: string | null;
+    avatar_path: string | null;
+    hide_left_nav: boolean | null;
+    language: string | null;
 };
 
 type MembershipRow = {
@@ -41,6 +48,15 @@ function displayName(user: User, profile: ProfileRow | null, email: string): str
     return email;
 }
 
+function profileShell(userId: string, profile: ProfileRow | null): Pick<LoadedAccount, 'avatarPath' | 'hideLeftNav' | 'language'> {
+    const avatarPath = typeof profile?.avatar_path === 'string' ? profile.avatar_path : null;
+    return {
+        avatarPath: isOwnAvatarPath(userId, avatarPath) ? avatarPath : null,
+        hideLeftNav: profile?.hide_left_nav === true,
+        language: isProfileLanguage(profile?.language) ? profile.language : 'en',
+    };
+}
+
 function unassignedAccount(user: User): LoadedAccount {
     const email = user.email?.trim() || 'Signed in';
     return {
@@ -49,6 +65,7 @@ function unassignedAccount(user: User): LoadedAccount {
         email,
         tenant: null,
         theme: null,
+        ...profileShell(user.id, null),
     };
 }
 
@@ -58,7 +75,7 @@ function savedTheme(profile: ProfileRow | null): ThemePreference | null {
 
 export async function loadAccount(supabase: SupabaseClient, user: User): Promise<LoadedAccount> {
     const [profileResult, membershipResult] = await Promise.all([
-        supabase.from('user_profiles').select('email, full_name, is_platform_super_admin, theme').eq('id', user.id).maybeSingle(),
+        supabase.from('user_profiles').select('email, full_name, is_platform_super_admin, theme, avatar_path, hide_left_nav, language').eq('id', user.id).maybeSingle(),
         supabase.from('tenant_memberships').select('tenant_id, role, status').eq('user_id', user.id).eq('status', 'active'),
     ]);
 
@@ -76,6 +93,7 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
             email,
             tenant: null,
             theme: savedTheme(profile),
+            ...profileShell(user.id, profile),
         };
     }
 
@@ -101,6 +119,7 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
             email,
             tenant: null,
             theme: savedTheme(profile),
+            ...profileShell(user.id, profile),
         };
     }
 
@@ -117,5 +136,6 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
             slug: tenant?.slug ?? '',
         },
         theme: savedTheme(profile),
+        ...profileShell(user.id, profile),
     };
 }

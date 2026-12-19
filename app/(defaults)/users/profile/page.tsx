@@ -11,6 +11,7 @@ import IconPhone from '@/components/icon/icon-phone';
 import IconShoppingBag from '@/components/icon/icon-shopping-bag';
 import IconTag from '@/components/icon/icon-tag';
 import IconTwitter from '@/components/icon/icon-twitter';
+import AccountAvatar from '@/components/account/account-avatar';
 import ComponentsUsersProfilePaymentHistory from '@/components/users/profile/components-users-profile-payment-history';
 import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 const Profile = async () => {
-    await requireAccess('/users/profile');
+    const access = await requireAccess('/users/profile');
 
     return (
         <div>
@@ -47,8 +48,8 @@ const Profile = async () => {
                         </div>
                         <div className="mb-5">
                             <div className="flex flex-col items-center justify-center">
-                                <img src="/assets/images/profile-34.jpeg" alt="img" className="mb-5 h-24 w-24 rounded-full  object-cover" />
-                                <p className="text-xl font-semibold text-primary">Jimmy Turner</p>
+                                <AccountAvatar name={access.account.name} src={access.account.avatarUrl} className="mb-5 h-24 w-24 rounded-full text-2xl" />
+                                <p className="text-xl font-semibold text-primary">{access.account.name}</p>
                             </div>
                             <ul className="m-auto mt-5 flex max-w-[160px] flex-col space-y-4 font-semibold text-white-dark">
                                 <li className="flex items-center gap-2">
@@ -65,7 +66,7 @@ const Profile = async () => {
                                 <li>
                                     <button className="flex items-center gap-2">
                                         <IconMail className="h-5 w-5 shrink-0" />
-                                        <span className="truncate text-primary">jimmy@gmail.com</span>
+                                        <span className="truncate text-primary">{access.account.email}</span>
                                     </button>
                                 </li>
                                 <li className="flex items-center gap-2">

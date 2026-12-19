@@ -95,6 +95,9 @@ test('a forwarded session round-trips and rejects a forged role', () => {
             email: 'o@tevu.app',
             tenant: { id: 'tenant-1', name: 'Demo', slug: 'demo' },
             theme: 'dark',
+            avatarPath: null,
+            hideLeftNav: false,
+            language: 'en',
         },
     });
     const decoded = decodeForwardedSession(encoded);

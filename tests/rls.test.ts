@@ -85,6 +85,60 @@ test('RLS isolates loads, documents, and storage between tenants', async () => {
     }
 });
 
+test('account settings migration applies without the storage schema', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261218210000_user_profile_theme.sql'));
+        await db.exec(readSql('supabase/migrations/20261219020000_account_settings_profile.sql'));
+        await db.exec(readSql('supabase/migrations/20261219020000_account_settings_profile.sql'));
+
+        const columns = await db.query<{ n: number }>(
+            `SELECT count(*)::int AS n
+             FROM information_schema.columns
+             WHERE table_schema = 'public'
+               AND table_name = 'user_profiles'
+               AND column_name IN (
+                 'avatar_path',
+                 'address',
+                 'location',
+                 'country',
+                 'language',
+                 'hide_left_nav',
+                 'email_notifications',
+                 'settlement_alerts',
+                 'compliance_reminders',
+                 'maintenance_reminders'
+               )`,
+        );
+        const storage = await db.query<{ bucket: string | null }>("SELECT to_regclass('storage.buckets')::text AS bucket");
+        assert.equal(columns.rows[0]?.n, 10);
+        assert.equal(storage.rows[0]?.bucket, null);
+    } finally {
+        await db.close();
+    }
+});
+
+test('avatars stay in the signed-in user folder', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261218210000_user_profile_theme.sql'));
+        await db.exec(readSql('supabase/tests/storage_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261219020000_account_settings_profile.sql'));
+        await db.exec(readSql('supabase/tests/rls_avatars.sql'));
+
+        const profiles = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.user_profiles');
+        assert.equal(profiles.rows[0]?.n, 0);
+    } finally {
+        await db.close();
+    }
+});
+
 test('operator migration applies without the storage schema', async () => {
     const db = new PGlite({ extensions: { pgcrypto } });
     try {

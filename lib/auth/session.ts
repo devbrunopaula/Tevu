@@ -3,6 +3,8 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { decideAccess, loginRedirect, roleLabel, safeNextPath, type AccountSummary, type AppRole } from '@/lib/auth/access';
 import { loadAccount } from '@/lib/auth/account';
+import { isOwnAvatarPath, isProfileLanguage, type ProfileLanguage } from '@/lib/account/settings';
+import { signedAvatarUrl } from '@/lib/account/avatar-url';
 import { avatarUrlFromMetadata, decodeForwardedSession, FORWARDED_SESSION_HEADER, type ForwardedSession } from '@/lib/auth/forwarded-session';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
@@ -15,6 +17,8 @@ export type AccessContext = {
     account: AccountSummary | null;
     tenant: { id: string; name: string; slug: string } | null;
     theme: ThemePreference | null;
+    hideLeftNav: boolean;
+    language: ProfileLanguage;
 };
 
 export type ResolvedAccess = {
@@ -24,6 +28,8 @@ export type ResolvedAccess = {
     account: AccountSummary;
     tenant: { id: string; name: string; slug: string } | null;
     theme: ThemePreference | null;
+    hideLeftNav: boolean;
+    language: ProfileLanguage;
 };
 
 function accessFromForwarded(forwarded: ForwardedSession): AccessContext {
@@ -37,10 +43,26 @@ function accessFromForwarded(forwarded: ForwardedSession): AccessContext {
             email: account.email,
             role: account.role,
             roleLabel: roleLabel(account.role),
-            avatarUrl: forwarded.avatarUrl,
+            avatarUrl: null,
         },
         tenant: account.tenant,
         theme: account.theme,
+        hideLeftNav: account.hideLeftNav === true,
+        language: isProfileLanguage(account.language) ? account.language : 'en',
+    };
+}
+
+async function withUploadedAvatar(context: AccessContext, avatarPath: string | null | undefined): Promise<AccessContext> {
+    if (!context.user || !context.account || !isOwnAvatarPath(context.user.id, avatarPath)) {
+        return context;
+    }
+    const avatarUrl = await signedAvatarUrl(context.user.id, avatarPath);
+    return {
+        ...context,
+        account: {
+            ...context.account,
+            avatarUrl,
+        },
     };
 }
 
@@ -51,6 +73,8 @@ const signedOut = (): AccessContext => ({
     account: null,
     tenant: null,
     theme: null,
+    hideLeftNav: false,
+    language: 'en',
 });
 
 export const getAccessContext = cache(async (): Promise<AccessContext> => {
@@ -62,12 +86,14 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
             account: null,
             tenant: null,
             theme: null,
+            hideLeftNav: false,
+            language: 'en',
         };
     }
 
     const forwarded = decodeForwardedSession(headers().get(FORWARDED_SESSION_HEADER));
     if (forwarded) {
-        return accessFromForwarded(forwarded);
+        return withUploadedAvatar(accessFromForwarded(forwarded), forwarded.account.avatarPath);
     }
 
     try {
@@ -78,11 +104,14 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
         }
 
         const loaded = await loadAccount(supabase, data.user);
-        return accessFromForwarded({
-            userId: data.user.id,
-            account: loaded,
-            avatarUrl: avatarUrlFromMetadata(data.user.user_metadata),
-        });
+        return withUploadedAvatar(
+            accessFromForwarded({
+                userId: data.user.id,
+                account: loaded,
+                avatarUrl: avatarUrlFromMetadata(data.user.user_metadata),
+            }),
+            loaded.avatarPath,
+        );
     } catch {
         return signedOut();
     }
@@ -115,5 +144,7 @@ export async function requireAccess(pathname: string): Promise<ResolvedAccess> {
         account: access.account,
         tenant: access.tenant,
         theme: access.theme,
+        hideLeftNav: access.hideLeftNav,
+        language: access.language,
     };
 }

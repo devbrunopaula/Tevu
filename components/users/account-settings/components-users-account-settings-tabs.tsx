@@ -8,9 +8,17 @@ import IconPhone from '@/components/icon/icon-phone';
 import IconTwitter from '@/components/icon/icon-twitter';
 import IconUser from '@/components/icon/icon-user';
 import IconX from '@/components/icon/icon-x';
+import AvatarEditor from '@/components/users/account-settings/avatar-editor';
+import { setLocale } from '@/i18n';
+import { accountDataExport, canSeePaymentDetails, languageLabel, PROFILE_COUNTRIES, PROFILE_LANGUAGES, type AccountProfile, type PreferenceSettings } from '@/lib/account/settings';
+import { saveAccountPreferences, saveAccountProfile } from '@/lib/account/client-settings';
 import type { AccountSummary } from '@/lib/auth/access';
+import { IRootState } from '@/store';
+import { setHideLeftNav, toggleTheme } from '@/store/themeConfigSlice';
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
-import React, { Fragment, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import React, { Fragment, useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 
 type BillingAddress = {
     id: string;
@@ -193,9 +201,51 @@ const SettingsModal = ({ open, title, onClose, onSubmit, children }: { open: boo
     );
 };
 
-const ComponentsUsersAccountSettingsTabs = ({ account }: { account: AccountSummary }) => {
+function PreferenceSwitch({ id, label, description, checked, onChange }: { id: string; label: string; description: string; checked: boolean; onChange: (value: boolean) => void }) {
+    return (
+        <div className="panel space-y-5">
+            <h5 className="mb-4 text-lg font-semibold">{label}</h5>
+            <p>{description}</p>
+            <label className="relative h-6 w-12" htmlFor={id}>
+                <input id={id} type="checkbox" className="custom_switch peer absolute z-10 h-full w-full cursor-pointer opacity-0" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+                <span className="block h-full rounded-full bg-[#ebedf2] before:absolute before:bottom-1 before:left-1 before:h-4 before:w-4 before:rounded-full before:bg-white before:transition-all before:duration-300 peer-checked:bg-primary peer-checked:before:left-7 dark:bg-dark dark:before:bg-white-dark dark:peer-checked:before:bg-white"></span>
+            </label>
+        </div>
+    );
+}
+
+const ComponentsUsersAccountSettingsTabs = ({ account, profile }: { account: AccountSummary; profile: AccountProfile }) => {
+    const router = useRouter();
+    const dispatch = useDispatch();
+    const liveTheme = useSelector((state: IRootState) => state.themeConfig.theme);
+    const liveHideLeftNav = useSelector((state: IRootState) => state.themeConfig.hideLeftNav);
     const [tabs, setTabs] = useState<string>('home');
-    const showPaymentDetails = account.role === 'tenant_owner' || account.role === 'platform_super_admin';
+    const showPaymentDetails = canSeePaymentDetails(account.role);
+    const [general, setGeneral] = useState({
+        fullName: profile.fullName,
+        phone: profile.phone,
+        address: profile.address,
+        location: profile.location,
+        country: profile.country,
+    });
+    const [generalMessage, setGeneralMessage] = useState('');
+    const [generalError, setGeneralError] = useState('');
+    const [savingGeneral, setSavingGeneral] = useState(false);
+    const [preferences, setPreferences] = useState<PreferenceSettings>({
+        theme: profile.theme,
+        language: profile.language,
+        hideLeftNav: profile.hideLeftNav,
+        emailNotifications: profile.emailNotifications,
+        settlementAlerts: profile.settlementAlerts,
+        complianceReminders: profile.complianceReminders,
+        maintenanceReminders: profile.maintenanceReminders,
+    });
+    const [preferenceError, setPreferenceError] = useState('');
+    const [avatarPath, setAvatarPath] = useState(profile.avatarPath);
+
+    useEffect(() => {
+        setPreferences((current) => (current.hideLeftNav === liveHideLeftNav ? current : { ...current, hideLeftNav: liveHideLeftNav }));
+    }, [liveHideLeftNav]);
     const [addresses, setAddresses] = useState<BillingAddress[]>(INITIAL_ADDRESSES);
     const [payments, setPayments] = useState<PaymentMethod[]>(INITIAL_PAYMENTS);
     const [addressModal, setAddressModal] = useState<{ open: boolean; editingId: string | null; draft: AddressDraft }>({ open: false, editingId: null, draft: emptyAddress() });
@@ -219,6 +269,79 @@ const ComponentsUsersAccountSettingsTabs = ({ account }: { account: AccountSumma
         });
 
     const openAddPayment = () => setPaymentModal({ open: true, editingId: null, draft: emptyPayment() });
+
+    const saveGeneral = async (event: React.FormEvent) => {
+        event.preventDefault();
+        setSavingGeneral(true);
+        setGeneralMessage('');
+        setGeneralError('');
+        const result = await saveAccountProfile(general);
+        setSavingGeneral(false);
+        if (!result.ok) {
+            setGeneralError(result.error);
+            return;
+        }
+        setGeneralMessage('Saved.');
+        router.refresh();
+    };
+
+    const persistPreferences = async (patch: Partial<PreferenceSettings>) => {
+        const next = { ...preferences, ...patch };
+        setPreferences(next);
+        setPreferenceError('');
+        const result = await saveAccountPreferences(patch);
+        if (!result.ok) {
+            setPreferences(preferences);
+            setPreferenceError(result.error);
+            return false;
+        }
+        return true;
+    };
+
+    const chooseTheme = async (theme: 'light' | 'dark') => {
+        dispatch(toggleTheme(theme));
+        const saved = await persistPreferences({ theme });
+        if (!saved) {
+            dispatch(toggleTheme(liveTheme));
+        }
+    };
+
+    const chooseLanguage = async (language: PreferenceSettings['language']) => {
+        const saved = await persistPreferences({ language });
+        if (saved) {
+            setLocale(language);
+            router.refresh();
+        }
+    };
+
+    const chooseHideLeftNav = async (hideLeftNav: boolean) => {
+        dispatch(setHideLeftNav(hideLeftNav));
+        const saved = await persistPreferences({ hideLeftNav });
+        if (!saved) {
+            dispatch(setHideLeftNav(!hideLeftNav));
+        }
+    };
+
+    const togglePreference = async (key: 'emailNotifications' | 'settlementAlerts' | 'complianceReminders' | 'maintenanceReminders', value: boolean) => {
+        await persistPreferences({ [key]: value });
+    };
+
+    const downloadData = () => {
+        const payload = accountDataExport({
+            ...profile,
+            ...general,
+            ...preferences,
+            theme: liveTheme === 'dark' || liveTheme === 'light' || liveTheme === 'system' ? liveTheme : preferences.theme,
+            avatarPath,
+        });
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = 'tevu-account-data.json';
+        anchor.click();
+        URL.revokeObjectURL(url);
+    };
     const openEditPayment = (payment: PaymentMethod) =>
         setPaymentModal({
             open: true,
@@ -328,64 +451,57 @@ const ComponentsUsersAccountSettingsTabs = ({ account }: { account: AccountSumma
             </div>
             {tabs === 'home' ? (
                 <div>
-                    <form className="mb-5 rounded-md border border-[#ebedf2] bg-white p-4 dark:border-[#191e3a] dark:bg-black">
+                    <form className="mb-5 rounded-md border border-[#ebedf2] bg-white p-4 dark:border-[#191e3a] dark:bg-black" onSubmit={(event) => void saveGeneral(event)}>
                         <h6 className="mb-5 text-lg font-bold">General Information</h6>
                         <div className="flex flex-col sm:flex-row">
                             <div className="mb-5 w-full sm:w-2/12 ltr:sm:mr-4 rtl:sm:ml-4">
-                                <img src="/assets//images/profile-34.jpeg" alt="img" className="mx-auto h-20 w-20 rounded-full object-cover md:h-32 md:w-32" />
+                                <AvatarEditor
+                                    name={general.fullName || profile.email}
+                                    avatarUrl={profile.avatarUrl}
+                                    avatarPath={avatarPath}
+                                    onUploaded={(next) => {
+                                        setAvatarPath(next.path);
+                                        router.refresh();
+                                    }}
+                                />
                             </div>
                             <div className="grid flex-1 grid-cols-1 gap-5 sm:grid-cols-2">
                                 <div>
                                     <label htmlFor="name">Full Name</label>
-                                    <input id="name" type="text" placeholder="Jimmy Turner" className="form-input" />
-                                </div>
-                                <div>
-                                    <label htmlFor="profession">Profession</label>
-                                    <input id="profession" type="text" placeholder="Web Developer" className="form-input" />
-                                </div>
-                                <div>
-                                    <label htmlFor="country">Country</label>
-                                    <select id="country" className="form-select text-white-dark" name="country" defaultValue="United States">
-                                        <option value="All Countries">All Countries</option>
-                                        <option value="United States">United States</option>
-                                        <option value="India">India</option>
-                                        <option value="Japan">Japan</option>
-                                        <option value="China">China</option>
-                                        <option value="Brazil">Brazil</option>
-                                        <option value="Norway">Norway</option>
-                                        <option value="Canada">Canada</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label htmlFor="address">Address</label>
-                                    <input id="address" type="text" placeholder="New York" className="form-input" />
-                                </div>
-                                <div>
-                                    <label htmlFor="location">Location</label>
-                                    <input id="location" type="text" placeholder="Location" className="form-input" />
+                                    <input id="name" type="text" className="form-input" value={general.fullName} onChange={(event) => setGeneral({ ...general, fullName: event.target.value })} />
                                 </div>
                                 <div>
                                     <label htmlFor="phone">Phone</label>
-                                    <input id="phone" type="text" placeholder="+1 (530) 555-12121" className="form-input" />
+                                    <input id="phone" type="text" className="form-input" value={general.phone} onChange={(event) => setGeneral({ ...general, phone: event.target.value })} />
                                 </div>
                                 <div>
                                     <label htmlFor="email">Email</label>
-                                    <input id="email" type="email" placeholder="Jimmy@gmail.com" className="form-input" />
+                                    <input id="email" type="email" className="form-input cursor-not-allowed bg-[#f8f9fa] dark:bg-[#1b2e4b]" value={profile.email} readOnly />
                                 </div>
                                 <div>
-                                    <label htmlFor="web">Website</label>
-                                    <input id="web" type="text" placeholder="Enter URL" className="form-input" />
+                                    <label htmlFor="address">Address</label>
+                                    <input id="address" type="text" className="form-input" value={general.address} onChange={(event) => setGeneral({ ...general, address: event.target.value })} />
                                 </div>
                                 <div>
-                                    <label className="inline-flex cursor-pointer">
-                                        <input type="checkbox" className="form-checkbox" />
-                                        <span className="relative text-white-dark checked:bg-none">Make this my default address</span>
-                                    </label>
+                                    <label htmlFor="location">Location</label>
+                                    <input id="location" type="text" className="form-input" value={general.location} onChange={(event) => setGeneral({ ...general, location: event.target.value })} />
+                                </div>
+                                <div>
+                                    <label htmlFor="country">Country</label>
+                                    <select id="country" className="form-select" value={general.country} onChange={(event) => setGeneral({ ...general, country: event.target.value })}>
+                                        {PROFILE_COUNTRIES.map((country) => (
+                                            <option key={country} value={country}>
+                                                {country}
+                                            </option>
+                                        ))}
+                                    </select>
                                 </div>
                                 <div className="mt-3 sm:col-span-2">
-                                    <button type="button" className="btn btn-primary">
-                                        Save
+                                    <button type="submit" className="btn btn-primary" disabled={savingGeneral}>
+                                        {savingGeneral ? 'Saving…' : 'Save'}
                                     </button>
+                                    {generalMessage ? <span className="text-sm text-success ltr:ml-4 rtl:mr-4">{generalMessage}</span> : null}
+                                    {generalError ? <span className="text-sm text-danger ltr:ml-4 rtl:mr-4">{generalError}</span> : null}
                                 </div>
                             </div>
                         </div>
@@ -621,92 +737,66 @@ const ComponentsUsersAccountSettingsTabs = ({ account }: { account: AccountSumma
                         <div className="panel space-y-5">
                             <h5 className="mb-4 text-lg font-semibold">Choose Theme</h5>
                             <div className="flex justify-around">
-                                <div className="flex">
-                                    <label className="inline-flex cursor-pointer">
-                                        <input className="form-radio cursor-pointer ltr:mr-4 rtl:ml-4" type="radio" name="flexRadioDefault" defaultChecked />
-                                        <span>
-                                            <img className="ms-3" width="100" height="68" alt="settings-dark" src="/assets/images/settings-light.svg" />
-                                        </span>
-                                    </label>
-                                </div>
-
-                                <label className="inline-flex cursor-pointer">
-                                    <input className="form-radio cursor-pointer ltr:mr-4 rtl:ml-4" type="radio" name="flexRadioDefault" />
-                                    <span>
-                                        <img className="ms-3" width="100" height="68" alt="settings-light" src="/assets/images/settings-dark.svg" />
-                                    </span>
-                                </label>
+                                <button type="button" className={`rounded-md border p-2 ${liveTheme === 'light' ? 'border-primary' : 'border-transparent'}`} onClick={() => void chooseTheme('light')}>
+                                    <img className="ms-3" width="100" height="68" alt="Light theme" src="/assets/images/settings-light.svg" />
+                                    <span className="mt-2 block text-center font-semibold">Light</span>
+                                </button>
+                                <button type="button" className={`rounded-md border p-2 ${liveTheme === 'dark' ? 'border-primary' : 'border-transparent'}`} onClick={() => void chooseTheme('dark')}>
+                                    <img className="ms-3" width="100" height="68" alt="Dark theme" src="/assets/images/settings-dark.svg" />
+                                    <span className="mt-2 block text-center font-semibold">Dark</span>
+                                </button>
                             </div>
                         </div>
                         <div className="panel space-y-5">
-                            <h5 className="mb-4 text-lg font-semibold">Activity data</h5>
-                            <p>Download your Summary, Task and Payment History Data</p>
-                            <button type="button" className="btn btn-primary">
+                            <h5 className="mb-4 text-lg font-semibold">Activity Data</h5>
+                            <p>Download a JSON file of your profile and preferences.</p>
+                            <button type="button" className="btn btn-primary" onClick={downloadData}>
                                 Download Data
                             </button>
                         </div>
                     </div>
+                    {preferenceError ? <p className="mb-5 text-sm text-danger">{preferenceError}</p> : null}
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                         <div className="panel space-y-5">
-                            <h5 className="mb-4 text-lg font-semibold">Public Profile</h5>
-                            <p>
-                                Your <span className="text-primary">Profile</span> will be visible to anyone on the network.
-                            </p>
-                            <label className="relative h-6 w-12">
-                                <input type="checkbox" className="custom_switch peer absolute z-10 h-full w-full cursor-pointer opacity-0" id="custom_switch_checkbox1" />
-                                <span className="block h-full rounded-full bg-[#ebedf2] before:absolute before:bottom-1 before:left-1 before:h-4 before:w-4 before:rounded-full before:bg-white before:transition-all before:duration-300 peer-checked:bg-primary peer-checked:before:left-7 dark:bg-dark dark:before:bg-white-dark dark:peer-checked:before:bg-white"></span>
-                            </label>
+                            <h5 className="mb-4 text-lg font-semibold">Language</h5>
+                            <p>Choose the language used across Tevu.</p>
+                            <select id="language" className="form-select" aria-label="Language" value={preferences.language} onChange={(event) => void chooseLanguage(event.target.value as PreferenceSettings['language'])}>
+                                {PROFILE_LANGUAGES.map((language) => (
+                                    <option key={language} value={language}>
+                                        {languageLabel(language)}
+                                    </option>
+                                ))}
+                            </select>
                         </div>
-                        <div className="panel space-y-5">
-                            <h5 className="mb-4 text-lg font-semibold">Show my email</h5>
-                            <p>
-                                Your <span className="text-primary">Email</span> will be visible to anyone on the network.
-                            </p>
-                            <label className="relative h-6 w-12">
-                                <input type="checkbox" className="custom_switch peer absolute z-10 h-full w-full cursor-pointer opacity-0" id="custom_switch_checkbox2" />
-                                <span className="block h-full rounded-full bg-[#ebedf2] before:absolute before:bottom-1 before:left-1 before:h-4  before:w-4 before:rounded-full before:bg-white before:transition-all before:duration-300 peer-checked:bg-primary peer-checked:before:left-7 dark:bg-dark dark:before:bg-white-dark dark:peer-checked:before:bg-white"></span>
-                            </label>
-                        </div>
-                        <div className="panel space-y-5">
-                            <h5 className="mb-4 text-lg font-semibold">Enable keyboard shortcuts</h5>
-                            <p>
-                                When enabled, press <span className="text-primary">ctrl</span> for help
-                            </p>
-                            <label className="relative h-6 w-12">
-                                <input type="checkbox" className="custom_switch peer absolute z-10 h-full w-full cursor-pointer opacity-0" id="custom_switch_checkbox3" />
-                                <span className="block h-full rounded-full bg-[#ebedf2] before:absolute before:bottom-1 before:left-1 before:h-4  before:w-4 before:rounded-full before:bg-white before:transition-all before:duration-300 peer-checked:bg-primary peer-checked:before:left-7 dark:bg-dark dark:before:bg-white-dark dark:peer-checked:before:bg-white"></span>
-                            </label>
-                        </div>
-                        <div className="panel space-y-5">
-                            <h5 className="mb-4 text-lg font-semibold">Hide left navigation</h5>
-                            <p>
-                                Sidebar will be <span className="text-primary">hidden</span> by default
-                            </p>
-                            <label className="relative h-6 w-12">
-                                <input type="checkbox" className="custom_switch peer absolute z-10 h-full w-full cursor-pointer opacity-0" id="custom_switch_checkbox4" />
-                                <span className="block h-full rounded-full bg-[#ebedf2] before:absolute before:bottom-1 before:left-1 before:h-4  before:w-4 before:rounded-full before:bg-white before:transition-all before:duration-300 peer-checked:bg-primary peer-checked:before:left-7 dark:bg-dark dark:before:bg-white-dark dark:peer-checked:before:bg-white"></span>
-                            </label>
-                        </div>
-                        <div className="panel space-y-5">
-                            <h5 className="mb-4 text-lg font-semibold">Advertisements</h5>
-                            <p>
-                                Display <span className="text-primary">Ads</span> on your dashboard
-                            </p>
-                            <label className="relative h-6 w-12">
-                                <input type="checkbox" className="custom_switch peer absolute z-10 h-full w-full cursor-pointer opacity-0" id="custom_switch_checkbox5" />
-                                <span className="block h-full rounded-full bg-[#ebedf2] before:absolute before:bottom-1 before:left-1 before:h-4  before:w-4 before:rounded-full before:bg-white before:transition-all before:duration-300 peer-checked:bg-primary peer-checked:before:left-7 dark:bg-dark dark:before:bg-white-dark dark:peer-checked:before:bg-white"></span>
-                            </label>
-                        </div>
-                        <div className="panel space-y-5">
-                            <h5 className="mb-4 text-lg font-semibold">Social Profile</h5>
-                            <p>
-                                Enable your <span className="text-primary">social</span> profiles on this network
-                            </p>
-                            <label className="relative h-6 w-12">
-                                <input type="checkbox" className="custom_switch peer absolute z-10 h-full w-full cursor-pointer opacity-0" id="custom_switch_checkbox6" />
-                                <span className="block h-full rounded-full bg-[#ebedf2] before:absolute before:bottom-1 before:left-1 before:h-4  before:w-4 before:rounded-full before:bg-white before:transition-all before:duration-300 peer-checked:bg-primary peer-checked:before:left-7 dark:bg-dark dark:before:bg-white-dark dark:peer-checked:before:bg-white"></span>
-                            </label>
-                        </div>
+                        <PreferenceSwitch id="hide-left-nav" label="Hide left navigation" description="Keep the left sidebar collapsed." checked={preferences.hideLeftNav} onChange={(value) => void chooseHideLeftNav(value)} />
+                        <PreferenceSwitch
+                            id="email-notifications"
+                            label="Email notifications"
+                            description="Get email alerts for load status and document updates."
+                            checked={preferences.emailNotifications}
+                            onChange={(value) => void togglePreference('emailNotifications', value)}
+                        />
+                        <PreferenceSwitch
+                            id="settlement-alerts"
+                            label="Settlement alerts"
+                            description="Notify me when a new Landstar settlement is available."
+                            checked={preferences.settlementAlerts}
+                            onChange={(value) => void togglePreference('settlementAlerts', value)}
+                        />
+                        <PreferenceSwitch
+                            id="compliance-reminders"
+                            label="Compliance reminders"
+                            description="Remind me before DOT and permit expirations."
+                            checked={preferences.complianceReminders}
+                            onChange={(value) => void togglePreference('complianceReminders', value)}
+                        />
+                        <PreferenceSwitch
+                            id="maintenance-reminders"
+                            label="Maintenance reminders"
+                            description="Remind me when preventive maintenance is due."
+                            checked={preferences.maintenanceReminders}
+                            onChange={(value) => void togglePreference('maintenanceReminders', value)}
+                        />
                     </div>
                 </div>
             ) : (
