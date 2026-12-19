@@ -810,9 +810,31 @@ img.dark-img {
  * Mailbox compose. Quill's snow theme sizes the editor to its text, which
  * collapses an empty note to a thin strip. The editor itself carries the height.
  */
+.mailbox-mobile-chrome {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+}
+
+.mailbox-compose {
+    position: relative;
+    z-index: 0;
+    isolation: isolate;
+}
+
 .mailbox-compose .ql-toolbar.ql-snow,
 .mailbox-compose .ql-container.ql-snow {
     border-color: #e0e6ed;
+}
+
+.mailbox-compose .ql-toolbar.ql-snow {
+    position: relative;
+    z-index: 2;
+}
+
+.mailbox-compose .ql-container.ql-snow {
+    position: relative;
+    z-index: 1;
 }
 .mailbox-compose .ql-container.ql-snow {
     min-height: 200px;
