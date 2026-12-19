@@ -50,7 +50,7 @@ import { MailboxRowsSkeleton } from '@/components/layouts/route-skeletons';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
 import { blankMailCompose, draftMailCompose, forwardMailCompose, replyAllMailCompose, replyMailCompose } from '@/lib/mailbox/compose';
 import { mailboxEmailsForIds, mailboxIdsFromEmails, type MailTeammate } from '@/lib/mailbox/directory';
-import { isForwardedMailSubject } from '@/lib/mailbox/content';
+import { isForwardedMailSubject, mailLabelDotClass } from '@/lib/mailbox/content';
 import { MAIL_UNREAD_DOT_CLASS, applyMailboxReadState, inboxUnreadCount, mailRowClass, mailSenderClass, mailSubjectClass } from '@/lib/mailbox/rows';
 import { mailboxDeepLinkId, shouldOpenMailboxDeepLink } from '@/lib/notifications/envelope-link';
 import { formatMailboxListTime, formatMailboxOpenedStamp, formatMailboxRelativeTime } from '@/lib/mailbox/time';
@@ -976,7 +976,7 @@ const ComponentsAppsMailbox = () => {
                                                         <ul className="text-sm font-medium">
                                                             <li>
                                                                 <button type="button" className="w-full" onClick={() => setGroup('dispatch')}>
-                                                                    <div className="h-2 w-2 shrink-0 rounded-full bg-primary ltr:mr-3 rtl:ml-3"></div>
+                                                                    <div className="h-2 w-2 shrink-0 rounded-full bg-secondary ltr:mr-3 rtl:ml-3"></div>
                                                                     Dispatch
                                                                 </button>
                                                             </li>
@@ -1099,52 +1099,52 @@ const ComponentsAppsMailbox = () => {
                             <div className="h-px border-b border-white-light dark:border-[#1b2e4b]"></div>
 
                             <div className="flex flex-col flex-wrap items-center justify-between px-4 pb-4 md:flex-row xl:w-auto">
-                                <div className="mt-4 grid w-full grid-cols-2 gap-3 sm:w-auto sm:grid-cols-4">
+                                <div className="mt-4 grid w-full grid-cols-2 gap-2 md:w-auto md:grid-cols-4 md:gap-3">
                                     <button
                                         type="button"
-                                        className={`btn btn-outline-primary flex ${selectedTab === 'dispatch' ? 'bg-primary text-white' : ''}`}
+                                        className={`btn btn-outline-secondary flex max-md:w-full max-md:items-center max-md:justify-center max-md:gap-1.5 max-md:whitespace-nowrap ${selectedTab === 'dispatch' ? 'bg-secondary text-white' : ''}`}
                                         onClick={() => {
                                             setSelectedTab('dispatch');
                                             tabChanged('dispatch');
                                         }}
                                     >
-                                        <IconUser className="h-5 w-5 ltr:mr-2 rtl:ml-2" />
+                                        <IconUser className="h-5 w-5 shrink-0 max-md:ltr:mr-0 max-md:rtl:ml-0 ltr:mr-2 rtl:ml-2" />
                                         Dispatch
                                     </button>
 
                                     <button
                                         type="button"
-                                        className={`btn btn-outline-warning flex ${selectedTab === 'billing' ? 'bg-warning text-white' : ''}`}
+                                        className={`btn btn-outline-warning flex max-md:w-full max-md:items-center max-md:justify-center max-md:gap-1.5 max-md:whitespace-nowrap ${selectedTab === 'billing' ? 'bg-warning text-white' : ''}`}
                                         onClick={() => {
                                             setSelectedTab('billing');
                                             tabChanged('billing');
                                         }}
                                     >
-                                        <IconMessage2 className="h-5 w-5 ltr:mr-2 rtl:ml-2" />
+                                        <IconMessage2 className="h-5 w-5 shrink-0 max-md:ltr:mr-0 max-md:rtl:ml-0 ltr:mr-2 rtl:ml-2" />
                                         Billing
                                     </button>
 
                                     <button
                                         type="button"
-                                        className={`btn btn-outline-success flex ${selectedTab === 'safety' ? 'bg-success text-white' : ''}`}
+                                        className={`btn btn-outline-success flex max-md:w-full max-md:items-center max-md:justify-center max-md:gap-1.5 max-md:whitespace-nowrap ${selectedTab === 'safety' ? 'bg-success text-white' : ''}`}
                                         onClick={() => {
                                             setSelectedTab('safety');
                                             tabChanged('safety');
                                         }}
                                     >
-                                        <IconUsers className="ltr:mr-2 rtl:ml-2" />
+                                        <IconUsers className="h-5 w-5 shrink-0 max-md:ltr:mr-0 max-md:rtl:ml-0 ltr:mr-2 rtl:ml-2" />
                                         Safety
                                     </button>
 
                                     <button
                                         type="button"
-                                        className={`btn btn-outline-danger flex ${selectedTab === 'maintenance' ? 'bg-danger text-white' : ''}`}
+                                        className={`btn btn-outline-danger flex max-md:w-full max-md:items-center max-md:justify-center max-md:gap-1.5 max-md:whitespace-nowrap ${selectedTab === 'maintenance' ? 'bg-danger text-white' : ''}`}
                                         onClick={() => {
                                             setSelectedTab('maintenance');
                                             tabChanged('maintenance');
                                         }}
                                     >
-                                        <IconTag className="ltr:mr-2 rtl:ml-2" />
+                                        <IconTag className="h-5 w-5 shrink-0 max-md:ltr:mr-0 max-md:rtl:ml-0 ltr:mr-2 rtl:ml-2" />
                                         Maintenance
                                     </button>
                                 </div>
@@ -1236,14 +1236,7 @@ const ComponentsAppsMailbox = () => {
                                                             </div>
                                                             <div className="mt-0.5 flex min-w-0 items-center gap-2">
                                                                 {mail.group ? (
-                                                                    <span
-                                                                        className={`h-2 w-2 shrink-0 rounded-full ${
-                                                                            (mail.group === 'dispatch' && 'bg-primary') ||
-                                                                            (mail.group === 'billing' && 'bg-warning') ||
-                                                                            (mail.group === 'safety' && 'bg-success') ||
-                                                                            (mail.group === 'maintenance' && 'bg-danger')
-                                                                        }`}
-                                                                    />
+                                                                    <span className={`h-2 w-2 shrink-0 rounded-full ${mailLabelDotClass(mail.group)}`} />
                                                                 ) : null}
                                                                 <p className="min-w-0 flex-1 truncate text-sm font-medium text-white-dark">
                                                                     {isForwardedMailSubject(mail.title) ? (
@@ -1335,14 +1328,7 @@ const ComponentsAppsMailbox = () => {
                                                             </td>
                                                             <td>
                                                                 <div className="flex items-center">
-                                                                    <div
-                                                                        className={`h-2 w-2 rounded-full ${
-                                                                            (mail.group === 'dispatch' && 'bg-primary') ||
-                                                                            (mail.group === 'billing' && 'bg-warning') ||
-                                                                            (mail.group === 'safety' && 'bg-success') ||
-                                                                            (mail.group === 'maintenance' && 'bg-danger')
-                                                                        }`}
-                                                                    ></div>
+                                                                    <div className={`h-2 w-2 shrink-0 rounded-full ${mailLabelDotClass(mail.group)}`}></div>
                                                                     {mail.attachments && (
                                                                         <div className="ltr:ml-4 rtl:mr-4">
                                                                             <IconPaperclip />
@@ -1412,14 +1398,7 @@ const ComponentsAppsMailbox = () => {
                                             {selectedMail.group && (
                                                 <div className="ltr:mr-4 rtl:ml-4">
                                                     <Tippy content={selectedMail.group} className="capitalize">
-                                                        <div
-                                                            className={`h-2 w-2 rounded-full ${
-                                                                (selectedMail.group === 'dispatch' && 'bg-primary') ||
-                                                                (selectedMail.group === 'billing' && 'bg-warning') ||
-                                                                (selectedMail.group === 'safety' && 'bg-success') ||
-                                                                (selectedMail.group === 'maintenance' && 'bg-danger')
-                                                            }`}
-                                                        ></div>
+                                                        <div className={`h-2 w-2 shrink-0 rounded-full ${mailLabelDotClass(selectedMail.group)}`}></div>
                                                     </Tippy>
                                                 </div>
                                             )}

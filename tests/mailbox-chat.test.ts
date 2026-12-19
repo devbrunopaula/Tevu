@@ -21,12 +21,22 @@ import {
     suggestMailboxTeammates,
     type MailTeammate,
 } from '../lib/mailbox/directory';
-import { applyMailboxReadState, inboxUnreadCount, mailRowClass, mailSenderClass, mailSubjectClass } from '../lib/mailbox/rows';
+import { MAIL_UNREAD_DOT_CLASS, applyMailboxReadState, inboxUnreadCount, mailRowClass, mailSenderClass, mailSubjectClass } from '../lib/mailbox/rows';
 import { onlineUserIdsFromPresence, presenceChannelName } from '../lib/presence/online';
 import { NEUTRAL_AVATAR, chatAvatarSrc, chatMessageView, formatChatClock, type ChatContactView } from '../lib/chat/view';
 import { blankMailCompose, draftMailCompose, forwardMailAttribution, forwardMailBody, forwardMailCompose, mailboxSendInput, prefixedMailSubject, replyAllMailCompose, replyMailCompose } from '../lib/mailbox/compose';
 import { COMMUNICATION_REALTIME_TABLES, communicationChannelName, communicationTenantFilter } from '../lib/communication/realtime';
-import { MAIL_LABEL_NAMES, buildMailAttachmentPath, isForwardedMailSubject, isMailAttachmentPath, mailTextPreview, parseRecipientList, sanitizeMailHtml, vristoFolder } from '../lib/mailbox/content';
+import {
+    MAIL_LABEL_NAMES,
+    buildMailAttachmentPath,
+    isForwardedMailSubject,
+    isMailAttachmentPath,
+    mailLabelDotClass,
+    mailTextPreview,
+    parseRecipientList,
+    sanitizeMailHtml,
+    vristoFolder,
+} from '../lib/mailbox/content';
 import { CHAT_PATH, MAILBOX_PATH, isMailboxMessagePath, mailboxMessagePath, messageNoticePath } from '../lib/mailbox/paths';
 import { formatMailboxListTime, formatMailboxOpenedStamp, formatMailboxRelativeTime } from '../lib/mailbox/time';
 import store from '../store';
@@ -120,6 +130,29 @@ test('chat keeps the Vristo hamburger and mailbox uses the carrier labels', asyn
     assert.equal(MAIL_LABEL_NAMES.safety, 'Safety');
     assert.equal(MAIL_LABEL_NAMES.maintenance, 'Maintenance');
     assert.doesNotMatch(`${chat}\n${mailbox}`, /stripe/i);
+});
+
+test('dispatch category uses secondary purple; unread dot stays primary blue', () => {
+    assert.equal(mailLabelDotClass('dispatch'), 'bg-secondary');
+    assert.equal(mailLabelDotClass('billing'), 'bg-warning');
+    assert.equal(mailLabelDotClass('safety'), 'bg-success');
+    assert.equal(mailLabelDotClass('maintenance'), 'bg-danger');
+    assert.equal(mailLabelDotClass('inbox'), '');
+    assert.match(MAIL_UNREAD_DOT_CLASS, /bg-\[#4361ee\]/);
+    assert.doesNotMatch(MAIL_UNREAD_DOT_CLASS, /secondary/);
+
+    const mailbox = read('components/apps/mailbox/components-apps-mailbox.tsx');
+    assert.match(mailbox, /mailLabelDotClass/);
+    assert.match(mailbox, /btn-outline-secondary[\s\S]*selectedTab === 'dispatch'/);
+    assert.doesNotMatch(mailbox, /mail\.group === 'dispatch' && 'bg-primary'/);
+    assert.match(mailbox, /setGroup\('dispatch'\)[\s\S]*bg-secondary/);
+    for (const icon of ['IconUser', 'IconMessage2', 'IconUsers', 'IconTag']) {
+        assert.match(mailbox, new RegExp(`${icon} className="[^"]*shrink-0`));
+    }
+    assert.match(mailbox, /btn-outline-secondary flex max-md:w-full max-md:items-center max-md:justify-center max-md:gap-1\.5 max-md:whitespace-nowrap/);
+    assert.match(mailbox, /btn-outline-danger flex max-md:w-full max-md:items-center max-md:justify-center max-md:gap-1\.5 max-md:whitespace-nowrap[\s\S]*IconTag className="h-5 w-5 shrink-0/);
+    assert.match(mailbox, /grid w-full grid-cols-2 gap-2 md:w-auto md:grid-cols-4 md:gap-3/);
+    assert.match(mailbox, /flex flex-col flex-wrap items-center justify-between px-4 pb-4 md:flex-row xl:w-auto/);
 });
 
 test('mail and chat helpers stay tenant scoped', () => {
