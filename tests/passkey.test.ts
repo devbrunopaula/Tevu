@@ -152,7 +152,9 @@ test('sign-in keeps the password form and adds the frosted Face ID button', () =
     const form = read('components/auth/login-form.tsx');
     assert.match(form, /signInWithPassword/);
     assert.match(form, /href="\/auth\/forgot-password"/);
-    assert.doesNotMatch(form, /router\.refresh\(|router\.push\(/);
+    assert.doesNotMatch(form, /router\.refresh\(|router\.push\(|router\.replace\(/);
+    assert.match(form, /window\.location\.replace\(destination\)/);
+    assert.match(form, /navigateAfterSignIn\(redirectTo\)/);
     const page = read('app/(auth)/auth/login/page.tsx');
     assert.match(page, /variant="sign-in"/);
     assert.match(page, /prefixKey="no_account"/);
