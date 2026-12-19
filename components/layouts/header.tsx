@@ -408,10 +408,10 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                                         </div>
                                     </li>
                                     <li>
-                                        <button type="button" className="dark:hover:text-white" data-topbar-item="profile">
+                                        <Link href="/users/profile" className="dark:hover:text-white" data-topbar-item="profile">
                                             <IconUser className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
                                             {t('profile')}
-                                        </button>
+                                        </Link>
                                     </li>
                                     <li>
                                         <button type="button" className="dark:hover:text-white" data-topbar-item="inbox">

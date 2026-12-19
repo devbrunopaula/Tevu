@@ -35,6 +35,7 @@ test('protected pages enforce access on the server with a literal path', () => {
         ['app/(defaults)/admin/page.tsx', "requireAccess('/admin')"],
         ['app/(defaults)/onboarding/page.tsx', "requireAccess('/onboarding')"],
         ['app/(defaults)/bco-driver-test/page.tsx', "requireAccess('/bco-driver-test')"],
+        ['app/(defaults)/users/profile/page.tsx', "requireAccess('/users/profile')"],
     ];
 
     for (const [file, call] of pages) {
