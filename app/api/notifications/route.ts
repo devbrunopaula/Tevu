@@ -1,5 +1,7 @@
 import { getAccessContext } from '@/lib/auth/session';
 import { getNotifications, notificationFailureResponse, type NotificationActor } from '@/lib/notifications/handlers';
+import { isNotificationsPayload } from '@/lib/notifications/presentation';
+import { withNotificationSubscriber } from '@/lib/notifications/realtime';
 import { createNotificationRepository } from '@/lib/notifications/repository';
 
 export const runtime = 'nodejs';
@@ -20,7 +22,18 @@ export async function GET() {
             return Response.json({ error: 'Authentication required.' }, { status: 401 });
         }
         const repository = createNotificationRepository();
-        return await getNotifications(actorFrom(access), { billing: repository.billing, notifications: repository }, Date.now());
+        const response = await getNotifications(actorFrom(access), { billing: repository.billing, notifications: repository }, Date.now());
+        const body: unknown = await response.json();
+        if (!response.ok || !isNotificationsPayload(body)) {
+            return Response.json(body, { status: response.status });
+        }
+        return Response.json(
+            withNotificationSubscriber(body, {
+                userId: access.user.id,
+                tenantId: access.tenant?.id ?? null,
+            }),
+            { status: response.status },
+        );
     } catch (error) {
         return notificationFailureResponse(error);
     }

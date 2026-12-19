@@ -23,6 +23,8 @@ import {
     type NotificationsPayload,
     type TopbarNotification,
 } from '@/lib/notifications/presentation';
+import { attachTopbarNoticesRealtime, loadNotificationFeed } from '@/lib/notifications/realtime';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
@@ -32,14 +34,6 @@ const panelClass =
     'w-full overflow-hidden rounded-xl border border-[#e5e7eb] bg-white text-black shadow-[0px_2px_6px_rgba(14,23,38,0.04),0px_10px_28px_rgba(14,23,38,0.12)] dark:border-white/10 dark:bg-black dark:text-white-dark';
 
 type Channel = 'alerts' | 'messages';
-
-function isPayload(value: unknown): value is NotificationsPayload {
-    if (!value || typeof value !== 'object') {
-        return false;
-    }
-    const record = value as Partial<NotificationsPayload>;
-    return Array.isArray(record.alerts) && Array.isArray(record.messages) && typeof record.alertUnreadCount === 'number' && typeof record.messageUnreadCount === 'number';
-}
 
 function markLocal(payload: NotificationsPayload, channel: Channel, id?: string): NotificationsPayload {
     const key = channel === 'alerts' ? 'alerts' : 'messages';
@@ -127,6 +121,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
     const showAlerts = canSeeBillingAlerts(role);
     const [open, setOpen] = useState<Channel | null>(null);
     const [payload, setPayload] = useState<NotificationsPayload>(EMPTY_NOTIFICATIONS);
+    const [subscriber, setSubscriber] = useState<{ userId: string; tenantId: string | null } | null>(null);
     const rootRef = useRef<HTMLDivElement>(null);
     const now = Date.now();
 
@@ -134,14 +129,22 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
         let cancelled = false;
         const load = async () => {
             try {
-                const response = await fetch('/api/notifications', { cache: 'no-store' });
-                if (!response.ok) {
+                const feed = await loadNotificationFeed();
+                if (cancelled || !feed) {
                     return;
                 }
-                const body: unknown = await response.json();
-                if (!cancelled && isPayload(body)) {
-                    setPayload(body);
+                setPayload(feed);
+                const nextUserId = feed.userId;
+                if (!nextUserId) {
+                    return;
                 }
+                const nextTenantId = feed.tenantId;
+                setSubscriber((current) => {
+                    if (current?.userId === nextUserId && current.tenantId === nextTenantId) {
+                        return current;
+                    }
+                    return { userId: nextUserId, tenantId: nextTenantId };
+                });
             } catch {
                 // The menus stay empty when the request cannot be read.
             }
@@ -151,6 +154,20 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
             cancelled = true;
         };
     }, []);
+
+    useEffect(() => {
+        if (!subscriber) {
+            return;
+        }
+        return attachTopbarNoticesRealtime({
+            supabase: createBrowserSupabaseClient(),
+            userId: subscriber.userId,
+            tenantId: subscriber.tenantId,
+            onPayload: (next) => {
+                setPayload(next);
+            },
+        });
+    }, [subscriber]);
 
     useEffect(() => {
         if (!open) {
@@ -183,12 +200,9 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                 body: JSON.stringify(id ? { id } : { all: true, channel }),
             });
             if (!response.ok) {
-                const refresh = await fetch('/api/notifications', { cache: 'no-store' });
-                if (refresh.ok) {
-                    const body: unknown = await refresh.json();
-                    if (isPayload(body)) {
-                        setPayload(body);
-                    }
+                const feed = await loadNotificationFeed();
+                if (feed) {
+                    setPayload(feed);
                 }
             }
         } catch {
