@@ -13,7 +13,6 @@ import IconInfoTriangle from '@/components/icon/icon-info-triangle';
 import IconMailDot from '@/components/icon/icon-mail-dot';
 import IconMessage from '@/components/icon/icon-message';
 import IconSettings from '@/components/icon/icon-settings';
-import IconXCircle from '@/components/icon/icon-x-circle';
 import { UnreadPulse } from '@/components/layouts/unread-pulse';
 import type { AppRole } from '@/lib/auth/access';
 import {
@@ -382,7 +381,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                         {payload.alerts.map((item) => (
                                             <li key={item.id} className={rowBackground(item)}>
                                                 <div
-                                                    className="group flex w-full min-w-0 items-start gap-3 px-4 py-3.5 text-left"
+                                                    className="flex w-full min-w-0 items-start gap-3 px-4 py-3.5 text-left"
                                                     onClick={() => openAlert(item)}
                                                     role="button"
                                                     tabIndex={0}
@@ -431,17 +430,6 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                                             ) : null}
                                                         </span>
                                                     </span>
-                                                    <button
-                                                        type="button"
-                                                        className="text-neutral-300 opacity-0 hover:text-danger group-hover:opacity-100 ltr:ml-auto rtl:mr-auto"
-                                                        aria-label={t('dismiss_message')}
-                                                        onClick={(event) => {
-                                                            event.stopPropagation();
-                                                            void dismiss(item.id);
-                                                        }}
-                                                    >
-                                                        <IconXCircle />
-                                                    </button>
                                                 </div>
                                             </li>
                                         ))}

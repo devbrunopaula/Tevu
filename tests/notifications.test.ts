@@ -580,7 +580,7 @@ test('the webhook route records notifications and the menus split mail from the 
     assert.match(notices, /data-topbar-item="messages"[\s\S]*IconMailDot[\s\S]*tone="primary"/);
     assert.match(notices, /data-topbar-item="alerts"[\s\S]*IconBellBing[\s\S]*UnreadPulse unreadCount=\{alertUnread\}/);
     assert.match(notices, /canSeeNotificationBell/);
-    assert.match(notices, /IconXCircle/);
+    assert.doesNotMatch(notices, /IconXCircle/);
     assert.match(notices, /event\.stopPropagation\(\)/);
     assert.match(notices, /\/api\/notifications\/dismiss/);
     assert.match(notices, /openAlert\(item\)/);
