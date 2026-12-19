@@ -15,6 +15,7 @@ import {
     type ProfileRowUpdate,
     type ProfileSettings,
 } from '@/lib/account/settings';
+import { publishAvatarUpdated } from '@/lib/account/avatar-sync';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 type SaveResult = { ok: true } | { ok: false; error: string };
@@ -114,7 +115,7 @@ export async function uploadAccountAvatar(file: File, previousPath: string | nul
     const { error: uploadError } = await supabase.storage.from(AVATAR_BUCKET).upload(parsed.value.path, file, {
         upsert: true,
         contentType: parsed.value.contentType,
-        cacheControl: '3600',
+        cacheControl: '0',
     });
     if (uploadError) {
         return { ok: false, error: 'Could not upload the photo.' };
@@ -133,5 +134,29 @@ export async function uploadAccountAvatar(file: File, previousPath: string | nul
     if (signError || !data?.signedUrl) {
         return { ok: false, error: 'The photo was saved, but the preview could not be refreshed.' };
     }
-    return { ok: true, path: parsed.value.path, avatarUrl: data.signedUrl };
+    const avatarUrl = publishAvatarUpdated(data.signedUrl);
+    if (!avatarUrl) {
+        return { ok: false, error: 'The photo was saved, but the preview could not be refreshed.' };
+    }
+    return { ok: true, path: parsed.value.path, avatarUrl };
+}
+
+export async function removeAccountAvatar(currentPath: string | null): Promise<{ ok: true; path: null; avatarUrl: null } | { ok: false; error: string }> {
+    const user = await ownUserId();
+    if ('error' in user) {
+        return { ok: false, error: user.error };
+    }
+    const supabase = createBrowserSupabaseClient();
+    if (!supabase) {
+        return { ok: false, error: 'Account storage is not configured.' };
+    }
+    const { error: updateError } = await supabase.from('user_profiles').update({ avatar_path: null }).eq('id', user.id);
+    if (updateError) {
+        return { ok: false, error: 'Could not remove the photo.' };
+    }
+    if (isOwnAvatarPath(user.id, currentPath)) {
+        await supabase.storage.from(AVATAR_BUCKET).remove([currentPath]);
+    }
+    publishAvatarUpdated(null);
+    return { ok: true, path: null, avatarUrl: null };
 }
