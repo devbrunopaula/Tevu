@@ -47,7 +47,13 @@ const Dropdown = (props: any, forwardedRef: any) => {
 
     return (
         <>
-            <button ref={referenceRef} type="button" className={props.btnClassName} onClick={() => setVisibility(!visibility)}>
+            <button
+                ref={referenceRef}
+                type="button"
+                className={props.btnClassName}
+                aria-label={props.ariaLabel}
+                onClick={() => setVisibility(!visibility)}
+            >
                 {props.button}
             </button>
 
