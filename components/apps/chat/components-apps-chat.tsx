@@ -23,15 +23,24 @@ import IconUserPlus from '@/components/icon/icon-user-plus';
 import IconVideo from '@/components/icon/icon-video';
 import PerfectScrollbar from 'react-perfect-scrollbar';
 import { IRootState } from '@/store';
-import { loadChat, markChatRead, markChatUnread, sendChatMessage } from '@/app/(defaults)/apps/chat/actions';
+import { loadChat, markChatRead, markChatUnread, sendChatMessage, toggleChatReaction } from '@/app/(defaults)/apps/chat/actions';
+import {
+    ChatReactionBadge,
+    ChatReactionPickerModal,
+    ChatReactionTriggerButton,
+    mineEmojiMap,
+    useMessageReactionTriggers,
+    type ReactionPickerAnchor,
+} from '@/components/apps/chat/chat-reaction-ui';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
+import { applyReactionToggleLocal, reactionChangeFromRealtime, applyReactionRealtime } from '@/lib/chat/reactions';
 import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealtime, confirmSentMessage, preserveChatAvatars, removePendingMessage } from '@/lib/chat/live';
 import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, chatMenuUnreadTotal, conversationPreviewCheck, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
 import OnlineStatusDot from '@/components/presence/online-dot';
 import { useIsOnline } from '@/components/presence/online-provider';
 import { ChatMessagePaneSkeleton, ChatThreadRowsSkeleton } from '@/components/layouts/route-skeletons';
 import { AVATAR_UPDATED_EVENT, chooseAvatarUrl, readAvatarUpdatedDetail, readStagedAvatar } from '@/lib/account/avatar-sync';
-import { chatAvatarSrc, formatChatClock, nextViewerPath, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
+import { chatAvatarSrc, formatChatClock, nextViewerPath, type ChatContactView, type ChatMessageView, type ChatViewer } from '@/lib/chat/view';
 import { resolveChatContact, shouldApplyChatDeepLink } from '@/lib/notifications/envelope-link';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -139,6 +148,19 @@ const ComponentsAppsChat = () => {
     const scrollKeyRef = useRef<string | null>(null);
     const [focusMessageId, setFocusMessageId] = useState<string | null>(null);
     const [deepLinkMounted, setDeepLinkMounted] = useState(false);
+    const [reactionPicker, setReactionPicker] = useState<ReactionPickerAnchor | null>(null);
+    const [hoverReactionFor, setHoverReactionFor] = useState<string | null>(null);
+
+    const openReactionPicker = (messageId: string, rect: DOMRect, expanded = false) => {
+        setReactionPicker({ messageId, rect, expanded });
+    };
+
+    const closeReactionPicker = () => setReactionPicker(null);
+
+    const { bindBubble } = useMessageReactionTriggers({
+        disabled: !isShowUserChat,
+        onOpen: (messageId, rect) => openReactionPicker(messageId, rect, false),
+    });
 
     const refreshChat = async () => {
         try {
@@ -183,6 +205,11 @@ const ComponentsAppsChat = () => {
             userId: viewer.id,
             tenantId,
             onChange: (payload) => {
+                const reactionChange = reactionChangeFromRealtime(payload);
+                if (reactionChange) {
+                    setContacts((current) => applyReactionRealtime(current, viewer.id, reactionChange));
+                    return;
+                }
                 const incoming = chatInsertFromRealtime(payload);
                 if (!incoming) {
                     return;
@@ -332,6 +359,53 @@ const ComponentsAppsChat = () => {
         event.preventDefault();
         event.stopPropagation();
     };
+
+    const applyReactionToggle = (messageId: string, emoji: string, added: boolean) => {
+        if (!selectedUser) {
+            return;
+        }
+        setContacts((current) =>
+            applyReactionToggleLocal({
+                contacts: current,
+                contactUserId: selectedUser.userId,
+                messageId,
+                emoji,
+                viewerId: viewer.id,
+                added,
+            }),
+        );
+    };
+
+    const handlePickReaction = async (emoji: string) => {
+        if (!reactionPicker) {
+            return;
+        }
+        const messageId = reactionPicker.messageId;
+        closeReactionPicker();
+        const result = await toggleChatReaction({ messageId, emoji });
+        if (!result.ok) {
+            return;
+        }
+        applyReactionToggle(messageId, emoji, result.added);
+    };
+
+    const toggleBadgeReaction = async (message: ChatMessageView) => {
+        const mine = message.reactions?.items.find((item) => item.mine);
+        if (!mine) {
+            const node = document.querySelector(`[data-chat-message="${message.id}"] [data-chat-message-bubble]`);
+            if (node instanceof HTMLElement) {
+                openReactionPicker(message.id, node.getBoundingClientRect(), false);
+            }
+            return;
+        }
+        const result = await toggleChatReaction({ messageId: message.id, emoji: mine.emoji });
+        if (!result.ok) {
+            return;
+        }
+        applyReactionToggle(message.id, mine.emoji, result.added);
+    };
+
+    const pickerMessage = reactionPicker && selectedUser ? selectedUser.messages.find((message) => message.id === reactionPicker.messageId) : null;
     const markConversationRead = (user: ChatContactView) => {
         if (user.conversationId) {
             heldUnreadRef.current.delete(user.conversationId);
@@ -844,8 +918,16 @@ const ComponentsAppsChat = () => {
                                                           group: selectedUser.group,
                                                       })
                                                     : null;
+                                                const reactionFocused = reactionPicker?.messageId === message.id;
+                                                const showDesktopTrigger = hoverReactionFor === message.id || reactionFocused;
                                                 return (
-                                                    <div key={message.id} data-chat-message={message.id} className={focusMessageId === message.id ? 'rounded-md ring-2 ring-primary' : undefined}>
+                                                    <div
+                                                        key={message.id}
+                                                        data-chat-message={message.id}
+                                                        className={`${focusMessageId === message.id ? 'rounded-md ring-2 ring-primary' : ''} ${reactionFocused ? 'relative z-30' : ''}`}
+                                                        onMouseEnter={() => setHoverReactionFor(message.id)}
+                                                        onMouseLeave={() => setHoverReactionFor((current) => (current === message.id ? null : current))}
+                                                    >
                                                         <div className={`flex items-start gap-3 ${selectedUser.userId === message.fromUserId ? 'justify-end' : ''}`}>
                                                             <div className={`flex-none ${selectedUser.userId === message.fromUserId ? 'order-2' : ''}`}>
                                                                 {selectedUser.userId === message.fromUserId ? (
@@ -865,22 +947,41 @@ const ComponentsAppsChat = () => {
                                                                     ''
                                                                 )}
                                                             </div>
-                                                            <div className="space-y-2">
-                                                                <div className="flex items-center gap-3">
-                                                                    <div
-                                                                        className={`rounded-md bg-black/10 p-4 py-2 dark:bg-gray-800 ${
-                                                                            message.fromUserId === selectedUser.userId
-                                                                                ? '!bg-primary text-white ltr:rounded-br-none rtl:rounded-bl-none'
-                                                                                : 'ltr:rounded-bl-none rtl:rounded-br-none'
-                                                                        }`}
-                                                                    >
-                                                                        {message.text}
+                                                            <div className={`max-w-[min(100%,280px)] sm:max-w-md ${outgoing ? 'items-end' : 'items-start'} flex flex-col`}>
+                                                                <div className={`group flex items-center gap-2 ${outgoing ? 'flex-row-reverse' : ''}`}>
+                                                                    <div className={`relative flex flex-col ${outgoing ? 'items-end' : 'items-start'}`}>
+                                                                        <div
+                                                                            data-chat-message-bubble=""
+                                                                            className={`select-none rounded-md bg-black/10 p-4 py-2 dark:bg-gray-800 ${
+                                                                                message.fromUserId === selectedUser.userId
+                                                                                    ? '!bg-primary text-white ltr:rounded-br-none rtl:rounded-bl-none'
+                                                                                    : 'ltr:rounded-bl-none rtl:rounded-br-none'
+                                                                            }`}
+                                                                            {...bindBubble(message.id)}
+                                                                        >
+                                                                            {message.text}
+                                                                        </div>
+                                                                        {message.reactions ? (
+                                                                            <div className={outgoing ? 'self-start' : undefined}>
+                                                                                <ChatReactionBadge
+                                                                                    outgoing={outgoing}
+                                                                                    reactions={message.reactions}
+                                                                                    onToggle={() => void toggleBadgeReaction(message)}
+                                                                                />
+                                                                            </div>
+                                                                        ) : null}
                                                                     </div>
-                                                                    <div className={`${selectedUser.userId === message.fromUserId ? 'hidden' : ''}`}>
+                                                                    <div className={`hidden shrink-0 sm:flex ${outgoing ? '' : ''}`}>
+                                                                        <ChatReactionTriggerButton
+                                                                            visible={showDesktopTrigger}
+                                                                            onOpen={(rect) => openReactionPicker(message.id, rect, false)}
+                                                                        />
+                                                                    </div>
+                                                                    <div className={`shrink-0 sm:hidden ${selectedUser.userId === message.fromUserId ? 'hidden' : ''}`}>
                                                                         <IconMoodSmile className="hover:text-primary" />
                                                                     </div>
                                                                 </div>
-                                                                <div className={`flex items-center gap-1 text-xs text-white-dark ${outgoing ? 'justify-end' : ''}`}>
+                                                                <div className={`mb-3 mt-3 flex items-center gap-1 text-xs text-white-dark ${outgoing ? 'justify-end' : ''}`}>
                                                                     <span>{formatChatClock(message.createdAt)}</span>
                                                                     {receipt ? <ChatDeliveryChecks state={receipt} /> : null}
                                                                 </div>
@@ -895,6 +996,15 @@ const ComponentsAppsChat = () => {
                                     )}
                                 </div>
                             </PerfectScrollbar>
+                            {reactionPicker ? (
+                                <ChatReactionPickerModal
+                                    anchor={reactionPicker}
+                                    mineByEmoji={mineEmojiMap(pickerMessage?.reactions)}
+                                    onClose={closeReactionPicker}
+                                    onExpand={() => setReactionPicker((current) => (current ? { ...current, expanded: true } : current))}
+                                    onPick={(emoji) => void handlePickReaction(emoji)}
+                                />
+                            ) : null}
                             <div className="absolute bottom-0 left-0 w-full p-4">
                                 <div className="w-full items-center space-x-3 rtl:space-x-reverse sm:flex">
                                     <div className="relative flex-1">

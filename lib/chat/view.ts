@@ -1,3 +1,16 @@
+export type MessageReactionItemView = {
+    emoji: string;
+    count: number;
+    mine: boolean;
+};
+
+export type MessageReactionsView = {
+    total: number;
+    items: MessageReactionItemView[];
+    badgeEmojis: string[];
+    showCount: boolean;
+};
+
 export type ChatMessageView = {
     id: string;
     fromUserId: string;
@@ -6,6 +19,7 @@ export type ChatMessageView = {
     /** ISO timestamp. Format it in the browser so the clock is the viewer's timezone, not UTC. */
     createdAt: string;
     pending?: boolean;
+    reactions?: MessageReactionsView;
 };
 
 export type ChatContactView = {
