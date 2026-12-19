@@ -21,13 +21,32 @@ export const MAIL_ATTACHMENTS_BUCKET = 'mail-attachments';
 /** Signed attachment links expire after two minutes. */
 export const MAIL_SIGNED_URL_TTL_SECONDS = 120;
 
-const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+
+const ATTACHMENT_EXTENSION_MIME: Record<string, string> = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    gif: 'image/gif',
+    webp: 'image/webp',
+    heic: 'image/heic',
+    heif: 'image/heif',
+    pdf: 'application/pdf',
+    zip: 'application/zip',
+    txt: 'text/plain',
+    doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    xls: 'application/vnd.ms-excel',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
 
 const ALLOWED_MIME = new Set([
     'image/jpeg',
     'image/png',
     'image/gif',
     'image/webp',
+    'image/heic',
+    'image/heif',
     'application/pdf',
     'application/zip',
     'application/x-zip-compressed',
@@ -136,14 +155,28 @@ export function attachmentPresentation(fileName: string, mimeType: string, sizeB
     return { name: fileName, size, type };
 }
 
+export function resolveAttachmentMimeType(fileName: string, mimeType: string): string {
+    const normalized = mimeType.trim().toLowerCase();
+    if (normalized && normalized !== 'application/octet-stream') {
+        return normalized;
+    }
+    const extension = fileName.split('.').pop()?.toLowerCase() ?? '';
+    return ATTACHMENT_EXTENSION_MIME[extension] ?? 'application/octet-stream';
+}
+
+export function isAllowedAttachmentMime(mimeType: string): boolean {
+    return ALLOWED_MIME.has(mimeType.trim().toLowerCase());
+}
+
 export function assertAttachment(file: { name: string; type: string; size: number }): string | null {
     if (!file.name.trim()) {
         return 'Choose a file to attach.';
     }
+    const mimeType = resolveAttachmentMimeType(file.name, file.type);
     if (file.size <= 0 || file.size > MAX_ATTACHMENT_BYTES) {
-        return 'Attachments must be 10 MB or smaller.';
+        return 'Attachments must be 20 MB or smaller.';
     }
-    if (!ALLOWED_MIME.has(file.type)) {
+    if (!isAllowedAttachmentMime(mimeType)) {
         return 'That file type cannot be attached.';
     }
     return null;

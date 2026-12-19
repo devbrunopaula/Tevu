@@ -3,7 +3,7 @@
 import { signedAvatarUrls } from '@/lib/communication/avatars';
 import { requireCommunicationAccess } from '@/lib/communication/access';
 import { mailboxSendInput } from '@/lib/mailbox/compose';
-import { mailboxRpcRecipientIds } from '@/lib/mailbox/compose-submit';
+import { type ComposeDraftFields, mailboxRpcRecipientIds } from '@/lib/mailbox/compose-submit';
 import { mailLegalName, mailTeammatesFromMembers, resolveMailboxRecipients, type MailTeammate } from '@/lib/mailbox/directory';
 import { mailboxMessagePath } from '@/lib/mailbox/paths';
 import {
@@ -12,7 +12,10 @@ import {
     assertAttachment,
     attachmentPresentation,
     buildMailAttachmentPath,
+    isAllowedAttachmentMime,
     isMailAttachmentPath,
+    MAX_ATTACHMENT_BYTES,
+    resolveAttachmentMimeType,
     isMailFolder,
     isMailLabel,
     mailTextPreview,
@@ -153,6 +156,62 @@ async function parseMailboxForm(formData: FormData, teammates: MailTeammate[], d
         toIds,
         ccIds,
     };
+}
+
+function composeDraftFormData(fields: ComposeDraftFields): FormData {
+    const draftForm = new FormData();
+    draftForm.set('to', fields.to);
+    draftForm.set('cc', fields.cc);
+    draftForm.set('subject', fields.subject);
+    draftForm.set('html', fields.html ?? '');
+    draftForm.set('draft', '1');
+    if (fields.parentMailId) {
+        draftForm.set('parentMailId', fields.parentMailId);
+    }
+    if (fields.draftMailId) {
+        draftForm.set('draftMailId', fields.draftMailId);
+    }
+    return draftForm;
+}
+
+async function ensureMailboxComposeDraft(
+    supabase: ReturnType<typeof createClient>,
+    tenantId: string,
+    fields: ComposeDraftFields,
+    teammates: MailTeammate[],
+    members: MemberRow[],
+): Promise<{ ok: true; mailId: string } | { ok: false; error: string }> {
+    const parsed = await parseMailboxForm(composeDraftFormData(fields), teammates, members);
+    if (isMailboxFormError(parsed)) {
+        return parsed;
+    }
+    const ensureDraft: ParsedMailboxForm = {
+        ...parsed,
+        asDraft: true,
+        draftMailId: parsed.draftMailId,
+    };
+    if (!ensureDraft.draftMailId) {
+        const created = await rpcDeliverMailbox(supabase, tenantId, ensureDraft);
+        if (isMailDeliveryError(created)) {
+            return created;
+        }
+        ensureDraft.draftMailId = created.mailId;
+    } else {
+        const updated = await rpcDeliverMailbox(supabase, tenantId, ensureDraft);
+        if (isMailDeliveryError(updated)) {
+            return updated;
+        }
+    }
+    return { ok: true, mailId: ensureDraft.draftMailId! };
+}
+
+async function storageObjectSize(supabase: ReturnType<typeof createClient>, storagePath: string): Promise<number | null> {
+    const info = await supabase.storage.from(MAIL_ATTACHMENTS_BUCKET).info(storagePath);
+    if (info.error || !info.data) {
+        return null;
+    }
+    const size = info.data.size;
+    return typeof size === 'number' && Number.isFinite(size) && size > 0 ? size : null;
 }
 
 type StoredMailAttachment = {
@@ -461,18 +520,38 @@ async function sendMailboxForm(formData: FormData): Promise<ActionResult> {
     return { ok: true, mailId };
 }
 
-/** Upload one compose attachment (creates or updates a private draft when needed). */
-export async function uploadMailboxComposeAttachment(
-    formData: FormData,
-): Promise<{ ok: true; mailId: string; attachment: UploadedComposeAttachment } | { ok: false; error: string }> {
+export type PrepareMailboxComposeAttachmentInput = ComposeDraftFields & {
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+};
+
+/** Step A: ensure draft, validate metadata, return a short-lived signed upload URL (no file bytes). */
+export async function prepareMailboxComposeAttachmentUpload(
+    input: PrepareMailboxComposeAttachmentInput,
+): Promise<
+    | { ok: true; mailId: string; storagePath: string; path: string; token: string; signedUrl: string }
+    | { ok: false; error: string }
+> {
     try {
         const gate = await requireCommunicationAccess('/apps/mailbox');
         if (!gate.ok) {
             return gate;
         }
-        const file = formData.get('file');
-        if (!(file instanceof File) || file.size <= 0) {
-            return { ok: false, error: 'Choose a file to attach.' };
+        const problem = assertAttachment({
+            name: input.fileName,
+            type: input.mimeType,
+            size: input.sizeBytes,
+        });
+        if (problem) {
+            return { ok: false, error: problem };
+        }
+        const mimeType = resolveAttachmentMimeType(input.fileName, input.mimeType);
+        if (!isAllowedAttachmentMime(mimeType)) {
+            return { ok: false, error: 'That file type cannot be attached.' };
+        }
+        if (input.sizeBytes > MAX_ATTACHMENT_BYTES) {
+            return { ok: false, error: 'Attachments must be 20 MB or smaller.' };
         }
         const supabase = createClient();
         const { data: directory, error: directoryError } = await supabase.rpc('list_tenant_members', { p_tenant_id: gate.access.tenantId });
@@ -481,51 +560,114 @@ export async function uploadMailboxComposeAttachment(
         }
         const members = (directory ?? []) as MemberRow[];
         const teammates = mailTeammatesFromMembers(members);
-        const draftForm = new FormData();
-        for (const key of ['to', 'cc', 'subject', 'html', 'parentMailId', 'draftMailId']) {
-            const value = formData.get(key);
-            if (typeof value === 'string' && value.length > 0) {
-                draftForm.set(key, value);
-            }
+        const draft = await ensureMailboxComposeDraft(supabase, gate.access.tenantId, input, teammates, members);
+        if (!draft.ok) {
+            return draft;
         }
-        draftForm.set('draft', '1');
-        const parsed = await parseMailboxForm(draftForm, teammates, members);
-        if (isMailboxFormError(parsed)) {
-            return parsed;
-        }
-        const ensureDraft: ParsedMailboxForm = {
-            ...parsed,
-            asDraft: true,
-            draftMailId: parsed.draftMailId,
-        };
-        if (!ensureDraft.draftMailId) {
-            const created = await rpcDeliverMailbox(supabase, gate.access.tenantId, ensureDraft);
-            if (isMailDeliveryError(created)) {
-                return created;
-            }
-            ensureDraft.draftMailId = created.mailId;
-        } else {
-            const updated = await rpcDeliverMailbox(supabase, gate.access.tenantId, ensureDraft);
-            if (isMailDeliveryError(updated)) {
-                return updated;
-            }
-        }
-        const mailId = ensureDraft.draftMailId!;
-        const stored = await storeMailAttachments(supabase, gate.access.tenantId, mailId, [file]);
-        if (!stored.ok) {
-            return stored;
-        }
-        const row = stored.rows[0];
-        if (!row) {
+        const mailId = draft.mailId;
+        const storagePath = buildMailAttachmentPath(gate.access.tenantId, mailId, input.fileName);
+        if (!isMailAttachmentPath(gate.access.tenantId, storagePath)) {
             return { ok: false, error: 'Could not store that attachment.' };
         }
-        const presentation = attachmentPresentation(row.file_name, row.mime_type, row.size_bytes);
+        const signed = await supabase.storage.from(MAIL_ATTACHMENTS_BUCKET).createSignedUploadUrl(storagePath);
+        if (signed.error || !signed.data) {
+            return { ok: false, error: 'Could not store that attachment.' };
+        }
         return {
             ok: true,
             mailId,
+            storagePath,
+            path: signed.data.path,
+            token: signed.data.token,
+            signedUrl: signed.data.signedUrl,
+        };
+    } catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        return { ok: false, error: friendly(message, 'Could not store that attachment.') };
+    }
+}
+
+/** Step C: after the browser uploads to storage, record mail_attachments metadata. */
+export async function finalizeMailboxComposeAttachmentUpload(input: {
+    mailId: string;
+    storagePath: string;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+}): Promise<{ ok: true; mailId: string; attachment: UploadedComposeAttachment } | { ok: false; error: string }> {
+    try {
+        const gate = await requireCommunicationAccess('/apps/mailbox');
+        if (!gate.ok) {
+            return gate;
+        }
+        if (!isMailAttachmentPath(gate.access.tenantId, input.storagePath)) {
+            return { ok: false, error: 'That attachment is not available.' };
+        }
+        const problem = assertAttachment({
+            name: input.fileName,
+            type: input.mimeType,
+            size: input.sizeBytes,
+        });
+        if (problem) {
+            return { ok: false, error: problem };
+        }
+        const mimeType = resolveAttachmentMimeType(input.fileName, input.mimeType);
+        const supabase = createClient();
+        const existing = await supabase
+            .from('mail_attachments')
+            .select('id, file_name, mime_type, size_bytes, storage_path')
+            .eq('tenant_id', gate.access.tenantId)
+            .eq('mail_id', input.mailId)
+            .eq('storage_path', input.storagePath)
+            .maybeSingle();
+        if (existing.data) {
+            const row = existing.data as StoredMailAttachment;
+            const presentation = attachmentPresentation(row.file_name, row.mime_type, row.size_bytes);
+            return {
+                ok: true,
+                mailId: input.mailId,
+                attachment: {
+                    id: row.id,
+                    mailId: input.mailId,
+                    name: presentation.name,
+                    size: presentation.size,
+                    type: presentation.type,
+                    storagePath: row.storage_path,
+                },
+            };
+        }
+        const storedSize = await storageObjectSize(supabase, input.storagePath);
+        if (storedSize === null) {
+            return { ok: false, error: 'Could not store that attachment.' };
+        }
+        if (storedSize > MAX_ATTACHMENT_BYTES || Math.abs(storedSize - input.sizeBytes) > 512) {
+            await supabase.storage.from(MAIL_ATTACHMENTS_BUCKET).remove([input.storagePath]);
+            return { ok: false, error: 'Attachments must be 20 MB or smaller.' };
+        }
+        const inserted = await supabase
+            .from('mail_attachments')
+            .insert({
+                tenant_id: gate.access.tenantId,
+                mail_id: input.mailId,
+                storage_path: input.storagePath,
+                file_name: input.fileName.slice(0, 180),
+                mime_type: mimeType,
+                size_bytes: input.sizeBytes,
+            })
+            .select('id, file_name, mime_type, size_bytes, storage_path')
+            .single();
+        if (inserted.error || !inserted.data) {
+            await supabase.storage.from(MAIL_ATTACHMENTS_BUCKET).remove([input.storagePath]);
+            return { ok: false, error: 'Could not store that attachment.' };
+        }
+        const row = inserted.data as StoredMailAttachment;
+        const presentation = attachmentPresentation(row.file_name, row.mime_type, row.size_bytes);
+        return {
+            ok: true,
+            mailId: input.mailId,
             attachment: {
                 id: row.id,
-                mailId,
+                mailId: input.mailId,
                 name: presentation.name,
                 size: presentation.size,
                 type: presentation.type,
