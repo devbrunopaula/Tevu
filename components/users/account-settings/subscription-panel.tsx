@@ -1,11 +1,17 @@
 'use client';
 
+import { useTranslation } from '@/components/i18n/use-translation';
+import {
+    localizedBillingMessage,
+    localizedPlanButtonLabel,
+    localizedStatusLabel,
+    localizedSubscriptionDetail,
+    localizedSubscriptionHeading,
+} from '@/lib/billing/subscription-copy';
 import {
     openBillingSession,
     planButtonState,
     SUBSCRIPTION_PLANS,
-    subscriptionDetail,
-    subscriptionHeading,
     subscriptionStatusPill,
     type BillingAction,
     type BillingReturnNotice,
@@ -13,6 +19,12 @@ import {
     type SubscriptionSnapshot,
 } from '@/lib/billing/subscription';
 import React, { useState } from 'react';
+
+const PLAN_FEATURE_KEYS: Record<SubscriptionPlanTier, readonly string[]> = {
+    solo: ['plan_solo_feature_1', 'plan_solo_feature_2', 'plan_solo_feature_3', 'plan_solo_feature_4'],
+    fleet: ['plan_fleet_feature_1', 'plan_fleet_feature_2', 'plan_fleet_feature_3', 'plan_fleet_feature_4'],
+    enterprise: ['plan_enterprise_feature_1', 'plan_enterprise_feature_2', 'plan_enterprise_feature_3', 'plan_enterprise_feature_4'],
+};
 
 const PILL_CLASS = {
     success: 'bg-[#16a34a]/10 text-[#15803d] dark:bg-[#16a34a]/20 dark:text-[#86efac]',
@@ -39,6 +51,7 @@ function PlanCheck() {
 }
 
 export function SubscriptionPanel({ subscription, notice }: { subscription: SubscriptionSnapshot; notice: BillingReturnNotice | null }) {
+    const { t, locale } = useTranslation();
     const [pending, setPending] = useState<string | null>(null);
     const [error, setError] = useState('');
     const pill = subscriptionStatusPill(subscription);
@@ -70,17 +83,17 @@ export function SubscriptionPanel({ subscription, notice }: { subscription: Subs
                             : 'border-[#e0e6ed] bg-white text-[#515365] dark:border-[#191e3a] dark:bg-black dark:text-white-dark'
                     }`}
                 >
-                    {notice.message}
+                    {localizedBillingMessage(notice.message, t)}
                 </p>
             ) : null}
             <section className="flex flex-col gap-4 rounded-lg border border-[#e0e6ed] bg-white px-6 py-4 shadow-[0px_2px_6px_rgba(0,0,0,0.04)] dark:border-[#191e3a] dark:bg-black sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 flex-col gap-1.5">
                     <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${PILL_CLASS[pill.tone]}`}>
                         <StatusDot tone={pill.tone} />
-                        {pill.label}
+                        {localizedStatusLabel(subscription, t)}
                     </span>
-                    <h6 className="text-xl font-bold text-black dark:text-white-light">{subscriptionHeading(subscription)}</h6>
-                    <p className="text-sm text-white-dark">{subscriptionDetail(subscription)}</p>
+                    <h6 className="text-xl font-bold text-black dark:text-white-light">{localizedSubscriptionHeading(subscription, t)}</h6>
+                    <p className="text-sm text-white-dark">{localizedSubscriptionDetail(subscription, t, locale)}</p>
                 </div>
                 <button
                     type="button"
@@ -89,12 +102,12 @@ export function SubscriptionPanel({ subscription, notice }: { subscription: Subs
                     disabled={busy}
                     aria-busy={pending === 'portal'}
                 >
-                    {pending === 'portal' ? 'Opening…' : 'Manage Billing'}
+                    {pending === 'portal' ? t('billing_opening') : t('manage_billing')}
                 </button>
             </section>
             {error ? (
                 <p role="alert" className="mt-4 rounded-md border border-danger/30 bg-danger-light px-4 py-3 text-sm text-danger dark:bg-danger/10">
-                    {error}
+                    {localizedBillingMessage(error, t)}
                 </p>
             ) : null}
             <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3 lg:items-start lg:gap-6 lg:pt-4">
@@ -111,15 +124,15 @@ export function SubscriptionPanel({ subscription, notice }: { subscription: Subs
                                     : 'border border-[#e0e6ed] p-7 shadow-[0px_2px_3px_rgba(0,0,0,0.04)] dark:border-[#191e3a]'
                             }`}
                         >
-                            {plan.highlighted ? <span className="absolute right-7 top-5 rounded-full bg-[#16a34a] px-3 py-[5px] text-[11px] font-extrabold text-white">MOST POPULAR</span> : null}
-                            <h3 className="text-xl font-bold text-black dark:text-white-light">{plan.name}</h3>
+                            {plan.highlighted ? <span className="absolute right-7 top-5 rounded-full bg-[#16a34a] px-3 py-[5px] text-[11px] font-extrabold text-white">{t('plan_most_popular')}</span> : null}
+                            <h3 className="text-xl font-bold text-black dark:text-white-light">{t(`plan_name_${plan.tier}`)}</h3>
                             <p className="mt-2 flex items-baseline gap-1">
                                 <span className="text-[40px] font-extrabold leading-none text-black dark:text-white-light">{plan.priceLabel}</span>
-                                <span className="text-sm text-white-dark">/monthly</span>
+                                <span className="text-sm text-white-dark">{t('per_month')}</span>
                             </p>
                             <PlanButton
                                 tier={plan.tier}
-                                label={opening ? 'Opening…' : state.label}
+                                label={localizedPlanButtonLabel(subscription, plan.tier, t, opening)}
                                 disabled={state.disabled || busy}
                                 tone={state.tone}
                                 action={state.action}
@@ -132,12 +145,12 @@ export function SubscriptionPanel({ subscription, notice }: { subscription: Subs
                                     }
                                 }}
                             />
-                            <h4 className="mt-5 text-[15px] font-bold text-black dark:text-white-light">{plan.checklistHeading}</h4>
+                            <h4 className="mt-5 text-[15px] font-bold text-black dark:text-white-light">{t(`plan_checklist_${plan.tier}`)}</h4>
                             <ul className="mt-4 flex flex-col gap-3.5">
-                                {plan.features.map((feature) => (
-                                    <li key={feature} className="flex items-center gap-2.5 text-sm text-[#515365] dark:text-white-dark">
+                                {PLAN_FEATURE_KEYS[plan.tier].map((featureKey) => (
+                                    <li key={featureKey} className="flex items-center gap-2.5 text-sm text-[#515365] dark:text-white-dark">
                                         <PlanCheck />
-                                        <span>{feature}</span>
+                                        <span>{t(featureKey)}</span>
                                     </li>
                                 ))}
                             </ul>

@@ -53,7 +53,7 @@ test('subscription tab is visible to owners and platform admins and hidden from 
 
     const tabBar = readFileSync(path.join(process.cwd(), 'components/users/account-settings/account-settings-tab-bar.tsx'), 'utf8');
     assert.match(tabBar, /visibleAccountSettingsTabs\(role\)/);
-    const labels = ['Home', 'Payment Details', 'Subscription', 'Preferences', 'Danger Zone'];
+    const labels = ['account_tab_home', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_danger_zone'];
     let cursor = -1;
     for (const label of labels) {
         const index = tabBar.indexOf(`'${label}'`);

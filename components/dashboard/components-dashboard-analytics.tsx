@@ -17,6 +17,7 @@ import IconSquareCheck from '@/components/icon/icon-square-check';
 import IconThumbUp from '@/components/icon/icon-thumb-up';
 import IconTrendingUp from '@/components/icon/icon-trending-up';
 import IconUsersGroup from '@/components/icon/icon-users-group';
+import { useTranslation } from '@/components/i18n/use-translation';
 import { IRootState } from '@/store';
 import { ApexOptions } from 'apexcharts';
 import dynamic from 'next/dynamic';
@@ -31,10 +32,9 @@ type ChartType = 'line' | 'area' | 'bar';
 
 const totalVisitSeries = [{ data: [21, 9, 36, 12, 44, 25, 59, 41, 66, 25] }];
 const paidVisitSeries = [{ data: [22, 19, 30, 47, 32, 44, 34, 55, 41, 69] }];
-const uniqueVisitorSeries = [
-    { name: 'Direct', data: [58, 44, 55, 57, 56, 61, 58, 63, 60, 66, 56, 63] },
-    { name: 'Organic', data: [91, 76, 85, 101, 98, 87, 105, 91, 114, 94, 66, 70] },
-];
+const directVisitorData = [58, 44, 55, 57, 56, 61, 58, 63, 60, 66, 56, 63];
+const organicVisitorData = [91, 76, 85, 101, 98, 87, 105, 91, 114, 94, 66, 70];
+const MONTH_KEYS = ['month_jan', 'month_feb', 'month_mar', 'month_apr', 'month_may', 'month_jun', 'month_jul', 'month_aug', 'month_sep', 'month_oct', 'month_nov', 'month_dec'] as const;
 const followersSeries = [{ data: [38, 60, 38, 52, 36, 40, 28] }];
 const referralSeries = [{ data: [60, 28, 52, 38, 40, 36, 38] }];
 const engagementSeries = [{ name: 'Sales', data: [28, 50, 36, 60, 38, 52, 38] }];
@@ -147,6 +147,7 @@ function DemoChart({
 }
 
 const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrumb?: boolean }) => {
+    const { t } = useTranslation();
     const [isMounted, setIsMounted] = useState(false);
     const isDark = useSelector((state: IRootState) => state.themeConfig.theme === 'dark' || state.themeConfig.isDarkMode);
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
@@ -203,7 +204,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
             padding: { left: 20, right: 20 },
         },
         xaxis: {
-            categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+            categories: MONTH_KEYS.map((key) => t(key)),
             axisBorder: {
                 show: true,
                 color: isDark ? '#3b3f5c' : '#e0e6ed',
@@ -243,7 +244,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
             icon: <IconPlus className="h-4 w-4" />,
             title: (
                 <>
-                    New project created : <span className="text-success">[VRISTO Admin Template]</span>
+                    {t('dash_activity_project')} <span className="text-success">[VRISTO Admin Template]</span>
                 </>
             ),
             date: '27 Feb, 2020',
@@ -255,7 +256,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
             icon: <IconMail className="h-4 w-4" />,
             title: (
                 <>
-                    Mail sent to <span className="text-white-dark">HR</span> and <span className="text-white-dark">Admin</span>
+                    {t('dash_activity_mail_lead')} <span className="text-white-dark">HR</span> {t('dash_activity_mail_and')} <span className="text-white-dark">Admin</span>
                 </>
             ),
             date: '28 Feb, 2020',
@@ -265,7 +266,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
             key: 'logs',
             iconClass: 'bg-primary text-white',
             icon: <IconChecks className="h-4 w-4" />,
-            title: 'Server Logs Updated',
+            title: t('dash_activity_logs'),
             date: '27 Feb, 2020',
             line: true,
         },
@@ -275,7 +276,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
             icon: <IconChecks className="h-4 w-4" />,
             title: (
                 <>
-                    Task Completed : <span className="text-success">[Backup Files EOD]</span>
+                    {t('dash_activity_task')} <span className="text-success">[Backup Files EOD]</span>
                 </>
             ),
             date: '01 Mar, 2020',
@@ -287,7 +288,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
             icon: <IconFile className="h-4 w-4" />,
             title: (
                 <>
-                    Documents Submitted from <span>Sara</span>
+                    {t('dash_activity_documents')} <span>Sara</span>
                 </>
             ),
             date: '10 Mar, 2020',
@@ -297,7 +298,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
             key: 'reboot',
             iconClass: 'bg-dark text-white',
             icon: <IconServer className="h-4 w-4" />,
-            title: 'Server rebooted successfully',
+            title: t('dash_activity_reboot'),
             date: '06 Apr, 2020',
             line: false,
         },
@@ -308,11 +309,11 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
             <ul className={`flex space-x-2 rtl:space-x-reverse ${showBreadcrumb ? '' : 'invisible'}`} aria-hidden={showBreadcrumb ? undefined : true}>
                 <li>
                     <Link href="/" className="text-primary hover:underline">
-                        Dashboard
+                        {t('dashboard')}
                     </Link>
                 </li>
                 <li className="before:content-['/'] ltr:before:mr-1 rtl:before:ml-1">
-                    <span>Analytics</span>
+                    <span>{t('analytics')}</span>
                 </li>
             </ul>
 
@@ -320,13 +321,13 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                 <div className="mb-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                     <div className="panel h-full sm:col-span-2 lg:col-span-1">
                         <div className="mb-5 flex items-center justify-between dark:text-white-light">
-                            <h5 className="text-lg font-semibold">Statistics</h5>
-                            <DotsMenu isRtl={isRtl} items={['This Week', 'Last Week', 'This Month', 'Last Month']} />
+                            <h5 className="text-lg font-semibold">{t('dash_statistics')}</h5>
+                            <DotsMenu isRtl={isRtl} items={[t('dash_menu_this_week'), t('dash_menu_last_week'), t('dash_menu_this_month'), t('dash_menu_last_month')]} />
                         </div>
                         <div className="grid gap-8 text-sm font-bold text-[#515365] sm:grid-cols-2">
                             <div>
                                 <div>
-                                    <div>Total Visits</div>
+                                    <div>{t('dash_total_visits')}</div>
                                     <div className="text-lg text-[#f8538d]">423,964</div>
                                 </div>
                                 <div className="overflow-hidden">
@@ -335,7 +336,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                             </div>
                             <div>
                                 <div>
-                                    <div>Paid Visits</div>
+                                    <div>{t('dash_paid_visits')}</div>
                                     <div className="text-lg text-[#f8538d]">7,929</div>
                                 </div>
                                 <div className="overflow-hidden">
@@ -347,12 +348,12 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
 
                     <div className="panel h-full">
                         <div className="mb-5 flex items-center justify-between dark:text-white-light">
-                            <h5 className="text-lg font-semibold">Expenses</h5>
-                            <DotsMenu isRtl={isRtl} items={['This Week', 'Last Week', 'This Month', 'Last Month']} />
+                            <h5 className="text-lg font-semibold">{t('dash_expenses')}</h5>
+                            <DotsMenu isRtl={isRtl} items={[t('dash_menu_this_week'), t('dash_menu_last_week'), t('dash_menu_this_month'), t('dash_menu_last_month')]} />
                         </div>
                         <div className="my-10 text-3xl font-bold text-[#e95f2b]">
                             <span>$ 45,141</span>
-                            <span className="text-sm text-black ltr:mr-1 rtl:ml-1 dark:text-white-light">this week </span>
+                            <span className="text-sm text-black ltr:mr-1 rtl:ml-1 dark:text-white-light">{t('dash_this_week')} </span>
                             <IconTrendingUp className="inline h-5 w-5 text-success" />
                         </div>
                         <div className="flex items-center justify-between">
@@ -371,7 +372,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                         style={{ background: 'linear-gradient(0deg, #00c6fb -227%, #005bea)' }}
                     >
                         <div className="z-[7] mb-16 flex items-start justify-between text-white-light">
-                            <h5 className="text-lg font-semibold">Total Balance</h5>
+                            <h5 className="text-lg font-semibold">{t('dash_total_balance')}</h5>
                             <div className="relative whitespace-nowrap text-xl">
                                 $ 41,741.42
                                 <span className="mt-1 table rounded bg-[#4361ee] p-1 text-xs text-[#d3d3d3] ltr:ml-auto rtl:mr-auto">+ 2453</span>
@@ -387,7 +388,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                                 </button>
                             </div>
                             <button type="button" className="z-10 rounded p-1 text-white-light shadow-[0_0_2px_0_#bfc9d4] hover:bg-[#4361ee]">
-                                Upgrade
+                                {t('dash_upgrade')}
                             </button>
                         </div>
                     </div>
@@ -396,15 +397,18 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                 <div className="mb-6 grid gap-6 lg:grid-cols-3">
                     <div className="panel h-full p-0 lg:col-span-2">
                         <div className="mb-5 flex items-start justify-between border-b border-[#e0e6ed] p-5 dark:border-[#1b2e4b] dark:text-white-light">
-                            <h5 className="text-lg font-semibold">Unique Visitors</h5>
-                            <DotsMenu isRtl={isRtl} items={['View', 'Update', 'Download']} />
+                            <h5 className="text-lg font-semibold">{t('dash_unique_visitors')}</h5>
+                            <DotsMenu isRtl={isRtl} items={[t('dash_menu_view'), t('dash_menu_update'), t('dash_menu_download')]} />
                         </div>
                         <div className="overflow-hidden">
                             <DemoChart
                                 ready={isMounted}
                                 type="bar"
                                 height={360}
-                                series={uniqueVisitorSeries}
+                                series={[
+                                    { name: t('dash_direct'), data: directVisitorData },
+                                    { name: t('dash_organic'), data: organicVisitorData },
+                                ]}
                                 options={uniqueVisitorOptions}
                                 chartKey={`visitors-${themeKey}`}
                                 className="min-h-[360px]"
@@ -414,8 +418,8 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
 
                     <div className="panel h-full">
                         <div className="-mx-5 mb-5 flex items-start justify-between border-b border-[#e0e6ed] p-5 pt-0 dark:border-[#1b2e4b] dark:text-white-light">
-                            <h5 className="text-lg font-semibold">Activity Log</h5>
-                            <DotsMenu isRtl={isRtl} items={['View All', 'Mark as Read']} />
+                            <h5 className="text-lg font-semibold">{t('dash_activity_log')}</h5>
+                            <DotsMenu isRtl={isRtl} items={[t('dash_view_all'), t('dash_mark_read')]} />
                         </div>
                         <PerfectScrollbar className="relative -mr-3 h-[360px] pr-3">
                             <div className="space-y-7">
@@ -440,7 +444,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                 <div className="mb-6 grid gap-6 sm:grid-cols-3 xl:grid-cols-5">
                     <div className="panel h-full sm:col-span-3 xl:col-span-2">
                         <div className="mb-5 flex items-start justify-between">
-                            <h5 className="text-lg font-semibold dark:text-white-light">Visitors by Browser</h5>
+                            <h5 className="text-lg font-semibold dark:text-white-light">{t('dash_visitors_by_browser')}</h5>
                         </div>
                         <div className="flex flex-col space-y-5">
                             <BrowserRow
@@ -462,7 +466,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                             <BrowserRow
                                 icon={<IconGlobe className="h-5 w-5" />}
                                 iconClass="bg-warning/10 text-warning dark:bg-warning dark:text-white-light"
-                                name="Others"
+                                name={t('dash_browser_others')}
                                 percent="25%"
                                 barClass="bg-gradient-to-r from-[#fe5f75] to-[#fc9842]"
                                 width="25%"
@@ -471,7 +475,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                     </div>
 
                     <MetricChart
-                        label="Followers"
+                        label={t('dash_followers')}
                         value="31.6K"
                         tone="bg-primary/10 text-primary dark:bg-primary dark:text-white-light"
                         icon={<IconUsersGroup className="h-5 w-5" />}
@@ -481,7 +485,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                         chartKey={`followers-${themeKey}`}
                     />
                     <MetricChart
-                        label="Referral"
+                        label={t('dash_referral')}
                         value="1,900"
                         tone="bg-danger/10 text-danger dark:bg-danger dark:text-white-light"
                         icon={<IconLink className="h-5 w-5" />}
@@ -491,7 +495,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                         chartKey={`referral-${themeKey}`}
                     />
                     <MetricChart
-                        label="Engagement"
+                        label={t('dash_engagement')}
                         value="18.2%"
                         tone="bg-success/10 text-success dark:bg-success dark:text-white-light"
                         icon={<IconChatDots className="h-5 w-5" />}
@@ -521,10 +525,10 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                             <div className="absolute bottom-0 -mx-5 flex w-full items-center justify-between p-5">
                                 <div className="flex items-center">
                                     <IconThumbUp className="relative -top-0.5 inline h-5 w-5 text-info ltr:mr-1.5 rtl:ml-1.5" />
-                                    <span className="dark:text-info">551 Likes</span>
+                                    <span className="dark:text-info">{t('dash_likes', { count: 551 })}</span>
                                 </div>
                                 <button type="button" className="flex items-center rounded-md bg-success/30 px-1.5 py-1 text-xs text-success hover:shadow-[0_10px_20px_-10px] hover:shadow-success">
-                                    Read More
+                                    {t('dash_read_more')}
                                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 rtl:rotate-180 ltr:ml-1.5 rtl:mr-1.5">
                                         <path d="M11 19L17 12L11 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                                         <path opacity="0.5" d="M6.99976 19L12.9998 12L6.99976 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -547,7 +551,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                             </div>
                         </div>
                         <div className="pb-8 text-center font-semibold">
-                            <div className="mb-4 text-primary">4 Members Going</div>
+                            <div className="mb-4 text-primary">{t('dash_members_going', { count: 4 })}</div>
                             <div className="flex items-center justify-center gap-3 pb-8">
                                 {['profile-1.jpeg', 'profile-2.jpeg', 'profile-3.jpeg', 'profile-4.jpeg'].map((file) => (
                                     <img
@@ -560,7 +564,7 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                             </div>
                             <div className="absolute bottom-0 -mx-5 flex w-full items-center justify-between p-5">
                                 <button type="button" className="btn btn-secondary btn-lg w-full border-0 bg-gradient-to-r from-[#3d38e1] to-[#1e9afe]">
-                                    View Details
+                                    {t('dash_view_details')}
                                 </button>
                             </div>
                         </div>
@@ -577,14 +581,14 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                                     <p className="mt-1 text-xs text-white-dark">Design Reset</p>
                                 </div>
                             </div>
-                            <DotsMenu isRtl={isRtl} items={['View Project', 'Edit Project', 'Mark as Done']} />
+                            <DotsMenu isRtl={isRtl} items={[t('dash_view_project'), t('dash_edit_project'), t('dash_mark_done')]} />
                         </div>
                         <div className="group">
                             <div className="mb-5 text-white-dark">Doloribus nisi vel suscipit modi, optio ex repudiandae voluptatibus officiis commodi. Nesciunt quas aut neque incidunt!</div>
                             <div className="mb-2 flex items-center justify-between font-semibold">
                                 <div className="flex items-center">
                                     <IconSquareCheck className="h-4 w-4 text-success" />
-                                    <div className="text-xs ltr:ml-2 rtl:mr-2">5 Tasks</div>
+                                    <div className="text-xs ltr:ml-2 rtl:mr-2">{t('dash_tasks', { count: 5 })}</div>
                                 </div>
                                 <p className="text-primary">65%</p>
                             </div>
@@ -593,7 +597,8 @@ const ComponentsDashboardAnalytics = ({ showBreadcrumb = true }: { showBreadcrum
                             </div>
                             <div className="flex items-end justify-between">
                                 <div className="flex items-center rounded-full bg-danger/20 px-2 py-1 text-xs font-semibold text-danger">
-                                    <IconClock className="h-3 w-3 ltr:mr-1 rtl:ml-1" />3 Days Left
+                                    <IconClock className="h-3 w-3 ltr:mr-1 rtl:ml-1" />
+                                    {t('dash_days_left', { count: 3 })}
                                 </div>
                                 <div className="flex items-center justify-center group-hover:-space-x-2 rtl:space-x-reverse rtl:group-hover:space-x-reverse">
                                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#bfc9d4] font-semibold text-white opacity-0 transition-all duration-300 group-hover:opacity-100 dark:bg-dark">
