@@ -67,7 +67,7 @@ test('envelope links open the mailbox message and View All Activities opens the 
     assert.match(notices, /envelopeNoticeHref\(item\)/);
     assert.match(notices, /openMessage\(item\)/);
     assert.match(notices, /view_all_activities/);
-    assert.doesNotMatch(header, /\/apps\/mailbox/);
+    assert.match(header, /href="\/apps\/mailbox"[^>]*data-topbar-item="inbox"/);
     assert.doesNotMatch(header, /\/apps\/chat/);
 });
 
@@ -412,6 +412,27 @@ test('chat send is optimistic and realtime inserts do not reload avatars or dupl
     assert.match(actions, /sortChatContacts/);
     assert.match(actions, /chat_read_state/);
     assert.match(actions, /countUnreadMessages/);
+});
+
+test('clicking the gray conversation row selects it and the actions menu stops propagation', () => {
+    const chat = read('components/apps/chat/components-apps-chat.tsx');
+    const start = chat.indexOf('filteredItems.map((person: ChatContactView)');
+    const end = chat.indexOf('<ChatThreadRowsSkeleton');
+    assert.ok(start !== -1 && end > start);
+    const row = chat.slice(start, end);
+    const opener = row.slice(0, row.indexOf('flex min-w-0 flex-1 items-center gap-2 p-2'));
+
+    assert.match(opener, /cursor-pointer[\s\S]*hover:bg-gray-100/);
+    assert.match(opener, /role="button"/);
+    assert.match(opener, /tabIndex=\{0\}/);
+    assert.match(opener, /onMouseDown=\{[\s\S]*selectUser\(person\)/);
+    assert.match(opener, /onClick=\{[\s\S]*selectUser\(person\)/);
+    assert.match(opener, /onKeyDown=\{[\s\S]*event\.key !== 'Enter' && event\.key !== ' '[\s\S]*selectUser\(person\)/);
+    assert.match(opener, /event\.target !== event\.currentTarget/);
+    assert.doesNotMatch(opener, /<button/);
+    assert.match(row, /data-chat-read-action="menu"[\s\S]*onMouseDown=\{stopReadAction\}/);
+    assert.match(row, /data-chat-read-action="toggle"[\s\S]*onMouseDown=\{stopReadAction\}[\s\S]*stopReadAction\(event\)/);
+    assert.match(chat, /event\.stopPropagation\(\)/);
 });
 
 const teammates: MailTeammate[] = [

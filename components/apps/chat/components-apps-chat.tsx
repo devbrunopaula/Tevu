@@ -542,24 +542,34 @@ const ComponentsAppsChat = () => {
                                 return (
                                     <div
                                         key={person.userId}
-                                        className={`relative flex w-full items-center gap-1 rounded-md hover:bg-gray-100 hover:text-primary dark:hover:bg-[#050b14] dark:hover:text-primary ${
+                                        role="button"
+                                        tabIndex={0}
+                                        className={`relative flex w-full cursor-pointer items-center gap-1 rounded-md hover:bg-gray-100 hover:text-primary dark:hover:bg-[#050b14] dark:hover:text-primary ${
                                             selected ? 'bg-gray-100 text-primary dark:bg-[#050b14] dark:text-primary' : ''
                                         }`}
+                                        onMouseDown={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            selectUser(person);
+                                        }}
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            selectUser(person);
+                                        }}
+                                        onKeyDown={(event) => {
+                                            if (event.target !== event.currentTarget) {
+                                                return;
+                                            }
+                                            if (event.key !== 'Enter' && event.key !== ' ') {
+                                                return;
+                                            }
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            selectUser(person);
+                                        }}
                                     >
-                                        <button
-                                            type="button"
-                                            className="flex min-w-0 flex-1 items-center gap-2 p-2"
-                                            onMouseDown={(event) => {
-                                                event.preventDefault();
-                                                event.stopPropagation();
-                                                selectUser(person);
-                                            }}
-                                            onClick={(event) => {
-                                                event.preventDefault();
-                                                event.stopPropagation();
-                                                selectUser(person);
-                                            }}
-                                        >
+                                        <div className="flex min-w-0 flex-1 items-center gap-2 p-2">
                                             {manualUnread ? <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" data-chat-unread="dot" /> : null}
                                             <div className="relative shrink-0">
                                                 <img src={chatAvatarSrc(person.path)} className="h-12 w-12 rounded-full object-cover" alt="" />
@@ -585,7 +595,7 @@ const ComponentsAppsChat = () => {
                                                     ) : null}
                                                 </div>
                                             </div>
-                                        </button>
+                                        </div>
                                         <div className="relative shrink-0">
                                             <button
                                                 type="button"
