@@ -177,6 +177,20 @@ test('the sign-in screen explains a sign-out caused by another device', () => {
     assert.equal(hidden.includes('signed in on another device'), false);
 });
 
+test('the other-device notice dismisses when the user types in the password or email field', () => {
+    const form = read('components/auth/login-form.tsx');
+    assert.match(form, /const \[dismissedNotice, setDismissedNotice\] = useState\(false\)/);
+    assert.match(form, /signedOutElsewhere && !dismissedNotice/);
+
+    const emailOnChange = form.match(/id="email"[\s\S]*?onChange=\{\(value\) => \{[\s\S]*?\}\}/);
+    assert.ok(emailOnChange, 'email field onChange handler');
+    assert.match(emailOnChange![0], /setDismissedNotice\(true\)/);
+
+    const passwordOnChange = form.match(/id="password"[\s\S]*?onChange=\{\(value\) => \{[\s\S]*?\}\}/);
+    assert.ok(passwordOnChange, 'password field onChange handler');
+    assert.match(passwordOnChange![0], /setDismissedNotice\(true\)/);
+});
+
 test('RLS isolates active sessions and only the newest sign-in wins', async () => {
     const db = new PGlite({ extensions: { pgcrypto } });
     try {
