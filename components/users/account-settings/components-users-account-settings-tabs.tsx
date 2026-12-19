@@ -11,6 +11,7 @@ import { setLocale } from '@/i18n';
 import { translateKnown } from '@/lib/i18n/known-copy';
 import { accountDataExport, canSeePaymentDetails, formatProfilePhone, languageLabel, PROFILE_COUNTRIES, PROFILE_LANGUAGES, type AccountProfile, type PreferenceSettings } from '@/lib/account/settings';
 import { saveAccountPreferences, saveAccountProfile } from '@/lib/account/client-settings';
+import { useSyncedAvatarUrl } from '@/lib/account/use-avatar-sync';
 import { goToSavedProfile, profileCardModel } from '@/lib/account/profile-card';
 import { commitAccountHistory, externalBillingTraversalActive, installExternalBillingReturnRepair, planAccountTabChange, planBillingQueryCleanup } from '@/lib/billing/navigation';
 import { EMPTY_SUBSCRIPTION, resolveAccountSettingsTab, type AccountSettingsTabId, type BillingReturnNotice, type SubscriptionSnapshot } from '@/lib/billing/subscription';
@@ -386,6 +387,7 @@ const ComponentsUsersAccountSettingsTabs = ({
     const [preferenceError, setPreferenceError] = useState('');
     const [preferenceSaved, setPreferenceSaved] = useState(false);
     const [avatarPath, setAvatarPath] = useState(profile.avatarPath);
+    const syncedAvatarUrl = useSyncedAvatarUrl(profile.avatarUrl);
 
     useEffect(() => {
         setGeneral({
@@ -676,7 +678,7 @@ const ComponentsUsersAccountSettingsTabs = ({
         unitNumber: general.unitNumber,
         trailerNumber: general.trailerNumber,
         email: profile.email,
-        avatarUrl: profile.avatarUrl,
+        avatarUrl: syncedAvatarUrl,
     });
 
     const cancelEdit = () => {
@@ -715,7 +717,7 @@ const ComponentsUsersAccountSettingsTabs = ({
                             <div className="mb-5 w-full lg:w-2/12 ltr:lg:mr-4 rtl:lg:ml-4">
                                 <AvatarEditor
                                     name={card.displayName || profile.email}
-                                    avatarUrl={profile.avatarUrl}
+                                    avatarUrl={syncedAvatarUrl}
                                     avatarPath={avatarPath}
                                     userId={profile.userId}
                                     onUploaded={(next) => {

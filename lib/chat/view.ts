@@ -67,6 +67,23 @@ export const NEUTRAL_AVATAR =
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="#e0e6ed"/><circle cx="32" cy="26" r="10" fill="#888ea8"/><path d="M16 54c2.2-9 8.5-13 16-13s13.8 4 16 13" fill="#888ea8"/></svg>',
     );
 
+const STOCK_VIEWER_AVATAR = 'profile-34.jpeg';
+
+/**
+ * First load replaces the stock placeholder, including when the person has no photo.
+ * A later refresh that fails to sign keeps the photo already on screen.
+ */
+export function nextViewerPath(current: { id: string; path: string }, nextPath: string | null | undefined): string {
+    const incoming = nextPath?.trim() ?? '';
+    if (incoming) {
+        return incoming;
+    }
+    if (!current.id || current.path === STOCK_VIEWER_AVATAR) {
+        return '';
+    }
+    return current.path;
+}
+
 export function chatAvatarSrc(path: string | null | undefined): string {
     const value = path?.trim() ?? '';
     if (!value) {

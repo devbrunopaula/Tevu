@@ -379,7 +379,7 @@ test('sender avatars use a signed url and fall back when the path is missing or 
         expiresIn = seconds;
         return { signedUrl: 'https://cdn.example/avatar' };
     });
-    assert.equal(url, 'https://cdn.example/avatar');
+    assert.match(url ?? '', /^https:\/\/cdn\.example\/avatar\?v=\d+$/);
     assert.equal(signedPath, `${sender}/avatar.png`);
     assert.equal(expiresIn, SIGNED_AVATAR_SECONDS);
 

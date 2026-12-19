@@ -29,7 +29,8 @@ import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealti
 import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, chatMenuUnreadTotal, conversationPreviewCheck, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
 import OnlineStatusDot from '@/components/presence/online-dot';
 import { useIsOnline } from '@/components/presence/online-provider';
-import { chatAvatarSrc, formatChatClock, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
+import { AVATAR_UPDATED_EVENT, chooseAvatarUrl, readAvatarUpdatedDetail, readStagedAvatar } from '@/lib/account/avatar-sync';
+import { chatAvatarSrc, formatChatClock, nextViewerPath, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -91,13 +92,28 @@ const ComponentsAppsChat = () => {
         if (!next) {
             return;
         }
-        setViewer((current) => ({ ...next.viewer, path: next.viewer.path || current.path }));
+        setViewer((current) => {
+            const resolved = chooseAvatarUrl(next.viewer.path, readStagedAvatar()) ?? '';
+            return { ...next.viewer, path: nextViewerPath(current, resolved) };
+        });
         setContacts((current) => preserveChatAvatars(current, next.contacts));
         setTenantId(next.tenantId);
     };
 
     useEffect(() => {
         void refreshChat();
+    }, []);
+
+    useEffect(() => {
+        const onAvatarUpdated = (event: Event) => {
+            const detail = readAvatarUpdatedDetail((event as CustomEvent<unknown>).detail);
+            if (!detail) {
+                return;
+            }
+            setViewer((current) => ({ ...current, path: detail.url ?? '' }));
+        };
+        window.addEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated);
+        return () => window.removeEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated);
     }, []);
 
     useEffect(() => {

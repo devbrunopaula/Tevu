@@ -19,7 +19,7 @@ export default function AccountAvatar({
     dotSize?: 'sm' | 'md';
 }) {
     const face = src ? (
-        <img src={src} alt="" className={`${className} object-cover`} />
+        <img key={src} src={src} alt="" className={`${className} object-cover`} />
     ) : (
         <span aria-hidden="true" className={`grid place-content-center bg-white-light font-semibold text-primary dark:bg-dark/40 ${className}`}>
             {initialsFromName(name)}
