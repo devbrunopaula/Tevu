@@ -14,6 +14,8 @@ import {
     authCookieNamesToClear,
     decideActiveSession,
     decideDisplacedSession,
+    isAuthVerificationUnavailable,
+    isManualSignOutMarker,
     isOtherDeviceSignOut,
     nonceMatches,
     otherDeviceSignInLocation,
@@ -91,6 +93,16 @@ test('a replaced session is rejected immediately on pages and APIs', () => {
     assert.deepEqual(decideDisplacedSession({ ...displaced, hasSupabaseAuthCookie: false }), { type: 'allow' });
     assert.deepEqual(decideDisplacedSession({ ...displaced, cookieNonce: null }), { type: 'allow' });
     assert.deepEqual(decideDisplacedSession({ ...displaced, pathname: '/auth/login' }), { type: 'continue-signed-out' });
+    assert.deepEqual(decideDisplacedSession({ ...displaced, manualSignOut: true }), { type: 'allow' });
+    assert.deepEqual(decideDisplacedSession({ ...displaced, authVerificationUnavailable: true }), { type: 'allow' });
+    assert.equal(isManualSignOutMarker('1'), true);
+    assert.equal(isManualSignOutMarker('0'), false);
+    assert.equal(isAuthVerificationUnavailable({ status: 503 }), true);
+    assert.equal(isAuthVerificationUnavailable({ status: 500 }), true);
+    assert.equal(isAuthVerificationUnavailable({ status: 401 }), false);
+    assert.equal(isAuthVerificationUnavailable({ status: 403 }), false);
+    assert.equal(isAuthVerificationUnavailable({}), true);
+    assert.equal(isAuthVerificationUnavailable(null), false);
     assert.equal(hasSupabaseAuthCookie([{ name: 'sb-example-auth-token', value: 'x' }], 'https://example.supabase.co'), true);
     assert.equal(hasSupabaseAuthCookie([], 'https://example.supabase.co'), false);
     assert.equal(shouldEnforceActiveSession('/api/auth/session'), false);
@@ -146,6 +158,8 @@ test('password and passkey sign-in both stamp the active session and revoke the 
     assert.match(cookie, /sameSite: 'lax'/);
     assert.match(read('middleware.ts'), /decideActiveSession/);
     assert.match(read('middleware.ts'), /decideDisplacedSession/);
+    assert.match(read('middleware.ts'), /MANUAL_SIGNOUT_COOKIE|manualSignOut/);
+    assert.match(read('middleware.ts'), /authVerificationUnavailable/);
     assert.match(read('middleware.ts'), /clearReplacedSession/);
     assert.match(read('middleware.ts'), /signed_out_other_device|OTHER_DEVICE_REASON/);
     assert.doesNotMatch(read('middleware.ts'), /signOut\(\{ scope: 'global' \}\)/);
@@ -155,10 +169,31 @@ test('password and passkey sign-in both stamp the active session and revoke the 
     assert.match(sessionRoute, /active: true/);
     assert.match(sessionRoute, /OTHER_DEVICE_REASON/);
     assert.match(sessionRoute, /export async function DELETE/);
+    assert.match(sessionRoute, /MANUAL_SIGNOUT_COOKIE/);
+    assert.match(sessionRoute, /authVerificationUnavailable/);
     assert.match(read('components/auth/sign-out-button.tsx'), /method: 'DELETE'/);
+    assert.match(read('components/auth/sign-out-button.tsx'), /beginManualSignOut/);
     assert.match(read('app/(defaults)/layout.tsx'), /ActiveSessionGuard/);
     assert.match(read('components/auth/active-session-guard.tsx'), /window\.location\.replace/);
     assert.match(read('components/auth/active-session-guard.tsx'), /OTHER_DEVICE_REASON/);
+    assert.match(read('components/auth/active-session-guard.tsx'), /isManualSignOutInProgress/);
+});
+
+test('manual sign-out and transient auth errors do not infer other-device displacement', () => {
+    const displaced = { pathname: '/loads', cookieNonce: nonceA, hasSupabaseAuthCookie: true };
+    assert.deepEqual(decideDisplacedSession(displaced), {
+        type: 'redirect',
+        location: '/auth/boxed-signin?reason=signed_out_other_device',
+    });
+    assert.deepEqual(decideDisplacedSession({ ...displaced, pathname: '/api/loads' }), { type: 'unauthorized' });
+
+    assert.deepEqual(decideDisplacedSession({ ...displaced, manualSignOut: true }), { type: 'allow' });
+    assert.deepEqual(decideDisplacedSession({ ...displaced, pathname: '/api/loads', manualSignOut: true }), { type: 'allow' });
+    assert.deepEqual(decideDisplacedSession({ ...displaced, authVerificationUnavailable: true }), { type: 'allow' });
+    assert.deepEqual(decideDisplacedSession({ ...displaced, pathname: '/api/loads', authVerificationUnavailable: true }), { type: 'allow' });
+
+    assert.match(read('lib/auth/manual-signout-client.ts'), /beginManualSignOut/);
+    assert.match(read('lib/auth/manual-signout-client.ts'), /MANUAL_SIGNOUT_COOKIE/);
 });
 
 test('the sign-in screen explains a sign-out caused by another device', () => {
