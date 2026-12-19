@@ -67,6 +67,9 @@ import Swal from 'sweetalert2';
 
 const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
 
+/** Below the app header (z-40); above mailbox list/compose within .mailbox-app. */
+const MAILBOX_DROPDOWN_POPPER_CLASS = 'z-30';
+
 const ComponentsAppsMailbox = () => {
     const [mailList, setMailList] = useState<any>([]);
 
@@ -628,8 +631,8 @@ const ComponentsAppsMailbox = () => {
     };
 
     return (
-        <div>
-            <div className="relative flex h-[calc(100dvh-150px)] min-h-0 max-w-full gap-5 overflow-hidden">
+        <div className="mailbox-app">
+            <div className="relative z-0 flex h-[calc(100dvh-150px)] min-h-0 max-w-full gap-5 overflow-hidden">
                 <div className={`overlay absolute z-[5] hidden h-full w-full rounded-md bg-black/60 ${isShowMailMenu ? '!block xl:!hidden' : ''}`} onClick={() => setIsShowMailMenu(false)}></div>
                 <div
                     className={`panel dark:gray-50 absolute z-10 hidden h-full min-h-0 w-[250px] max-w-full flex-none flex-col space-y-3 overflow-hidden p-4 ltr:rounded-r-none rtl:rounded-l-none xl:relative xl:flex xl:h-full ltr:xl:rounded-r-md rtl:xl:rounded-l-md ${
@@ -837,13 +840,14 @@ const ComponentsAppsMailbox = () => {
                 </div>
 
                 <div className="panel flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-0">
-                    <div className={`mailbox-mobile-chrome shrink-0 xl:hidden ${isEdit ? 'z-20' : ''}`}>
+                    <div className="mailbox-mobile-chrome shrink-0 xl:hidden">
                         <div className="flex items-center justify-between gap-3 border-b border-[#ebedf2] bg-white px-4 py-3 dark:border-[#191e3a] dark:bg-[#0e1726]">
                             <div className="dropdown">
                                 <Dropdown
                                     offset={[0, 8]}
                                     placement={`${isRtl ? 'bottom-end' : 'bottom-start'}`}
                                     btnClassName="flex h-9 w-9 items-center justify-center rounded-md hover:bg-white-dark/10 hover:text-primary"
+                                    popperClassName={MAILBOX_DROPDOWN_POPPER_CLASS}
                                     button={<IconMenu />}
                                 >
                                     <ul className="w-48 rounded bg-white py-1 font-semibold text-black shadow-md dark:bg-[#1b2e4b] dark:text-white-dark">
@@ -959,6 +963,7 @@ const ComponentsAppsMailbox = () => {
                                                         offset={[0, 1]}
                                                         placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
                                                         btnClassName="hover:text-primary flex items-center"
+                                                        popperClassName={MAILBOX_DROPDOWN_POPPER_CLASS}
                                                         button={
                                                             <Tippy content="Group">
                                                                 <span>
@@ -1002,6 +1007,7 @@ const ComponentsAppsMailbox = () => {
                                                         offset={[0, 1]}
                                                         placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
                                                         btnClassName="hover:text-primary flex items-center"
+                                                        popperClassName={MAILBOX_DROPDOWN_POPPER_CLASS}
                                                         button={<IconHorizontalDots className="rotate-90 opacity-70" />}
                                                     >
                                                         <ul className="whitespace-nowrap">
@@ -1412,6 +1418,7 @@ const ComponentsAppsMailbox = () => {
                                                     offset={[0, 5]}
                                                     placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
                                                     btnClassName="hover:text-primary flex items-center"
+                                                    popperClassName={MAILBOX_DROPDOWN_POPPER_CLASS}
                                                     button={<IconCaretDown className="h-5 w-5" />}
                                                 >
                                                     <ul className="sm:w-56">
