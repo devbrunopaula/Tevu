@@ -35,6 +35,7 @@ export type TopbarNotification = {
     createdAt: string;
     senderName: string | null;
     senderAvatarUrl: string | null;
+    senderId?: string | null;
 };
 
 export type NotificationsPayload = {

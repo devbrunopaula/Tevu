@@ -116,6 +116,24 @@ test('Dashboard is highlighted only on the home path and keeps the dashboard tra
     setLocale('en');
 });
 
+test('chat and mailbox stay separate links and the open one is active', () => {
+    setLocale('en');
+    const onChat = renderAt('/apps/chat', createElement(Sidebar, { account: owner }));
+    const chat = linkFor(onChat, 'Chat');
+    const mailbox = linkFor(onChat, 'Mailbox');
+    assert.match(chat, /href="\/apps\/chat"/);
+    assert.match(chat, /\bactive\b/);
+    assert.match(mailbox, /href="\/apps\/mailbox"/);
+    assert.doesNotMatch(mailbox, /\bactive\b/);
+
+    const onMail = renderAt('/apps/mailbox', createElement(Sidebar, { account: owner }));
+    const mailLink = linkFor(onMail, 'Mailbox');
+    const chatAway = linkFor(onMail, 'Chat');
+    assert.match(mailLink, /href="\/apps\/mailbox"/);
+    assert.match(mailLink, /\bactive\b/);
+    assert.doesNotMatch(chatAway, /\bactive\b/);
+});
+
 test('the horizontal menu keeps Dashboard as a direct home link without those submenus', () => {
     setLocale('en');
     const html = renderAt('/', createElement(Header, { account: owner }));

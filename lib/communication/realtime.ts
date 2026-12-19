@@ -37,7 +37,7 @@ export function attachCommunicationRealtime(input: {
     supabase: SupabaseClient | null;
     userId: string;
     tenantId: string | null;
-    onChange: () => void;
+    onChange: (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => void;
 }): () => void {
     const supabase = input.supabase;
     if (!supabase || !ID.test(input.userId) || !input.tenantId || !ID.test(input.tenantId)) {
@@ -63,7 +63,7 @@ export function attachCommunicationRealtime(input: {
         if (stopped || !communicationChangeMatchesTenant(tenantId, payload)) {
             return;
         }
-        input.onChange();
+        input.onChange(payload);
     };
 
     void (async () => {

@@ -137,7 +137,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             <li className="nav-item">
                                 <ul>
                                     <li className="nav-item">
-                                        <Link href="/apps/chat" className="group">
+                                        <Link href="/apps/chat" className={pathname === '/apps/chat' ? 'active group' : 'group'}>
                                             <div className="flex items-center">
                                                 <IconMenuChat className="shrink-0 group-hover:!text-primary" />
                                                 <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('chat')}</span>
@@ -145,7 +145,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                         </Link>
                                     </li>
                                     <li className="nav-item">
-                                        <Link href="/apps/mailbox" className="group">
+                                        <Link href="/apps/mailbox" className={pathname === '/apps/mailbox' ? 'active group' : 'group'}>
                                             <div className="flex items-center">
                                                 <IconMenuMailbox className="shrink-0 group-hover:!text-primary" />
                                                 <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('mailbox')}</span>

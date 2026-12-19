@@ -1,6 +1,7 @@
 'use client';
 
 import AccountAvatar from '@/components/account/account-avatar';
+import OnlineStatusDot from '@/components/presence/online-dot';
 import IconPencil from '@/components/icon/icon-pencil';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { translateKnown } from '@/lib/i18n/known-copy';
@@ -10,7 +11,19 @@ import { useRef, useState } from 'react';
 
 const ACCEPT = 'image/jpeg,image/png,image/webp';
 
-export default function AvatarEditor({ name, avatarUrl, avatarPath, onUploaded }: { name: string; avatarUrl: string | null; avatarPath: string | null; onUploaded: (next: { path: string; avatarUrl: string }) => void }) {
+export default function AvatarEditor({
+    name,
+    avatarUrl,
+    avatarPath,
+    userId = null,
+    onUploaded,
+}: {
+    name: string;
+    avatarUrl: string | null;
+    avatarPath: string | null;
+    userId?: string | null;
+    onUploaded: (next: { path: string; avatarUrl: string }) => void;
+}) {
     const { t } = useTranslation();
     const inputRef = useRef<HTMLInputElement>(null);
     const [preview, setPreview] = useState(avatarUrl);
@@ -52,6 +65,7 @@ export default function AvatarEditor({ name, avatarUrl, avatarPath, onUploaded }
                 <button type="button" className="h-full w-full overflow-hidden rounded-full disabled:opacity-70" onClick={openPicker} disabled={uploading} aria-label={t('upload_profile_photo')}>
                     <AccountAvatar name={name} src={preview} className="h-full w-full rounded-full text-xl" />
                 </button>
+                <OnlineStatusDot userId={userId} side="start" size="md" />
                 <button
                     type="button"
                     className="absolute bottom-0 right-0 grid h-8 w-8 place-content-center rounded-full bg-primary text-white shadow disabled:opacity-70 ltr:translate-x-0.5 rtl:-translate-x-0.5"

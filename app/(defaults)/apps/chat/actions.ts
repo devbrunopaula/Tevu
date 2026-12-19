@@ -2,7 +2,9 @@
 
 import { signedAvatarUrls } from '@/lib/communication/avatars';
 import { requireCommunicationAccess } from '@/lib/communication/access';
-import { chatMessageView, formatChatClock, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
+import { countUnreadMessages, sortChatContacts } from '@/lib/chat/live';
+import { chatMessageView, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
+import { isUuid } from '@/lib/loads/files';
 import { splitPersonName } from '@/lib/mailbox/content';
 import { createClient } from '@/lib/supabase/server';
 
@@ -20,6 +22,8 @@ type ParticipantRow = { conversation_id: string; user_id: string };
 
 type MessageRow = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string; deleted_at: string | null };
 
+type ReadRow = { conversation_id: string; last_read_at: string | null };
+
 export async function loadChat(): Promise<ChatPayload | null> {
     const gate = await requireCommunicationAccess('/apps/chat');
     if (!gate.ok) {
@@ -27,11 +31,12 @@ export async function loadChat(): Promise<ChatPayload | null> {
     }
     const supabase = createClient();
     const { access } = gate;
-    const [directory, conversationsResult, participantsResult, messagesResult] = await Promise.all([
+    const [directory, conversationsResult, participantsResult, messagesResult, readResult] = await Promise.all([
         supabase.rpc('list_tenant_members', { p_tenant_id: access.tenantId }),
         supabase.from('chat_conversations').select('id, type, title, last_message_at').eq('tenant_id', access.tenantId),
         supabase.from('chat_participants').select('conversation_id, user_id').eq('tenant_id', access.tenantId),
         supabase.from('chat_messages').select('id, conversation_id, sender_id, body, created_at, deleted_at').eq('tenant_id', access.tenantId).order('created_at', { ascending: true }),
+        supabase.from('chat_read_state').select('conversation_id, last_read_at').eq('tenant_id', access.tenantId).eq('user_id', access.userId),
     ]);
     if (directory.error || conversationsResult.error || participantsResult.error || messagesResult.error) {
         return { viewer: viewerFrom(access, ''), contacts: [], tenantId: access.tenantId };
@@ -43,6 +48,12 @@ export async function loadChat(): Promise<ChatPayload | null> {
     const conversations = (conversationsResult.data ?? []) as ConversationRow[];
     const participants = (participantsResult.data ?? []) as ParticipantRow[];
     const messages = ((messagesResult.data ?? []) as MessageRow[]).filter((message) => !message.deleted_at);
+    const readByConversation = new Map<string, string | null>();
+    if (!readResult.error) {
+        for (const row of (readResult.data ?? []) as ReadRow[]) {
+            readByConversation.set(row.conversation_id, row.last_read_at);
+        }
+    }
     const byConversation = new Map<string, ParticipantRow[]>();
     for (const participant of participants) {
         const list = byConversation.get(participant.conversation_id) ?? [];
@@ -78,10 +89,11 @@ export async function loadChat(): Promise<ChatPayload | null> {
             conversationId: conversation?.id ?? null,
             name,
             path: avatars.get(member.user_id) ?? '',
-            time: last ? formatChatClock(last.created_at) : '',
+            lastMessageAt: last?.created_at ?? '',
             preview: last?.body ?? 'Start a conversation',
             messages: thread.map((message) =>
                 chatMessageView({
+                    id: message.id,
                     mine: message.sender_id === access.userId,
                     contactKey: member.user_id,
                     callerId: access.userId,
@@ -89,6 +101,7 @@ export async function loadChat(): Promise<ChatPayload | null> {
                     createdAt: message.created_at,
                 }),
             ),
+            unreadCount: unreadFor(thread, access.userId, conversation?.id ?? null, readResult.error ? 'failed' : readByConversation),
             active: false,
             group: false,
         };
@@ -105,10 +118,11 @@ export async function loadChat(): Promise<ChatPayload | null> {
             conversationId: conversation.id,
             name: conversation.title?.trim() || 'Group',
             path: '',
-            time: last ? formatChatClock(last.created_at) : '',
+            lastMessageAt: last?.created_at ?? '',
             preview: last?.body ?? 'Group chat',
             messages: thread.map((message) =>
                 chatMessageView({
+                    id: message.id,
                     mine: message.sender_id === access.userId,
                     contactKey: conversation.id,
                     callerId: access.userId,
@@ -116,21 +130,25 @@ export async function loadChat(): Promise<ChatPayload | null> {
                     createdAt: message.created_at,
                 }),
             ),
+            unreadCount: unreadFor(thread, access.userId, conversation.id, readResult.error ? 'failed' : readByConversation),
             active: false,
             group: true,
         });
     }
 
-    contacts.sort((left, right) => {
-        const leftTime = left.time ? 1 : 0;
-        const rightTime = right.time ? 1 : 0;
-        if (leftTime !== rightTime) {
-            return rightTime - leftTime;
-        }
-        return left.name.localeCompare(right.name);
-    });
+    return { viewer: viewerFrom(access, avatars.get(access.userId) ?? ''), contacts: sortChatContacts(contacts), tenantId: access.tenantId };
+}
 
-    return { viewer: viewerFrom(access, avatars.get(access.userId) ?? ''), contacts, tenantId: access.tenantId };
+function unreadFor(thread: MessageRow[], viewerId: string, conversationId: string | null, read: Map<string, string | null> | 'failed'): number {
+    if (!conversationId || read === 'failed') {
+        return 0;
+    }
+    const cursor = read.has(conversationId) ? (read.get(conversationId) ?? null) : null;
+    return countUnreadMessages(
+        thread.map((message) => ({ senderId: message.sender_id, createdAt: message.created_at })),
+        viewerId,
+        cursor,
+    );
 }
 
 function displayName(member: MemberRow): string {
@@ -147,7 +165,11 @@ function viewerFrom(access: { userId: string; account: { name: string; roleLabel
     };
 }
 
-export async function sendChatMessage(input: { conversationId?: string | null; otherUserId?: string | null; body: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function sendChatMessage(input: {
+    conversationId?: string | null;
+    otherUserId?: string | null;
+    body: string;
+}): Promise<{ ok: true; message: { id: string; conversationId: string; createdAt: string } } | { ok: false; error: string }> {
     const gate = await requireCommunicationAccess('/apps/chat');
     if (!gate.ok) {
         return gate;
@@ -169,34 +191,64 @@ export async function sendChatMessage(input: { conversationId?: string | null; o
         }
         conversationId = opened.data;
     }
-    const inserted = await supabase.from('chat_messages').insert({
-        tenant_id: gate.access.tenantId,
-        conversation_id: conversationId,
-        sender_id: gate.access.userId,
-        body,
-    });
-    if (inserted.error) {
+    const inserted = await supabase
+        .from('chat_messages')
+        .insert({
+            tenant_id: gate.access.tenantId,
+            conversation_id: conversationId,
+            sender_id: gate.access.userId,
+            body,
+        })
+        .select('id, created_at, conversation_id')
+        .single();
+    if (inserted.error || !inserted.data) {
         return { ok: false, error: 'Could not send that message.' };
     }
+    const row = inserted.data as { id: string; created_at: string; conversation_id: string };
+    await supabase.from('chat_read_state').upsert(
+        {
+            tenant_id: gate.access.tenantId,
+            conversation_id: conversationId,
+            user_id: gate.access.userId,
+            last_read_message_id: row.id,
+            last_read_at: new Date().toISOString(),
+        },
+        { onConflict: 'conversation_id,user_id' },
+    );
+    return { ok: true, message: { id: row.id, conversationId: row.conversation_id, createdAt: row.created_at } };
+}
+
+export async function markChatRead(conversationId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    const gate = await requireCommunicationAccess('/apps/chat');
+    if (!gate.ok) {
+        return gate;
+    }
+    if (!isUuid(conversationId)) {
+        return { ok: false, error: 'That conversation is not in this carrier.' };
+    }
+    const supabase = createClient();
     const latest = await supabase
         .from('chat_messages')
-        .select('id')
+        .select('id, created_at')
         .eq('tenant_id', gate.access.tenantId)
         .eq('conversation_id', conversationId)
+        .is('deleted_at', null)
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
-    if (latest.data && typeof (latest.data as { id?: string }).id === 'string') {
-        await supabase.from('chat_read_state').upsert(
-            {
-                tenant_id: gate.access.tenantId,
-                conversation_id: conversationId,
-                user_id: gate.access.userId,
-                last_read_message_id: (latest.data as { id: string }).id,
-                last_read_at: new Date().toISOString(),
-            },
-            { onConflict: 'conversation_id,user_id' },
-        );
+    const row = (latest.data ?? null) as { id: string; created_at: string } | null;
+    const saved = await supabase.from('chat_read_state').upsert(
+        {
+            tenant_id: gate.access.tenantId,
+            conversation_id: conversationId,
+            user_id: gate.access.userId,
+            last_read_message_id: row?.id ?? null,
+            last_read_at: row?.created_at ?? new Date().toISOString(),
+        },
+        { onConflict: 'conversation_id,user_id' },
+    );
+    if (saved.error) {
+        return { ok: false, error: 'Could not update that conversation.' };
     }
     return { ok: true };
 }

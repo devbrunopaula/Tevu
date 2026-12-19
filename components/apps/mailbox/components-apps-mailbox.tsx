@@ -40,6 +40,10 @@ import IconWheel from '@/components/icon/icon-wheel';
 import IconZipFile from '@/components/icon/icon-zip-file';
 import { deleteMailbox, loadMailbox, sendMailbox, updateMailbox } from '@/app/(defaults)/apps/mailbox/actions';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
+import { blankMailCompose, draftMailCompose, forwardMailCompose, replyMailCompose } from '@/lib/mailbox/compose';
+import type { MailTeammate } from '@/lib/mailbox/directory';
+import MailRecipientInput from '@/components/apps/mailbox/recipient-field';
+import OnlineStatusDot from '@/components/presence/online-dot';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { IRootState } from '@/store';
 import { Disclosure } from '@headlessui/react';
@@ -49,7 +53,6 @@ import { useSearchParams } from 'next/navigation';
 import React, { useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import Swal from 'sweetalert2';
-import PerfectScrollbar from 'react-perfect-scrollbar';
 
 const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
 
@@ -76,6 +79,9 @@ const ComponentsAppsMailbox = () => {
     const [selectedMail, setSelectedMail] = useState<any>(null);
     const [params, setParams] = useState<any>(JSON.parse(JSON.stringify(defaultParams)));
     const [pagedMails, setPagedMails] = useState<any>([]);
+    const [directory, setDirectory] = useState<MailTeammate[]>([]);
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const [composeKey, setComposeKey] = useState(0);
 
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
     const requestedMailId = useSearchParams().get('mail');
@@ -97,6 +103,7 @@ const ComponentsAppsMailbox = () => {
         }
         setViewer((current) => (current.userId === next.viewer.userId && current.tenantId === next.viewer.tenantId ? current : next.viewer));
         setMailList(next.mails);
+        setDirectory(next.directory);
     };
 
     useEffect(() => {
@@ -137,7 +144,8 @@ const ComponentsAppsMailbox = () => {
 
     const refreshMails = () => {
         setSearchText('');
-        searchMails(false);
+        setIsRefreshing(true);
+        void refreshMailbox().finally(() => setIsRefreshing(false));
     };
 
     const remember = (result: { ok: boolean; error?: string }, success: string) => {
@@ -271,39 +279,19 @@ const ComponentsAppsMailbox = () => {
 
     const openMail = (type: string, item: any) => {
         const from = viewer.email || defaultParams.from;
+        setIsShowMailMenu(false);
         if (type === 'add') {
-            setIsShowMailMenu(false);
-            setParams({ ...JSON.parse(JSON.stringify(defaultParams)), from, parentMailId: null });
+            setParams(blankMailCompose(from));
         } else if (type === 'draft') {
-            let data = JSON.parse(JSON.stringify(item));
-            setParams({
-                ...data,
-                from,
-                to: data.email,
-                displayDescription: data.email,
-                parentMailId: null,
-            });
+            setParams(draftMailCompose(item, from));
         } else if (type === 'reply') {
-            let data = JSON.parse(JSON.stringify(item));
-            setParams({
-                ...data,
-                from,
-                to: data.email,
-                title: 'Re: ' + data.title,
-                displayDescription: 'Re: ' + data.title,
-                parentMailId: data.mailId,
-            });
+            setParams(replyMailCompose(item, from));
         } else if (type === 'forward') {
-            let data = JSON.parse(JSON.stringify(item));
-            setParams({
-                ...data,
-                from,
-                to: data.email,
-                title: 'Fwd: ' + data.title,
-                displayDescription: 'Fwd: ' + data.title,
-                parentMailId: data.mailId,
-            });
+            setParams(forwardMailCompose(item, from));
+        } else {
+            return;
         }
+        setComposeKey((key) => key + 1);
         setIsEdit(true);
     };
 
@@ -385,16 +373,22 @@ const ComponentsAppsMailbox = () => {
                 form.append('file', file);
             }
         }
-        void sendMailbox(form).then((result) => {
-            if (!result.ok) {
-                showMessage(result.error, 'error');
-                return;
-            }
-            showMessage(draft ? 'Mail has been saved successfully to draft.' : 'Mail has been sent successfully.');
-            setSelectedMail(null);
-            setIsEdit(false);
-            void refreshMailbox();
-        });
+        void sendMailbox(form)
+            .then((result) => {
+                if (!result.ok) {
+                    showMessage(result.error, 'error');
+                    return;
+                }
+                showMessage(draft ? 'Mail has been saved successfully to draft.' : 'Mail has been sent successfully.');
+                setSelectedMail(null);
+                setIsEdit(false);
+                setParams(blankMailCompose(viewer.email || defaultParams.from));
+                void refreshMailbox();
+            })
+            .catch((error: unknown) => {
+                const message = error instanceof Error && error.message ? error.message : 'Could not send that message.';
+                showMessage(message, 'error');
+            });
         return id;
     };
 
@@ -428,9 +422,14 @@ const ComponentsAppsMailbox = () => {
         setSelectedMail(null);
     };
 
-    const changeValue = (e: any) => {
-        const { value, id } = e.target;
-        setParams({ ...params, [id]: value });
+    const changeValue = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const { value, id } = event.target;
+        setParams((current: any) => ({ ...current, [id]: value }));
+    };
+
+    const showFolder = (tab: string) => {
+        setSelectedTab(tab);
+        tabChanged(tab);
     };
 
     const handleCheckboxChange = (id: any) => {
@@ -472,23 +471,23 @@ const ComponentsAppsMailbox = () => {
 
     return (
         <div>
-            <div className="relative flex h-full gap-5 sm:h-[calc(100vh_-_150px)]">
+            <div className="relative flex h-[calc(100dvh-150px)] min-h-0 max-w-full gap-5 overflow-hidden">
                 <div
                     className={`overlay absolute z-[5] hidden h-full w-full rounded-md bg-black/60 ${isShowMailMenu ? '!block xl:!hidden' : ''}`}
-                    onClick={() => setIsShowMailMenu(!isShowMailMenu)}
+                    onClick={() => setIsShowMailMenu(false)}
                 ></div>
                 <div
-                    className={`panel dark:gray-50 absolute z-10 hidden h-full w-[250px] max-w-full flex-none space-y-3 overflow-hidden p-4 ltr:rounded-r-none rtl:rounded-l-none xl:relative xl:block xl:h-auto ltr:xl:rounded-r-md rtl:xl:rounded-l-md ${
-                        isShowMailMenu ? '!block' : ''
+                    className={`panel dark:gray-50 absolute z-10 hidden h-full min-h-0 w-[250px] max-w-full flex-none flex-col space-y-3 overflow-hidden p-4 ltr:rounded-r-none rtl:rounded-l-none xl:relative xl:flex xl:h-full ltr:xl:rounded-r-md rtl:xl:rounded-l-md ${
+                        isShowMailMenu ? '!flex' : ''
                     }`}
                 >
-                    <div className="flex h-full flex-col pb-16">
+                    <div className="flex h-full min-h-0 flex-1 flex-col pb-16">
                         <div className="pb-5">
                             <button className="btn btn-primary w-full" type="button" onClick={() => openMail('add', null)}>
                                 New Message
                             </button>
                         </div>
-                        <PerfectScrollbar className="relative h-full grow ltr:-mr-3.5 ltr:pr-3.5 rtl:-ml-3.5 rtl:pl-3.5">
+                        <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden ltr:-mr-3.5 ltr:pr-3.5 rtl:-ml-3.5 rtl:pl-3.5 [scrollbar-gutter:stable]">
                             <div className="space-y-1">
                                 <button
                                     type="button"
@@ -660,7 +659,7 @@ const ComponentsAppsMailbox = () => {
                                 </button>
                                 <div className="h-px border-b border-white-light dark:border-[#1b2e4b]"></div>
                             </div>
-                        </PerfectScrollbar>
+                        </div>
 
                         <div className="absolute bottom-0 w-full p-4 ltr:left-0 rtl:right-0">
                             <button
@@ -680,10 +679,63 @@ const ComponentsAppsMailbox = () => {
                     </div>
                 </div>
 
-                <div className="panel h-full flex-1 overflow-x-hidden p-0">
+                <div className="panel flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-0">
+                    <div className="shrink-0 xl:hidden">
+                        <div className="flex items-center justify-between gap-3 border-b border-[#ebedf2] px-4 py-3 dark:border-[#191e3a]">
+                            <Dropdown offset={[0, 8]} placement={`${isRtl ? 'bottom-end' : 'bottom-start'}`} btnClassName="flex h-9 w-9 items-center justify-center rounded-md hover:bg-white-dark/10 hover:text-primary" button={<IconMenu />}>
+                                <ul className="w-48 py-1 font-semibold text-black dark:text-white-dark">
+                                    <li>
+                                        <button type="button" className="w-full px-4 py-2 text-left hover:bg-primary/10 hover:text-primary" onClick={() => showFolder('archive')}>
+                                            Archive
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button type="button" className="w-full px-4 py-2 text-left hover:bg-primary/10 hover:text-primary">
+                                            New Meeting
+                                        </button>
+                                    </li>
+                                    <li>
+                                        <button type="button" className="w-full px-4 py-2 text-left hover:bg-primary/10 hover:text-primary">
+                                            Join a Meeting
+                                        </button>
+                                    </li>
+                                </ul>
+                            </Dropdown>
+                            <button type="button" className="btn btn-primary shrink-0" onClick={() => openMail('add', null)}>
+                                New Message
+                            </button>
+                        </div>
+                        <ul className="flex w-full min-w-0 max-w-full flex-nowrap overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-[#ebedf2] font-semibold dark:border-[#191e3a]">
+                            {(
+                                [
+                                    ['inbox', 'Inbox'],
+                                    ['star', 'Marked'],
+                                    ['sent_mail', 'Sent'],
+                                    ['spam', 'Spam'],
+                                    ['draft', 'Drafts'],
+                                    ['trash', 'Trash'],
+                                ] as const
+                            ).map(([id, label]) => {
+                                const count = id === 'inbox' || id === 'draft' ? mailList.filter((row: any) => row.type === id).length : null;
+                                const active = !isEdit && selectedTab === id;
+                                return (
+                                    <li key={id} className="shrink-0">
+                                        <button
+                                            type="button"
+                                            onClick={() => showFolder(id)}
+                                            className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b border-transparent p-4 hover:border-primary hover:text-primary ${active ? '!border-primary text-primary' : ''}`}
+                                        >
+                                            {label}
+                                            {count !== null ? <span className="rounded-md bg-primary-light px-2 py-0.5 text-xs font-semibold dark:bg-[#060818]">{count}</span> : null}
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </div>
                     {!selectedMail && !isEdit && (
-                        <div className="flex h-full flex-col">
-                            <div className="flex flex-wrap-reverse items-center justify-between gap-4 p-4">
+                        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                            <div className="flex flex-wrap items-center justify-between gap-4 p-4">
                                 <div className="flex w-full items-center sm:w-auto">
                                     <div className="ltr:mr-4 rtl:ml-4">
                                         <input
@@ -707,8 +759,8 @@ const ComponentsAppsMailbox = () => {
 
                                     <div className="ltr:mr-4 rtl:ml-4">
                                         <Tippy content="Refresh">
-                                            <button type="button" className="flex items-center hover:text-primary" onClick={() => refreshMails()}>
-                                                <IconRefresh />
+                                            <button type="button" className="flex items-center hover:text-primary" onClick={() => refreshMails()} aria-label="Refresh">
+                                                <IconRefresh className={isRefreshing ? 'animate-spin' : ''} />
                                             </button>
                                         </Tippy>
                                     </div>
@@ -836,9 +888,6 @@ const ComponentsAppsMailbox = () => {
 
                                 <div className="flex w-full items-center justify-between sm:w-auto">
                                     <div className="flex items-center ltr:mr-4 rtl:ml-4">
-                                        <button type="button" className="block hover:text-primary ltr:mr-3 rtl:ml-3 xl:hidden" onClick={() => setIsShowMailMenu(!isShowMailMenu)}>
-                                            <IconMenu />
-                                        </button>
                                         <div className="group relative">
                                             <input
                                                 type="text"
@@ -957,7 +1006,7 @@ const ComponentsAppsMailbox = () => {
                             <div className="h-px border-b border-white-light dark:border-[#1b2e4b]"></div>
 
                             {pagedMails.length ? (
-                                <div className="table-responsive min-h-[400px] grow overflow-y-auto sm:min-h-[300px]">
+                                <div className="table-responsive min-h-0 flex-1 overflow-x-auto overflow-y-auto [scrollbar-gutter:stable]">
                                     <table className="table-hover">
                                         <tbody>
                                             {pagedMails.map((mail: any) => {
@@ -1015,7 +1064,7 @@ const ComponentsAppsMailbox = () => {
                                                             </div>
                                                         </td>
                                                         <td>
-                                                            <div className="line-clamp-1 min-w-[300px] overflow-hidden font-medium text-white-dark">
+                                                                <div className="line-clamp-1 min-w-0 overflow-hidden font-medium text-white-dark">
                                                                 <span className={`${mail.isUnread ? 'font-semibold text-gray-800 dark:text-gray-300' : ''}`}>
                                                                     <span>{mail.title}</span> &minus;
                                                                     <span> {mail.displayDescription}</span>
@@ -1053,7 +1102,7 @@ const ComponentsAppsMailbox = () => {
                     )}
 
                     {selectedMail && !isEdit && (
-                        <div>
+                        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
                             <div className="flex flex-wrap items-center justify-between p-4">
                                 <div className="flex items-center">
                                     <button type="button" className="hover:text-primary ltr:mr-2 rtl:ml-2" onClick={() => setSelectedMail(null)}>
@@ -1073,7 +1122,7 @@ const ComponentsAppsMailbox = () => {
                             <div className="h-px border-b border-white-light dark:border-[#1b2e4b]"></div>
                             <div className="relative p-4">
                                 <div className="flex flex-wrap">
-                                    <div className="flex-shrink-0 ltr:mr-2 rtl:ml-2">
+                                    <div className="relative flex-shrink-0 ltr:mr-2 rtl:ml-2">
                                         {selectedMail.path ? (
                                             <img src={selectedMail.avatarUrl || `/assets/images/${selectedMail.path || 'profile-1.jpeg'}`} className="h-12 w-12 rounded-full object-cover" alt="avatar" />
                                         ) : (
@@ -1081,6 +1130,7 @@ const ComponentsAppsMailbox = () => {
                                                 <IconUser className="h-5 w-5" />
                                             </div>
                                         )}
+                                        <OnlineStatusDot userId={selectedMail.personId} size="md" />
                                     </div>
                                     <div className="flex-1 ltr:mr-2 rtl:ml-2">
                                         <div className="flex items-center">
@@ -1229,47 +1279,42 @@ const ComponentsAppsMailbox = () => {
                     )}
 
                     {isEdit && (
-                        <div className="relative">
+                        <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]">
                             <div className="flex items-center px-6 py-4">
-                                <button type="button" className="block hover:text-primary ltr:mr-3 rtl:ml-3 xl:hidden" onClick={() => setIsShowMailMenu(!isShowMailMenu)}>
-                                    <IconMenu />
-                                </button>
                                 <h4 className="text-lg font-medium text-gray-600 dark:text-gray-400">Message</h4>
                             </div>
                             <div className="h-px bg-gradient-to-l from-indigo-900/20 via-black to-indigo-900/20 opacity-[0.1] dark:via-white"></div>
-                            <form className="grid gap-6 p-6">
-                                <div>
-                                    <input
-                                        id="to"
-                                        type="text"
-                                        className="form-input"
-                                        placeholder="Enter To"
-                                        defaultValue={params.to}
-                                        onChange={(e) => {
-                                            changeValue(e);
-                                        }}
-                                    />
-                                </div>
+                            <form key={composeKey} className="grid gap-6 p-6">
+                                <MailRecipientInput
+                                    id="to"
+                                    placeholder="Enter To"
+                                    value={params.to || ''}
+                                    teammates={directory}
+                                    onValue={(value) => setParams((current: any) => ({ ...current, to: value }))}
+                                />
+                                <MailRecipientInput
+                                    id="cc"
+                                    placeholder="Enter Cc"
+                                    value={params.cc || ''}
+                                    teammates={directory}
+                                    onValue={(value) => setParams((current: any) => ({ ...current, cc: value }))}
+                                />
 
                                 <div>
-                                    <input id="cc" type="text" className="form-input" placeholder="Enter Cc" defaultValue={params.cc} onChange={(e) => changeValue(e)} />
-                                </div>
-
-                                <div>
-                                    <input id="title" type="text" className="form-input" placeholder="Enter Subject" defaultValue={params.title} onChange={(e) => changeValue(e)} />
+                                    <input id="title" type="text" className="form-input" placeholder="Enter Subject" value={params.title || ''} onChange={changeValue} />
                                 </div>
 
                                 <div className="h-fit">
                                     <ReactQuill
+                                        key={composeKey}
                                         theme="snow"
                                         value={params.description || ''}
-                                        defaultValue={params.description || ''}
-                                        onChange={(content, delta, source, editor) => {
-                                            params.description = content;
-                                            params.displayDescription = editor.getText();
-                                            setParams({
-                                                ...params,
-                                            });
+                                        onChange={(content, _delta, source, editor) => {
+                                            if (source !== 'user') {
+                                                return;
+                                            }
+                                            const displayDescription = editor.getText();
+                                            setParams((current: any) => (current.description === content ? current : { ...current, description: content, displayDescription }));
                                         }}
                                         style={{ minHeight: '200px' }}
                                     />
@@ -1282,8 +1327,8 @@ const ComponentsAppsMailbox = () => {
                                         multiple
                                         accept="image/*,.zip,.pdf,.xls,.xlsx,.txt,.doc,.docx"
                                         onChange={(event) => {
-                                            params.file = event.target.files;
-                                            setParams({ ...params });
+                                            const file = event.target.files;
+                                            setParams((current: any) => ({ ...current, file }));
                                         }}
                                     />
                                 </div>

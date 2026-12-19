@@ -44,6 +44,7 @@ function asStored(row: NotificationRow, sender: SenderProfile | null): StoredNot
         createdAt: row.created_at,
         senderName: sender?.name ?? null,
         senderAvatarUrl: sender?.avatarUrl ?? null,
+        senderId: row.sender_id,
         dedupeKey: row.dedupe_key,
     };
 }

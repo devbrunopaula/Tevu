@@ -36,7 +36,7 @@ import { useDispatch, useSelector } from 'react-redux';
 
 const iconButtonClass = 'inline-flex shrink-0 items-center justify-center rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60';
 
-const Header = ({ account, trial = null }: { account: AccountSummary | null; trial?: TrialBannerModel | null }) => {
+const Header = ({ account, trial = null, userId = null }: { account: AccountSummary | null; trial?: TrialBannerModel | null; userId?: string | null }) => {
     const pathname = usePathname();
     const dispatch = useDispatch();
     const router = useRouter();
@@ -238,7 +238,7 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                                     btnClassName="group relative block"
                                     button={
                                         <>
-                                            <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-9 w-9 rounded-full text-sm saturate-50 group-hover:saturate-100" />
+                                            <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} userId={userId} className="h-9 w-9 rounded-full text-sm saturate-50 group-hover:saturate-100" />
                                             <span className="sr-only">{account?.name ?? t('account')}</span>
                                         </>
                                     }
@@ -246,7 +246,7 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                                     <ul className="w-[230px] !py-0 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
                                         <li>
                                             <div className="flex items-center px-4 py-4">
-                                                <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} className="h-10 w-10 shrink-0 rounded-md text-sm" />
+                                                <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} userId={userId} className="h-10 w-10 shrink-0 rounded-md text-sm" />
                                                 <div className="min-w-0 ltr:pl-4 rtl:pr-4">
                                                     <h4 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
                                                         <span className="truncate">{account?.name ?? t('account')}</span>

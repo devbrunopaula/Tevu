@@ -1,4 +1,5 @@
 import SetupNotice from '@/components/auth/setup-notice';
+import OnlineProvider from '@/components/presence/online-provider';
 import ContentAnimation from '@/components/layouts/content-animation';
 import Footer from '@/components/layouts/footer';
 import Header from '@/components/layouts/header';
@@ -27,7 +28,7 @@ export default async function DefaultLayout({ children }: { children: React.Reac
     const subscription = canSeeTrialBanner(access.account.role) && access.tenant ? await loadTenantSubscription(access.tenant.id) : null;
     const trial = subscription ? trialBannerFromSnapshot(access.account.role, subscription) : null;
     return (
-        <>
+        <OnlineProvider userId={access.user.id} tenantId={access.tenant?.id ?? null}>
             {/* BEGIN MAIN CONTAINER */}
             <div className="relative">
                 <Overlay />
@@ -39,7 +40,7 @@ export default async function DefaultLayout({ children }: { children: React.Reac
                     {/* END SIDEBAR */}
                     <div className="main-content flex min-h-screen min-w-0 max-w-full flex-col">
                         {/* BEGIN TOP NAVBAR */}
-                        <Header account={access.account} trial={trial} />
+                        <Header account={access.account} trial={trial} userId={access.user.id} />
                         {/* END TOP NAVBAR */}
 
                         {/* BEGIN CONTENT AREA */}
@@ -53,6 +54,6 @@ export default async function DefaultLayout({ children }: { children: React.Reac
                     </div>
                 </MainContainer>
             </div>
-        </>
+        </OnlineProvider>
     );
 }
