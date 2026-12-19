@@ -29,6 +29,16 @@ test('normalizeComposeFiles tolerates null and empty file lists', () => {
     assert.deepEqual(normalizeComposeFiles(undefined), []);
 });
 
+test('compose Save and Send buttons use separate submitting state for spinners', () => {
+    const mailbox = readFileSync(path.join(process.cwd(), 'components/apps/mailbox/components-apps-mailbox.tsx'), 'utf8');
+    assert.match(mailbox, /useState<'save' \| 'send' \| null>\(null\)/);
+    assert.match(mailbox, /setComposeSubmitting\(type === 'send' \? 'send' : 'save'\)/);
+    assert.match(mailbox, /\.finally\(\(\) => setComposeSubmitting\(null\)\)/);
+    assert.match(mailbox, /composeSubmitting === 'save'/);
+    assert.match(mailbox, /composeSubmitting === 'send'/);
+    assert.doesNotMatch(mailbox, /useState\(false\)[\s\S]{0,80}composeSubmitting/);
+});
+
 test('mailbox send uses To-only p_recipient_ids and compose attachment APIs', () => {
     const root = process.cwd();
     const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
