@@ -3,18 +3,24 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { applyChatReadToNotices, planChatReadFromNotice, type ChatNoticeRow } from '../lib/chat/notice-sync';
 import { chatMessageView, type ChatContactView, type ChatMessageView } from '../lib/chat/view';
 import {
     applyChatReadMark,
+    applyOwnChatRead,
     applyPeerReadReceipt,
     chatMenuUnreadTotal,
     chatReadReceiptFilter,
     chatReadStateRow,
-    formatReadReceiptStamp,
+    chatReadWriteForMark,
+    conversationPreviewCheck,
+    deliveryCheck,
+    hasUnreadIncoming,
     isChatUnread,
+    ownChatReadFilter,
+    ownReadFromRealtime,
     peerReadFromRealtime,
     readReceiptForMessage,
-    readReceiptLabel,
     shouldAutoMarkRead,
 } from '../lib/chat/receipts';
 
@@ -45,26 +51,23 @@ function bubble(id: string, fromUserId: string, createdAt: string, pending = fal
     return { id, fromUserId, toUserId: fromUserId === 'ada' ? 'me' : 'ada', text: id, createdAt, pending };
 }
 
-const now = new Date(2026, 11, 19, 15, 0, 0);
 const todayRead = new Date(2026, 11, 19, 10, 42, 0).toISOString();
 const yesterdayRead = new Date(2026, 11, 18, 22, 5, 0).toISOString();
 const olderRead = new Date(2026, 11, 17, 9, 0, 0).toISOString();
 const sentAt = new Date(2026, 11, 19, 10, 0, 0).toISOString();
 
-test('read receipts say Delivered until the peer cursor passes the latest outgoing message', () => {
-    assert.equal(formatReadReceiptStamp(todayRead, now), 'Read 10:42 AM');
-    assert.equal(formatReadReceiptStamp(yesterdayRead, now), 'Read Yesterday');
-    assert.equal(formatReadReceiptStamp(olderRead, now), 'Read Dec 17');
-
-    assert.equal(readReceiptLabel({ messageCreatedAt: sentAt, peerLastReadAt: null, now }), 'Delivered');
-    assert.equal(readReceiptLabel({ messageCreatedAt: sentAt, peerLastReadAt: new Date(2026, 11, 19, 9, 0, 0).toISOString(), now }), 'Delivered');
-    assert.equal(readReceiptLabel({ messageCreatedAt: sentAt, peerLastReadAt: sentAt, now }), 'Read 10:00 AM');
-    assert.equal(readReceiptLabel({ messageCreatedAt: sentAt, peerLastReadAt: todayRead, now }), 'Read 10:42 AM');
-    assert.equal(readReceiptLabel({ messageCreatedAt: sentAt, peerLastReadAt: yesterdayRead, now }), 'Delivered');
+test('outgoing messages use inline ticks and never a second read timestamp', () => {
+    assert.equal(deliveryCheck({ pending: true, createdAt: sentAt, peerLastReadAt: todayRead }), 'sending');
+    assert.equal(deliveryCheck({ createdAt: sentAt, peerLastReadAt: null }), 'delivered');
+    assert.equal(deliveryCheck({ createdAt: sentAt, peerLastReadAt: new Date(2026, 11, 19, 9, 0, 0).toISOString() }), 'delivered');
+    assert.equal(deliveryCheck({ createdAt: sentAt, peerLastReadAt: sentAt }), 'read');
+    assert.equal(deliveryCheck({ createdAt: sentAt, peerLastReadAt: todayRead }), 'read');
+    assert.equal(deliveryCheck({ createdAt: sentAt, peerLastReadAt: yesterdayRead }), 'delivered');
+    assert.equal(deliveryCheck({ createdAt: 'not-a-date', peerLastReadAt: todayRead }), 'delivered');
 
     const olderSent = new Date(2026, 11, 18, 8, 0, 0).toISOString();
-    assert.equal(readReceiptLabel({ messageCreatedAt: olderSent, peerLastReadAt: yesterdayRead, now }), 'Read Yesterday');
-    assert.equal(readReceiptLabel({ messageCreatedAt: new Date(2026, 11, 16, 8, 0, 0).toISOString(), peerLastReadAt: olderRead, now }), 'Read Dec 17');
+    assert.equal(deliveryCheck({ createdAt: olderSent, peerLastReadAt: yesterdayRead }), 'read');
+    assert.equal(deliveryCheck({ createdAt: new Date(2026, 11, 16, 8, 0, 0).toISOString(), peerLastReadAt: olderRead }), 'read');
 
     const messages = [
         bubble('old-out', 'ada', new Date(2026, 11, 19, 9, 0, 0).toISOString()),
@@ -72,30 +75,13 @@ test('read receipts say Delivered until the peer cursor passes the latest outgoi
         bubble('latest', 'ada', sentAt),
         bubble('pending', 'ada', new Date(2026, 11, 19, 11, 0, 0).toISOString(), true),
     ];
-    assert.equal(
-        readReceiptForMessage({ messages, messageId: 'old-out', contactUserId: 'ada', peerLastReadAt: todayRead, now }),
-        null,
-    );
-    assert.equal(
-        readReceiptForMessage({ messages, messageId: 'incoming', contactUserId: 'ada', peerLastReadAt: todayRead, now }),
-        null,
-    );
-    assert.equal(
-        readReceiptForMessage({ messages, messageId: 'pending', contactUserId: 'ada', peerLastReadAt: todayRead, now }),
-        null,
-    );
-    assert.equal(
-        readReceiptForMessage({ messages, messageId: 'latest', contactUserId: 'ada', peerLastReadAt: todayRead, now }),
-        'Read 10:42 AM',
-    );
-    assert.equal(
-        readReceiptForMessage({ messages, messageId: 'latest', contactUserId: 'ada', peerLastReadAt: null, now }),
-        'Delivered',
-    );
-    assert.equal(
-        readReceiptForMessage({ messages, messageId: 'latest', contactUserId: 'ada', peerLastReadAt: todayRead, group: true, now }),
-        null,
-    );
+    assert.equal(readReceiptForMessage({ messages, messageId: 'old-out', contactUserId: 'ada', peerLastReadAt: todayRead }), 'read');
+    assert.equal(readReceiptForMessage({ messages, messageId: 'incoming', contactUserId: 'ada', peerLastReadAt: todayRead }), null);
+    assert.equal(readReceiptForMessage({ messages, messageId: 'pending', contactUserId: 'ada', peerLastReadAt: todayRead }), 'sending');
+    assert.equal(readReceiptForMessage({ messages, messageId: 'latest', contactUserId: 'ada', peerLastReadAt: todayRead }), 'read');
+    assert.equal(readReceiptForMessage({ messages, messageId: 'latest', contactUserId: 'ada', peerLastReadAt: null }), 'delivered');
+    assert.equal(readReceiptForMessage({ messages, messageId: 'latest', contactUserId: 'ada', peerLastReadAt: null, group: true }), 'delivered');
+    assert.equal(readReceiptForMessage({ messages, messageId: 'pending', contactUserId: 'ada', peerLastReadAt: null, group: true }), 'sending');
 
     const mine = chatMessageView({
         id: 'latest',
@@ -106,6 +92,31 @@ test('read receipts say Delivered until the peer cursor passes the latest outgoi
         createdAt: sentAt,
     });
     assert.equal(mine.fromUserId, 'ada');
+
+    const ada = contact({
+        userId: 'ada',
+        messages,
+        preview: 'latest',
+        peerLastReadAt: todayRead,
+    });
+    assert.equal(conversationPreviewCheck(ada), 'sending');
+    assert.equal(conversationPreviewCheck({ ...ada, messages: messages.slice(0, 3) }), 'read');
+    assert.equal(conversationPreviewCheck({ ...ada, messages: messages.slice(0, 2), peerLastReadAt: null }), null);
+
+    const chat = read('components/apps/chat/components-apps-chat.tsx');
+    assert.match(chat, /#53BDEB/);
+    assert.match(chat, /#8696A0/);
+    assert.match(chat, /text-white-dark/);
+    assert.match(chat, /aria-label=\{label\}/);
+    assert.match(chat, /title=\{label\}/);
+    assert.match(chat, /read \? 'Read'/);
+    assert.match(chat, /data-read-receipt=\{state\}/);
+    assert.match(chat, /flex items-center gap-1 text-xs text-white-dark/);
+    assert.match(chat, /ChatDeliveryChecks state=\{receipt\}/);
+    assert.match(chat, /conversationPreviewCheck/);
+    assert.doesNotMatch(chat, /formatReadReceiptStamp/);
+    assert.doesNotMatch(chat, /Read \{/);
+    assert.doesNotMatch(read('lib/chat/receipts.ts'), /Read \$\{/);
 });
 
 test('unread is a message count or a manual flag, and mark unread does not move the read cursor', () => {
@@ -135,6 +146,39 @@ test('unread is a message count or a manual flag, and mark unread does not move 
     assert.equal(read[0]?.unreadCount, 0);
     assert.equal(isChatUnread(read[0]!), false);
     assert.equal(read[0]?.peerLastReadAt, todayRead);
+
+    const scope = {
+        tenantId: '00000000-0000-4000-8000-0000000000b1',
+        conversationId: '00000000-0000-4000-8000-0000000000c1',
+        userId: '00000000-0000-4000-8000-0000000000a1',
+    };
+    const caughtUp = chatReadWriteForMark({
+        ...scope,
+        peerUserId: '00000000-0000-4000-8000-0000000000a2',
+        lastReadAt: todayRead,
+        incomingCreatedAt: [sentAt],
+        latestMessageId: '00000000-0000-4000-8000-0000000000d1',
+        now: todayRead,
+    });
+    assert.equal(caughtUp.kind, 'clear');
+    assert.equal(hasUnreadIncoming({ lastReadAt: todayRead, incomingCreatedAt: [sentAt] }), false);
+    assert.equal(hasUnreadIncoming({ lastReadAt: null, incomingCreatedAt: [] }), false);
+    assert.equal(hasUnreadIncoming({ lastReadAt: sentAt, incomingCreatedAt: [sentAt] }), false);
+    const behind = chatReadWriteForMark({
+        ...scope,
+        peerUserId: null,
+        lastReadAt: sentAt,
+        incomingCreatedAt: [todayRead],
+        latestMessageId: '00000000-0000-4000-8000-0000000000d1',
+        now: todayRead,
+    });
+    assert.equal(behind.kind, 'read');
+    if (behind.kind === 'read') {
+        assert.equal(behind.lastReadAt, todayRead);
+    }
+    const cleared = chatReadStateRow(caughtUp);
+    assert.equal(cleared.marked_unread, false);
+    assert.equal(Object.hasOwn(cleared, 'last_read_at'), false);
 
     const held = 'conv-ada';
     assert.equal(
@@ -195,6 +239,95 @@ test('unread is a message count or a manual flag, and mark unread does not move 
     assert.equal(applied[1]?.peerLastReadAt, null);
     const ignored = applyPeerReadReceipt([ada], { conversationId: 'conv-ada', lastReadAt: olderRead, tenantId: '00000000-0000-4000-8000-0000000000b2' }, '00000000-0000-4000-8000-0000000000b1');
     assert.equal(ignored[0]?.peerLastReadAt, todayRead);
+
+    assert.equal(ownChatReadFilter(viewer), `user_id=eq.${viewer}`);
+    const own = ownReadFromRealtime({
+        eventType: 'UPDATE',
+        table: 'chat_read_state',
+        new: {
+            conversation_id: 'conv-ada',
+            marked_unread: false,
+            last_read_at: todayRead,
+            tenant_id: '00000000-0000-4000-8000-0000000000b1',
+            user_id: viewer,
+        },
+    });
+    assert.equal(own?.markedUnread, false);
+    const clearedByEnvelope = applyOwnChatRead(
+        [contact({ userId: 'ada', conversationId: 'conv-ada', unreadCount: 2, markedUnread: true })],
+        own!,
+        '00000000-0000-4000-8000-0000000000b1',
+    );
+    assert.equal(clearedByEnvelope[0]?.unreadCount, 0);
+    assert.equal(clearedByEnvelope[0]?.markedUnread, false);
+    const flagged = applyOwnChatRead(clearedByEnvelope, { ...own!, markedUnread: true }, '00000000-0000-4000-8000-0000000000b1');
+    assert.equal(flagged[0]?.markedUnread, true);
+    assert.equal(flagged[0]?.unreadCount, 0);
+    const otherTenant = applyOwnChatRead(flagged, { ...own!, tenantId: '00000000-0000-4000-8000-0000000000b2', markedUnread: false }, '00000000-0000-4000-8000-0000000000b1');
+    assert.equal(otherTenant[0]?.markedUnread, true);
+});
+
+test('chat notice sync stays inside the tenant, user, and conversation', () => {
+    const tenantA = '00000000-0000-4000-8000-0000000000b1';
+    const tenantB = '00000000-0000-4000-8000-0000000000b2';
+    const ada = '00000000-0000-4000-8000-0000000000a1';
+    const bea = '00000000-0000-4000-8000-0000000000a2';
+    const convA = '00000000-0000-4000-8000-0000000000c1';
+    const convB = '00000000-0000-4000-8000-0000000000c2';
+    const notice = (partial: Partial<ChatNoticeRow> & Pick<ChatNoticeRow, 'id'>): ChatNoticeRow => ({
+        id: partial.id,
+        tenantId: partial.tenantId ?? tenantA,
+        userId: partial.userId === undefined ? ada : partial.userId,
+        type: partial.type ?? 'message',
+        href: partial.href === undefined ? '/apps/chat' : partial.href,
+        conversationId: partial.conversationId === undefined ? convA : partial.conversationId,
+        read: partial.read ?? false,
+        createdAt: partial.createdAt ?? sentAt,
+    });
+    const rows = [
+        notice({ id: 'older', createdAt: sentAt }),
+        notice({ id: 'newer', createdAt: todayRead }),
+        notice({ id: 'other-chat', conversationId: convB }),
+        notice({ id: 'mailbox', conversationId: null, href: '/apps/mailbox' }),
+        notice({ id: 'other-user', userId: bea }),
+        notice({ id: 'other-tenant', tenantId: tenantB }),
+        notice({ id: 'billing', type: 'system', conversationId: null, href: null }),
+    ];
+    const read = applyChatReadToNotices(rows, { tenantId: tenantA, userId: ada, conversationId: convA }, true);
+    assert.equal(read.find((row) => row.id === 'older')?.read, true);
+    assert.equal(read.find((row) => row.id === 'newer')?.read, true);
+    assert.equal(read.find((row) => row.id === 'other-chat')?.read, false);
+    assert.equal(read.find((row) => row.id === 'mailbox')?.read, false);
+    assert.equal(read.find((row) => row.id === 'other-user')?.read, false);
+    assert.equal(read.find((row) => row.id === 'other-tenant')?.read, false);
+    assert.equal(read.find((row) => row.id === 'billing')?.read, false);
+
+    const unread = applyChatReadToNotices(
+        read.map((row) => ({ ...row, read: true })),
+        { tenantId: tenantA, userId: ada, conversationId: convA },
+        false,
+    );
+    assert.equal(unread.find((row) => row.id === 'newer')?.read, false);
+    assert.equal(unread.find((row) => row.id === 'older')?.read, true);
+    assert.equal(unread.find((row) => row.id === 'mailbox')?.read, true);
+
+    const base = {
+        type: 'message' as const,
+        conversationId: convA,
+        userId: ada,
+        tenantMatches: true,
+        isParticipant: true,
+        readChanged: true,
+        hasUnreadIncoming: false,
+    };
+    assert.equal(planChatReadFromNotice({ ...base, read: true }), 'clear-flag');
+    assert.equal(planChatReadFromNotice({ ...base, read: true, hasUnreadIncoming: true }), 'advance-cursor');
+    assert.equal(planChatReadFromNotice({ ...base, read: false }), 'mark-unread');
+    assert.equal(planChatReadFromNotice({ ...base, read: true, tenantMatches: false }), 'ignore');
+    assert.equal(planChatReadFromNotice({ ...base, read: true, isParticipant: false }), 'ignore');
+    assert.equal(planChatReadFromNotice({ ...base, read: true, conversationId: null }), 'ignore');
+    assert.equal(planChatReadFromNotice({ ...base, read: true, readChanged: false }), 'ignore');
+    assert.equal(planChatReadFromNotice({ ...base, read: true, type: 'system' }), 'ignore');
 });
 
 test('chat wires receipts, the unread dot, and the peer realtime filter without dropping the Vristo controls', () => {
@@ -205,7 +338,15 @@ test('chat wires receipts, the unread dot, and the peer realtime filter without 
 
     assert.match(chat, /readReceiptForMessage/);
     assert.match(chat, /data-read-receipt/);
+    assert.match(chat, /data-chat-unread="count"/);
     assert.match(chat, /data-chat-unread="dot"/);
+    assert.match(chat, /items-center gap-1/);
+    assert.match(chat, /data-chat-read-action="menu"/);
+    assert.match(chat, /shrink-0/);
+    assert.match(chat, /attachOwnChatRead/);
+    assert.match(chat, /IconSend/);
+    assert.match(chat, /IconPhone/);
+    assert.match(chat, /IconMoodSmile/);
     assert.match(chat, /h-2\.5 w-2\.5 shrink-0 rounded-full bg-primary/);
     assert.match(chat, /Mark as Unread/);
     assert.match(chat, /Mark as Read/);
@@ -226,8 +367,10 @@ test('chat wires receipts, the unread dot, and the peer realtime filter without 
 
     assert.match(actions, /kind: 'unread'/);
     assert.match(actions, /kind: 'read'/);
+    assert.match(actions, /chatReadWriteForMark/);
     assert.match(actions, /eq\('peer_user_id', access\.userId\)/);
     assert.match(actions, /marked_unread/);
+    assert.doesNotMatch(actions, /from\('notifications'\)/);
 
     assert.match(migration, /add column if not exists marked_unread boolean not null default false/i);
     assert.match(migration, /peer_user_id = \(SELECT auth\.uid\(\)\)/);
@@ -236,4 +379,28 @@ test('chat wires receipts, the unread dot, and the peer realtime filter without 
     assert.match(migration, /pg_publication_tables/);
     assert.match(migration, /ALTER PUBLICATION supabase_realtime ADD TABLE public\.chat_read_state/);
     assert.match(migration, /REPLICA IDENTITY FULL/);
+
+    const sync = read('supabase/migrations/20261222100000_chat_notification_read_sync.sql').replace(/--.*$/gm, '');
+    const notices = read('components/layouts/topbar-notices.tsx');
+    const realtime = read('lib/notifications/realtime.ts');
+    assert.match(sync, /conversation_id/);
+    assert.match(sync, /sync_chat_notices_from_read_state/);
+    assert.match(sync, /sync_chat_read_from_notice/);
+    assert.match(sync, /chat_tenant_matches/);
+    assert.match(sync, /NEW\.tenant_id/);
+    assert.match(sync, /NEW\.user_id/);
+    assert.match(sync, /marked_unread = false/);
+    assert.match(sync, /read = true/);
+    assert.match(sync, /read_at = NULL/);
+    assert.match(sync, /'\/apps\/chat'/);
+    assert.match(sync, /REVOKE ALL ON FUNCTION public\.sync_chat_notices_from_read_state\(\) FROM PUBLIC, anon, authenticated/);
+    assert.match(sync, /REVOKE ALL ON FUNCTION public\.sync_chat_read_from_notice\(\) FROM PUBLIC, anon, authenticated/);
+    assert.doesNotMatch(sync, /GRANT INSERT ON TABLE public\.notifications TO authenticated/);
+    assert.doesNotMatch(sync, /CREATE FUNCTION public\.sync_chat_notices_from_read_state\(\)[\s\S]*row_security = off/);
+    assert.doesNotMatch(sync, /CREATE FUNCTION public\.sync_chat_read_from_notice\(\)[\s\S]*row_security = off/);
+    assert.match(notices, /attachTopbarNoticesRealtime/);
+    assert.match(notices, /IconMailDot/);
+    assert.match(realtime, /listen\('UPDATE'\)/);
+    assert.match(realtime, /table: 'notifications'/);
+    assert.match(read('components/layouts/header.tsx'), /TopbarNotices/);
 });
