@@ -22,7 +22,9 @@ import IconUser from '@/components/icon/icon-user';
 import IconXCircle from '@/components/icon/icon-x-circle';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { navItems } from '@/components/layouts/nav-items';
+import { TrialStatusBanner } from '@/components/layouts/trial-status-banner';
 import { activeNavHref, canAccessPath, type AccountSummary } from '@/lib/auth/access';
+import type { TrialBannerModel } from '@/lib/billing/trial-banner';
 import { saveHideLeftNav } from '@/lib/account/client-settings';
 import { initialsFromName } from '@/lib/account/settings';
 import { isProfileLanguage } from '@/lib/account/settings';
@@ -62,7 +64,7 @@ const TONE_CLASS: Record<(typeof SAMPLE_MESSAGES)[number]['tone'], string> = {
     warning: 'bg-warning-light text-warning dark:bg-warning dark:text-warning-light',
 };
 
-const Header = ({ account }: { account: AccountSummary | null }) => {
+const Header = ({ account, trial = null }: { account: AccountSummary | null; trial?: TrialBannerModel | null }) => {
     const pathname = usePathname();
     const dispatch = useDispatch();
     const router = useRouter();
@@ -168,36 +170,39 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                     </div>
 
                     <div className="flex min-w-0 flex-1 items-center space-x-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:ltr:ml-0 sm:rtl:mr-0 lg:space-x-2 rtl:space-x-reverse">
-                        <div className="min-w-0 sm:ltr:mr-auto sm:rtl:ml-auto">
-                            <form
-                                className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:translate-y-0`}
-                                onSubmit={onSearch}
-                            >
-                                <div className="relative">
-                                    <input
-                                        type="text"
-                                        className="peer form-input w-full bg-gray-100 placeholder:tracking-widest ltr:pl-9 ltr:pr-9 rtl:pl-9 rtl:pr-9 sm:bg-transparent ltr:sm:pr-4 rtl:sm:pl-4"
-                                        placeholder={`${t('search')}...`}
-                                        aria-label={t('search')}
-                                        data-topbar-item="search"
-                                    />
-                                    <button type="button" className="absolute inset-0 h-9 w-9 appearance-none peer-focus:text-primary ltr:right-auto rtl:left-auto">
-                                        <IconSearch className="mx-auto" />
-                                    </button>
-                                    <button type="button" className="absolute top-1/2 block -translate-y-1/2 hover:opacity-80 ltr:right-2 rtl:left-2 sm:hidden" onClick={() => setSearch(false)}>
-                                        <IconXCircle />
-                                    </button>
-                                </div>
-                            </form>
-                            <button
-                                type="button"
-                                onClick={() => setSearch(!search)}
-                                className="search_btn rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 dark:bg-dark/40 dark:hover:bg-dark/60 sm:hidden"
-                                aria-label={t('search')}
-                                data-topbar-item="search-toggle"
-                            >
-                                <IconSearch className="mx-auto h-4.5 w-4.5 dark:text-[#d0d2d6]" />
-                            </button>
+                        <div className="flex min-w-0 items-center gap-4 sm:ltr:mr-auto sm:rtl:ml-auto">
+                            <div className="min-w-0">
+                                <form
+                                    className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:translate-y-0`}
+                                    onSubmit={onSearch}
+                                >
+                                    <div className="relative">
+                                        <input
+                                            type="text"
+                                            className="peer form-input w-full bg-gray-100 placeholder:tracking-widest ltr:pl-9 ltr:pr-9 rtl:pl-9 rtl:pr-9 sm:bg-transparent ltr:sm:pr-4 rtl:sm:pl-4"
+                                            placeholder={`${t('search')}...`}
+                                            aria-label={t('search')}
+                                            data-topbar-item="search"
+                                        />
+                                        <button type="button" className="absolute inset-0 h-9 w-9 appearance-none peer-focus:text-primary ltr:right-auto rtl:left-auto">
+                                            <IconSearch className="mx-auto" />
+                                        </button>
+                                        <button type="button" className="absolute top-1/2 block -translate-y-1/2 hover:opacity-80 ltr:right-2 rtl:left-2 sm:hidden" onClick={() => setSearch(false)}>
+                                            <IconXCircle />
+                                        </button>
+                                    </div>
+                                </form>
+                                <button
+                                    type="button"
+                                    onClick={() => setSearch(!search)}
+                                    className="search_btn rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 dark:bg-dark/40 dark:hover:bg-dark/60 sm:hidden"
+                                    aria-label={t('search')}
+                                    data-topbar-item="search-toggle"
+                                >
+                                    <IconSearch className="mx-auto h-4.5 w-4.5 dark:text-[#d0d2d6]" />
+                                </button>
+                            </div>
+                            <TrialStatusBanner trial={trial} placement="pill" />
                         </div>
                         <div>
                             {themeConfig.theme === 'light' ? (
@@ -447,6 +452,8 @@ const Header = ({ account }: { account: AccountSummary | null }) => {
                         </div>
                     </div>
                 </div>
+
+                <TrialStatusBanner trial={trial} placement="bar" />
 
                 <ul className="horizontal-menu hidden border-t border-[#ebedf2] bg-white px-6 py-1.5 font-semibold text-black rtl:space-x-reverse dark:border-[#191e3a] dark:bg-black dark:text-white-dark lg:space-x-1.5 xl:space-x-8">
                     {visibleNav.map((item) => (
