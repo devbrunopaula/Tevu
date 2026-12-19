@@ -4,7 +4,6 @@ import IconArchive from '@/components/icon/icon-archive';
 import IconArrowBackward from '@/components/icon/icon-arrow-backward';
 import IconArrowForward from '@/components/icon/icon-arrow-forward';
 import IconArrowLeft from '@/components/icon/icon-arrow-left';
-import IconBook from '@/components/icon/icon-book';
 import IconBookmark from '@/components/icon/icon-bookmark';
 import IconCaretDown from '@/components/icon/icon-caret-down';
 import IconChartSquare from '@/components/icon/icon-chart-square';
@@ -13,12 +12,12 @@ import IconFile from '@/components/icon/icon-file';
 import IconFolder from '@/components/icon/icon-folder';
 import IconGallery from '@/components/icon/icon-gallery';
 import IconHelpCircle from '@/components/icon/icon-help-circle';
-import IconHorizontalDots from '@/components/icon/icon-horizontal-dots';
 import IconInfoHexagon from '@/components/icon/icon-info-hexagon';
 import IconMail from '@/components/icon/icon-mail';
 import IconMenu from '@/components/icon/icon-menu';
 import IconMessage2 from '@/components/icon/icon-message2';
-import IconOpenBook from '@/components/icon/icon-open-book';
+import IconMailDot from '@/components/icon/icon-mail-dot';
+import IconMailOpen from '@/components/icon/icon-mail-open';
 import IconPaperclip from '@/components/icon/icon-paperclip';
 import IconPlus from '@/components/icon/icon-plus';
 import IconPrinter from '@/components/icon/icon-printer';
@@ -909,65 +908,84 @@ const ComponentsAppsMailbox = () => {
                     {!selectedMail && !isEdit && (
                         <div className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col overflow-hidden">
                             <div className="flex flex-wrap items-center justify-between gap-4 p-4">
-                                <div className="flex w-full items-center sm:w-auto">
-                                    <div className="ltr:mr-4 rtl:ml-4">
-                                        <input
-                                            type="checkbox"
-                                            className="form-checkbox"
-                                            checked={checkAllCheckbox()}
-                                            value={ids}
-                                            onChange={() => {
-                                                if (ids.length === filteredMailList.length) {
-                                                    setIds([]);
-                                                } else {
-                                                    let checkedIds = filteredMailList.map((d: any) => {
-                                                        return d.id;
-                                                    });
-                                                    setIds([...checkedIds]);
-                                                }
-                                            }}
-                                            onClick={(event) => event.stopPropagation()}
-                                        />
-                                    </div>
+                                <div
+                                    className="flex min-w-0 w-full max-w-full flex-nowrap items-center gap-2 sm:w-auto sm:gap-3"
+                                    data-mailbox-toolbar="list"
+                                >
+                                    <Tippy content="Select all">
+                                        <label className="flex shrink-0 cursor-pointer items-center p-1">
+                                            <input
+                                                type="checkbox"
+                                                className="form-checkbox"
+                                                checked={checkAllCheckbox()}
+                                                value={ids}
+                                                aria-label="Select all"
+                                                onChange={() => {
+                                                    if (ids.length === filteredMailList.length) {
+                                                        setIds([]);
+                                                    } else {
+                                                        let checkedIds = filteredMailList.map((d: any) => {
+                                                            return d.id;
+                                                        });
+                                                        setIds([...checkedIds]);
+                                                    }
+                                                }}
+                                                onClick={(event) => event.stopPropagation()}
+                                            />
+                                        </label>
+                                    </Tippy>
 
-                                    <div className="ltr:mr-4 rtl:ml-4">
-                                        <Tippy content="Refresh">
-                                            <button type="button" className="flex items-center hover:text-primary" onClick={() => refreshMails()} aria-label="Refresh">
-                                                <IconRefresh className={isRefreshing ? 'animate-spin' : ''} />
-                                            </button>
-                                        </Tippy>
-                                    </div>
+                                    <Tippy content="Refresh">
+                                        <button
+                                            type="button"
+                                            className="flex shrink-0 items-center p-1 hover:text-primary"
+                                            onClick={() => refreshMails()}
+                                            aria-label="Refresh"
+                                            data-mailbox-toolbar-action="refresh"
+                                        >
+                                            <IconRefresh className={isRefreshing ? 'animate-spin' : ''} />
+                                        </button>
+                                    </Tippy>
 
                                     {selectedTab !== 'trash' && (
-                                        <ul className="flex grow items-center gap-4 sm:flex-none ltr:sm:mr-4 rtl:sm:ml-4">
-                                            <li>
-                                                <div>
-                                                    <Tippy content="Archive">
-                                                        <button type="button" className="flex items-center hover:text-primary" onClick={setArchive}>
-                                                            <IconArchive />
-                                                        </button>
-                                                    </Tippy>
-                                                </div>
+                                        <ul className="flex min-w-0 flex-1 flex-nowrap items-center gap-2 sm:flex-none sm:gap-3">
+                                            <li className="shrink-0">
+                                                <Tippy content="Archive">
+                                                    <button
+                                                        type="button"
+                                                        className="flex items-center p-1 hover:text-primary"
+                                                        onClick={setArchive}
+                                                        aria-label="Archive"
+                                                        data-mailbox-toolbar-action="archive"
+                                                    >
+                                                        <IconArchive />
+                                                    </button>
+                                                </Tippy>
                                             </li>
-                                            <li>
-                                                <div>
-                                                    <Tippy content="Spam">
-                                                        <button type="button" className="flex items-center hover:text-primary" onClick={setSpam}>
-                                                            <IconInfoHexagon />
-                                                        </button>
-                                                    </Tippy>
-                                                </div>
+                                            <li className="shrink-0">
+                                                <Tippy content="Spam">
+                                                    <button
+                                                        type="button"
+                                                        className="flex items-center p-1 hover:text-primary"
+                                                        onClick={setSpam}
+                                                        aria-label="Spam"
+                                                        data-mailbox-toolbar-action="spam"
+                                                    >
+                                                        <IconInfoHexagon />
+                                                    </button>
+                                                </Tippy>
                                             </li>
-                                            <li>
-                                                <div className="dropdown">
+                                            <li className="shrink-0">
+                                                <div className="dropdown" data-mailbox-toolbar-action="group">
                                                     <Dropdown
                                                         offset={[0, 1]}
                                                         placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
-                                                        btnClassName="hover:text-primary flex items-center"
+                                                        btnClassName="hover:text-primary flex items-center p-1"
+                                                        ariaLabel="Group"
                                                         popperClassName={MAILBOX_DROPDOWN_POPPER_CLASS}
                                                         button={
                                                             <Tippy content="Group">
-                                                                <span>
+                                                                <span className="flex items-center">
                                                                     <IconWheel />
                                                                 </span>
                                                             </Tippy>
@@ -1002,60 +1020,70 @@ const ComponentsAppsMailbox = () => {
                                                     </Dropdown>
                                                 </div>
                                             </li>
-                                            <li>
-                                                <div className="dropdown">
-                                                    <Dropdown
-                                                        offset={[0, 1]}
-                                                        placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
-                                                        btnClassName="hover:text-primary flex items-center"
-                                                        popperClassName={MAILBOX_DROPDOWN_POPPER_CLASS}
-                                                        button={<IconHorizontalDots className="rotate-90 opacity-70" />}
+                                            <li className="shrink-0" data-mailbox-toolbar-action="mark-read">
+                                                <Tippy content="Mark as Read">
+                                                    <button
+                                                        type="button"
+                                                        className="flex items-center p-1 hover:text-primary"
+                                                        onClick={() => setAction('read')}
+                                                        aria-label="Mark as Read"
                                                     >
-                                                        <ul className="whitespace-nowrap">
-                                                            <li>
-                                                                <button type="button" className="w-full" onClick={() => setAction('read')}>
-                                                                    <IconOpenBook className="shrink-0 ltr:mr-2 rtl:ml-2" />
-                                                                    Mark as Read
-                                                                </button>
-                                                            </li>
-                                                            <li>
-                                                                <button type="button" className="w-full" onClick={() => setAction('unread')}>
-                                                                    <IconBook className="shrink-0 ltr:mr-2 rtl:ml-2" />
-                                                                    Mark as Unread
-                                                                </button>
-                                                            </li>
-                                                            <li>
-                                                                <button type="button" className="w-full" onClick={() => setAction('trash')}>
-                                                                    <IconTrashLines className="shrink-0 ltr:mr-2 rtl:ml-2" />
-                                                                    Trash
-                                                                </button>
-                                                            </li>
-                                                        </ul>
-                                                    </Dropdown>
-                                                </div>
+                                                        <IconMailOpen />
+                                                    </button>
+                                                </Tippy>
+                                            </li>
+                                            <li className="shrink-0" data-mailbox-toolbar-action="mark-unread">
+                                                <Tippy content="Mark as Unread">
+                                                    <button
+                                                        type="button"
+                                                        className="flex items-center p-1 hover:text-primary"
+                                                        onClick={() => setAction('unread')}
+                                                        aria-label="Mark as Unread"
+                                                    >
+                                                        <IconMailDot />
+                                                    </button>
+                                                </Tippy>
+                                            </li>
+                                            <li className="shrink-0" data-mailbox-toolbar-action="delete">
+                                                <Tippy content="Delete">
+                                                    <button
+                                                        type="button"
+                                                        className="flex items-center p-1 hover:text-danger"
+                                                        onClick={() => setAction('trash')}
+                                                        aria-label="Delete"
+                                                    >
+                                                        <IconTrashLines />
+                                                    </button>
+                                                </Tippy>
                                             </li>
                                         </ul>
                                     )}
 
                                     {selectedTab === 'trash' && (
-                                        <ul className="flex flex-1 items-center gap-4 sm:flex-none ltr:sm:mr-3 rtl:sm:ml-4">
-                                            <li>
-                                                <div>
-                                                    <Tippy content="Permanently Delete">
-                                                        <button type="button" className="block hover:text-primary" onClick={() => setAction('delete')}>
-                                                            <IconTrash />
-                                                        </button>
-                                                    </Tippy>
-                                                </div>
+                                        <ul className="flex min-w-0 flex-1 flex-nowrap items-center gap-2 sm:flex-none sm:gap-3" data-mailbox-toolbar="trash">
+                                            <li className="shrink-0">
+                                                <Tippy content="Permanently Delete">
+                                                    <button
+                                                        type="button"
+                                                        className="flex items-center p-1 hover:text-primary"
+                                                        onClick={() => setAction('delete')}
+                                                        aria-label="Permanently Delete"
+                                                    >
+                                                        <IconTrash />
+                                                    </button>
+                                                </Tippy>
                                             </li>
-                                            <li>
-                                                <div>
-                                                    <Tippy content="Restore">
-                                                        <button type="button" className="block hover:text-primary" onClick={() => setAction('restore')}>
-                                                            <IconRestore />
-                                                        </button>
-                                                    </Tippy>
-                                                </div>
+                                            <li className="shrink-0">
+                                                <Tippy content="Restore">
+                                                    <button
+                                                        type="button"
+                                                        className="flex items-center p-1 hover:text-primary"
+                                                        onClick={() => setAction('restore')}
+                                                        aria-label="Restore"
+                                                    >
+                                                        <IconRestore />
+                                                    </button>
+                                                </Tippy>
                                             </li>
                                         </ul>
                                     )}

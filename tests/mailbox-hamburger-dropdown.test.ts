@@ -34,9 +34,9 @@ test('every Dropdown in mailbox is inside div.dropdown', () => {
     while ((match = dropdownTag.exec(mailbox)) !== null) {
         positions.push(match.index);
     }
-    assert.equal(positions.length, 4, 'expected four Dropdown instances in mailbox');
+    assert.equal(positions.length, 3, 'expected three Dropdown instances in mailbox');
     for (const index of positions) {
         const before = mailbox.slice(Math.max(0, index - 400), index);
-        assert.match(before, /<div className="dropdown">\s*$/m, `Dropdown at ${index} missing div.dropdown wrapper`);
+        assert.match(before, /<div className="dropdown"[^>]*>\s*$/m, `Dropdown at ${index} missing div.dropdown wrapper`);
     }
 });
