@@ -17,7 +17,7 @@ test('the top bar does not link to Vristo demo pages that Tevu does not have', (
 });
 
 test('mobile top nav keeps the logo and menu on the left and pins utility icons to the right', () => {
-    const row = header.match(/className="(relative flex w-full min-w-0 items-center justify-between bg-white[^"]*)"/);
+    const row = header.match(/className="(relative flex w-full min-w-0 max-w-full items-center justify-between bg-white[^"]*)"/);
     assert.ok(row, 'top row uses justify-between so the two clusters sit on opposite sides');
 
     const logo = header.match(/className="(horizontal-logo flex shrink-0 items-center justify-between[^"]*)"/);
@@ -39,7 +39,8 @@ test('mobile top nav keeps the logo and menu on the left and pins utility icons 
         1,
         'flex-1 only returns at the sm breakpoint so mobile ml-auto can push the icons right',
     );
-    assert.match(header, /sm:ltr:mr-auto sm:rtl:ml-auto/);
+    assert.match(header, /ltr:mr-auto rtl:ml-auto/);
+    assert.doesNotMatch(header, /sm:ltr:mr-auto/);
 });
 
 test('the top bar keeps the Vristo shortcut, mail, bell, and photo-only profile trigger', () => {

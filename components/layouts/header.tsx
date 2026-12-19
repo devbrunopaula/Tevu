@@ -34,7 +34,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
-const iconButtonClass = 'block rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60';
+const iconButtonClass = 'inline-flex shrink-0 items-center justify-center rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60';
 
 const Header = ({ account, trial = null }: { account: AccountSummary | null; trial?: TrialBannerModel | null }) => {
     const pathname = usePathname();
@@ -91,9 +91,9 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
     };
 
     return (
-        <header className={`z-40 ${themeConfig.semidark && themeConfig.menu === 'horizontal' ? 'dark' : ''}`}>
+        <header className={`z-40 min-w-0 max-w-full ${themeConfig.semidark && themeConfig.menu === 'horizontal' ? 'dark' : ''}`}>
             <div className="shadow-sm">
-                <div className="relative flex w-full min-w-0 items-center justify-between bg-white px-5 py-2.5 dark:bg-black">
+                <div className="relative flex w-full min-w-0 max-w-full items-center justify-between bg-white px-5 py-2.5 dark:bg-black">
                     <div className="horizontal-logo flex shrink-0 items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
                         <Link href="/" className="main-logo flex shrink-0 items-center">
                             <TevuIcon className="inline w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
@@ -140,7 +140,7 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                     </div>
 
                     <div className="flex min-w-0 flex-none items-center justify-end space-x-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:flex-1 sm:justify-start sm:ltr:ml-0 sm:rtl:mr-0 lg:space-x-2 rtl:space-x-reverse">
-                        <div className="flex w-auto min-w-0 items-center gap-4 sm:ltr:mr-auto sm:rtl:ml-auto md:flex-1">
+                        <div className="flex w-auto min-w-0 items-center gap-4 ltr:mr-auto rtl:ml-auto md:flex-1">
                             <div className="min-w-0 md:flex-1 md:max-w-56">
                                 <form
                                     className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:min-w-0 sm:translate-y-0 md:w-full`}
@@ -154,8 +154,11 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                                             aria-label={t('search')}
                                             data-topbar-item="search"
                                         />
-                                        <button type="button" className="absolute inset-0 h-9 w-9 appearance-none peer-focus:text-primary ltr:right-auto rtl:left-auto">
-                                            <IconSearch className="mx-auto" />
+                                        <button
+                                            type="button"
+                                            className="absolute inset-0 flex h-9 w-9 items-center justify-center appearance-none peer-focus:text-primary ltr:right-auto rtl:left-auto"
+                                        >
+                                            <IconSearch />
                                         </button>
                                         <button type="button" className="absolute top-1/2 block -translate-y-1/2 hover:opacity-80 ltr:right-2 rtl:left-2 sm:hidden" onClick={() => setSearch(false)}>
                                             <IconXCircle />
@@ -165,7 +168,7 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                                 <button
                                     type="button"
                                     onClick={() => setSearch(!search)}
-                                    className="search_btn rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 dark:bg-dark/40 dark:hover:bg-dark/60 sm:hidden"
+                                    className="search_btn inline-flex shrink-0 items-center justify-center rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 dark:bg-dark/40 dark:hover:bg-dark/60 sm:hidden"
                                     aria-label={t('search')}
                                     data-topbar-item="search-toggle"
                                 >
@@ -176,17 +179,17 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                         </div>
                         <div className="shrink-0">
                             {themeConfig.theme === 'light' ? (
-                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => chooseTheme('dark')} aria-label="Use dark mode" data-topbar-item="theme">
+                                <button className={iconButtonClass} onClick={() => chooseTheme('dark')} aria-label="Use dark mode" data-topbar-item="theme">
                                     <IconSun />
                                 </button>
                             ) : null}
                             {themeConfig.theme === 'dark' && (
-                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => chooseTheme('system')} aria-label="Use system theme" data-topbar-item="theme">
+                                <button className={iconButtonClass} onClick={() => chooseTheme('system')} aria-label="Use system theme" data-topbar-item="theme">
                                     <IconMoon />
                                 </button>
                             )}
                             {themeConfig.theme === 'system' && (
-                                <button className={`flex items-center ${iconButtonClass}`} onClick={() => chooseTheme('light')} aria-label="Use light mode" data-topbar-item="theme">
+                                <button className={iconButtonClass} onClick={() => chooseTheme('light')} aria-label="Use light mode" data-topbar-item="theme">
                                     <IconLaptop />
                                 </button>
                             )}

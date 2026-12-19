@@ -18,32 +18,34 @@ const TAB_LABEL: Record<AccountSettingsTabId, string> = {
     'danger-zone': 'account_tab_danger_zone',
 };
 
+const tabIconClass = 'h-5 w-5 shrink-0';
+
 function TabIcon({ tab }: { tab: AccountSettingsTabId }) {
     if (tab === 'home') {
-        return <IconHome />;
+        return <IconHome className={tabIconClass} />;
     }
     if (tab === 'payment-details') {
-        return <IconDollarSignCircle />;
+        return <IconDollarSignCircle className={tabIconClass} />;
     }
     if (tab === 'subscription') {
-        return <IconCreditCard className="h-5 w-5" />;
+        return <IconCreditCard className={tabIconClass} />;
     }
     if (tab === 'preferences') {
-        return <IconUser className="h-5 w-5" />;
+        return <IconUser className={tabIconClass} />;
     }
-    return <IconPhone />;
+    return <IconPhone className={tabIconClass} />;
 }
 
 export function AccountSettingsTabBar({ role, active, onSelect }: { role: AppRole; active: string; onSelect: (tab: AccountSettingsTabId) => void }) {
     const { t } = useTranslation();
     return (
-        <ul className="mb-5 overflow-y-auto whitespace-nowrap border-b border-[#ebedf2] font-semibold dark:border-[#191e3a] sm:flex">
+        <ul className="mb-5 flex w-full min-w-0 max-w-full flex-nowrap overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-[#ebedf2] font-semibold dark:border-[#191e3a]">
             {visibleAccountSettingsTabs(role).map((tab) => (
-                <li key={tab} className="inline-block">
+                <li key={tab} className="shrink-0">
                     <button
                         type="button"
                         onClick={() => onSelect(tab)}
-                        className={`flex gap-2 border-b border-transparent p-4 hover:border-primary hover:text-primary ${active === tab ? '!border-primary text-primary' : ''}`}
+                        className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b border-transparent p-4 hover:border-primary hover:text-primary ${active === tab ? '!border-primary text-primary' : ''}`}
                     >
                         <TabIcon tab={tab} />
                         {t(TAB_LABEL[tab])}
