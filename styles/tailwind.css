@@ -688,6 +688,67 @@ img.dark-img {
     @apply !block;
 }
 
+.nav-progress {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 80;
+    height: 2.5px;
+    pointer-events: none;
+    overflow: hidden;
+    background: transparent;
+}
+
+.nav-progress > span {
+    display: block;
+    height: 100%;
+    width: 100%;
+    transform-origin: left center;
+    background: #4361ee;
+    transform: scaleX(0.08);
+}
+
+.nav-progress[data-state='loading'] > span {
+    animation: nav-progress-slide 8s cubic-bezier(0.16, 0.84, 0.32, 1) forwards;
+}
+
+.nav-progress[data-state='done'] > span {
+    animation: nav-progress-done 220ms ease forwards;
+}
+
+@keyframes nav-progress-slide {
+    0% {
+        transform: scaleX(0.08);
+    }
+    100% {
+        transform: scaleX(0.86);
+    }
+}
+
+@keyframes nav-progress-done {
+    0% {
+        transform: scaleX(0.86);
+        opacity: 1;
+    }
+    45% {
+        transform: scaleX(1);
+        opacity: 1;
+    }
+    100% {
+        transform: scaleX(1);
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nav-progress[data-state='loading'] > span,
+    .nav-progress[data-state='done'] > span {
+        animation: none;
+        transform: scaleX(1);
+    }
+}
+
 /*
  * iOS Safari zooms the viewport when a focused text control computes below 16px
  * and keeps that zoom after client-side navigation. 16px on small screens stops
