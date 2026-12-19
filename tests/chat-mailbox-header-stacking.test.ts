@@ -65,6 +65,11 @@ test('chat stacks below the app header and caps dropdown poppers', () => {
     assert.equal((chat.match(/popperClassName=\{CHAT_DROPDOWN_POPPER_CLASS\}/g) ?? []).length, 2);
     assert.ok(maxClassZInSource(chat) <= 30, `chat class z-index must not exceed 30 (saw ${maxClassZInSource(chat)})`);
     assert.match(dropdown, /strategy:\s*'absolute'/);
-    assert.match(reactionUi, /\bfixed z-50\b/);
+    assert.match(reactionUi, /createPortal/);
+    assert.match(reactionUi, /document\.body/);
+    assert.match(reactionUi, /z-\[60\]/);
+    assert.match(reactionUi, /z-\[70\]/);
     assert.match(reactionUi, /data-chat-reaction-picker/);
+    assert.ok(maxClassZInSource(reactionUi) <= 70, `reaction UI portal z-index must not exceed 70 (saw ${maxClassZInSource(reactionUi)})`);
+    assert.match(chat, /measureReactionPickerMinLeft/);
 });

@@ -59,6 +59,20 @@ test('compact picker exposes six defaults plus expand segments', () => {
     assert.match(chat, /useMessageReactionTriggers/);
     assert.match(chat, /ChatReactionTriggerButton/);
     assert.match(ui, /data-chat-reaction-trigger/);
+    assert.match(ui, /createPortal/);
+    assert.match(ui, /z-\[60\]/);
+    assert.match(ui, /z-\[70\]/);
+    assert.match(ui, /data-chat-reaction-readonly/);
+    assert.match(chat, /isOwnMessage/);
+    assert.match(chat, /allowReactions: !isOwnMessage/);
+    assert.match(chat, /readOnly=\{isOwnMessage\}/);
+});
+
+test('toggleChatReaction rejects reacting to own messages', () => {
+    const actions = read('app/(defaults)/apps/chat/actions.ts');
+    assert.match(actions, /sender_id/);
+    assert.match(actions, /You cannot react to your own message/);
+    assert.match(actions, /message\.data\.sender_id === gate\.access\.userId/);
 });
 
 test('reaction pills use Bruno overlap sizing and timestamp clearance', () => {

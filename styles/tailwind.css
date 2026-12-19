@@ -832,7 +832,7 @@ img.dark-img {
 
 /*
  * Chat mirrors mailbox stacking: cap in-app layers below the header (z-40).
- * Reaction picker (fixed z-40/z-50) stays above the thread list inside this tree.
+ * Reaction picker is portaled to document.body (z-60/z-70) above sidebar (z-50).
  */
 .chat-app {
     position: relative;
