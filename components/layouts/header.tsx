@@ -93,7 +93,7 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
     return (
         <header className={`z-40 ${themeConfig.semidark && themeConfig.menu === 'horizontal' ? 'dark' : ''}`}>
             <div className="shadow-sm">
-                <div className="relative flex w-full min-w-0 items-center bg-white px-5 py-2.5 dark:bg-black">
+                <div className="relative flex w-full min-w-0 items-center justify-between bg-white px-5 py-2.5 dark:bg-black">
                     <div className="horizontal-logo flex shrink-0 items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
                         <Link href="/" className="main-logo flex shrink-0 items-center">
                             <TevuIcon className="inline w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
@@ -103,7 +103,7 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                         </Link>
                         <button
                             type="button"
-                            className={`collapse-icon flex flex-none rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary ltr:ml-2 rtl:mr-2 dark:bg-dark/40 dark:text-[#d0d2d6] dark:hover:bg-dark/60 dark:hover:text-primary ${themeConfig.hideLeftNav ? '' : 'lg:hidden'}`}
+                            className={`collapse-icon flex flex-none shrink-0 rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary ltr:ml-2 rtl:mr-2 dark:bg-dark/40 dark:text-[#d0d2d6] dark:hover:bg-dark/60 dark:hover:text-primary ${themeConfig.hideLeftNav ? '' : 'lg:hidden'}`}
                             onClick={() => {
                                 if (window.innerWidth >= 1024) {
                                     const next = !themeConfig.hideLeftNav;
@@ -139,7 +139,7 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
                         </ul>
                     </div>
 
-                    <div className="flex min-w-0 flex-1 items-center space-x-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:ltr:ml-0 sm:rtl:mr-0 lg:space-x-2 rtl:space-x-reverse">
+                    <div className="flex min-w-0 flex-none items-center justify-end space-x-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:flex-1 sm:justify-start sm:ltr:ml-0 sm:rtl:mr-0 lg:space-x-2 rtl:space-x-reverse">
                         <div className="flex w-auto min-w-0 items-center gap-4 sm:ltr:mr-auto sm:rtl:ml-auto md:flex-1">
                             <div className="min-w-0 md:flex-1 md:max-w-56">
                                 <form
