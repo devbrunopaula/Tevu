@@ -100,6 +100,34 @@ export function decideActiveSession(input: {
     return { type: 'redirect', location: otherDeviceSignInLocation() };
 }
 
+/**
+ * When Supabase auth.getUser() fails but this browser still holds the HttpOnly
+ * active-session stamp and Supabase auth cookies, the refresh session was
+ * revoked (for example signOut({ scope: 'others' })). Intentional sign-out
+ * should clear both cookie families first.
+ */
+export function decideDisplacedSession(input: {
+    pathname: string;
+    cookieNonce: string | null;
+    hasSupabaseAuthCookie: boolean;
+}): ActiveSessionDecision {
+    if (!shouldEnforceActiveSession(input.pathname)) {
+        return { type: 'allow' };
+    }
+    if (!input.hasSupabaseAuthCookie || readNonce(input.cookieNonce) === null) {
+        return { type: 'allow' };
+    }
+
+    const path = normalizePath(input.pathname);
+    if (path.startsWith('/api/')) {
+        return { type: 'unauthorized' };
+    }
+    if (isAuthEntryPath(path)) {
+        return { type: 'continue-signed-out' };
+    }
+    return { type: 'redirect', location: otherDeviceSignInLocation() };
+}
+
 export function authCookieNamesToClear(names: readonly string[]): string[] {
     return names.filter((name) => name === ACTIVE_SESSION_COOKIE || name.startsWith('sb-'));
 }

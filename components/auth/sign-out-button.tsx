@@ -24,9 +24,13 @@ const SignOutButton = ({ className, iconClassName, labelKey = 'sign_out' }: Sign
         } catch {
             // Storage can be unavailable. The signed-out pages still follow the device.
         }
-        const supabase = createBrowserSupabaseClient();
-        if (supabase) {
-            await supabase.auth.signOut();
+        try {
+            await fetch('/api/auth/session', { method: 'DELETE', cache: 'no-store' });
+        } catch {
+            const supabase = createBrowserSupabaseClient();
+            if (supabase) {
+                await supabase.auth.signOut({ scope: 'local' });
+            }
         }
         router.push('/auth/login');
         router.refresh();

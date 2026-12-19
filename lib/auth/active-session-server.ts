@@ -5,6 +5,8 @@ import { pickActiveMembership } from '@/lib/auth/access';
 import {
     ACTIVE_SESSION_COOKIE,
     activeSessionCookieOptions,
+    authCookieNamesToClear,
+    expiredAuthCookieOptions,
     readNonce,
     secureCookie,
     sessionClaimsFromAccessToken,
@@ -63,6 +65,14 @@ async function activeTenantId(supabase: SupabaseClient, userId: string): Promise
  * one, stores it, and sets the HttpOnly cookie. Other refresh tokens are
  * revoked after the cookie is set. An older session cannot take the nonce back.
  */
+export function clearActiveSessionCookies(secure: boolean) {
+    const options = expiredAuthCookieOptions(secure);
+    const jar = cookies();
+    for (const name of authCookieNamesToClear(jar.getAll().map((cookie) => cookie.name))) {
+        jar.set(name, '', options);
+    }
+}
+
 export async function stampSignInSession(supabase: SupabaseClient): Promise<void> {
     const verified = await supabase.auth.getUser();
     const user = verified.data.user;
