@@ -51,7 +51,7 @@ test('envelope links open the mailbox message and View All Activities opens the 
     const notices = read('components/layouts/topbar-notices.tsx');
     const header = read('components/layouts/header.tsx');
     assert.match(notices, /href="\/apps\/mailbox"/);
-    assert.match(notices, /messageNoticePath\(item\.href\)/);
+    assert.match(notices, /envelopeNoticeHref\(item\)/);
     assert.match(notices, /openMessage\(item\)/);
     assert.match(notices, /view_all_activities/);
     assert.doesNotMatch(header, /\/apps\/mailbox/);
@@ -552,7 +552,7 @@ test('a chat message notifies every other participant and the envelope opens cha
     assert.match(chatActions, /notify_chat_message/);
     assert.match(chatActions, /from\('chat_messages'\)/);
     assert.doesNotMatch(chatActions, /from\('notifications'\)/);
-    assert.match(notices, /messageNoticePath\(item\.href\)/);
+    assert.match(notices, /envelopeNoticeHref\(item\)/);
     assert.match(notices, /attachTopbarNoticesRealtime/);
     assert.match(realtime, /listen\('INSERT'\)/);
     assert.match(realtime, /table: 'notifications'/);

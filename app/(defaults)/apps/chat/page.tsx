@@ -1,6 +1,7 @@
 import { ChatRouteSkeleton } from '@/components/layouts/route-skeletons';
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
+import { Suspense } from 'react';
 
 export const metadata: Metadata = {
     title: 'Chat',
@@ -12,7 +13,11 @@ const ComponentsAppsChat = dynamic(() => import('@/components/apps/chat/componen
 });
 
 const ChatPage = () => {
-    return <ComponentsAppsChat />;
+    return (
+        <Suspense fallback={null}>
+            <ComponentsAppsChat />
+        </Suspense>
+    );
 };
 
 export default ChatPage;
