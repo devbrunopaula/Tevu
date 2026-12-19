@@ -8,7 +8,7 @@ export type ThemePreference = (typeof THEME_PREFERENCES)[number];
  * Signed-out screens. These follow the device color scheme and never read a
  * signed-in user's saved preference.
  */
-export const DEVICE_THEME_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/setup'] as const;
+export const DEVICE_THEME_PATHS = ['/auth/login', '/auth/boxed-signin', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/setup'] as const;
 
 export function isThemePreference(value: unknown): value is ThemePreference {
     return value === 'light' || value === 'dark' || value === 'system';

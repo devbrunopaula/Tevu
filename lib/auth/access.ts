@@ -31,9 +31,9 @@ export type AccessDecision = { allow: true } | { allow: false; redirectTo: strin
 // Checkout and the billing portal stay authenticated.
 // The service worker and web manifest must load before sign-in so a home-screen
 // install can register them.
-const PUBLIC_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/auth/callback', '/setup', '/api/stripe/webhook', '/api/auth/passkey/authenticate', '/sw.js', '/manifest.webmanifest'] as const;
+const PUBLIC_PATHS = ['/auth/login', '/auth/boxed-signin', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/auth/callback', '/setup', '/api/stripe/webhook', '/api/auth/passkey/authenticate', '/api/auth/session', '/sw.js', '/manifest.webmanifest'] as const;
 
-const AUTH_ENTRY_PATHS = ['/auth/login', '/auth/signup', '/auth/forgot-password'] as const;
+const AUTH_ENTRY_PATHS = ['/auth/login', '/auth/boxed-signin', '/auth/signup', '/auth/forgot-password'] as const;
 
 type RouteRule = {
     path: string;
@@ -142,6 +142,11 @@ export function normalizePath(pathname: string): string {
 export function isPublicPath(pathname: string): boolean {
     const path = normalizePath(pathname);
     return PUBLIC_PATHS.some((entry) => path === entry || path.startsWith(`${entry}/`));
+}
+
+export function isAuthEntryPath(pathname: string): boolean {
+    const path = normalizePath(pathname);
+    return (AUTH_ENTRY_PATHS as readonly string[]).includes(path) || AUTH_ENTRY_PATHS.some((entry) => path.startsWith(`${entry}/`));
 }
 
 export function safeNextPath(input: string | null | undefined, fallback = '/'): string {
