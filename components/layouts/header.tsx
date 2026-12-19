@@ -20,6 +20,7 @@ import { useTranslation } from '@/components/i18n/use-translation';
 import { navItems } from '@/components/layouts/nav-items';
 import TopbarNotices from '@/components/layouts/topbar-notices';
 import { TrialStatusBanner } from '@/components/layouts/trial-status-banner';
+import { useSyncedAvatarUrl } from '@/lib/account/use-avatar-sync';
 import { activeNavHref, canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import type { TrialBannerModel } from '@/lib/billing/trial-banner';
 import { saveHideLeftNav } from '@/lib/account/client-settings';
@@ -42,6 +43,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
     const router = useRouter();
     const { t, locale, setLocale: persistLocale } = useTranslation();
     const [search, setSearch] = useState(false);
+    const avatarUrl = useSyncedAvatarUrl(account?.avatarUrl);
 
     useEffect(() => {
         const selector = document.querySelector('ul.horizontal-menu a[href="' + activeNavHref(window.location.pathname) + '"]');
@@ -238,7 +240,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                                     btnClassName="group relative block"
                                     button={
                                         <>
-                                            <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} userId={userId} className="h-9 w-9 rounded-full text-sm saturate-50 group-hover:saturate-100" />
+                                            <AccountAvatar name={account?.name ?? ''} src={avatarUrl} userId={userId} className="h-9 w-9 rounded-full text-sm saturate-50 group-hover:saturate-100" />
                                             <span className="sr-only">{account?.name ?? t('account')}</span>
                                         </>
                                     }
@@ -246,7 +248,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                                     <ul className="w-[230px] !py-0 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
                                         <li>
                                             <div className="flex items-center px-4 py-4">
-                                                <AccountAvatar name={account?.name ?? ''} src={account?.avatarUrl} userId={userId} className="h-10 w-10 shrink-0 rounded-md text-sm" />
+                                                <AccountAvatar name={account?.name ?? ''} src={avatarUrl} userId={userId} className="h-10 w-10 shrink-0 rounded-md text-sm" />
                                                 <div className="min-w-0 ltr:pl-4 rtl:pr-4">
                                                     <h4 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
                                                         <span className="truncate">{account?.name ?? t('account')}</span>

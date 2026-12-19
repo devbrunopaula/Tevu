@@ -379,7 +379,7 @@ test('sender avatars use a signed url and fall back when the path is missing or 
         expiresIn = seconds;
         return { signedUrl: 'https://cdn.example/avatar' };
     });
-    assert.equal(url, 'https://cdn.example/avatar');
+    assert.match(url ?? '', /^https:\/\/cdn\.example\/avatar\?v=\d+$/);
     assert.equal(signedPath, `${sender}/avatar.png`);
     assert.equal(expiresIn, SIGNED_AVATAR_SECONDS);
 
@@ -589,7 +589,7 @@ test('the webhook route records notifications and the menus split mail from the 
     assert.match(notices, /view_all_activities/);
     assert.doesNotMatch(notices, /manage_subscription/);
     assert.match(notices, /href="\/apps\/mailbox"/);
-    assert.match(notices, /messageNoticePath\(item\.href\)/);
+    assert.match(notices, /envelopeNoticeHref\(item\)/);
     assert.match(notices, /IconSettings/);
     assert.match(notices, /IconClock/);
     assert.match(notices, /IconInfoTriangle/);

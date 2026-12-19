@@ -32,6 +32,7 @@ export const KNOWN_COPY_KEYS: Record<string, string> = {
     'Could not upload the photo.': 'error_photo_upload',
     'Could not save the photo.': 'error_photo_save',
     'The photo was saved, but the preview could not be refreshed.': 'error_photo_preview',
+    'Could not remove the photo.': 'error_photo_remove',
     'Checkout finished. Your plan updates here once billing is confirmed.': 'billing_notice_success',
     'Checkout was canceled. No changes were made.': 'billing_notice_canceled',
     'No billing profile exists yet. Start a plan before managing billing.': 'billing_error_no_profile',

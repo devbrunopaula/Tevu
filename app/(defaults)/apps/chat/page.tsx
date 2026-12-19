@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
+import { Suspense } from 'react';
 
 export const metadata: Metadata = {
     title: 'Chat',
@@ -8,7 +9,11 @@ export const metadata: Metadata = {
 const ComponentsAppsChat = dynamic(() => import('@/components/apps/chat/components-apps-chat'), { ssr: false });
 
 const ChatPage = () => {
-    return <ComponentsAppsChat />;
+    return (
+        <Suspense fallback={null}>
+            <ComponentsAppsChat />
+        </Suspense>
+    );
 };
 
 export default ChatPage;

@@ -29,9 +29,12 @@ import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealti
 import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, chatMenuUnreadTotal, conversationPreviewCheck, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
 import OnlineStatusDot from '@/components/presence/online-dot';
 import { useIsOnline } from '@/components/presence/online-provider';
-import { chatAvatarSrc, formatChatClock, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
+import { AVATAR_UPDATED_EVENT, chooseAvatarUrl, readAvatarUpdatedDetail, readStagedAvatar } from '@/lib/account/avatar-sync';
+import { chatAvatarSrc, formatChatClock, nextViewerPath, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
+import { resolveChatContact, shouldApplyChatDeepLink } from '@/lib/notifications/envelope-link';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import React, { useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import Swal from 'sweetalert2';
 
@@ -66,6 +69,50 @@ function ChatDeliveryChecks({ state }: { state: DeliveryCheck }) {
     );
 }
 
+function ChatDeepLink({
+    ready,
+    contacts,
+    onOpen,
+}: {
+    ready: boolean;
+    contacts: ChatContactView[];
+    onOpen: (userId: string, messageId: string | null) => void;
+}) {
+    const params = useSearchParams();
+    const router = useRouter();
+    const consumed = useRef<string | null>(null);
+    const onOpenRef = useRef(onOpen);
+    onOpenRef.current = onOpen;
+    const contactId = params.get('contact');
+    const messageId = params.get('message');
+
+    useEffect(() => {
+        const key = shouldApplyChatDeepLink({ contactId, messageId, consumedKey: consumed.current });
+        if (!contactId && !messageId) {
+            consumed.current = null;
+        }
+        if (!key || !ready) {
+            return;
+        }
+        const target = resolveChatContact(
+            contacts.map((contact) => ({
+                userId: contact.userId,
+                conversationId: contact.conversationId,
+                messageIds: contact.messages.map((message) => message.id),
+            })),
+            { contactId, messageId },
+        );
+        if (!target) {
+            return;
+        }
+        consumed.current = key;
+        onOpenRef.current(target.userId, target.messageId);
+        router.replace('/apps/chat', { scroll: false });
+    }, [contactId, messageId, contacts, ready, router]);
+
+    return null;
+}
+
 const ComponentsAppsChat = () => {
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
     const isDark = useSelector((state: IRootState) => state.themeConfig.theme === 'dark' || state.themeConfig.isDarkMode);
@@ -85,19 +132,40 @@ const ComponentsAppsChat = () => {
     const openConversationRef = useRef<string | null>(null);
     const contactsRef = useRef<ChatContactView[]>([]);
     const heldUnreadRef = useRef<Set<string>>(new Set());
+    const selectUserRef = useRef<(user: ChatContactView) => void>(() => undefined);
+    const pinnedMessageRef = useRef<string | null>(null);
+    const scrollKeyRef = useRef<string | null>(null);
+    const [focusMessageId, setFocusMessageId] = useState<string | null>(null);
+    const [deepLinkMounted, setDeepLinkMounted] = useState(false);
 
     const refreshChat = async () => {
         const next = await loadChat();
         if (!next) {
             return;
         }
-        setViewer((current) => ({ ...next.viewer, path: next.viewer.path || current.path }));
+        setViewer((current) => {
+            const resolved = chooseAvatarUrl(next.viewer.path, readStagedAvatar()) ?? '';
+            return { ...next.viewer, path: nextViewerPath(current, resolved) };
+        });
         setContacts((current) => preserveChatAvatars(current, next.contacts));
         setTenantId(next.tenantId);
     };
 
     useEffect(() => {
         void refreshChat();
+    }, []);
+
+    useEffect(() => {
+        setDeepLinkMounted(true);
+        const onAvatarUpdated = (event: Event) => {
+            const detail = readAvatarUpdatedDetail((event as CustomEvent<unknown>).detail);
+            if (!detail) {
+                return;
+            }
+            setViewer((current) => ({ ...current, path: detail.url ?? '' }));
+        };
+        window.addEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated);
+        return () => window.removeEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated);
     }, []);
 
     useEffect(() => {
@@ -190,10 +258,43 @@ const ComponentsAppsChat = () => {
         if (!element) {
             return;
         }
+        const pin = pinnedMessageRef.current;
+        if (pin) {
+            let target: Element | null = null;
+            try {
+                const safePin = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(pin) : pin.replace(/["\\]/g, '');
+                target = element.querySelector(`[data-chat-message="${safePin}"]`);
+            } catch {
+                target = null;
+            }
+            if (target instanceof HTMLElement) {
+                const key = `pin:${openUserId}:${pin}`;
+                if (scrollKeyRef.current !== key) {
+                    target.scrollIntoView({ block: 'center' });
+                    scrollKeyRef.current = key;
+                }
+                return;
+            }
+        }
+        const key = `bottom:${openUserId}:${selectedUser?.messages.length ?? 0}`;
+        if (scrollKeyRef.current === key) {
+            return;
+        }
         element.scrollTop = element.scrollHeight;
-    }, [isShowUserChat, openUserId, selectedUser?.messages.length]);
+        scrollKeyRef.current = key;
+    }, [isShowUserChat, openUserId, selectedUser?.messages.length, focusMessageId]);
+
+    useEffect(() => {
+        if (!focusMessageId) {
+            return;
+        }
+        const timer = window.setTimeout(() => setFocusMessageId(null), 1800);
+        return () => window.clearTimeout(timer);
+    }, [focusMessageId]);
 
     const selectUser = (user: ChatContactView) => {
+        pinnedMessageRef.current = null;
+        scrollKeyRef.current = null;
         const alreadyOpen = openUserIdRef.current === user.userId;
         const held = user.conversationId ? heldUnreadRef.current.has(user.conversationId) : false;
         setReadMenuFor(null);
@@ -210,6 +311,16 @@ const ComponentsAppsChat = () => {
             setContacts((current) => applyChatReadMark(current, user.userId, false));
             void markChatRead(user.conversationId, user.group ? null : user.userId);
         }
+    };
+    selectUserRef.current = selectUser;
+    const openDeepLinkedChat = (userId: string, messageId: string | null) => {
+        const person = contactsRef.current.find((item) => item.userId === userId);
+        if (!person) {
+            return;
+        }
+        selectUserRef.current(person);
+        pinnedMessageRef.current = messageId;
+        setFocusMessageId(messageId);
     };
     const stopReadAction = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
         event.preventDefault();
@@ -280,6 +391,8 @@ const ComponentsAppsChat = () => {
         if (!text || !selectedUser || !viewer.id) {
             return;
         }
+        pinnedMessageRef.current = null;
+        scrollKeyRef.current = null;
         const contactUserId = selectedUser.userId;
         const conversationId = selectedUser.conversationId;
         const group = selectedUser.group;
@@ -336,6 +449,11 @@ const ComponentsAppsChat = () => {
 
     return (
         <div>
+            {deepLinkMounted ? (
+                <Suspense fallback={null}>
+                    <ChatDeepLink ready={Boolean(viewer.id)} contacts={contacts} onOpen={openDeepLinkedChat} />
+                </Suspense>
+            ) : null}
             <div className={`relative flex h-full min-h-0 gap-5 overflow-hidden sm:h-[calc(100vh_-_150px)] ${isShowChatMenu ? 'min-h-[999px]' : ''}`}>
                 <div className={`panel absolute z-30 hidden h-full w-full max-w-xs shrink-0 flex-col space-y-4 overflow-hidden p-4 xl:relative xl:z-auto xl:flex xl:w-80 ${isShowChatMenu ? '!flex' : ''}`}>
                     <div className="flex items-center justify-between">
@@ -706,7 +824,7 @@ const ComponentsAppsChat = () => {
                                                       })
                                                     : null;
                                                 return (
-                                                    <div key={message.id}>
+                                                    <div key={message.id} data-chat-message={message.id} className={focusMessageId === message.id ? 'rounded-md ring-2 ring-primary' : undefined}>
                                                         <div className={`flex items-start gap-3 ${selectedUser.userId === message.fromUserId ? 'justify-end' : ''}`}>
                                                             <div className={`flex-none ${selectedUser.userId === message.fromUserId ? 'order-2' : ''}`}>
                                                                 {selectedUser.userId === message.fromUserId ? (

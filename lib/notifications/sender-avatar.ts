@@ -1,3 +1,4 @@
+import { cacheBustAvatarUrl } from '@/lib/account/avatar-sync';
 import { isOwnAvatarPath, SIGNED_AVATAR_SECONDS } from '@/lib/account/settings';
 
 export type SignedAvatarResult = {
@@ -24,7 +25,7 @@ export async function resolveSenderAvatarUrl(
         if (!signed || signed.error || !signed.signedUrl) {
             return null;
         }
-        return signed.signedUrl;
+        return cacheBustAvatarUrl(signed.signedUrl);
     } catch {
         return null;
     }
