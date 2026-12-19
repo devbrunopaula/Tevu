@@ -173,7 +173,7 @@ test('sign-in keeps the password form and adds the frosted Face ID button', () =
     assert.doesNotMatch(read('app/(auth)/auth/signup/page.tsx'), /variant="sign-in"/);
 });
 
-test('preferences keeps the existing sections and appends Face ID and passkeys after account data', () => {
+test('security tab keeps preferences sections separate and hosts Face ID and passkeys', () => {
     setLocale('en');
     const profile = profileFromRow(
         '00000000-0000-4000-8000-0000000000a1',
@@ -199,25 +199,20 @@ test('preferences keeps the existing sections and appends Face ID and passkeys a
         createElement(ComponentsUsersAccountSettingsTabs, {
             account: { name: 'Ada', email: 'ada@tevu.app', role: 'tenant_owner', roleLabel: 'BCO Tenant Owner', avatarUrl: null },
             profile,
-            initialTab: 'preferences',
+            initialTab: 'security',
             initialEditing: false,
             titleKey: 'settings',
             subscription: EMPTY_SUBSCRIPTION,
         }),
     );
-    for (const label of ['Color Scheme', 'Layout &amp; Display', 'Interface', 'Notifications', 'Account Data', 'Download Data']) {
-        assert.equal(html.includes(label), true, label);
-    }
-    const accountAt = html.indexOf('Account Data');
-    const passkeyAt = html.indexOf('Face ID &amp; Passkeys');
-    assert.ok(accountAt > -1 && passkeyAt > accountAt);
+    assert.equal(html.includes('Change Password'), true);
+    assert.equal(html.includes('Face ID &amp; Passkeys'), true);
     assert.equal(html.includes('Sign in faster on this device or your iPhone Home Screen using Face ID, Touch ID, or a passkey.'), true);
     assert.equal(html.includes('Set up Face ID / Passkey'), true);
     assert.equal(html.includes('Saved passkeys'), true);
     const source = read('components/users/account-settings/components-users-account-settings-tabs.tsx');
-    const accountHeading = source.indexOf("t('account_data')");
-    const passkey = source.indexOf('<PasskeySettings />');
-    assert.ok(accountHeading > -1 && passkey > accountHeading);
+    assert.match(source, /SecurityTabPanel/);
+    assert.match(read('components/users/account-settings/security-tab-panel.tsx'), /<PasskeySettings variant="card"/);
 });
 
 test('passkey verification opens a session the same way password sign-in does', () => {

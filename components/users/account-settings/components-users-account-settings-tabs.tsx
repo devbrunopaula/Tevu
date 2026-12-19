@@ -6,7 +6,7 @@ import IconX from '@/components/icon/icon-x';
 import { AccountSettingsTabBar } from '@/components/users/account-settings/account-settings-tab-bar';
 import AvatarEditor from '@/components/users/account-settings/avatar-editor';
 import { PushNotificationControl } from '@/components/push/push-notification-control';
-import { PasskeySettings } from '@/components/users/account-settings/passkey-settings';
+import { SecurityTabPanel } from '@/components/users/account-settings/security-tab-panel';
 import { SubscriptionPanel } from '@/components/users/account-settings/subscription-panel';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { setLocale } from '@/i18n';
@@ -1164,7 +1164,6 @@ const ComponentsUsersAccountSettingsTabs = ({
                             </button>
                         </div>
                     </section>
-                    <PasskeySettings />
                     {preferenceSaved ? (
                         <p role="status" className="text-sm text-success">
                             {t('preferences_saved_ok')}
@@ -1175,6 +1174,7 @@ const ComponentsUsersAccountSettingsTabs = ({
             ) : (
                 ''
             )}
+            {tabs === 'security' ? <SecurityTabPanel email={profile.email} /> : ''}
             {tabs === 'danger-zone' ? (
                 <div className="switch">
                     <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
