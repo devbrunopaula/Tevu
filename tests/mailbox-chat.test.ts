@@ -302,7 +302,7 @@ test('new message starts empty and the mailbox screen wires reply, forward, refr
     assert.doesNotMatch(mailbox, /PerfectScrollbar/);
     const actions = read('app/(defaults)/apps/mailbox/actions.ts');
     assert.match(actions, /mailboxSendInput/);
-    assert.match(actions, /p_parent_id: parentMailId/);
+    assert.match(actions, /p_parent_id: input\.parentMailId/);
     assert.match(actions, /deliver_mail/);
 });
 
@@ -467,7 +467,7 @@ test('typing dispatcher resolves to dispatcher@tevu.app and suggests that teamma
     assert.doesNotMatch(field, /type="email"/);
     assert.match(mailbox, /teammates=\{directory\}/);
     assert.match(read('app/(defaults)/apps/mailbox/actions.ts'), /resolveMailboxRecipients/);
-    assert.match(read('app/(defaults)/apps/mailbox/actions.ts'), /p_cc_ids: ccIds/);
+    assert.match(read('app/(defaults)/apps/mailbox/actions.ts'), /mailboxRpcRecipientIds/);
 });
 
 test('the recipient picker uses the legal name, filters teammates, and restores To and Cc', () => {

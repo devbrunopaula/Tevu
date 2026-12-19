@@ -38,7 +38,13 @@ import IconUsers from '@/components/icon/icon-users';
 import IconVideo from '@/components/icon/icon-video';
 import IconWheel from '@/components/icon/icon-wheel';
 import IconZipFile from '@/components/icon/icon-zip-file';
-import { deleteMailbox, loadMailbox, sendMailbox, updateMailbox } from '@/app/(defaults)/apps/mailbox/actions';
+import { deleteMailbox, loadMailbox, removeMailboxComposeAttachment, sendMailbox, updateMailbox, uploadMailboxComposeAttachment } from '@/app/(defaults)/apps/mailbox/actions';
+import {
+    attachmentPreviewFromFile,
+    normalizeComposeFiles,
+    resolveComposeRecipients,
+    type PendingComposeAttachment,
+} from '@/lib/mailbox/compose-submit';
 import { MailboxRowsSkeleton } from '@/components/layouts/route-skeletons';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
 import { blankMailCompose, draftMailCompose, forwardMailCompose, replyAllMailCompose, replyMailCompose } from '@/lib/mailbox/compose';
@@ -87,6 +93,9 @@ const ComponentsAppsMailbox = () => {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [composeKey, setComposeKey] = useState(0);
     const [mailboxReady, setMailboxReady] = useState(false);
+    const [pendingAttachments, setPendingAttachments] = useState<PendingComposeAttachment[]>([]);
+    const [composeSubmitting, setComposeSubmitting] = useState(false);
+    const composeFileInputRef = useRef<HTMLInputElement>(null);
 
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
     const router = useRouter();
@@ -340,6 +349,10 @@ const ComponentsAppsMailbox = () => {
             return;
         }
         setComposeKey((key) => key + 1);
+        setPendingAttachments([]);
+        if (composeFileInputRef.current) {
+            composeFileInputRef.current.value = '';
+        }
         setIsEdit(true);
     };
 
@@ -395,24 +408,20 @@ const ComponentsAppsMailbox = () => {
         }
     };
 
-    const saveMail = (type: any, id: any) => {
-        const toIds = params.toUserId ? [params.toUserId] : mailboxIdsFromEmails(params.to || '', directory);
-        const ccIds = Array.isArray(params.ccUserIds) && params.ccUserIds.length > 0 ? params.ccUserIds : mailboxIdsFromEmails(params.cc || '', directory);
-        const toEmail = mailboxEmailsForIds(toIds, directory) || (!params.toUserId ? params.to || '' : '');
-        const ccEmail = mailboxEmailsForIds(
-            ccIds.filter((userId: string) => !toIds.includes(userId)),
-            directory,
-        );
-        if (!toEmail) {
+    const buildComposeFormData = (draft: boolean) => {
+        const { toEmail, ccEmail } = resolveComposeRecipients(params, directory, viewer.userId);
+        if (!toEmail.trim()) {
             showMessage('Select a recipient.', 'error');
-            return false;
+            return null;
         }
-        if (!params.title) {
+        if (!params.title?.trim()) {
             showMessage('Title of email is required.', 'error');
-            return false;
+            return null;
         }
-
-        const draft = type === 'save' || type === 'save_reply' || type === 'save_forward';
+        if (pendingAttachments.some((row) => row.uploading)) {
+            showMessage('Wait for attachments to finish uploading.', 'error');
+            return null;
+        }
         const form = new FormData();
         form.set('to', toEmail);
         form.set('cc', ccEmail);
@@ -422,51 +431,135 @@ const ComponentsAppsMailbox = () => {
         if (params.parentMailId) {
             form.set('parentMailId', params.parentMailId);
         }
-        if (params.type === 'draft' && params.mailId) {
+        if (params.mailId) {
             form.set('draftMailId', params.mailId);
         }
-        if (params.file && params.file.length) {
-            for (const file of params.file) {
+        for (const file of normalizeComposeFiles(params.file)) {
+            if (!pendingAttachments.some((row) => row.name === file.name && row.storagePath)) {
                 form.append('file', file);
             }
         }
+        return form;
+    };
+
+    const saveMail = (type: any) => {
+        const draft = type === 'save' || type === 'save_reply' || type === 'save_forward';
+        const form = buildComposeFormData(draft);
+        if (!form) {
+            return false;
+        }
+        setComposeSubmitting(true);
         void sendMailbox(form)
             .then((result) => {
-                if (!result.ok) {
-                    showMessage(result.error, 'error');
+                if (!result?.ok) {
+                    showMessage(result?.error ?? 'Could not update that message.', 'error');
                     return;
                 }
                 showMessage(draft ? 'Mail has been saved successfully to draft.' : 'Mail has been sent successfully.');
                 setSelectedMail(null);
                 setIsEdit(false);
+                setPendingAttachments([]);
+                if (composeFileInputRef.current) {
+                    composeFileInputRef.current.value = '';
+                }
                 setParams(blankMailCompose(viewer.email || defaultParams.from));
                 void refreshMailbox();
             })
             .catch((error: unknown) => {
                 const message = error instanceof Error && error.message ? error.message : 'Could not send that message.';
                 showMessage(message, 'error');
-            });
-        return id;
+            })
+            .finally(() => setComposeSubmitting(false));
+        return true;
     };
 
-    const getFileSize = (file_type: any) => {
-        let type = 'file';
-        if (file_type.includes('image/')) {
-            type = 'image';
-        } else if (file_type.includes('application/x-zip')) {
-            type = 'zip';
+    const uploadComposeFiles = (files: File[]) => {
+        const { toEmail, ccEmail } = resolveComposeRecipients(params, directory, viewer.userId);
+        if (!toEmail.trim()) {
+            showMessage('Select a recipient before attaching a file.', 'error');
+            if (composeFileInputRef.current) {
+                composeFileInputRef.current.value = '';
+            }
+            return;
         }
-        return type;
+        if (!params.title?.trim()) {
+            showMessage('Enter a subject before attaching a file.', 'error');
+            if (composeFileInputRef.current) {
+                composeFileInputRef.current.value = '';
+            }
+            return;
+        }
+        for (const file of files) {
+            const clientId = `pending:${crypto.randomUUID()}`;
+            const preview = attachmentPreviewFromFile(file);
+            setPendingAttachments((current) => [...current, { clientId, ...preview, uploading: true }]);
+            const form = new FormData();
+            form.set('file', file);
+            form.set('to', toEmail);
+            form.set('cc', ccEmail);
+            form.set('subject', params.title);
+            form.set('html', params.description || '');
+            if (params.parentMailId) {
+                form.set('parentMailId', params.parentMailId);
+            }
+            if (params.mailId) {
+                form.set('draftMailId', params.mailId);
+            }
+            void uploadMailboxComposeAttachment(form)
+                .then((result) => {
+                    if (!result?.ok) {
+                        showMessage(result?.error ?? 'Could not store that attachment.', 'error');
+                        setPendingAttachments((current) => current.filter((row) => row.clientId !== clientId));
+                        return;
+                    }
+                    showMessage('Attachment uploaded.');
+                    setParams((current: any) => ({
+                        ...current,
+                        mailId: result.mailId,
+                        type: 'draft',
+                        file: null,
+                    }));
+                    setPendingAttachments((current) =>
+                        current.map((row) =>
+                            row.clientId === clientId
+                                ? {
+                                      ...row,
+                                      uploading: false,
+                                      attachmentId: result.attachment.id,
+                                      storagePath: result.attachment.storagePath,
+                                      name: result.attachment.name,
+                                      size: result.attachment.size,
+                                      type: result.attachment.type,
+                                  }
+                                : row,
+                        ),
+                    );
+                })
+                .catch(() => {
+                    showMessage('Could not store that attachment.', 'error');
+                    setPendingAttachments((current) => current.filter((row) => row.clientId !== clientId));
+                });
+        }
     };
 
-    const getFileType = (total_bytes: number) => {
-        let size = '';
-        if (total_bytes < 1000000) {
-            size = Math.floor(total_bytes / 1000) + 'KB';
-        } else {
-            size = Math.floor(total_bytes / 1000000) + 'MB';
+    const removeComposeAttachment = (row: PendingComposeAttachment) => {
+        const finish = () => {
+            setPendingAttachments((current) => current.filter((item) => item.clientId !== row.clientId));
+            if (composeFileInputRef.current) {
+                composeFileInputRef.current.value = '';
+            }
+        };
+        if (!row.storagePath || !params.mailId) {
+            finish();
+            return;
         }
-        return size;
+        void removeMailboxComposeAttachment({ mailId: params.mailId, storagePath: row.storagePath }).then((result) => {
+            if (!result?.ok) {
+                showMessage(result?.error ?? 'Could not remove that attachment.', 'error');
+                return;
+            }
+            finish();
+        });
     };
 
     const clearSelection = () => {
@@ -507,6 +600,10 @@ const ComponentsAppsMailbox = () => {
 
     const closeMsgPopUp = () => {
         setIsEdit(false);
+        setPendingAttachments([]);
+        if (composeFileInputRef.current) {
+            composeFileInputRef.current.value = '';
+        }
         setSelectedTab('inbox');
         searchMails();
     };
@@ -738,8 +835,8 @@ const ComponentsAppsMailbox = () => {
                 </div>
 
                 <div className="panel flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-0">
-                    <div className="shrink-0 xl:hidden">
-                        <div className="flex items-center justify-between gap-3 border-b border-[#ebedf2] px-4 py-3 dark:border-[#191e3a]">
+                    <div className={`mailbox-mobile-chrome shrink-0 xl:hidden ${isEdit ? 'z-20' : ''}`}>
+                        <div className="flex items-center justify-between gap-3 border-b border-[#ebedf2] bg-white px-4 py-3 dark:border-[#191e3a] dark:bg-[#0e1726]">
                             <Dropdown
                                 offset={[0, 8]}
                                 placement={`${isRtl ? 'bottom-end' : 'bottom-start'}`}
@@ -1497,26 +1594,63 @@ const ComponentsAppsMailbox = () => {
                                     />
                                 </div>
 
-                                <div>
-                                    <input
-                                        type="file"
-                                        className="form-input p-0 file:border-0 file:bg-primary/90 file:px-4 file:py-2 file:font-semibold file:text-white file:hover:bg-primary ltr:file:mr-5 rtl:file:ml-5"
-                                        multiple
-                                        accept="image/*,.zip,.pdf,.xls,.xlsx,.txt,.doc,.docx"
-                                        onChange={(event) => {
-                                            const file = event.target.files;
-                                            setParams((current: any) => ({ ...current, file }));
-                                        }}
-                                    />
+                                <div className="space-y-3">
+                                    <h4 className="text-sm font-semibold">Attachments</h4>
+                                    {pendingAttachments.length > 0 ? (
+                                        <ul className="space-y-2">
+                                            {pendingAttachments.map((attachment) => (
+                                                <li
+                                                    key={attachment.clientId}
+                                                    className="flex items-center justify-between gap-3 rounded-md border border-white-light px-3 py-2 dark:border-[#1b2e4b]"
+                                                >
+                                                    <div className="flex min-w-0 items-center gap-2">
+                                                        {attachment.uploading ? <IconRefresh className="h-4 w-4 shrink-0 animate-spin text-primary" /> : <IconPaperclip className="h-4 w-4 shrink-0" />}
+                                                        <span className="min-w-0">
+                                                            <p className="truncate text-sm font-medium">{attachment.name}</p>
+                                                            <p className="text-xs text-white-dark">{attachment.uploading ? 'Uploading…' : attachment.size}</p>
+                                                        </span>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-outline-danger px-2 py-1"
+                                                        aria-label={`Remove ${attachment.name}`}
+                                                        disabled={attachment.uploading}
+                                                        onClick={() => removeComposeAttachment(attachment)}
+                                                    >
+                                                        <IconTrash className="h-4 w-4" />
+                                                    </button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : null}
+                                    <div className="relative">
+                                        <input
+                                            ref={composeFileInputRef}
+                                            type="file"
+                                            className="form-input p-0 file:border-0 file:bg-primary/90 file:px-4 file:py-2 file:font-semibold file:text-white file:hover:bg-primary ltr:file:mr-5 rtl:file:ml-5"
+                                            multiple
+                                            accept="image/*,.zip,.pdf,.xls,.xlsx,.txt,.doc,.docx"
+                                            disabled={pendingAttachments.some((row) => row.uploading) || composeSubmitting}
+                                            onChange={(event) => {
+                                                const picked = normalizeComposeFiles(event.target.files);
+                                                if (picked.length) {
+                                                    uploadComposeFiles(picked);
+                                                }
+                                                event.target.value = '';
+                                            }}
+                                        />
+                                    </div>
                                 </div>
                                 <div className="mt-8 flex items-center ltr:ml-auto rtl:mr-auto">
-                                    <button type="button" className="btn btn-outline-danger ltr:mr-3 rtl:ml-3" onClick={closeMsgPopUp}>
+                                    <button type="button" className="btn btn-outline-danger ltr:mr-3 rtl:ml-3" onClick={closeMsgPopUp} disabled={composeSubmitting}>
                                         Close
                                     </button>
-                                    <button type="button" className="btn btn-success ltr:mr-3 rtl:ml-3" onClick={() => saveMail('save', null)}>
+                                    <button type="button" className="btn btn-success flex items-center gap-2 ltr:mr-3 rtl:ml-3" onClick={() => saveMail('save')} disabled={composeSubmitting}>
+                                        {composeSubmitting ? <IconRefresh className="h-5 w-5 animate-spin" /> : null}
                                         Save
                                     </button>
-                                    <button type="button" className="btn btn-primary" onClick={() => saveMail('send', params.id)}>
+                                    <button type="button" className="btn btn-primary flex items-center gap-2" onClick={() => saveMail('send')} disabled={composeSubmitting}>
+                                        {composeSubmitting ? <IconRefresh className="h-5 w-5 animate-spin" /> : null}
                                         Send
                                     </button>
                                 </div>
