@@ -608,3 +608,30 @@ test('RLS isolates mailbox and chat between tenants', async () => {
         await db.close();
     }
 });
+
+test('RLS isolates chat read receipts and manual unread between tenants', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
+        await db.exec(readSql('supabase/migrations/20261219160000_create_notifications.sql'));
+        await db.exec(readSql('supabase/migrations/20261220140000_notifications_driver_alerts_and_dismiss.sql'));
+        await db.exec(readSql('supabase/tests/storage_stub.sql'));
+        await db.exec('CREATE PUBLICATION supabase_realtime');
+        await db.exec(readSql('supabase/migrations/20261220180000_create_mailbox_and_chat.sql'));
+        await db.exec(readSql('supabase/migrations/20261219020000_account_settings_profile.sql'));
+        await db.exec(readSql('supabase/migrations/20261220210000_mailbox_draft_privacy_and_attachment_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261221180000_notify_chat_messages.sql'));
+        const migration = readSql('supabase/migrations/20261221200000_chat_read_receipts_and_unread.sql');
+        await db.exec(migration);
+        await db.exec(migration);
+        await db.exec(readSql('supabase/tests/rls_chat_read_receipts.sql'));
+
+        const reads = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.chat_read_state');
+        assert.equal(reads.rows[0]?.n, 0);
+    } finally {
+        await db.close();
+    }
+});

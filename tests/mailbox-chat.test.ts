@@ -288,6 +288,8 @@ function contact(partial: Partial<ChatContactView> & Pick<ChatContactView, 'user
         preview: partial.preview ?? 'Start a conversation',
         messages: partial.messages ?? [],
         unreadCount: partial.unreadCount ?? 0,
+        markedUnread: partial.markedUnread ?? false,
+        peerLastReadAt: partial.peerLastReadAt ?? null,
         active: false,
         group: partial.group ?? false,
     };

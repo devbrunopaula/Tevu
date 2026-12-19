@@ -3,6 +3,7 @@
 import { signedAvatarUrls } from '@/lib/communication/avatars';
 import { requireCommunicationAccess } from '@/lib/communication/access';
 import { countUnreadMessages, sortChatContacts } from '@/lib/chat/live';
+import { chatReadStateRow } from '@/lib/chat/receipts';
 import { chatMessageView, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
 import { isUuid } from '@/lib/loads/files';
 import { splitPersonName } from '@/lib/mailbox/content';
@@ -22,7 +23,9 @@ type ParticipantRow = { conversation_id: string; user_id: string };
 
 type MessageRow = { id: string; conversation_id: string; sender_id: string; body: string; created_at: string; deleted_at: string | null };
 
-type ReadRow = { conversation_id: string; last_read_at: string | null };
+type ReadRow = { conversation_id: string; last_read_at: string | null; marked_unread: boolean | null };
+
+type PeerReadRow = { conversation_id: string; last_read_at: string | null };
 
 export async function loadChat(): Promise<ChatPayload | null> {
     const gate = await requireCommunicationAccess('/apps/chat');
@@ -31,12 +34,13 @@ export async function loadChat(): Promise<ChatPayload | null> {
     }
     const supabase = createClient();
     const { access } = gate;
-    const [directory, conversationsResult, participantsResult, messagesResult, readResult] = await Promise.all([
+    const [directory, conversationsResult, participantsResult, messagesResult, readResult, peerReadResult] = await Promise.all([
         supabase.rpc('list_tenant_members', { p_tenant_id: access.tenantId }),
         supabase.from('chat_conversations').select('id, type, title, last_message_at').eq('tenant_id', access.tenantId),
         supabase.from('chat_participants').select('conversation_id, user_id').eq('tenant_id', access.tenantId),
         supabase.from('chat_messages').select('id, conversation_id, sender_id, body, created_at, deleted_at').eq('tenant_id', access.tenantId).order('created_at', { ascending: true }),
-        supabase.from('chat_read_state').select('conversation_id, last_read_at').eq('tenant_id', access.tenantId).eq('user_id', access.userId),
+        supabase.from('chat_read_state').select('conversation_id, last_read_at, marked_unread').eq('tenant_id', access.tenantId).eq('user_id', access.userId),
+        supabase.from('chat_read_state').select('conversation_id, last_read_at').eq('tenant_id', access.tenantId).eq('peer_user_id', access.userId),
     ]);
     if (directory.error || conversationsResult.error || participantsResult.error || messagesResult.error) {
         return { viewer: viewerFrom(access, ''), contacts: [], tenantId: access.tenantId };
@@ -49,9 +53,17 @@ export async function loadChat(): Promise<ChatPayload | null> {
     const participants = (participantsResult.data ?? []) as ParticipantRow[];
     const messages = ((messagesResult.data ?? []) as MessageRow[]).filter((message) => !message.deleted_at);
     const readByConversation = new Map<string, string | null>();
+    const markedUnreadByConversation = new Map<string, boolean>();
     if (!readResult.error) {
         for (const row of (readResult.data ?? []) as ReadRow[]) {
             readByConversation.set(row.conversation_id, row.last_read_at);
+            markedUnreadByConversation.set(row.conversation_id, row.marked_unread === true);
+        }
+    }
+    const peerReadByConversation = new Map<string, string | null>();
+    if (!peerReadResult.error) {
+        for (const row of (peerReadResult.data ?? []) as PeerReadRow[]) {
+            peerReadByConversation.set(row.conversation_id, row.last_read_at);
         }
     }
     const byConversation = new Map<string, ParticipantRow[]>();
@@ -102,6 +114,8 @@ export async function loadChat(): Promise<ChatPayload | null> {
                 }),
             ),
             unreadCount: unreadFor(thread, access.userId, conversation?.id ?? null, readResult.error ? 'failed' : readByConversation),
+            markedUnread: conversation ? markedUnreadByConversation.get(conversation.id) === true : false,
+            peerLastReadAt: conversation ? (peerReadByConversation.get(conversation.id) ?? null) : null,
             active: false,
             group: false,
         };
@@ -131,6 +145,8 @@ export async function loadChat(): Promise<ChatPayload | null> {
                 }),
             ),
             unreadCount: unreadFor(thread, access.userId, conversation.id, readResult.error ? 'failed' : readByConversation),
+            markedUnread: markedUnreadByConversation.get(conversation.id) === true,
+            peerLastReadAt: null,
             active: false,
             group: true,
         });
@@ -208,20 +224,23 @@ export async function sendChatMessage(input: {
     // inserts one public.notifications row per other participant. Authenticated
     // clients cannot insert notifications themselves.
     const row = inserted.data as { id: string; created_at: string; conversation_id: string };
+    const otherUserId = input.otherUserId?.trim() || '';
     await supabase.from('chat_read_state').upsert(
-        {
-            tenant_id: gate.access.tenantId,
-            conversation_id: conversationId,
-            user_id: gate.access.userId,
-            last_read_message_id: row.id,
-            last_read_at: new Date().toISOString(),
-        },
+        chatReadStateRow({
+            kind: 'read',
+            tenantId: gate.access.tenantId,
+            conversationId,
+            userId: gate.access.userId,
+            peerUserId: isUuid(otherUserId) ? otherUserId : null,
+            lastReadMessageId: row.id,
+            lastReadAt: new Date().toISOString(),
+        }),
         { onConflict: 'conversation_id,user_id' },
     );
     return { ok: true, message: { id: row.id, conversationId: row.conversation_id, createdAt: row.created_at } };
 }
 
-export async function markChatRead(conversationId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function markChatRead(conversationId: string, peerUserId?: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
     const gate = await requireCommunicationAccess('/apps/chat');
     if (!gate.ok) {
         return gate;
@@ -240,18 +259,63 @@ export async function markChatRead(conversationId: string): Promise<{ ok: true }
         .limit(1)
         .maybeSingle();
     const row = (latest.data ?? null) as { id: string; created_at: string } | null;
+    const peer = peerUserId?.trim() || '';
     const saved = await supabase.from('chat_read_state').upsert(
-        {
-            tenant_id: gate.access.tenantId,
-            conversation_id: conversationId,
-            user_id: gate.access.userId,
-            last_read_message_id: row?.id ?? null,
-            last_read_at: row?.created_at ?? new Date().toISOString(),
-        },
+        chatReadStateRow({
+            kind: 'read',
+            tenantId: gate.access.tenantId,
+            conversationId,
+            userId: gate.access.userId,
+            peerUserId: isUuid(peer) ? peer : null,
+            lastReadMessageId: row?.id ?? null,
+            lastReadAt: new Date().toISOString(),
+        }),
         { onConflict: 'conversation_id,user_id' },
     );
     if (saved.error) {
         return { ok: false, error: 'Could not update that conversation.' };
     }
     return { ok: true };
+}
+
+export async function markChatUnread(input: {
+    conversationId?: string | null;
+    otherUserId?: string | null;
+}): Promise<{ ok: true; conversationId: string } | { ok: false; error: string }> {
+    const gate = await requireCommunicationAccess('/apps/chat');
+    if (!gate.ok) {
+        return gate;
+    }
+    const supabase = createClient();
+    let conversationId = input.conversationId?.trim() || '';
+    const otherUserId = input.otherUserId?.trim() || '';
+    if (!conversationId) {
+        if (!isUuid(otherUserId)) {
+            return { ok: false, error: 'That conversation is not in this carrier.' };
+        }
+        const opened = await supabase.rpc('ensure_direct_conversation', {
+            p_tenant_id: gate.access.tenantId,
+            p_other_user_id: otherUserId,
+        });
+        if (opened.error || typeof opened.data !== 'string') {
+            return { ok: false, error: 'That person is not in this carrier.' };
+        }
+        conversationId = opened.data;
+    } else if (!isUuid(conversationId)) {
+        return { ok: false, error: 'That conversation is not in this carrier.' };
+    }
+    const saved = await supabase.from('chat_read_state').upsert(
+        chatReadStateRow({
+            kind: 'unread',
+            tenantId: gate.access.tenantId,
+            conversationId,
+            userId: gate.access.userId,
+            peerUserId: isUuid(otherUserId) ? otherUserId : null,
+        }),
+        { onConflict: 'conversation_id,user_id' },
+    );
+    if (saved.error) {
+        return { ok: false, error: 'Could not update that conversation.' };
+    }
+    return { ok: true, conversationId };
 }
