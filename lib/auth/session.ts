@@ -1,4 +1,4 @@
-import { cache } from 'react';
+import { cache } from '@/lib/react-cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { decideAccess, loginRedirect, roleLabel, safeNextPath, type AccountSummary, type AppRole } from '@/lib/auth/access';
@@ -70,6 +70,8 @@ async function withUploadedAvatar(context: AccessContext, avatarPath: string | n
     };
 }
 
+const loadAccountForRequest = cache(loadAccount);
+
 const signedOut = (): AccessContext => ({
     configured: true,
     user: null,
@@ -109,7 +111,7 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
             return signedOut();
         }
 
-        const loaded = await loadAccount(supabase, data.user);
+        const loaded = await loadAccountForRequest(supabase, data.user);
         return withUploadedAvatar(
             accessFromForwarded({
                 userId: data.user.id,

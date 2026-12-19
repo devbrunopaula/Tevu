@@ -22,6 +22,7 @@ import TopbarNotices from '@/components/layouts/topbar-notices';
 import { TrialStatusBanner } from '@/components/layouts/trial-status-banner';
 import { useSyncedAvatarUrl } from '@/lib/account/use-avatar-sync';
 import { activeNavHref, canAccessPath, type AccountSummary } from '@/lib/auth/access';
+import { isCoreSignedInRoute } from '@/lib/navigation/core-routes';
 import type { TrialBannerModel } from '@/lib/billing/trial-banner';
 import { saveHideLeftNav } from '@/lib/account/client-settings';
 import { isProfileLanguage } from '@/lib/account/settings';
@@ -298,7 +299,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                 <ul className="horizontal-menu hidden border-t border-[#ebedf2] bg-white px-6 py-1.5 font-semibold text-black rtl:space-x-reverse dark:border-[#191e3a] dark:bg-black dark:text-white-dark lg:space-x-1.5 xl:space-x-8">
                     {visibleNav.map((item) => (
                         <li key={item.href} className="menu nav-item relative">
-                            <Link href={item.href} className="nav-link">
+                            <Link href={item.href} className="nav-link" prefetch={isCoreSignedInRoute(item.href) ? true : undefined}>
                                 <div className="flex items-center">
                                     <item.Icon className="h-5 w-5 shrink-0" />
                                     <span className="px-1">{t(item.key)}</span>

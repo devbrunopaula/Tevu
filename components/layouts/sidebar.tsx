@@ -29,12 +29,13 @@ import IconMenuPages from '@/components/icon/menu/icon-menu-pages';
 import IconMenuAuthentication from '@/components/icon/menu/icon-menu-authentication';
 import IconMenuDocumentation from '@/components/icon/menu/icon-menu-documentation';
 import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
+import { shouldCloseMobileDrawer } from '@/lib/navigation/mobile-sidebar';
 import { IRootState } from '@/store';
 import { saveHideLeftNav } from '@/lib/account/client-settings';
-import { setHideLeftNav, toggleSidebar } from '@/store/themeConfigSlice';
+import { resetToggleSidebar, setHideLeftNav, toggleSidebar } from '@/store/themeConfigSlice';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import AnimateHeight from 'react-animate-height';
 import PerfectScrollbar from 'react-perfect-scrollbar';
 import { useDispatch, useSelector } from 'react-redux';
@@ -47,6 +48,25 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
     const [errorSubMenu, setErrorSubMenu] = useState(false);
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const semidark = useSelector((state: IRootState) => state.themeConfig.semidark);
+    const sidebarOpenRef = useRef(themeConfig.sidebar);
+    sidebarOpenRef.current = themeConfig.sidebar;
+    const closeMobileDrawer = () => {
+        if (shouldCloseMobileDrawer(window.innerWidth) && sidebarOpenRef.current) {
+            sidebarOpenRef.current = false;
+            dispatch(resetToggleSidebar());
+        }
+    };
+    const onSidebarNavigate = (event: { target: EventTarget | null }) => {
+        const target = event.target;
+        if (!(target instanceof Element)) {
+            return;
+        }
+        const anchor = target.closest('a');
+        if (!anchor || anchor.getAttribute('target') === '_blank' || !anchor.getAttribute('href')) {
+            return;
+        }
+        closeMobileDrawer();
+    };
     const toggleMenu = (value: string) => {
         setCurrentMenu((oldValue) => {
             return oldValue === value ? '' : value;
@@ -72,9 +92,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
 
     useEffect(() => {
         setActiveRoute();
-        if (window.innerWidth < 1024 && themeConfig.sidebar) {
-            dispatch(toggleSidebar());
-        }
+        closeMobileDrawer();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pathname]);
 
@@ -92,10 +110,11 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
         <div className={semidark ? 'dark' : ''}>
             <nav
                 className={`sidebar fixed bottom-0 top-0 z-50 h-full min-h-screen w-[260px] shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
+                onClick={onSidebarNavigate}
             >
                 <div className="h-full bg-white dark:bg-black">
                     <div className="flex items-center justify-between px-4 py-3">
-                        <Link href="/" className="main-logo flex shrink-0 items-center">
+                        <Link href="/" prefetch className="main-logo flex shrink-0 items-center">
                             <TevuIcon className="ml-[5px] w-8 flex-none" />
                             <span className="align-middle ltr:ml-1.5 rtl:mr-1.5 lg:inline">
                                 <TevuWordmark className="h-9" />
@@ -121,7 +140,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                     <PerfectScrollbar className="relative h-[calc(100vh-80px)]">
                         <ul className="relative space-y-0.5 p-4 py-0 font-semibold">
                             <li className="menu nav-item">
-                                <Link href="/" className={pathname === '/' ? 'active group' : 'group'}>
+                                <Link href="/" prefetch className={pathname === '/' ? 'active group' : 'group'}>
                                     <div className="flex items-center">
                                         <IconMenuDashboard className="shrink-0 group-hover:!text-primary" />
                                         <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('dashboard')}</span>
@@ -137,7 +156,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             <li className="nav-item">
                                 <ul>
                                     <li className="nav-item">
-                                        <Link href="/apps/chat" className={pathname === '/apps/chat' ? 'active group' : 'group'}>
+                                        <Link href="/apps/chat" prefetch className={pathname === '/apps/chat' ? 'active group' : 'group'}>
                                             <div className="flex items-center">
                                                 <IconMenuChat className="shrink-0 group-hover:!text-primary" />
                                                 <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('chat')}</span>
@@ -145,7 +164,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                         </Link>
                                     </li>
                                     <li className="nav-item">
-                                        <Link href="/apps/mailbox" className={pathname === '/apps/mailbox' ? 'active group' : 'group'}>
+                                        <Link href="/apps/mailbox" prefetch className={pathname === '/apps/mailbox' ? 'active group' : 'group'}>
                                             <div className="flex items-center">
                                                 <IconMenuMailbox className="shrink-0 group-hover:!text-primary" />
                                                 <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('mailbox')}</span>
@@ -712,7 +731,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             </li>
 
                             <li className="menu nav-item">
-                                <Link href="/loads" className="group">
+                                <Link href="/loads" prefetch className="group">
                                     <div className="flex items-center">
                                         <IconBox className="shrink-0 group-hover:!text-primary" />
                                         <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('loads')}</span>
