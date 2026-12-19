@@ -200,7 +200,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
     const messageUnread = payload.messageUnreadCount;
 
     return (
-        <div ref={rootRef} className="contents">
+        <div ref={rootRef} className="flex shrink-0 items-center space-x-1.5 rtl:space-x-reverse lg:space-x-2">
             <div className="dropdown relative shrink-0">
                 <button
                     type="button"

@@ -421,5 +421,17 @@
     "month_sep": "sep",
     "month_oct": "oct",
     "month_nov": "nov",
-    "month_dec": "dic"
+    "month_dec": "dic",
+    "trial_banner_plan": "Prueba {plan}",
+    "trial_banner_plain": "Prueba",
+    "trial_banner_plan_status": "Prueba {plan} · {status}",
+    "trial_banner_status": "Prueba · {status}",
+    "trial_days_left": "{count} días restantes",
+    "trial_day_left": "1 día restante",
+    "trial_ends_today": "Termina hoy",
+    "trial_banner_ends_today": "Prueba {plan} termina hoy",
+    "trial_banner_ends_in": "Prueba {plan} termina en {time}",
+    "trial_banner_plain_ends_in": "La prueba termina en {time}",
+    "trial_days": "{count} días",
+    "trial_day": "1 día"
 }

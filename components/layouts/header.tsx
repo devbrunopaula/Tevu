@@ -93,87 +93,91 @@ const Header = ({ account, trial = null }: { account: AccountSummary | null; tri
     return (
         <header className={`z-40 ${themeConfig.semidark && themeConfig.menu === 'horizontal' ? 'dark' : ''}`}>
             <div className="shadow-sm">
-                <div className="relative flex w-full min-w-0 items-center bg-white px-5 py-2.5 dark:bg-black">
-                    <div className="horizontal-logo flex shrink-0 items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
-                        <Link href="/" className="main-logo flex shrink-0 items-center">
-                            <TevuIcon className="inline w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
-                            <span className={`align-middle transition-all duration-300 ltr:ml-1.5 rtl:mr-1.5 ${trial ? 'hidden' : 'hidden md:inline'}`}>
-                                <TevuWordmark className="h-9" />
-                            </span>
-                        </Link>
-                        <button
-                            type="button"
-                            className={`collapse-icon flex flex-none rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary ltr:ml-2 rtl:mr-2 dark:bg-dark/40 dark:text-[#d0d2d6] dark:hover:bg-dark/60 dark:hover:text-primary ${themeConfig.hideLeftNav ? '' : 'lg:hidden'}`}
-                            onClick={() => {
-                                if (window.innerWidth >= 1024) {
-                                    const next = !themeConfig.hideLeftNav;
-                                    dispatch(setHideLeftNav(next));
-                                    void saveHideLeftNav(next);
-                                    return;
-                                }
-                                dispatch(toggleSidebar());
-                            }}
-                            aria-label={themeConfig.hideLeftNav ? 'Show navigation' : 'Open menu'}
-                        >
-                            <IconMenu className="h-5 w-5" />
-                        </button>
-                    </div>
+                <div className="relative flex w-full min-w-0 items-center gap-x-1.5 bg-white px-5 py-2.5 dark:bg-black lg:gap-x-2">
+                    <div className={`flex min-w-0 items-center max-md:shrink-0 sm:ltr:mr-auto sm:rtl:ml-auto ${trial ? 'md:min-w-0 md:flex-1 md:ltr:mr-0 md:rtl:ml-0' : ''}`}>
+                        <div className="horizontal-logo flex shrink-0 items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
+                            <Link href="/" className="main-logo flex shrink-0 items-center">
+                                <TevuIcon className="inline w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
+                                <span className={`align-middle transition-all duration-300 ltr:ml-1.5 rtl:mr-1.5 ${trial ? 'hidden' : 'hidden md:inline'}`}>
+                                    <TevuWordmark className="h-9" />
+                                </span>
+                            </Link>
+                            <button
+                                type="button"
+                                className={`collapse-icon flex flex-none rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary ltr:ml-2 rtl:mr-2 dark:bg-dark/40 dark:text-[#d0d2d6] dark:hover:bg-dark/60 dark:hover:text-primary ${themeConfig.hideLeftNav ? '' : 'lg:hidden'}`}
+                                onClick={() => {
+                                    if (window.innerWidth >= 1024) {
+                                        const next = !themeConfig.hideLeftNav;
+                                        dispatch(setHideLeftNav(next));
+                                        void saveHideLeftNav(next);
+                                        return;
+                                    }
+                                    dispatch(toggleSidebar());
+                                }}
+                                aria-label={themeConfig.hideLeftNav ? 'Show navigation' : 'Open menu'}
+                            >
+                                <IconMenu className="h-5 w-5" />
+                            </button>
+                        </div>
 
-                    <div className={`${trial ? 'hidden xl:block' : 'hidden sm:block'} shrink-0 ltr:mr-2 rtl:ml-2`}>
-                        <ul className="flex items-center space-x-2 rtl:space-x-reverse dark:text-[#d0d2d6]">
-                            <li>
-                                <button type="button" className={iconButtonClass} aria-label={t('calendar')} data-topbar-item="calendar">
-                                    <IconCalendar />
-                                </button>
-                            </li>
-                            <li>
-                                <button type="button" className={iconButtonClass} aria-label={t('todo_list')} data-topbar-item="todo">
-                                    <IconEdit />
-                                </button>
-                            </li>
-                            <li>
-                                <button type="button" className={iconButtonClass} aria-label={t('chat')} data-topbar-item="chat">
-                                    <IconChatNotification />
-                                </button>
-                            </li>
-                        </ul>
-                    </div>
+                        <div className={`${trial ? 'hidden xl:block' : 'hidden sm:block'} shrink-0 ltr:mr-2 rtl:ml-2`}>
+                            <ul className="flex items-center space-x-2 rtl:space-x-reverse dark:text-[#d0d2d6]">
+                                <li>
+                                    <button type="button" className={iconButtonClass} aria-label={t('calendar')} data-topbar-item="calendar">
+                                        <IconCalendar />
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" className={iconButtonClass} aria-label={t('todo_list')} data-topbar-item="todo">
+                                        <IconEdit />
+                                    </button>
+                                </li>
+                                <li>
+                                    <button type="button" className={iconButtonClass} aria-label={t('chat')} data-topbar-item="chat">
+                                        <IconChatNotification />
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
 
-                    <div className="flex min-w-0 flex-1 items-center space-x-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:ltr:ml-0 sm:rtl:mr-0 lg:space-x-2 rtl:space-x-reverse">
-                        <div className="flex w-auto min-w-0 items-center gap-4 sm:ltr:mr-auto sm:rtl:ml-auto md:flex-1">
-                            <div className="min-w-0 md:flex-1 md:max-w-56">
-                                <form
-                                    className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:min-w-0 sm:translate-y-0 md:w-full`}
-                                    onSubmit={onSearch}
-                                >
-                                    <div className="relative">
-                                        <input
-                                            type="text"
-                                            className="peer form-input w-full bg-gray-100 placeholder:tracking-widest ltr:pl-9 ltr:pr-9 rtl:pl-9 rtl:pr-9 sm:bg-transparent ltr:sm:pr-4 rtl:sm:pl-4"
-                                            placeholder={`${t('search')}...`}
-                                            aria-label={t('search')}
-                                            data-topbar-item="search"
-                                        />
-                                        <button type="button" className="absolute inset-0 h-9 w-9 appearance-none peer-focus:text-primary ltr:right-auto rtl:left-auto">
-                                            <IconSearch className="mx-auto" />
-                                        </button>
-                                        <button type="button" className="absolute top-1/2 block -translate-y-1/2 hover:opacity-80 ltr:right-2 rtl:left-2 sm:hidden" onClick={() => setSearch(false)}>
-                                            <IconXCircle />
-                                        </button>
-                                    </div>
-                                </form>
-                                <button
-                                    type="button"
-                                    onClick={() => setSearch(!search)}
-                                    className="search_btn rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 dark:bg-dark/40 dark:hover:bg-dark/60 sm:hidden"
-                                    aria-label={t('search')}
-                                    data-topbar-item="search-toggle"
-                                >
-                                    <IconSearch className="mx-auto h-4.5 w-4.5 dark:text-[#d0d2d6]" />
-                                </button>
-                            </div>
+                        <div className={`min-w-0 sm:w-56 ${trial ? 'md:w-auto md:min-w-0 md:max-w-56 md:flex-1' : ''}`}>
+                            <form
+                                className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:min-w-0 sm:translate-y-0 md:w-full`}
+                                onSubmit={onSearch}
+                            >
+                                <div className="relative">
+                                    <input
+                                        type="text"
+                                        className="peer form-input w-full bg-gray-100 placeholder:tracking-widest ltr:pl-9 ltr:pr-9 rtl:pl-9 rtl:pr-9 sm:bg-transparent ltr:sm:pr-4 rtl:sm:pl-4"
+                                        placeholder={`${t('search')}...`}
+                                        aria-label={t('search')}
+                                        data-topbar-item="search"
+                                    />
+                                    <button type="button" className="absolute inset-0 h-9 w-9 appearance-none peer-focus:text-primary ltr:right-auto rtl:left-auto">
+                                        <IconSearch className="mx-auto" />
+                                    </button>
+                                    <button type="button" className="absolute top-1/2 block -translate-y-1/2 hover:opacity-80 ltr:right-2 rtl:left-2 sm:hidden" onClick={() => setSearch(false)}>
+                                        <IconXCircle />
+                                    </button>
+                                </div>
+                            </form>
+                            <button
+                                type="button"
+                                onClick={() => setSearch(!search)}
+                                className="search_btn rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 dark:bg-dark/40 dark:hover:bg-dark/60 sm:hidden"
+                                aria-label={t('search')}
+                                data-topbar-item="search-toggle"
+                            >
+                                <IconSearch className="mx-auto h-4.5 w-4.5 dark:text-[#d0d2d6]" />
+                            </button>
+                        </div>
+                    </div>
+                    {trial ? (
+                        <div className="hidden shrink-0 md:flex md:items-center" data-trial-slot="center">
                             <TrialStatusBanner trial={trial} placement="pill" />
                         </div>
+                    ) : null}
+                    <div className={`flex items-center space-x-1.5 rtl:space-x-reverse dark:text-[#d0d2d6] lg:space-x-2 ${trial ? 'max-md:shrink-0 md:flex-1 md:justify-end' : 'shrink-0'}`}>
                         <div className="shrink-0">
                             {themeConfig.theme === 'light' ? (
                                 <button className={`flex items-center ${iconButtonClass}`} onClick={() => chooseTheme('dark')} aria-label="Use dark mode" data-topbar-item="theme">

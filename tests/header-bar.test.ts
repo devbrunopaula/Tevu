@@ -33,6 +33,23 @@ test('the top bar keeps the Vristo shortcut, mail, bell, and photo-only profile 
     assert.match(header, /languageList/);
 });
 
+test('the theme, flag, mail, bell, and avatar keep the Vristo icon spacing', () => {
+    assert.match(header, /space-x-1\.5/);
+    assert.match(header, /lg:space-x-2/);
+    assert.match(header, /block rounded-full bg-white-light\/40 p-2/);
+    assert.match(notices, /flex shrink-0 items-center space-x-1\.5 rtl:space-x-reverse lg:space-x-2/);
+    assert.match(notices, /rounded-full bg-white-light\/40 p-2/);
+    assert.doesNotMatch(notices, /className="contents"/);
+    const theme = header.indexOf('data-topbar-item="theme"');
+    const language = header.indexOf('languageList');
+    const noticesTag = header.indexOf('<TopbarNotices');
+    const avatar = header.indexOf('data-topbar-item="profile"');
+    assert.ok(theme > -1 && theme < language && language < noticesTag && noticesTag < avatar, 'utility icons stay in one row');
+    const messages = notices.indexOf('data-topbar-item="messages"');
+    const alerts = notices.indexOf('data-topbar-item="alerts"');
+    assert.ok(messages > -1 && messages < alerts, 'mail stays before the bell');
+});
+
 test('both top-bar menus drop the Vristo sample pills and count badges', () => {
     assert.doesNotMatch(topbar, /sample_notice/);
     assert.doesNotMatch(topbar, /SAMPLE_/);
