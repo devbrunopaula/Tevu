@@ -24,7 +24,7 @@
     .panel {
         @apply relative rounded-md bg-white p-5 shadow dark:bg-black;
     }
-    /* Navbar — top bar (z-40) sits above page content (z-0) and mailbox UI (max z-30). */
+    /* Navbar — top bar (z-40) sits above page content (z-0) and mailbox/chat UI (max z-30). */
     .navbar-sticky header,
     .navbar-floating header {
         @apply sticky top-0 z-40;
@@ -825,6 +825,16 @@ img.dark-img {
  * Still above Quill toolbars inside .mailbox-compose (z-index 2).
  */
 .mailbox-app {
+    position: relative;
+    z-index: 0;
+    isolation: isolate;
+}
+
+/*
+ * Chat mirrors mailbox stacking: cap in-app layers below the header (z-40).
+ * Reaction picker (fixed z-40/z-50) stays above the thread list inside this tree.
+ */
+.chat-app {
     position: relative;
     z-index: 0;
     isolation: isolate;

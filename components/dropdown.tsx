@@ -10,6 +10,9 @@ const Dropdown = (props: any, forwardedRef: any) => {
 
     const { styles, attributes } = usePopper(referenceRef.current, popperRef.current, {
         placement: props.placement || 'bottom-end',
+        // Keep poppers in the document stacking tree (not viewport-fixed) so z-index
+        // caps inside .chat-app / .mailbox-app reliably sit below the app header (z-40).
+        strategy: 'absolute',
         modifiers: [
             {
                 name: 'offset',
