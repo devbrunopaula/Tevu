@@ -38,7 +38,8 @@ import IconUsers from '@/components/icon/icon-users';
 import IconVideo from '@/components/icon/icon-video';
 import IconWheel from '@/components/icon/icon-wheel';
 import IconZipFile from '@/components/icon/icon-zip-file';
-import { deleteMailbox, loadMailbox, removeMailboxComposeAttachment, sendMailbox, updateMailbox, uploadMailboxComposeAttachment } from '@/app/(defaults)/apps/mailbox/actions';
+import { deleteMailbox, loadMailbox, removeMailboxComposeAttachment, sendMailbox, updateMailbox } from '@/app/(defaults)/apps/mailbox/actions';
+import { uploadComposeAttachmentViaSignedUrl, validateComposeAttachmentClient } from '@/lib/mailbox/compose-attachment-upload';
 import {
     attachmentPreviewFromFile,
     normalizeComposeFiles,
@@ -490,22 +491,23 @@ const ComponentsAppsMailbox = () => {
             return;
         }
         for (const file of files) {
+            const clientProblem = validateComposeAttachmentClient(file);
+            if (clientProblem) {
+                showMessage(clientProblem, 'error');
+                continue;
+            }
             const clientId = `pending:${crypto.randomUUID()}`;
             const preview = attachmentPreviewFromFile(file);
             setPendingAttachments((current) => [...current, { clientId, ...preview, uploading: true }]);
-            const form = new FormData();
-            form.set('file', file);
-            form.set('to', toEmail);
-            form.set('cc', ccEmail);
-            form.set('subject', params.title);
-            form.set('html', params.description || '');
-            if (params.parentMailId) {
-                form.set('parentMailId', params.parentMailId);
-            }
-            if (params.mailId) {
-                form.set('draftMailId', params.mailId);
-            }
-            void uploadMailboxComposeAttachment(form)
+            const draftFields = {
+                to: toEmail,
+                cc: ccEmail,
+                subject: params.title,
+                html: params.description || '',
+                parentMailId: params.parentMailId,
+                draftMailId: params.mailId,
+            };
+            void uploadComposeAttachmentViaSignedUrl(file, draftFields)
                 .then((result) => {
                     if (!result?.ok) {
                         showMessage(result?.error ?? 'Could not store that attachment.', 'error');
@@ -1629,7 +1631,7 @@ const ComponentsAppsMailbox = () => {
                                             type="file"
                                             className="form-input p-0 file:border-0 file:bg-primary/90 file:px-4 file:py-2 file:font-semibold file:text-white file:hover:bg-primary ltr:file:mr-5 rtl:file:ml-5"
                                             multiple
-                                            accept="image/*,.zip,.pdf,.xls,.xlsx,.txt,.doc,.docx"
+                                            accept="image/*,.heic,.heif,.zip,.pdf,.xls,.xlsx,.txt,.doc,.docx"
                                             disabled={pendingAttachments.some((row) => row.uploading) || composeSubmitting}
                                             onChange={(event) => {
                                                 const picked = normalizeComposeFiles(event.target.files);

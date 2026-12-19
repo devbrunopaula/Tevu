@@ -79,6 +79,15 @@ export type PendingComposeAttachment = {
     error?: string;
 };
 
+export type ComposeDraftFields = {
+    to: string;
+    cc: string;
+    subject: string;
+    html: string;
+    parentMailId?: string | null;
+    draftMailId?: string | null;
+};
+
 export function attachmentPreviewFromFile(file: File): Pick<PendingComposeAttachment, 'name' | 'size' | 'type'> {
     const mime = file.type || '';
     let type = 'file';

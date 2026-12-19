@@ -35,10 +35,10 @@ test('mailbox send uses To-only p_recipient_ids and compose attachment APIs', ()
     const actions = read('app/(defaults)/apps/mailbox/actions.ts');
     const mailbox = read('components/apps/mailbox/components-apps-mailbox.tsx');
     assert.match(actions, /mailboxRpcRecipientIds/);
-    assert.match(actions, /uploadMailboxComposeAttachment/);
+    assert.match(actions, /prepareMailboxComposeAttachmentUpload/);
     assert.match(actions, /removeMailboxComposeAttachment/);
     assert.doesNotMatch(actions, /p_recipient_ids: recipientIds/);
-    assert.match(mailbox, /uploadMailboxComposeAttachment/);
+    assert.match(mailbox, /uploadComposeAttachmentViaSignedUrl/);
     assert.match(mailbox, /removeComposeAttachment/);
     assert.match(mailbox, /pendingAttachments/);
     assert.match(mailbox, /result\?\.ok/);
