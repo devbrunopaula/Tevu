@@ -1,3 +1,4 @@
+import { cacheBustAvatarUrl } from '@/lib/account/avatar-sync';
 import { AVATAR_BUCKET, isOwnAvatarPath, SIGNED_AVATAR_SECONDS } from '@/lib/account/settings';
 import { createClient } from '@/lib/supabase/server';
 import { cache } from '@/lib/react-cache';
@@ -16,7 +17,7 @@ async function signedAvatarUrlUncached(userId: string, avatarPath: string | null
         if (error || !data?.signedUrl) {
             return null;
         }
-        return data.signedUrl;
+        return cacheBustAvatarUrl(data.signedUrl);
     } catch {
         return null;
     }
