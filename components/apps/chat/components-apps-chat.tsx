@@ -51,6 +51,9 @@ import Swal from 'sweetalert2';
 const READ_BLUE = '#53BDEB';
 const TICK_GRAY = '#8696A0';
 
+/** Below the app header (z-40); above chat list/drawer chrome within .chat-app. */
+const CHAT_DROPDOWN_POPPER_CLASS = 'z-30';
+
 function ChatDeliveryChecks({ state }: { state: DeliveryCheck }) {
     const read = state === 'read';
     const label = read ? 'Read' : state === 'sending' ? 'Sending' : 'Delivered';
@@ -528,7 +531,7 @@ const ComponentsAppsChat = () => {
     };
 
     return (
-        <div>
+        <div className="chat-app">
             {deepLinkMounted ? (
                 <Suspense fallback={null}>
                     <ChatDeepLink ready={Boolean(viewer.id)} contacts={contacts} onOpen={openDeepLinkedChat} />
@@ -552,6 +555,7 @@ const ComponentsAppsChat = () => {
                                 offset={[0, 5]}
                                 placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
                                 btnClassName="bg-[#f4f4f4] dark:bg-[#1b2e4b] hover:bg-primary-light w-8 h-8 rounded-full !flex justify-center items-center hover:text-primary"
+                                popperClassName={CHAT_DROPDOWN_POPPER_CLASS}
                                 button={<IconHorizontalDots className="opacity-70" />}
                             >
                                 <ul className="whitespace-nowrap">
@@ -858,6 +862,7 @@ const ComponentsAppsChat = () => {
                                         <Dropdown
                                             placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
                                             btnClassName="bg-[#f4f4f4] dark:bg-[#1b2e4b] hover:bg-primary-light w-8 h-8 rounded-full !flex justify-center items-center"
+                                            popperClassName={CHAT_DROPDOWN_POPPER_CLASS}
                                             button={<IconHorizontalDots className="rotate-90 opacity-70 hover:text-primary" />}
                                         >
                                             <ul className="text-black dark:text-white-dark">
