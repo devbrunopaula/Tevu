@@ -10,7 +10,8 @@ export const TRIAL_PERIOD_DAYS = 14;
 /** Dashboard label for this Checkout flow. The suffix is 8 letters. */
 export const CHECKOUT_INTEGRATION_IDENTIFIER = 'tevu_saas_billing_k9m2p7qx';
 
-export const BILLING_SETTINGS_PATH = '/users/user-account-settings';
+/** Profile page that hosts the subscription tab. Portal and Checkout send users back here. */
+export const BILLING_SETTINGS_PATH = '/users/profile';
 
 export const PLAN_TIERS = ['solo', 'fleet', 'enterprise'] as const;
 
