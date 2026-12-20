@@ -51,14 +51,10 @@
         @apply rounded-b-md;
     }
 
-    /* Sidebar */
-    .sidebar:hover .nav-item > a {
-        @apply w-auto;
-    }
-
+    /* Sidebar — :active for touch; :hover only on fine-pointer devices (avoids iOS sticky-hover / double-tap trap). */
     .sidebar .nav-item > button,
     .sidebar .nav-item > a {
-        @apply mb-1 flex w-full items-center justify-between overflow-hidden whitespace-nowrap rounded-md p-2.5 text-[#506690] hover:bg-[#000]/[0.08] hover:text-black dark:hover:bg-[#181f32] dark:hover:text-white-dark;
+        @apply mb-1 flex w-full cursor-pointer items-center justify-between overflow-hidden whitespace-nowrap rounded-md p-2.5 text-[#506690] active:bg-[#000]/[0.08] active:text-black dark:active:bg-[#181f32] dark:active:text-white-dark;
     }
     .sidebar .nav-item > button.active,
     .sidebar .nav-item > a.active {
@@ -72,8 +68,23 @@
 
     .sidebar ul.sub-menu li button,
     .sidebar ul.sub-menu li a {
-        @apply flex w-full items-center px-9 py-2.5 before:h-0.5 before:w-2 before:rounded before:bg-gray-300 hover:bg-gray-100
-hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark:before:bg-gray-500 dark:hover:bg-gray-900 dark:hover:text-primary;
+        @apply flex w-full cursor-pointer items-center px-9 py-2.5 before:h-0.5 before:w-2 before:rounded before:bg-gray-300 active:bg-gray-100 active:text-primary active:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark:before:bg-gray-500 dark:active:bg-gray-900 dark:active:text-primary;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .sidebar:hover .nav-item > a {
+            @apply w-auto;
+        }
+
+        .sidebar .nav-item > button,
+        .sidebar .nav-item > a {
+            @apply hover:bg-[#000]/[0.08] hover:text-black dark:hover:bg-[#181f32] dark:hover:text-white-dark;
+        }
+
+        .sidebar ul.sub-menu li button,
+        .sidebar ul.sub-menu li a {
+            @apply hover:bg-gray-100 hover:text-primary hover:before:!bg-primary dark:hover:bg-gray-900 dark:hover:text-primary;
+        }
     }
     .sidebar ul.sub-menu li button.active,
     .sidebar ul.sub-menu li a.active {
@@ -172,7 +183,7 @@ hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark
 
     /* Collapsible vertical layouts */
     .collapsible-vertical .sidebar {
-        @apply hover:w-[260px] ltr:left-0 rtl:right-0 ltr:-translate-x-full rtl:translate-x-full lg:w-[70px] lg:ltr:translate-x-0 lg:rtl:translate-x-0;
+        @apply ltr:left-0 rtl:right-0 ltr:-translate-x-full rtl:translate-x-full lg:w-[70px] lg:ltr:translate-x-0 lg:rtl:translate-x-0;
     }
     .collapsible-vertical.toggle-sidebar .sidebar {
         @apply ltr:translate-x-0 rtl:translate-x-0 lg:w-[260px];
@@ -187,8 +198,6 @@ hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark
     .collapsible-vertical .sidebar .sub-menu {
         @apply lg:hidden;
     }
-    .collapsible-vertical .sidebar:hover .sub-menu,
-    .collapsible-vertical .sidebar:hover .sub-menu.recent-submenu,
     .collapsible-vertical.toggle-sidebar .sidebar .sub-menu {
         @apply block;
     }
@@ -199,17 +208,12 @@ hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark
     .collapsible-vertical .main-logo > span {
         @apply transition-opacity duration-300 lg:opacity-0;
     }
-    .collapsible-vertical .sidebar:hover .collapse-icon,
     .collapsible-vertical.toggle-sidebar .collapse-icon,
-    .collapsible-vertical .sidebar:hover .main-logo > span,
     .collapsible-vertical.toggle-sidebar .main-logo > span {
         @apply duration-500 lg:opacity-100;
     }
     .collapsible-vertical.toggle-sidebar .sidebar .collapse-icon {
         @apply flex rotate-0;
-    }
-    .collapsible-vertical .sidebar:hover .collapse-icon {
-        @apply flex rotate-180;
     }
     .collapsible-vertical .sidebar ul > h2 span {
         @apply hidden whitespace-nowrap;
@@ -217,13 +221,33 @@ hover:text-primary hover:before:!bg-primary ltr:before:mr-2 rtl:before:ml-2 dark
     .collapsible-vertical .sidebar ul > h2 svg {
         @apply block;
     }
-    .collapsible-vertical .sidebar:hover ul > h2 span,
     .collapsible-vertical.toggle-sidebar .sidebar ul > h2 span {
         @apply inline;
     }
-    .collapsible-vertical .sidebar:hover ul > h2 svg,
     .collapsible-vertical.toggle-sidebar .sidebar ul > h2 svg {
         @apply hidden;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .collapsible-vertical .sidebar {
+            @apply hover:w-[260px];
+        }
+        .collapsible-vertical .sidebar:hover .sub-menu,
+        .collapsible-vertical .sidebar:hover .sub-menu.recent-submenu {
+            @apply block;
+        }
+        .collapsible-vertical .sidebar:hover .collapse-icon {
+            @apply flex rotate-180 duration-500 lg:opacity-100;
+        }
+        .collapsible-vertical .sidebar:hover .main-logo > span {
+            @apply duration-500 lg:opacity-100;
+        }
+        .collapsible-vertical .sidebar:hover ul > h2 span {
+            @apply inline;
+        }
+        .collapsible-vertical .sidebar:hover ul > h2 svg {
+            @apply hidden;
+        }
     }
 
     /* boxed-layout */

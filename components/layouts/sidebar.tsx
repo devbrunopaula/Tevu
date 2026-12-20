@@ -37,7 +37,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import AnimateHeight from 'react-animate-height';
-import PerfectScrollbar from 'react-perfect-scrollbar';
 import { useDispatch, useSelector } from 'react-redux';
 
 const Sidebar = ({ account }: { account: AccountSummary | null }) => {
@@ -65,7 +64,10 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
         if (!anchor || anchor.getAttribute('target') === '_blank' || !anchor.getAttribute('href')) {
             return;
         }
-        closeMobileDrawer();
+        // Defer drawer close so Link navigation is not raced (touch / mid-click layout shift).
+        requestAnimationFrame(() => {
+            closeMobileDrawer();
+        });
     };
     const toggleMenu = (value: string) => {
         setCurrentMenu((oldValue) => {
@@ -137,7 +139,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             <IconCaretsDown className="m-auto rotate-90" />
                         </button>
                     </div>
-                    <PerfectScrollbar className="relative h-[calc(100vh-80px)]">
+                    <div className="relative h-[calc(100vh-80px)] overflow-y-auto overscroll-contain touch-pan-y">
                         <ul className="relative space-y-0.5 p-4 py-0 font-semibold">
                             <li className="menu nav-item">
                                 <Link href="/" prefetch className={pathname === '/' ? 'active group' : 'group'}>
@@ -749,7 +751,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                 </li>
                             ) : null}
                         </ul>
-                    </PerfectScrollbar>
+                    </div>
                 </div>
             </nav>
         </div>
