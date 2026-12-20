@@ -1,8 +1,9 @@
+import { communicationDisplayName } from '@/lib/communication/display-name';
 import { parseRecipientList } from '@/lib/mailbox/content';
 
 export type MailTeammate = {
     userId: string;
-    /** Legal name from `user_profiles.full_name`. The email when that name is empty. */
+    /** Preferred name (display_name, else full_name). The email when both are empty. */
     name: string;
     email: string;
     /** Membership role when the directory includes it. Empty when the row has none. */
@@ -15,21 +16,20 @@ type MemberSource = {
     full_name: string | null;
     email: string | null;
     role?: string | null;
-    /** Ignored. The picker shows the legal name, never a preferred display name. */
     display_name?: string | null;
     avatar_path?: string | null;
 };
 
 /**
- * Legal name for the To and Cc picker.
- * `full_name` wins. An empty legal name falls back to the email address.
+ * Preferred name for mailbox lists and labels.
+ * When the directory RPC already coalesced display_name into `full_name`, pass display_name as null.
  */
-export function mailLegalName(fullName: string | null | undefined, email: string | null | undefined): string {
-    const legal = (fullName ?? '').replace(/\s+/g, ' ').trim();
-    if (legal) {
-        return legal;
-    }
-    return (email ?? '').trim();
+export function mailLegalName(
+    fullName: string | null | undefined,
+    email: string | null | undefined,
+    displayName?: string | null | undefined,
+): string {
+    return communicationDisplayName(displayName, fullName, email);
 }
 
 /** Short role shown next to a person. `tenant_owner` is Owner. */
@@ -69,7 +69,7 @@ export function mailTeammatesFromMembers(members: readonly MemberSource[], avata
         }
         byEmail.set(email, {
             userId: member.user_id,
-            name: mailLegalName(member.full_name, email),
+            name: mailLegalName(member.full_name, email, member.display_name),
             email,
             role: (member.role ?? '').trim().toLowerCase(),
             avatarUrl: avatars?.get(member.user_id) ?? null,

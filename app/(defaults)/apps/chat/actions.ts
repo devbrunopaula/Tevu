@@ -9,6 +9,7 @@ import { chatMessageView, type ChatContactView, type ChatViewer } from '@/lib/ch
 import { isUuid } from '@/lib/loads/files';
 import { recipientIdsForChat } from '@/lib/push/payload';
 import { sendChatPush } from '@/lib/push/send-chat-push';
+import { communicationDisplayName } from '@/lib/communication/display-name';
 import { splitPersonName } from '@/lib/mailbox/content';
 import { createClient } from '@/lib/supabase/server';
 
@@ -188,7 +189,8 @@ function unreadFor(thread: MessageRow[], viewerId: string, conversationId: strin
 }
 
 function displayName(member: MemberRow): string {
-    const name = splitPersonName(member.full_name, member.email);
+    const preferred = communicationDisplayName(null, member.full_name, member.email);
+    const name = splitPersonName(preferred, member.email);
     return `${name.firstName} ${name.lastName}`.trim();
 }
 
