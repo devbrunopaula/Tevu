@@ -1,11 +1,14 @@
 'use client';
 
+import { OFFICE_VIEW_IMAGES, type OfficeView } from '@/lib/office/view';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const CANVAS = '#060818';
 
 type OfficeTvPreviewProps = {
     initialTvMode?: boolean;
+    initialView?: OfficeView;
 };
 
 function requestElementFullscreen(el: HTMLElement) {
@@ -33,12 +36,23 @@ function isDocumentFullscreen() {
     return Boolean(document.fullscreenElement ?? doc.webkitFullscreenElement);
 }
 
-const OfficeTvPreview = ({ initialTvMode = false }: OfficeTvPreviewProps) => {
+const controlsShellClass =
+    'rounded-full border border-white/10 bg-black/45 shadow-lg backdrop-blur-md transition-opacity duration-300';
+
+const OfficeTvPreview = ({ initialTvMode = false, initialView = 'hud' }: OfficeTvPreviewProps) => {
     const shellRef = useRef<HTMLDivElement>(null);
+    const router = useRouter();
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const [view, setView] = useState<OfficeView>(initialView);
     const [tvOverlay, setTvOverlay] = useState(initialTvMode);
     const [nativeFullscreen, setNativeFullscreen] = useState(false);
     const [controlsVisible, setControlsVisible] = useState(true);
     const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        setView(initialView);
+    }, [initialView]);
 
     const clearHideTimer = () => {
         if (hideControlsTimer.current) {
@@ -60,6 +74,22 @@ const OfficeTvPreview = ({ initialTvMode = false }: OfficeTvPreviewProps) => {
         setControlsVisible(true);
         scheduleHideControls();
     }, [scheduleHideControls]);
+
+    const setOfficeView = useCallback(
+        (next: OfficeView) => {
+            setView(next);
+            const params = new URLSearchParams(searchParams.toString());
+            if (next === 'hud') {
+                params.delete('view');
+            } else {
+                params.set('view', next);
+            }
+            const query = params.toString();
+            router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+            revealControls();
+        },
+        [pathname, router, searchParams, revealControls],
+    );
 
     const enterTvMode = useCallback(async () => {
         setTvOverlay(true);
@@ -143,6 +173,8 @@ const OfficeTvPreview = ({ initialTvMode = false }: OfficeTvPreviewProps) => {
         : 'relative flex min-h-[100dvh] w-full flex-col';
 
     const fullscreenActive = tvOverlay || nativeFullscreen;
+    const { src, alt } = OFFICE_VIEW_IMAGES[view];
+    const controlsHidden = fullscreenActive && !controlsVisible;
 
     return (
         <div
@@ -155,23 +187,65 @@ const OfficeTvPreview = ({ initialTvMode = false }: OfficeTvPreviewProps) => {
             <div className="relative flex min-h-0 flex-1 items-center justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                    src="/images/office-hq-backdrop.jpg"
-                    alt="Varius HQ empty stage backdrop"
+                    key={src}
+                    src={src}
+                    alt={alt}
                     className="h-full max-h-full w-full max-w-full object-contain"
                     draggable={false}
                 />
             </div>
 
-            <button
-                type="button"
-                onClick={() => void toggleTvMode()}
-                className={`fixed right-4 top-4 z-[10000] rounded-full border border-white/10 bg-black/45 px-4 py-2 text-sm font-medium text-white/90 shadow-lg backdrop-blur-md transition-opacity duration-300 hover:bg-black/55 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
-                    fullscreenActive && !controlsVisible ? 'pointer-events-none opacity-0' : 'opacity-100'
+            <div
+                className={`fixed right-4 top-4 z-[10000] flex items-center gap-2 transition-opacity duration-300 ${
+                    controlsHidden ? 'pointer-events-none opacity-0' : 'opacity-100'
                 }`}
-                aria-label={fullscreenActive ? 'Exit TV fullscreen' : 'Enter TV fullscreen'}
             >
-                {fullscreenActive ? 'Exit fullscreen' : 'TV fullscreen'}
-            </button>
+                <div
+                    className={`${controlsShellClass} flex p-0.5 text-xs font-medium text-white/70`}
+                    role="group"
+                    aria-label="Office backdrop view"
+                >
+                    <button
+                        type="button"
+                        onClick={() => setOfficeView('hud')}
+                        className={`rounded-full px-3 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                            view === 'hud' ? 'bg-white/15 text-white' : 'hover:text-white/90'
+                        }`}
+                        aria-pressed={view === 'hud'}
+                    >
+                        Full HUD
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setOfficeView('bots')}
+                        className={`rounded-full px-3 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                            view === 'bots' ? 'bg-white/15 text-white' : 'hover:text-white/90'
+                        }`}
+                        aria-pressed={view === 'bots'}
+                    >
+                        With Bots
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setOfficeView('empty')}
+                        className={`rounded-full px-3 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                            view === 'empty' ? 'bg-white/15 text-white' : 'hover:text-white/90'
+                        }`}
+                        aria-pressed={view === 'empty'}
+                    >
+                        Empty Stage
+                    </button>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={() => void toggleTvMode()}
+                    className={`${controlsShellClass} px-4 py-2 text-sm font-medium text-white/90 hover:bg-black/55 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40`}
+                    aria-label={fullscreenActive ? 'Exit TV fullscreen' : 'Enter TV fullscreen'}
+                >
+                    {fullscreenActive ? 'Exit fullscreen' : 'TV fullscreen'}
+                </button>
+            </div>
         </div>
     );
 };
