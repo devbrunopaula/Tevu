@@ -3,14 +3,27 @@
 import IconBox from '@/components/icon/icon-box';
 import IconCaretDown from '@/components/icon/icon-caret-down';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import type { FleetLatestLoadRow, FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
 import type { LoadStatus } from '@/lib/loads/dispatch';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { FleetDotsMenu, LoadStatusBadge, loadStatusBarClass } from './fleet-shared';
+
+function openLoad(router: ReturnType<typeof useRouter>, id: string) {
+    router.push(`/loads/${id}`);
+}
+
+function loadKeyDown(event: KeyboardEvent<HTMLElement>, router: ReturnType<typeof useRouter>, id: string) {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+        return;
+    }
+    event.preventDefault();
+    openLoad(router, id);
+}
 
 export default function FleetLatestLoads({ metrics }: { metrics: FleetOverviewMetrics }) {
     return (
-        <div className="panel border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
+        <div className="fleet-loads panel border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
             <div className="flex items-center justify-between px-5 py-4">
                 <div className="flex items-center gap-2">
                     <IconBox className="h-5 w-5 text-primary" />
@@ -28,7 +41,7 @@ export default function FleetLatestLoads({ metrics }: { metrics: FleetOverviewMe
                 <LatestLoadsEmpty />
             ) : (
                 <>
-                    <div className="hidden px-5 pb-4 lg:block">
+                    <div className="hidden px-4 pb-4 lg:block">
                         <LatestLoadsDesktopTable rows={metrics.latestLoads} />
                     </div>
                     <div className="px-3 pb-3 lg:hidden">
@@ -62,53 +75,65 @@ function HeaderLabel({ children }: { children: ReactNode }) {
 }
 
 function LatestLoadsDesktopTable({ rows }: { rows: FleetLatestLoadRow[] }) {
+    const router = useRouter();
     return (
-        <div className="table-responsive">
-            <table className="table-hover w-full text-[13px] [&_td]:!px-2.5 [&_td]:!py-3 [&_th]:!px-2.5 [&_th]:!py-3">
+        <div className="overflow-hidden">
+            <table className="table-hover w-full table-fixed text-[13px] [&_td]:!px-1.5 [&_td]:!py-3 [&_th]:!px-1.5 [&_th]:!py-3">
                 <thead>
                     <tr>
-                        <th className="!bg-[#f6f8fa] !pl-4 dark:!bg-[#1a2941]">
+                        <th className="w-[5.5rem] !bg-[#f6f8fa] !pl-3 dark:!bg-[#1a2941]">
                             <HeaderLabel>Load #</HeaderLabel>
                         </th>
                         <th className="!bg-[#f6f8fa] dark:!bg-[#1a2941]">
                             <HeaderLabel>Route</HeaderLabel>
                         </th>
-                        <th className="!bg-[#f6f8fa] dark:!bg-[#1a2941]">
+                        <th className="w-[6rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
                             <HeaderLabel>Status</HeaderLabel>
                         </th>
-                        <th className="!bg-[#f6f8fa] dark:!bg-[#1a2941]">
+                        <th className="fleet-loads-optional w-[3.5rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
                             <HeaderLabel>Agent</HeaderLabel>
                         </th>
-                        <th className="!bg-[#f6f8fa] dark:!bg-[#1a2941]">
+                        <th className="w-[7rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
                             <HeaderLabel>Delivery</HeaderLabel>
                         </th>
-                        <th className="!bg-[#f6f8fa] dark:!bg-[#1a2941]">
+                        <th className="fleet-loads-optional w-[3.75rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
                             <HeaderLabel>Truck</HeaderLabel>
                         </th>
-                        <th className="!bg-[#f6f8fa] !pr-4 dark:!bg-[#1a2941]">
+                        <th className="w-[4.75rem] whitespace-nowrap !bg-[#f6f8fa] !pr-3 dark:!bg-[#1a2941]">
                             <HeaderLabel>Driver</HeaderLabel>
                         </th>
                     </tr>
                 </thead>
                 <tbody>
                     {rows.map((row) => (
-                        <tr key={row.id} className="text-black dark:text-white-dark">
-                            <td className="relative !pl-4">
+                        <tr
+                            key={row.id}
+                            className="cursor-pointer text-black dark:text-white-dark"
+                            tabIndex={0}
+                            role="link"
+                            onClick={() => openLoad(router, row.id)}
+                            onKeyDown={(event) => loadKeyDown(event, router, row.id)}
+                        >
+                            <td className="relative !pl-3">
                                 <StatusTick status={row.status} />
-                                <Link href={`/loads/${row.id}`} className="font-semibold text-black hover:text-primary hover:underline dark:text-white-light">
+                                <Link
+                                    href={`/loads/${row.id}`}
+                                    className="font-semibold text-black hover:text-primary hover:underline dark:text-white-light"
+                                    onClick={(event) => event.stopPropagation()}
+                                >
                                     {row.loadNumber}
                                 </Link>
                             </td>
-                            <td className="whitespace-nowrap font-semibold text-[#3b3f5c] dark:text-white-dark">{row.route}</td>
-                            <td>
+                            <td className="truncate font-semibold text-[#3b3f5c] dark:text-white-dark">{row.route}</td>
+                            <td className="overflow-hidden">
                                 <LoadStatusBadge status={row.status} />
                             </td>
-                            <td className="font-semibold text-[#3b3f5c] dark:text-white-dark">{row.agent}</td>
-                            <td className="whitespace-nowrap font-normal text-[#888ea8]">{row.deliveryLabel}</td>
-                            <td>
+                            <td className="fleet-loads-optional truncate font-semibold text-[#3b3f5c] dark:text-white-dark">{row.agent}</td>
+                            <td className="truncate font-normal text-[#888ea8]">{row.deliveryLabel}</td>
+                            <td className="fleet-loads-optional">
                                 <span className="font-semibold text-primary">{row.truckLabel}</span>
                             </td>
-                            <td className="!pr-4">
+                            <td className="!pr-3">
                                 <DriverAvatar row={row} />
                             </td>
                         </tr>
@@ -120,13 +145,25 @@ function LatestLoadsDesktopTable({ rows }: { rows: FleetLatestLoadRow[] }) {
 }
 
 function LatestLoadsMobileList({ rows }: { rows: FleetLatestLoadRow[] }) {
+    const router = useRouter();
     return (
         <ul className="space-y-2.5">
             {rows.map((row) => (
-                <li key={row.id} className="relative overflow-hidden rounded-md bg-[#fbfcff] py-3 pl-4 pr-3 dark:bg-[#0e1726]/40">
+                <li
+                    key={row.id}
+                    className="relative cursor-pointer overflow-hidden rounded-md bg-[#fbfcff] py-3 pl-4 pr-3 dark:bg-[#0e1726]/40"
+                    tabIndex={0}
+                    role="link"
+                    onClick={() => openLoad(router, row.id)}
+                    onKeyDown={(event) => loadKeyDown(event, router, row.id)}
+                >
                     <span className={`absolute inset-y-0 left-0 w-1 ${loadStatusBarClass(row.status)}`} />
                     <div className="flex items-center gap-2">
-                        <Link href={`/loads/${row.id}`} className="text-[15px] font-bold text-black dark:text-white-light">
+                        <Link
+                            href={`/loads/${row.id}`}
+                            className="text-[15px] font-bold text-black dark:text-white-light"
+                            onClick={(event) => event.stopPropagation()}
+                        >
                             {row.loadNumber}
                         </Link>
                         <LoadStatusBadge status={row.status} />

@@ -150,9 +150,17 @@ test('fleet overview dashboard renders core sections and TevuLoader usage', () =
     assert.match(component, /FleetStatistics/);
     assert.match(component, /FleetLatestLoads/);
     assert.match(component, /FleetProfitability/);
-    assert.match(component, /lg:col-span-4/);
-    assert.match(read('components/dashboard/fleet-overview/fleet-kpi-row.tsx'), /rounded-xl/);
-    assert.match(read('components/dashboard/fleet-overview/fleet-latest-loads.tsx'), /table-hover/);
+    assert.match(component, /fleet-span-side/);
+    const kpi = read('components/dashboard/fleet-overview/fleet-kpi-row.tsx');
+    assert.match(kpi, /rounded-xl/);
+    assert.match(kpi, /whitespace-nowrap/);
+    assert.doesNotMatch(kpi, /lg:gap-3/);
+    const loads = read('components/dashboard/fleet-overview/fleet-latest-loads.tsx');
+    assert.match(loads, /table-hover/);
+    assert.match(loads, /table-fixed/);
+    assert.match(loads, /useRouter/);
+    assert.match(loads, /cursor-pointer/);
+    assert.match(loads, /router\.push\(`\/loads\/\$\{id\}`\)/);
     assert.match(read('components/dashboard/fleet-overview/fleet-shared.tsx'), /TevuLoader/);
 });
 
