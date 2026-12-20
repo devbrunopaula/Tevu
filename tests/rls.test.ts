@@ -65,6 +65,24 @@ test('loads migration applies without the storage schema', async () => {
     }
 });
 
+test('RLS isolates inbound email tables between tenants', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
+        await db.exec(readSql('supabase/migrations/20261218103000_dispatch_load_fields.sql'));
+        await db.exec(readSql('supabase/migrations/20261231120000_mailgun_inbound_email.sql'));
+        await db.exec(readSql('supabase/tests/rls_inbound_email.sql'));
+
+        const events = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.inbound_email_events');
+        assert.equal(events.rows[0]?.n, 0);
+    } finally {
+        await db.close();
+    }
+});
+
 test('RLS isolates loads, documents, and storage between tenants', async () => {
     const db = new PGlite({ extensions: { pgcrypto } });
     try {
