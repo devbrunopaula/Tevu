@@ -3,12 +3,13 @@
 import Dropdown from '@/components/dropdown';
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import IconHorizontalDots from '@/components/icon/icon-horizontal-dots';
-import IconInfoTriangle from '@/components/icon/icon-info-triangle';
 import IconTrendingUp from '@/components/icon/icon-trending-up';
 import {
     compareAvgRpmPeriod,
     compareBcoGrossPeriod,
+    compareFuelSurchargePeriod,
     dispatchKpis,
+    sumKpiBcoLinehaulShareCents,
     DISPATCH_PERIOD_LABELS,
     KPI_PERIODS,
     loadStatusCounts,
@@ -30,7 +31,7 @@ import type { WeekDefinition } from '@/lib/account/week-definition';
 import { formatCents, formatRpm } from '@/lib/ratecon-parser';
 import type { ApexOptions } from 'apexcharts';
 import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
@@ -208,49 +209,6 @@ function RpmSparkline({
     );
 }
 
-function SingleStatCard({
-    title,
-    period,
-    onPeriodChange,
-    showPeriodMenu = true,
-    value,
-    valueClassName = 'dark:text-white-light',
-    caption,
-    icon,
-    iconTone,
-    trailing,
-}: {
-    title: string;
-    period?: KpiPeriod;
-    onPeriodChange?: (period: KpiPeriod) => void;
-    showPeriodMenu?: boolean;
-    value: string;
-    valueClassName?: string;
-    caption: ReactNode;
-    icon: ReactNode;
-    iconTone: string;
-    trailing?: ReactNode;
-}) {
-    return (
-        <div className="panel flex h-full flex-col justify-between !p-4">
-            <div className="mb-2 flex items-center justify-between dark:text-white-light">
-                <h5 className="text-sm font-semibold">{title}</h5>
-                {showPeriodMenu && period != null && onPeriodChange ? <KpiPeriodMenu value={period} onChange={onPeriodChange} /> : null}
-            </div>
-            <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center">
-                    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconTone}`}>{icon}</div>
-                    <div className="min-w-0 font-semibold ltr:ml-3 rtl:mr-3">
-                        <p className={`truncate text-2xl tabular-nums ${valueClassName}`}>{value}</p>
-                        <h5 className="text-xs text-[#506690]">{caption}</h5>
-                    </div>
-                </div>
-                {trailing}
-            </div>
-        </div>
-    );
-}
-
 export default function DispatchKpiCards({
     loads,
     tablePeriod,
@@ -264,12 +222,14 @@ export default function DispatchKpiCards({
 }) {
     const defaultKpiPeriod = useMemo(() => kpiPeriodFromTable(tablePeriod), [tablePeriod]);
     const [bcoPeriod, setBcoPeriod] = useState<KpiPeriod>(defaultKpiPeriod);
+    const [fscPeriod, setFscPeriod] = useState<KpiPeriod>(defaultKpiPeriod);
     const [rpmPeriod, setRpmPeriod] = useState<KpiPeriod>(defaultKpiPeriod);
     const [chartsReady, setChartsReady] = useState(false);
 
     useEffect(() => {
         const next = kpiPeriodFromTable(tablePeriod);
         setBcoPeriod(next);
+        setFscPeriod(next);
         setRpmPeriod(next);
     }, [tablePeriod]);
 
@@ -277,17 +237,20 @@ export default function DispatchKpiCards({
         setChartsReady(true);
     }, []);
 
-    const periodLoads = useMemo(() => loadsInPeriod(loads, tablePeriod, now, weekDefinition), [loads, tablePeriod, now, weekDefinition]);
-    const missingPods = useMemo(() => dispatchKpis(periodLoads).missingPods, [periodLoads]);
-
     const statusCounts = useMemo(() => loadStatusCounts(loads), [loads]);
     const totalLoads = loads.length;
 
     const bcoComparison = useMemo(() => compareBcoGrossPeriod(loads, bcoPeriod, now, weekDefinition), [loads, bcoPeriod, now, weekDefinition]);
     const bcoValue = useMemo(() => {
-        const gross = dispatchKpis(loadsInPeriod(loads, bcoPeriod, now, weekDefinition)).bcoGrossCents;
+        const gross = sumKpiBcoLinehaulShareCents(loadsInPeriod(loads, bcoPeriod, now, weekDefinition));
         return gross != null ? formatCents(gross) : '—';
     }, [loads, bcoPeriod, now, weekDefinition]);
+
+    const fscComparison = useMemo(() => compareFuelSurchargePeriod(loads, fscPeriod, now, weekDefinition), [loads, fscPeriod, now, weekDefinition]);
+    const fscValue = useMemo(() => {
+        const total = dispatchKpis(loadsInPeriod(loads, fscPeriod, now, weekDefinition)).fuelSurchargeCents;
+        return total != null ? formatCents(total) : '—';
+    }, [loads, fscPeriod, now, weekDefinition]);
 
     const rpmComparison = useMemo(() => compareAvgRpmPeriod(loads, rpmPeriod, now, weekDefinition), [loads, rpmPeriod, now, weekDefinition]);
     const rpmValue = rpmComparison.currentRpm;
@@ -374,15 +337,29 @@ export default function DispatchKpiCards({
                 </div>
             </div>
 
-            <SingleStatCard
-                title="Missing PODs"
-                showPeriodMenu={false}
-                value={String(missingPods)}
-                valueClassName={missingPods > 0 ? 'text-warning' : 'dark:text-white-light'}
-                caption={<span>For {DISPATCH_PERIOD_LABELS[tablePeriod].toLowerCase()}</span>}
-                icon={<IconInfoTriangle className="h-5 w-5" />}
-                iconTone={missingPods > 0 ? 'bg-warning/10 text-warning dark:bg-warning dark:text-white-light' : 'bg-dark-light/40 text-white-dark dark:bg-dark-light/10'}
-            />
+            <div className="panel flex h-full flex-col justify-between !p-4">
+                <div className="mb-2 flex items-center justify-between dark:text-white-light">
+                    <h5 className="text-sm font-semibold">Fuel Surcharge</h5>
+                    <KpiPeriodMenu value={fscPeriod} onChange={setFscPeriod} />
+                </div>
+                <div className="my-2 text-2xl font-bold text-[#009688]">
+                    <span className="tabular-nums">{fscValue}</span>
+                    <span className="text-sm font-semibold text-black ltr:ml-1 rtl:mr-1 dark:text-white-light">{DISPATCH_PERIOD_LABELS[fscPeriod].toLowerCase()} </span>
+                    <TrendIcon trend={fscComparison.trend} />
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                    <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-dark-light dark:bg-dark-light/10">
+                        <div
+                            className={`h-full rounded-full bg-gradient-to-r from-[#00ab55] to-[#1abc9c]`}
+                            style={{ width: `${fscComparison.progressPercent}%` }}
+                        />
+                    </div>
+                    <span className="shrink-0 text-xs font-semibold tabular-nums dark:text-white-light">
+                        {formatChangePercent(fscComparison.changePercent)}
+                        <span className="block font-normal text-white-dark">{comparisonCaption(fscPeriod)}</span>
+                    </span>
+                </div>
+            </div>
         </div>
     );
 }

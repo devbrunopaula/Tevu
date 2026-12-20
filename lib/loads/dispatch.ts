@@ -117,6 +117,7 @@ export type DispatchLoad = {
 export type DispatchKpis = {
     activeLoads: number;
     bcoGrossCents: number | null;
+    fuelSurchargeCents: number | null;
     avgRpm: number | null;
     missingPods: number;
 };
@@ -506,6 +507,22 @@ export function compareNumericPeriods(currentValue: number, priorValue: number):
     return { current, prior, changePercent, progressPercent, trend };
 }
 
+/** BCO Gross KPI on the Loads page: carrier share of linehaul only (fuel surcharge excluded). */
+export function kpiBcoLinehaulShareCents(load: Pick<DispatchLoad, 'linehaulCents' | 'bcoSharePercent'>): number {
+    return Math.round((load.linehaulCents ?? 0) * ((load.bcoSharePercent ?? 65) / 100));
+}
+
+export function sumKpiBcoLinehaulShareCents(loads: readonly DispatchLoad[]): number | null {
+    if (loads.length === 0) {
+        return null;
+    }
+    let total = 0;
+    for (const load of loads) {
+        total += kpiBcoLinehaulShareCents(load);
+    }
+    return total;
+}
+
 export function compareBcoGrossPeriod(
     loads: readonly DispatchLoad[],
     period: KpiPeriod,
@@ -514,8 +531,21 @@ export function compareBcoGrossPeriod(
 ): PeriodMetricComparison {
     const currentLoads = loadsInPeriod(loads, period, now, weekDef);
     const priorLoads = loadsInPriorKpiPeriod(loads, period, now, weekDef);
-    const current = dispatchKpis(currentLoads).bcoGrossCents ?? 0;
-    const prior = dispatchKpis(priorLoads).bcoGrossCents ?? 0;
+    const current = sumKpiBcoLinehaulShareCents(currentLoads) ?? 0;
+    const prior = sumKpiBcoLinehaulShareCents(priorLoads) ?? 0;
+    return compareNumericPeriods(current, prior);
+}
+
+export function compareFuelSurchargePeriod(
+    loads: readonly DispatchLoad[],
+    period: KpiPeriod,
+    now: Date,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+): PeriodMetricComparison {
+    const currentLoads = loadsInPeriod(loads, period, now, weekDef);
+    const priorLoads = loadsInPriorKpiPeriod(loads, period, now, weekDef);
+    const current = dispatchKpis(currentLoads).fuelSurchargeCents ?? 0;
+    const prior = dispatchKpis(priorLoads).fuelSurchargeCents ?? 0;
     return compareNumericPeriods(current, prior);
 }
 
@@ -598,6 +628,8 @@ export function compareAvgRpmPeriod(
 export function dispatchKpis(loads: readonly DispatchLoad[]): DispatchKpis {
     let grossCents = 0;
     let grossCount = 0;
+    let fuelSurchargeCents = 0;
+    let fuelSurchargeCount = 0;
     let weightedGross = 0;
     let weightedMiles = 0;
     let activeLoads = 0;
@@ -613,6 +645,10 @@ export function dispatchKpis(loads: readonly DispatchLoad[]): DispatchKpis {
             grossCents += load.bcoGrossCents;
             grossCount += 1;
         }
+        if (load.fscCents != null) {
+            fuelSurchargeCents += load.fscCents;
+            fuelSurchargeCount += 1;
+        }
         if (load.bcoGrossCents != null && load.loadedMiles != null && load.loadedMiles > 0) {
             weightedGross += load.bcoGrossCents;
             weightedMiles += load.loadedMiles;
@@ -621,6 +657,7 @@ export function dispatchKpis(loads: readonly DispatchLoad[]): DispatchKpis {
     return {
         activeLoads,
         bcoGrossCents: grossCount > 0 ? grossCents : null,
+        fuelSurchargeCents: fuelSurchargeCount > 0 ? fuelSurchargeCents : null,
         avgRpm: weightedMiles > 0 ? weightedGross / 100 / weightedMiles : null,
         missingPods,
     };

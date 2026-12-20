@@ -3,7 +3,11 @@ import { test } from 'node:test';
 import {
     compareAvgRpmPeriod,
     compareBcoGrossPeriod,
+    compareFuelSurchargePeriod,
+    dispatchKpis,
+    kpiBcoLinehaulShareCents,
     kpiPeriodFromTable,
+    sumKpiBcoLinehaulShareCents,
     loadStatusCounts,
     loadsInPriorKpiPeriod,
     priorKpiPeriodBounds,
@@ -77,15 +81,30 @@ test('prior KPI week bounds line up with last week filters', () => {
     assert.equal(prior.end.getDate(), 13);
 });
 
-test('BCO gross comparison uses the prior KPI window', () => {
+test('BCO gross KPI sums linehaul share only and ignores fuel surcharge', () => {
+    assert.equal(kpiBcoLinehaulShareCents({ linehaulCents: 100_000, bcoSharePercent: 65 }), 65_000);
+    assert.equal(kpiBcoLinehaulShareCents({ linehaulCents: 100_000, bcoSharePercent: null }), 65_000);
+
+    const withFsc = load({
+        id: 'gross-db',
+        deliveryDate: '2026-12-16',
+        linehaulCents: 200_000,
+        fscCents: 50_000,
+        bcoGrossCents: 180_000,
+    });
+    assert.equal(sumKpiBcoLinehaulShareCents([withFsc]), 130_000);
+    assert.equal(dispatchKpis([withFsc]).bcoGrossCents, 180_000);
+});
+
+test('BCO gross comparison uses the prior KPI window and linehaul share', () => {
     const rows = [
-        load({ id: 'this', deliveryDate: '2026-12-16', bcoGrossCents: 100000 }),
-        load({ id: 'last', deliveryDate: '2026-12-10', bcoGrossCents: 50000 }),
-        load({ id: 'older', deliveryDate: '2026-11-20', bcoGrossCents: 90000 }),
+        load({ id: 'this', deliveryDate: '2026-12-16', linehaulCents: 200_000, fscCents: 10_000, bcoGrossCents: 140_000 }),
+        load({ id: 'last', deliveryDate: '2026-12-10', linehaulCents: 100_000, bcoGrossCents: 80_000 }),
+        load({ id: 'older', deliveryDate: '2026-11-20', linehaulCents: 180_000, bcoGrossCents: 130_000 }),
     ];
     const compare = compareBcoGrossPeriod(rows, 'week', NOW);
-    assert.equal(compare.current, 100000);
-    assert.equal(compare.prior, 50000);
+    assert.equal(compare.current, 130_000);
+    assert.equal(compare.prior, 65_000);
     assert.equal(compare.changePercent, 100);
     assert.equal(compare.trend, 'up');
     assert.equal(compare.progressPercent, 100);
@@ -95,6 +114,20 @@ test('BCO gross comparison uses the prior KPI window', () => {
         priorWeekLoads.map((item) => item.id),
         ['last'],
     );
+});
+
+test('fuel surcharge comparison sums fsc_cents in current and prior KPI windows', () => {
+    const rows = [
+        load({ id: 'this', deliveryDate: '2026-12-16', fscCents: 12_000 }),
+        load({ id: 'last', deliveryDate: '2026-12-10', fscCents: 8_000 }),
+        load({ id: 'older', deliveryDate: '2026-11-20', fscCents: 99_000 }),
+    ];
+    const compare = compareFuelSurchargePeriod(rows, 'week', NOW);
+    assert.equal(compare.current, 12_000);
+    assert.equal(compare.prior, 8_000);
+    assert.equal(compare.changePercent, 50);
+    assert.equal(compare.trend, 'up');
+    assert.equal(dispatchKpis(loadsInPriorKpiPeriod(rows, 'week', NOW)).fuelSurchargeCents, 8_000);
 });
 
 test('priorKpiPeriodLabel names the comparison window for each KPI period', () => {
