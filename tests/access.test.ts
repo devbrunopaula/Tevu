@@ -211,6 +211,9 @@ test('public auth routes stay reachable and signed-in users leave the login scre
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/auth/reset-password' }).allow, true);
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/auth/callback' }).allow, true);
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/setup' }).allow, true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/office' }).allow, true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/office?tv=1' }).allow, true);
+    assert.equal(decideAccess({ authenticated: true, role: 'driver', pathname: '/office' }).allow, true);
 
     const signedInLogin = decideAccess({ authenticated: true, role: 'driver', pathname: '/auth/login' });
     assert.equal(signedInLogin.allow, false);

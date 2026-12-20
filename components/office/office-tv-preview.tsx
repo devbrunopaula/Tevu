@@ -140,7 +140,7 @@ const OfficeTvPreview = ({ initialTvMode = false }: OfficeTvPreviewProps) => {
 
     const shellClass = tvOverlay
         ? 'fixed inset-0 z-[9999] flex h-[100dvh] w-[100dvw] flex-col'
-        : 'relative flex min-h-[min(100dvh,56.25vw)] w-full flex-col sm:min-h-[min(calc(100dvh-10rem),56.25vw)]';
+        : 'relative flex min-h-[100dvh] w-full flex-col';
 
     const fullscreenActive = tvOverlay || nativeFullscreen;
 
