@@ -196,7 +196,7 @@ export function ChatReactionPickerModal({
                 type="button"
                 aria-label="Close reaction picker"
                 data-chat-reaction-backdrop=""
-                className="fixed inset-0 z-[60] bg-white/30 backdrop-blur-[5px] dark:bg-black/35"
+                className="fixed inset-0 z-[60] bg-white/30 backdrop-blur-[2px] dark:bg-black/35"
                 onClick={onClose}
             />
             <div
