@@ -6,7 +6,7 @@ import { confirmEmailRedirect } from '../lib/auth/verified-email';
 import { decideAccess } from '../lib/auth/access';
 import { isReservedWorkspaceSlug, isValidWorkspaceSlug, slugifyWorkspaceInput, RESERVED_WORKSPACE_SLUGS } from '../lib/onboarding/slug';
 import { INVITE_UI_ROLES, inviteRoleToMembershipRole } from '../lib/onboarding/invite-roles';
-import { paidConversionBlockedWithoutTruckShare, shouldShowTruckShareNudge, truckShareSetupComplete } from '../lib/onboarding/truck-share';
+import { paidConversionBlockedWithoutTruckShare, shouldShowFirstVisitSetupModal, shouldShowTruckShareNudge, truckShareSetupComplete } from '../lib/onboarding/truck-share';
 
 const root = process.cwd();
 
@@ -29,26 +29,42 @@ test('invite UI exposes four roles and maps to membership roles', () => {
 });
 
 test('truck and share nudge and paid-conversion gate', () => {
+    const incomplete = {
+        companyAddress: null,
+        city: null,
+        baseState: null,
+        zipCode: null,
+        mcNumber: null,
+        usdotNumber: null,
+        truckUnitNumber: null,
+        trailerMode: null,
+        trailerNumber: null,
+        equipmentType: null,
+        revenueSharePercent: null,
+        setupCompletedAt: null,
+        dismissedNudgeAt: null,
+    };
+    assert.equal(shouldShowFirstVisitSetupModal(incomplete), true);
     assert.equal(
         shouldShowTruckShareNudge({
             status: 'trialing',
-            setup: { equipmentType: null, revenueSharePercent: null, setupCompletedAt: null, dismissedNudgeAt: null },
+            setup: incomplete,
         }),
         true,
     );
     assert.equal(
         truckShareSetupComplete({
+            ...incomplete,
             equipmentType: 'RGN',
             revenueSharePercent: 65,
             setupCompletedAt: '2026-01-01',
-            dismissedNudgeAt: null,
         }),
         true,
     );
     assert.equal(
         paidConversionBlockedWithoutTruckShare({
             convertingToPaid: true,
-            setup: { equipmentType: null, revenueSharePercent: null, setupCompletedAt: null, dismissedNudgeAt: null },
+            setup: incomplete,
         }),
         true,
     );
