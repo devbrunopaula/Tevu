@@ -34,7 +34,7 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
             <div className="fleet-overview">
                 <div className="fleet-overview-grid">
                 <div className="fleet-span-main">
-                    <FleetKpiRow metrics={metrics} loadsSparkSource={metrics.totalLoads.sparkline} />
+                    <FleetKpiRow metrics={metrics} />
                 </div>
 
                 <div className="fleet-span-side">
