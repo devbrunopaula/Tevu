@@ -57,8 +57,12 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
     const showCompactWatermark = watermark === 'default';
     const watermarkOpacity = watermark === 'panel' ? 'opacity-[0.136] xl:opacity-[0.0952]' : 'opacity-20';
 
+    const rootClass = signIn
+        ? 'relative box-border h-dvh max-h-dvh w-full max-w-full overflow-x-clip overflow-y-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
+        : 'relative min-h-screen min-h-dvh w-full max-w-full overflow-x-clip pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]';
+
     return (
-        <div className="relative min-h-screen min-h-dvh w-full max-w-full overflow-x-clip pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+        <div className={rootClass}>
             <div className="pointer-events-none fixed inset-0 -z-10 h-[100lvh] w-full overflow-hidden" aria-hidden>
                 <img src="/assets/images/auth/bg-gradient.png" alt="" className="h-full w-full object-cover" />
                 <div className="absolute inset-0 bg-[url(/assets/images/auth/map.png)] bg-cover bg-center bg-no-repeat dark:bg-[#060818]">
@@ -69,14 +73,16 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                 </div>
             </div>
             <div
-                className={`relative flex min-h-screen min-h-dvh w-full max-w-full items-center justify-center ${
-                    signIn ? 'px-4 py-3 sm:px-6 sm:py-6 md:px-10 md:py-8 lg:px-6 lg:py-4' : 'px-6 py-10 sm:px-16 lg:py-4 xl:py-10'
+                className={`relative flex w-full max-w-full items-center justify-center ${
+                    signIn
+                        ? 'h-full max-h-full px-4 py-2 sm:px-6 sm:py-3 md:px-8 md:py-3 lg:px-6 lg:py-2'
+                        : 'min-h-screen min-h-dvh px-6 py-10 sm:px-16 lg:py-4 xl:py-10'
                 }`}
             >
                 <div
                     className={`relative flex w-full min-w-0 max-w-[1502px] flex-col justify-between overflow-hidden rounded-md bg-white/60 backdrop-blur-lg dark:bg-black/50 lg:min-h-0 lg:flex-row lg:gap-10 xl:gap-0 ${
                         signIn
-                            ? 'lg:h-auto lg:max-h-[calc(100dvh-2rem)] xl:h-auto xl:max-h-[calc(100dvh-2rem)] xl:min-h-0'
+                            ? 'max-h-full lg:max-h-[calc(100dvh-1rem)] xl:max-h-[calc(100dvh-2rem)]'
                             : 'lg:h-[calc(100dvh-2rem)] lg:max-h-[calc(100dvh-2rem)] xl:h-auto xl:max-h-none xl:min-h-[758px]'
                     }`}
                 >
@@ -94,33 +100,39 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                         >
                             {signIn ? (
                                 <Link href="/" className="block w-max max-w-[min(100%,32rem)] shrink-0">
-                                    <TevuLockupOnDark className={SIGN_IN_PANEL_LOGO_CLASS} />
+                                    <TevuLockupOnDark className={`${SIGN_IN_PANEL_LOGO_CLASS} !h-[8rem] lg:!max-h-[30dvh] xl:!h-[15.2rem] xl:!max-h-none`} />
                                 </Link>
                             ) : (
                                 <Link href="/" className="ms-10 block w-max max-w-[calc(100%-2.5rem)] xl:ms-[9.5rem]">
                                     <TevuLockupOnDark className="h-32 max-w-full" />
                                 </Link>
                             )}
-                            <div className={`${signIn ? 'mt-8' : 'mt-24'} hidden w-full min-w-0 max-w-[430px] lg:block`}>
-                                <img src={illustration} alt={illustrationAlt} className={`h-auto w-full max-w-full ${signIn ? 'max-h-[min(42dvh,26rem)] object-contain' : ''}`} />
+                            <div className={`${signIn ? 'mt-4 lg:mt-5 xl:mt-8' : 'mt-24'} hidden w-full min-w-0 max-w-[430px] lg:block`}>
+                                <img
+                                    src={illustration}
+                                    alt={illustrationAlt}
+                                    className={`h-auto w-full max-w-full ${signIn ? 'max-h-[min(24dvh,14rem)] object-contain lg:max-h-[min(28dvh,16rem)] xl:max-h-[min(42dvh,26rem)]' : ''}`}
+                                />
                             </div>
                         </div>
                     </div>
                     <div
-                        className={`relative flex w-full min-w-0 flex-col items-center justify-center overflow-hidden lg:max-w-[667px] ${signIn ? 'gap-3 px-4 pb-28 pt-3 sm:px-6 sm:pb-32' : 'gap-6 px-4 pb-16 pt-6 sm:px-6'}`}
+                        className={`relative flex w-full min-w-0 flex-col items-center justify-center overflow-hidden lg:max-w-[667px] ${signIn ? 'gap-2 px-4 pb-20 pt-2 sm:gap-3 sm:px-6 sm:pb-[5.25rem] md:pb-20 lg:pb-14 lg:pt-3' : 'gap-6 px-4 pb-16 pt-6 sm:px-6'}`}
                     >
                         {showCompactWatermark ? <TevuWatermark opacityClassName={watermarkOpacity} className="absolute left-0 top-1/2 w-[min(70vw,18rem)] -translate-y-1/2 lg:hidden" /> : null}
                         <LanguageDropdown className="absolute end-4 top-4 z-50 sm:end-6 sm:top-6" variant={signIn ? 'sign-in' : 'default'} />
-                        <Link href="/" className={`mx-auto block w-max lg:hidden ${signIn ? 'mt-2 sm:mt-6' : 'mt-12 sm:mt-14'}`}>
-                            <TevuLockup className={`max-w-full translate-x-[1.49px] md:h-32 md:max-w-none md:translate-x-[2.99px] ${signIn ? 'h-20' : 'h-16'}`} />
+                        <Link href="/" className={`mx-auto block w-max shrink-0 lg:hidden ${signIn ? 'mt-0 sm:mt-2' : 'mt-12 sm:mt-14'}`}>
+                            <TevuLockup
+                                className={`max-w-full translate-x-[1.49px] md:max-w-none md:translate-x-[2.99px] ${signIn ? 'h-16 md:h-[4.5rem]' : 'h-16 md:h-32'}`}
+                            />
                         </Link>
-                        <div className={`relative z-10 w-full max-w-[440px] ${signIn ? 'lg:mt-4' : 'lg:mt-16'}`}>
-                            <div className={signIn ? 'mb-5' : 'mb-10'}>
-                                <h1 className="text-3xl font-extrabold uppercase !leading-snug text-primary md:text-4xl">{t(titleKey)}</h1>
+                        <div className={`relative z-10 w-full max-w-[440px] ${signIn ? 'lg:mt-2 xl:mt-4' : 'lg:mt-16'}`}>
+                            <div className={signIn ? 'mb-3 md:mb-4' : 'mb-10'}>
+                                <h1 className={`font-extrabold uppercase !leading-snug text-primary ${signIn ? 'text-2xl md:text-3xl xl:text-4xl' : 'text-3xl md:text-4xl'}`}>{t(titleKey)}</h1>
                                 <p className="text-base font-bold leading-normal text-white-dark">{t(subtitleKey)}</p>
                             </div>
                             {children}
-                            <div className={`${signIn ? 'mt-4' : 'mt-8'} text-center dark:text-white`}>{footer}</div>
+                            <div className={`${signIn ? 'mt-3 md:mt-4' : 'mt-8'} text-center dark:text-white`}>{footer}</div>
                         </div>
                         <p className="absolute bottom-6 z-10 w-full text-center dark:text-white">
                             © {year} Tevu. {t(copyrightKey)}

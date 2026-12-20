@@ -186,7 +186,7 @@ const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signIn
     };
 
     return (
-        <form className="space-y-4 dark:text-white" onSubmit={submitForm} noValidate>
+        <form className="space-y-3.5 dark:text-white md:space-y-4" onSubmit={submitForm} noValidate>
             {!supabase ? <AuthAlert tone="error">{t('supabase_env_missing')}</AuthAlert> : null}
             {signedOutElsewhere && !dismissedNotice ? (
                 <AuthAlert tone="info" onDismiss={() => setDismissedNotice(true)}>

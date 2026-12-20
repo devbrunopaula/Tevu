@@ -13,14 +13,14 @@ export function generateMetadata(): Metadata {
 const SignupPage = () => {
     const { t } = getTranslation();
     return (
-        <TevuBrandShell>
-            <TevuBrandCard className="max-w-[440px]">
-                <div className="mb-8">
+        <TevuBrandShell fitViewport>
+            <TevuBrandCard className="max-w-[440px] !p-4 sm:!p-5 md:!p-5">
+                <div className="mb-4 md:mb-5">
                     <h1 className="text-3xl font-extrabold uppercase text-primary md:text-4xl">{t('sign_up')}</h1>
                     <p className="text-base font-bold text-white-dark">{t('sign_up_subtitle')}</p>
                 </div>
                 <SignupForm />
-                <div className="mt-8 text-center dark:text-white">
+                <div className="mt-4 text-center dark:text-white md:mt-5">
                     <AuthFooterLink prefixKey="have_account" linkKey="sign_in" href="/auth/login" />
                 </div>
             </TevuBrandCard>

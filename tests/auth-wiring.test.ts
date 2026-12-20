@@ -125,10 +125,13 @@ test('post-login navigation uses a full page load so "/" does not reuse the sign
     assert.match(login, /navigateAfterSignIn\(redirectTo\)/);
 });
 
-test('sign-in layout reserves space above the copyright footer on phone and margin on tablet portrait', () => {
+test('sign-in layout locks to the viewport on tablet and reserves space above the copyright footer', () => {
     const cover = read('components/auth/auth-cover.tsx');
-    assert.match(cover, /md:px-10 md:py-8/);
-    assert.match(cover, /pb-28 pt-3 sm:px-6 sm:pb-32/);
+    assert.match(cover, /h-dvh max-h-dvh/);
+    assert.match(cover, /overflow-y-hidden/);
+    assert.match(cover, /md:px-8 md:py-3/);
+    assert.match(cover, /pb-20/);
+    assert.match(cover, /sm:pb-\[5\.25rem\]/);
 });
 
 test('the auth copyright line stays centered', () => {
@@ -149,6 +152,10 @@ test('auth shells paint edge-to-edge viewport backdrops with safe-area padding',
     assert.match(shell, /pb-\[env\(safe-area-inset-bottom\)\]/);
     assert.match(shell, /document\.documentElement/);
     assert.match(shell, /document\.body/);
+    assert.match(shell, /TevuLockupOnDark/);
+    assert.doesNotMatch(shell, /brightness-0 invert/);
+
+    assert.match(read('app/(auth)/auth/signup/page.tsx'), /fitViewport/);
 
     assert.match(read('app/(auth)/layout.tsx'), /min-h-screen min-h-dvh/);
 });
