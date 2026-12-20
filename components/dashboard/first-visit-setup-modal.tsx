@@ -1,5 +1,7 @@
 'use client';
 
+import { AccountFormField } from '@/components/forms/account-form-field';
+import { RevenueShareInput } from '@/components/forms/revenue-share-input';
 import IconX from '@/components/icon/icon-x';
 import { US_STATE_NAMES } from '@/lib/geo/us-states';
 import {
@@ -13,7 +15,7 @@ import {
 } from '@/lib/onboarding/truck-share';
 import { passkeyClientMessage, passkeysSupported, registerPasskey } from '@/lib/auth/passkey-client';
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 
 type FirstVisitSetupModalProps = {
     tenantId: string;
@@ -22,32 +24,6 @@ type FirstVisitSetupModalProps = {
 };
 
 const STEPS = ['Company', 'Truck & Share', 'Device & Alerts'] as const;
-
-type FieldProps = {
-    id: string;
-    label: string;
-    optional?: boolean;
-    error?: string;
-    touched?: boolean;
-    value: string;
-    children: ReactNode;
-};
-
-function FormField({ id, label, optional, error, touched, value, children }: FieldProps) {
-    const valid = touched && !error && value.trim().length > 0;
-    const wrapperClass = error && touched ? 'has-error' : valid ? 'has-success' : '';
-    return (
-        <div className={wrapperClass}>
-            <label htmlFor={id}>
-                {label}
-                {optional ? <span className="text-white-dark"> (Optional)</span> : null}
-            </label>
-            {children}
-            {error && touched ? <span className="mt-1 block text-xs text-danger">{error}</span> : null}
-            {valid ? <span className="mt-1 block text-xs text-success">Looks Good!</span> : null}
-        </div>
-    );
-}
 
 function Stepper({ step }: { step: number }) {
     return (
@@ -94,6 +70,7 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
 
     const [step, setStep] = useState(1);
     const [pending, setPending] = useState(false);
+    const [open, setOpen] = useState(true);
 
     const [companyAddress, setCompanyAddress] = useState(initialSetup.companyAddress ?? '');
     const [city, setCity] = useState(initialSetup.city ?? '');
@@ -149,6 +126,7 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
 
     const dismissModal = async () => {
         await patch({ dismissNudge: true });
+        setOpen(false);
         onClosed();
     };
 
@@ -199,6 +177,7 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
         }
         const ok = await patch({ ...companyFields(), ...truckFields(), complete: true });
         if (ok) {
+            setOpen(false);
             onClosed();
         }
     };
@@ -255,8 +234,8 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
     };
 
     return (
-        <Transition appear show as={Fragment}>
-            <Dialog as="div" open onClose={requestDismiss} className="relative z-[999]" static={pending}>
+        <Transition appear show={open} as={Fragment}>
+            <Dialog as="div" open={open} onClose={requestDismiss} className="relative z-[999]">
                 <TransitionChild as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
                     <div className="fixed inset-0 bg-[black]/60" aria-hidden="true" />
                 </TransitionChild>
@@ -287,14 +266,14 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
 
                     {step === 1 ? (
                         <div className="grid gap-4">
-                            <FormField id="company-address" label="Company Address" error={step1Errors.companyAddress} touched={step1Touched} value={companyAddress}>
+                            <AccountFormField id="company-address" label="Company Address" error={step1Errors.companyAddress} touched={step1Touched} value={companyAddress}>
                                 <input id="company-address" className="form-input" value={companyAddress} onChange={(e) => setCompanyAddress(e.target.value)} autoComplete="street-address" />
-                            </FormField>
+                            </AccountFormField>
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <FormField id="company-city" label="City" error={step1Errors.city} touched={step1Touched} value={city}>
+                                <AccountFormField id="company-city" label="City" error={step1Errors.city} touched={step1Touched} value={city}>
                                     <input id="company-city" className="form-input" value={city} onChange={(e) => setCity(e.target.value)} autoComplete="address-level2" />
-                                </FormField>
-                                <FormField id="company-state" label="Base State" error={step1Errors.baseState} touched={step1Touched} value={baseState}>
+                                </AccountFormField>
+                                <AccountFormField id="company-state" label="State" error={step1Errors.baseState} touched={step1Touched} value={baseState}>
                                     <select id="company-state" className="form-select" value={baseState} onChange={(e) => setBaseState(e.target.value)}>
                                         <option value="">Select state</option>
                                         {US_STATE_NAMES.map((state) => (
@@ -303,18 +282,18 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
                                             </option>
                                         ))}
                                     </select>
-                                </FormField>
+                                </AccountFormField>
                             </div>
-                            <FormField id="company-zip" label="ZIP Code" error={step1Errors.zipCode} touched={step1Touched} value={zipCode}>
+                            <AccountFormField id="company-zip" label="ZIP Code" error={step1Errors.zipCode} touched={step1Touched} value={zipCode}>
                                 <input id="company-zip" className="form-input" value={zipCode} onChange={(e) => setZipCode(e.target.value)} inputMode="numeric" autoComplete="postal-code" />
-                            </FormField>
+                            </AccountFormField>
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <FormField id="mc-number" label="MC Number" optional value={mcNumber} touched={Boolean(mcNumber.trim())}>
+                                <AccountFormField id="mc-number" label="MC Number" optional value={mcNumber} touched={Boolean(mcNumber.trim())}>
                                     <input id="mc-number" className="form-input" value={mcNumber} onChange={(e) => setMcNumber(e.target.value)} />
-                                </FormField>
-                                <FormField id="usdot-number" label="USDOT Number" optional value={usdotNumber} touched={Boolean(usdotNumber.trim())}>
+                                </AccountFormField>
+                                <AccountFormField id="usdot-number" label="USDOT Number" optional value={usdotNumber} touched={Boolean(usdotNumber.trim())}>
                                     <input id="usdot-number" className="form-input" value={usdotNumber} onChange={(e) => setUsdotNumber(e.target.value)} />
-                                </FormField>
+                                </AccountFormField>
                             </div>
                         </div>
                     ) : null}
@@ -322,18 +301,12 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
                     {step === 2 ? (
                         <div className="grid gap-4">
                             <div className="grid grid-cols-2 gap-4">
-                                <FormField id="truck-unit" label="Truck / Unit #" error={step2Errors.truckUnitNumber} touched={step2Touched} value={truckUnitNumber}>
+                                <AccountFormField id="truck-unit" label="Truck / Unit #" error={step2Errors.truckUnitNumber} touched={step2Touched} value={truckUnitNumber}>
                                     <input id="truck-unit" className="form-input" value={truckUnitNumber} onChange={(e) => setTruckUnitNumber(e.target.value)} />
-                                </FormField>
-                                <FormField id="revenue-share" label="Revenue Share %" error={step2Errors.revenueSharePercent} touched={step2Touched} value={revenueSharePercent}>
-                                    <input
-                                        id="revenue-share"
-                                        className="form-input"
-                                        value={revenueSharePercent}
-                                        onChange={(e) => setRevenueSharePercent(e.target.value)}
-                                        inputMode="decimal"
-                                    />
-                                </FormField>
+                                </AccountFormField>
+                                <AccountFormField id="revenue-share" label="Revenue Share %" error={step2Errors.revenueSharePercent} touched={step2Touched} value={revenueSharePercent}>
+                                    <RevenueShareInput id="revenue-share" value={revenueSharePercent} onChange={setRevenueSharePercent} disabled={pending} />
+                                </AccountFormField>
                             </div>
 
                             <fieldset className="min-w-0 border-0 p-0">
@@ -455,7 +428,7 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
                             </button>
                             <div className={`order-2 sm:order-1 sm:flex sm:gap-3 ${step > 1 ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-1'}`}>
                                 {step > 1 ? (
-                                    <button type="button" className="btn btn-outline-primary btn-sm sm:btn" onClick={() => setStep((current) => current - 1)} disabled={pending}>
+                                    <button type="button" className="btn btn-outline-primary btn-sm sm:hidden" onClick={() => setStep((current) => current - 1)} disabled={pending}>
                                         ← Back
                                     </button>
                                 ) : null}

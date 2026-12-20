@@ -42,6 +42,7 @@ const UserAccountSettings = async ({
                 account={access.account}
                 profile={profile}
                 titleKey="settings"
+                tenantId={access.tenant?.id ?? null}
                 initialTab={resolveAccountSettingsTab(tab, access.account.role)}
                 initialEditing={!tab || wantsGeneralEdit(searchParams?.edit)}
                 subscription={subscription}

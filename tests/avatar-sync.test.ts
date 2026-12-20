@@ -93,7 +93,7 @@ test('the header, profile editor, and chat all follow tevu:avatar-updated', () =
     assert.match(header, /IconCalendar/);
     assert.match(header, /IconEdit/);
     assert.match(header, /IconChatNotification/);
-    assert.match(header, /data-topbar-item="profile"/);
+    assert.match(header, /data-topbar-item="settings"/);
     assert.match(hook, /tevu:avatar-updated/);
     assert.match(hook, /addEventListener\(AVATAR_UPDATED_EVENT/);
     assert.match(hook, /router\.refresh\(\)/);

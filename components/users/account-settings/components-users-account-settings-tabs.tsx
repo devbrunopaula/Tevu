@@ -4,6 +4,7 @@ import IconLock from '@/components/icon/icon-lock';
 import IconPencil from '@/components/icon/icon-pencil';
 import IconX from '@/components/icon/icon-x';
 import { AccountSettingsTabBar } from '@/components/users/account-settings/account-settings-tab-bar';
+import { CompanyTabPanel } from '@/components/users/account-settings/company-tab-panel';
 import AvatarEditor from '@/components/users/account-settings/avatar-editor';
 import { PushNotificationControl } from '@/components/push/push-notification-control';
 import { SecurityTabPanel } from '@/components/users/account-settings/security-tab-panel';
@@ -11,6 +12,7 @@ import { SubscriptionPanel } from '@/components/users/account-settings/subscript
 import { useTranslation } from '@/components/i18n/use-translation';
 import { setLocale } from '@/i18n';
 import { translateKnown } from '@/lib/i18n/known-copy';
+import { canSeeCompanySettings } from '@/lib/account/company-settings';
 import { accountDataExport, canSeePaymentDetails, formatProfilePhone, languageLabel, PROFILE_COUNTRIES, PROFILE_LANGUAGES, type AccountProfile, type PreferenceSettings } from '@/lib/account/settings';
 import { saveAccountPreferences, saveAccountProfile } from '@/lib/account/client-settings';
 import { useSyncedAvatarUrl } from '@/lib/account/use-avatar-sync';
@@ -329,9 +331,10 @@ function shown(value: string) {
 const ComponentsUsersAccountSettingsTabs = ({
     account,
     profile,
-    initialTab = 'home',
+    initialTab = 'personal',
     initialEditing = false,
     titleKey,
+    tenantId = null,
     subscription = EMPTY_SUBSCRIPTION,
     billingNotice = null,
 }: {
@@ -340,6 +343,7 @@ const ComponentsUsersAccountSettingsTabs = ({
     initialTab?: AccountSettingsTabId;
     initialEditing?: boolean;
     titleKey?: string;
+    tenantId?: string | null;
     subscription?: SubscriptionSnapshot;
     billingNotice?: BillingReturnNotice | null;
 }) => {
@@ -354,10 +358,11 @@ const ComponentsUsersAccountSettingsTabs = ({
     const liveNavbar = useSelector((state: IRootState) => state.themeConfig.navbar);
     const liveTransition = useSelector((state: IRootState) => state.themeConfig.animation);
     const showPaymentDetails = canSeePaymentDetails(account.role);
+    const showCompanySettings = canSeeCompanySettings(account.role);
     const startingTab = resolveAccountSettingsTab(initialTab, account.role);
     const [tabs, setTabs] = useState<AccountSettingsTabId>(startingTab);
     const [returnNotice, setReturnNotice] = useState<BillingReturnNotice | null>(billingNotice);
-    const [editing, setEditing] = useState(initialEditing && startingTab === 'home');
+    const [editing, setEditing] = useState(initialEditing && startingTab === 'personal');
     const [general, setGeneral] = useState({
         fullName: profile.fullName,
         displayName: profile.displayName,
@@ -366,9 +371,6 @@ const ComponentsUsersAccountSettingsTabs = ({
         city: profile.city,
         zipCode: profile.zipCode,
         country: profile.country,
-        companyName: profile.companyName,
-        unitNumber: profile.unitNumber,
-        trailerNumber: profile.trailerNumber,
     });
     const [generalError, setGeneralError] = useState('');
     const [savingGeneral, setSavingGeneral] = useState(false);
@@ -400,12 +402,9 @@ const ComponentsUsersAccountSettingsTabs = ({
             city: profile.city,
             zipCode: profile.zipCode,
             country: profile.country,
-            companyName: profile.companyName,
-            unitNumber: profile.unitNumber,
-            trailerNumber: profile.trailerNumber,
         });
         setAvatarPath(profile.avatarPath);
-    }, [profile.fullName, profile.displayName, profile.phone, profile.address, profile.city, profile.zipCode, profile.country, profile.companyName, profile.unitNumber, profile.trailerNumber, profile.avatarPath]);
+    }, [profile.fullName, profile.displayName, profile.phone, profile.address, profile.city, profile.zipCode, profile.country, profile.avatarPath]);
 
     useEffect(() => {
         setPreferences({
@@ -493,7 +492,12 @@ const ComponentsUsersAccountSettingsTabs = ({
         event.preventDefault();
         setSavingGeneral(true);
         setGeneralError('');
-        const result = await saveAccountProfile(general);
+        const result = await saveAccountProfile({
+            ...general,
+            companyName: profile.companyName,
+            unitNumber: profile.unitNumber,
+            trailerNumber: profile.trailerNumber,
+        });
         if (!result.ok) {
             setSavingGeneral(false);
             setGeneralError(result.error);
@@ -676,9 +680,9 @@ const ComponentsUsersAccountSettingsTabs = ({
         city: general.city,
         zipCode: general.zipCode,
         country: general.country,
-        companyName: general.companyName,
-        unitNumber: general.unitNumber,
-        trailerNumber: general.trailerNumber,
+        companyName: profile.companyName,
+        unitNumber: profile.unitNumber,
+        trailerNumber: profile.trailerNumber,
         email: profile.email,
         avatarUrl: syncedAvatarUrl,
     });
@@ -692,9 +696,6 @@ const ComponentsUsersAccountSettingsTabs = ({
             city: profile.city,
             zipCode: profile.zipCode,
             country: profile.country,
-            companyName: profile.companyName,
-            unitNumber: profile.unitNumber,
-            trailerNumber: profile.trailerNumber,
         });
         setGeneralError('');
         setEditing(false);
@@ -708,7 +709,7 @@ const ComponentsUsersAccountSettingsTabs = ({
                 </div>
             ) : null}
             <AccountSettingsTabBar role={account.role} active={tabs} onSelect={toggleTabs} />
-            {tabs === 'home' ? (
+            {tabs === 'personal' ? (
                 editing ? (
                     <form className="panel" onSubmit={(event) => void saveGeneral(event)}>
                         <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3">
@@ -773,20 +774,6 @@ const ComponentsUsersAccountSettingsTabs = ({
                                         ))}
                                     </select>
                                 </div>
-                                <div>
-                                    <label htmlFor="companyName">{t('company_name')}</label>
-                                    <input id="companyName" type="text" className="form-input" value={general.companyName} onChange={(event) => setGeneral({ ...general, companyName: event.target.value })} />
-                                </div>
-                                <div>
-                                    <label htmlFor="unitNumber">{t('unit_number')}</label>
-                                    <input id="unitNumber" type="text" className="form-input" value={general.unitNumber} onChange={(event) => setGeneral({ ...general, unitNumber: event.target.value })} />
-                                </div>
-                                <div className="lg:col-span-1">
-                                    <label htmlFor="trailerNumber">
-                                        {t('trailer_number')} <span className="font-normal text-white-dark">{t('trailer_optional')}</span>
-                                    </label>
-                                    <input id="trailerNumber" type="text" className="form-input" value={general.trailerNumber} onChange={(event) => setGeneral({ ...general, trailerNumber: event.target.value })} />
-                                </div>
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:col-span-2">
                                     <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={savingGeneral}>
                                         {savingGeneral ? t('saving') : t('save')}
@@ -803,7 +790,7 @@ const ComponentsUsersAccountSettingsTabs = ({
                     <section className="panel">
                         <div className="flex flex-col items-center gap-4 text-center md:flex-row md:items-center md:text-left">
                             <div className="relative">
-                                <AccountAvatar name={card.displayName || profile.email} src={card.avatarUrl} userId={profile.userId} dotSide="start" dotSize="md" className="h-28 w-28 rounded-full text-2xl" />
+                                <AccountAvatar name={card.displayName || profile.email} src={card.avatarUrl} className="h-28 w-28 rounded-full text-2xl" />
                                 <button
                                     type="button"
                                     className="absolute bottom-0 grid h-8 w-8 place-content-center rounded-full border-[3px] border-white bg-primary text-white shadow ltr:right-0 rtl:left-0"
@@ -851,18 +838,6 @@ const ComponentsUsersAccountSettingsTabs = ({
                             <div data-profile-country={card.country}>
                                 <dt className="text-[13px] font-semibold text-white-dark">{t('country')}</dt>
                                 <dd className="mt-1 text-base font-semibold text-black dark:text-white-light">{shown(card.country)}</dd>
-                            </div>
-                            <div data-profile-company={card.companyName}>
-                                <dt className="text-[13px] font-semibold text-white-dark">{t('company_name')}</dt>
-                                <dd className="mt-1 text-base font-semibold text-black dark:text-white-light">{shown(card.companyName)}</dd>
-                            </div>
-                            <div data-profile-unit={card.unitNumber}>
-                                <dt className="text-[13px] font-semibold text-white-dark">{t('unit_number')}</dt>
-                                <dd className="mt-1 text-base font-semibold text-black dark:text-white-light">{shown(card.unitNumber)}</dd>
-                            </div>
-                            <div data-profile-trailer={card.trailerNumber}>
-                                <dt className="text-[13px] font-semibold text-white-dark">{t('trailer_number')}</dt>
-                                <dd className="mt-1 text-base font-semibold text-black dark:text-white-light">{shown(card.trailerNumber)}</dd>
                             </div>
                         </dl>
                     </section>
@@ -1174,20 +1149,8 @@ const ComponentsUsersAccountSettingsTabs = ({
             ) : (
                 ''
             )}
+            {showCompanySettings && tabs === 'company' && tenantId ? <CompanyTabPanel tenantId={tenantId} /> : null}
             {tabs === 'security' ? <SecurityTabPanel email={profile.email} /> : ''}
-            {tabs === 'danger-zone' ? (
-                <div className="switch">
-                    <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-                        <div className="panel space-y-5">
-                            <h5 className="mb-4 text-lg font-semibold">{t('purge_cache')}</h5>
-                            <p>{t('purge_cache_description')}</p>
-                            <button className="btn btn-secondary">{t('purge_cache_clear')}</button>
-                        </div>
-                    </div>
-                </div>
-            ) : (
-                ''
-            )}
         </div>
     );
 };

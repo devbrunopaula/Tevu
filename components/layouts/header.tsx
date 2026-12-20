@@ -14,7 +14,7 @@ import IconMenu from '@/components/icon/icon-menu';
 import IconMoon from '@/components/icon/icon-moon';
 import IconSearch from '@/components/icon/icon-search';
 import IconSun from '@/components/icon/icon-sun';
-import IconUser from '@/components/icon/icon-user';
+import IconSettings from '@/components/icon/icon-settings';
 import IconXCircle from '@/components/icon/icon-x-circle';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { navItems } from '@/components/layouts/nav-items';
@@ -260,15 +260,15 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                                             </div>
                                         </li>
                                         <li>
-                                            <Link href="/users/profile" className="dark:hover:text-white" data-topbar-item="profile">
-                                                <IconUser className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                                {t('profile')}
-                                            </Link>
-                                        </li>
-                                        <li>
                                             <Link href="/apps/mailbox" className="dark:hover:text-white" data-topbar-item="inbox">
                                                 <IconMail className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
                                                 {t('inbox')}
+                                            </Link>
+                                        </li>
+                                        <li>
+                                            <Link href="/users/profile" className="dark:hover:text-white" data-topbar-item="settings">
+                                                <IconSettings className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
+                                                {t('settings')}
                                             </Link>
                                         </li>
                                         <li>

@@ -1,3 +1,4 @@
+import { signedCompanyLogoUrl } from '@/lib/account/company-logo-url';
 import { mapTruckSetupRow, truckShareSetupComplete, type TruckShareSetup } from '@/lib/onboarding/truck-share';
 import { buildTruckSetupPatch, validateTruckSetupCompleteBody, type TruckSetupPatchBody } from '@/lib/onboarding/truck-setup-patch';
 import { requireVerifiedEmailApi } from '@/lib/auth/session';
@@ -5,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
 const SELECT_COLUMNS =
-    'company_address, city, base_state, zip_code, mc_number, usdot_number, truck_unit_number, trailer_mode, trailer_number, equipment_type, revenue_share_percent, setup_completed_at, dismissed_nudge_at';
+    'company_address, city, base_state, zip_code, company_phone, company_email, logo_path, mc_number, usdot_number, truck_unit_number, trailer_mode, trailer_number, equipment_type, revenue_share_percent, setup_completed_at, dismissed_nudge_at';
 
 type PatchBody = TruckSetupPatchBody & { tenantId?: string };
 
@@ -45,6 +46,11 @@ function mergeSetupWithProfile(setup: TruckShareSetup, profile: Awaited<ReturnTy
     };
 }
 
+async function assertTenantOwner(supabase: ReturnType<typeof createClient>, tenantId: string) {
+    const allowed = await supabase.rpc('has_tenant_role', { p_tenant_id: tenantId, p_roles: ['tenant_owner'] });
+    return !allowed.error && allowed.data === true;
+}
+
 export async function GET(request: Request) {
     const gate = await requireVerifiedEmailApi();
     if (gate.response) {
@@ -55,11 +61,13 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: 'Missing workspace.' }, { status: 400 });
     }
     const supabase = createClient();
-    const allowed = await supabase.rpc('has_tenant_role', { p_tenant_id: tenantId, p_roles: ['tenant_owner'] });
-    if (allowed.error || allowed.data !== true) {
+    if (!(await assertTenantOwner(supabase, tenantId))) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
-    const { data, error } = await supabase.from('tenant_truck_setup').select(SELECT_COLUMNS).eq('tenant_id', tenantId).maybeSingle();
+    const [{ data, error }, tenantRow] = await Promise.all([
+        supabase.from('tenant_truck_setup').select(SELECT_COLUMNS).eq('tenant_id', tenantId).maybeSingle(),
+        supabase.from('tenants').select('name').eq('id', tenantId).maybeSingle(),
+    ]);
     if (error) {
         return NextResponse.json({ error: 'Could not load setup.' }, { status: 500 });
     }
@@ -68,7 +76,9 @@ export async function GET(request: Request) {
         const profile = await loadProfilePrefill(supabase, gate.user.id);
         setup = mergeSetupWithProfile(setup, profile);
     }
-    return NextResponse.json({ setup, complete: truckShareSetupComplete(setup) }, { headers: { 'cache-control': 'no-store' } });
+    const companyName = blankToNull(typeof tenantRow.data?.name === 'string' ? tenantRow.data.name : null);
+    const logoUrl = await signedCompanyLogoUrl(tenantId, setup.logoPath);
+    return NextResponse.json({ setup, companyName, logoUrl, complete: truckShareSetupComplete(setup) }, { headers: { 'cache-control': 'no-store' } });
 }
 
 export async function PATCH(request: Request) {
@@ -90,8 +100,7 @@ export async function PATCH(request: Request) {
     }
 
     const supabase = createClient();
-    const allowed = await supabase.rpc('has_tenant_role', { p_tenant_id: tenantId, p_roles: ['tenant_owner'] });
-    if (allowed.error || allowed.data !== true) {
+    if (!(await assertTenantOwner(supabase, tenantId))) {
         return NextResponse.json({ error: 'You cannot update this workspace.' }, { status: 403 });
     }
 
@@ -105,13 +114,26 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: completeError }, { status: 400 });
     }
 
-    if (Object.keys(patch).length === 0) {
+    if (body.companyName !== undefined) {
+        const name = body.companyName.trim();
+        if (!name || name.length > 160) {
+            return NextResponse.json({ error: 'Enter a company name of 160 characters or fewer.' }, { status: 400 });
+        }
+        const renamed = await supabase.rpc('update_workspace_company_name', { p_tenant_id: tenantId, p_name: name });
+        if (renamed.error) {
+            return NextResponse.json({ error: 'Could not update company name.' }, { status: 500 });
+        }
+    }
+
+    if (Object.keys(patch).length === 0 && body.companyName === undefined) {
         return NextResponse.json({ error: 'Nothing to update.' }, { status: 400 });
     }
 
-    const updated = await supabase.from('tenant_truck_setup').upsert({ tenant_id: tenantId, ...patch }, { onConflict: 'tenant_id' });
-    if (updated.error) {
-        return NextResponse.json({ error: 'Could not save truck setup.' }, { status: 500 });
+    if (Object.keys(patch).length > 0) {
+        const updated = await supabase.from('tenant_truck_setup').upsert({ tenant_id: tenantId, ...patch }, { onConflict: 'tenant_id' });
+        if (updated.error) {
+            return NextResponse.json({ error: 'Could not save truck setup.' }, { status: 500 });
+        }
     }
 
     return NextResponse.json({ ok: true }, { headers: { 'cache-control': 'no-store' } });

@@ -50,12 +50,13 @@ test('the top bar keeps the Vristo shortcut, mail, bell, and photo-only profile 
     assert.match(topbar, /bg-success/);
     assert.match(header, /AccountAvatar/);
     assert.match(header, /href="\/users\/profile"/);
-    assert.match(header, /data-topbar-item="profile"/);
+    assert.match(header, /data-topbar-item="settings"/);
+    assert.match(header, /IconSettings/);
     assert.match(header, /<Link href="\/apps\/mailbox" className="dark:hover:text-white" data-topbar-item="inbox">/);
-    const profile = header.indexOf('data-topbar-item="profile"');
     const inbox = header.indexOf('data-topbar-item="inbox"');
+    const settings = header.indexOf('data-topbar-item="settings"');
     const lockScreen = header.indexOf('data-topbar-item="lock-screen"');
-    assert.ok(profile !== -1 && inbox > profile && lockScreen > inbox, 'Inbox stays directly under Profile and above Lock Screen');
+    assert.ok(inbox !== -1 && settings > inbox && lockScreen > settings, 'Inbox, then Settings, then Lock Screen');
     assert.doesNotMatch(header, /max-w-\[9rem\]/);
     assert.match(header, /SignOutButton/);
     assert.match(header, /text-danger/);
@@ -72,7 +73,7 @@ test('the theme, flag, mail, bell, and avatar keep the Vristo icon spacing', () 
     const theme = header.indexOf('data-topbar-item="theme"');
     const language = header.indexOf('languageList');
     const noticesTag = header.indexOf('<TopbarNotices');
-    const avatar = header.indexOf('data-topbar-item="profile"');
+    const avatar = header.indexOf('btnClassName="group relative block"');
     assert.ok(theme > -1 && theme < language && language < noticesTag && noticesTag < avatar, 'utility icons stay in one row');
     const messages = notices.indexOf('data-topbar-item="messages"');
     const alerts = notices.indexOf('data-topbar-item="alerts"');

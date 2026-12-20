@@ -1,3 +1,4 @@
+import { normalizeCompanyPhoneStorage, validateCompanyEmail, validateCompanyPhone } from '@/lib/account/company-settings';
 import { isUsStateName } from '@/lib/geo/us-states';
 import {
     equipmentTypeForSave,
@@ -10,10 +11,13 @@ import {
 } from '@/lib/onboarding/truck-share';
 
 export type TruckSetupPatchBody = {
+    companyName?: string;
     companyAddress?: string;
     city?: string;
     baseState?: string;
     zipCode?: string;
+    companyPhone?: string;
+    companyEmail?: string;
     mcNumber?: string;
     usdotNumber?: string;
     truckUnitNumber?: string;
@@ -57,6 +61,21 @@ export function buildTruckSetupPatch(body: TruckSetupPatchBody): { patch: Record
             }
         }
         patch.zip_code = zip || null;
+    }
+    if (body.companyPhone !== undefined) {
+        const phoneError = validateCompanyPhone(body.companyPhone);
+        if (phoneError) {
+            return { patch: {}, error: phoneError };
+        }
+        patch.company_phone = normalizeCompanyPhoneStorage(body.companyPhone);
+    }
+    if (body.companyEmail !== undefined) {
+        const emailError = validateCompanyEmail(body.companyEmail);
+        if (emailError) {
+            return { patch: {}, error: emailError };
+        }
+        const trimmed = body.companyEmail.trim();
+        patch.company_email = trimmed ? trimmed : null;
     }
     if (body.mcNumber !== undefined) {
         patch.mc_number = blankToNull(body.mcNumber);

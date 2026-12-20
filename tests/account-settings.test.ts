@@ -252,7 +252,7 @@ test('saving general information returns to the profile page with a fresh load',
     const saveClient = readFileSync(path.join(process.cwd(), 'lib/account/client-settings.ts'), 'utf8');
     assert.match(settings, /goToSavedProfile\(router\)/);
     assert.equal(settings.includes("setGeneralMessage('Saved.')"), false);
-    assert.match(settings, /saveAccountProfile\(general\)/);
+    assert.match(settings, /saveAccountProfile\(\{/);
     assert.match(settings, /aria-label=\{t\('edit_general_information'\)\}/);
     assert.match(settings, /setEditing\(true\)/);
     assert.match(settings, /t\('city'\)/);
@@ -265,6 +265,8 @@ test('saving general information returns to the profile page with a fresh load',
     assert.match(profilePage, /ComponentsUsersAccountSettingsTabs/);
     assert.match(profilePage, /AccountBreadcrumb/);
     assert.match(profilePage, /current="profile"/);
+    assert.match(profilePage, /titleKey="settings"/);
+    assert.match(profilePage, /tenantId=/);
     assert.match(profilePage, /resolveAccountSettingsTab/);
     assert.match(profilePage, /loadTenantSubscription/);
     assert.match(profilePage, /billingReturnNotice/);
@@ -279,6 +281,9 @@ test('saving general information returns to the profile page with a fresh load',
     assert.match(settings, /data-profile-city=\{card\.city\}/);
     assert.match(settings, /data-profile-address=\{card\.address\}/);
     assert.match(settings, /data-profile-country=\{card\.country\}/);
+    assert.match(settings, /tabs === 'personal'/);
+    assert.match(settings, /CompanyTabPanel/);
+    assert.doesNotMatch(settings, /danger-zone/);
     assert.match(settings, /src=\{card\.avatarUrl\}/);
     assert.match(accountSettingsPage, /resolveAccountSettingsTab/);
     assert.match(accountSettingsPage, /billingReturnNotice/);

@@ -60,7 +60,7 @@ const profile = profileFromRow(
 
 const account = { name: 'Ada', email: 'ada@tevu.app', role: 'tenant_owner' as const, roleLabel: 'BCO Tenant Owner', avatarUrl: null };
 
-function settings(tab: 'home' | 'preferences' | 'subscription' | 'danger-zone', editing = false) {
+function settings(tab: 'personal' | 'preferences' | 'subscription', editing = false) {
     return render(
         createElement(ComponentsUsersAccountSettingsTabs, {
             account,
@@ -96,21 +96,19 @@ test('locale files have the same non-empty keys and never name the payment provi
 
 test('profile, preferences, subscription, and dashboard render Portuguese and Spanish', () => {
     const billing = { ...EMPTY_SUBSCRIPTION, status: 'active' as const, planTier: 'fleet' as const, hasCustomer: true, currentPeriodEnd: '2027-02-01T00:00:00.000Z' };
-    const cases: Array<{ locale: 'pt' | 'es'; home: string; preferences: string; danger: string; plan: string; dashboard: string; breadcrumb: string }> = [
+    const cases: Array<{ locale: 'pt' | 'es'; personal: string; preferences: string; plan: string; dashboard: string; breadcrumb: string }> = [
         {
             locale: 'pt',
-            home: 'Nome completo / legal',
+            personal: 'Nome completo / legal',
             preferences: 'Posição da navegação',
-            danger: 'Limpar cache',
             plan: 'Começar teste de 14 dias',
             dashboard: 'Visitas totais',
             breadcrumb: 'Usuários',
         },
         {
             locale: 'es',
-            home: 'Nombre completo / legal',
+            personal: 'Nombre completo / legal',
             preferences: 'Posición de la navegación',
-            danger: 'Vaciar caché',
             plan: 'Empezar prueba de 14 días',
             dashboard: 'Visitas totales',
             breadcrumb: 'Usuarios',
@@ -124,13 +122,13 @@ test('profile, preferences, subscription, and dashboard render Portuguese and Sp
     try {
         for (const item of cases) {
             setLocale(item.locale);
-            const home = settings('home');
-            assert.equal(home.includes(item.home), true, item.locale);
+            const home = settings('personal');
+            assert.equal(home.includes(item.personal), true, item.locale);
             assert.equal(home.includes('Telefone') || home.includes('Teléfono'), true);
             assert.equal(home.includes('Full / Legal Name'), false);
             assert.equal(/stripe/i.test(home), false);
 
-            const editing = settings('home', true);
+            const editing = settings('personal', true);
             assert.equal(editing.includes(translate(item.locale, 'general_information')), true);
             assert.equal(editing.includes(translate(item.locale, 'save')), true);
             assert.equal(editing.includes(translate(item.locale, 'saving')), false);
@@ -146,11 +144,6 @@ test('profile, preferences, subscription, and dashboard render Portuguese and Sp
             assert.equal(preferences.includes(translate(item.locale, 'navbar_static')), true);
             assert.equal(preferences.includes(translate(item.locale, 'router_transition')), true);
             assert.equal(preferences.includes(translate(item.locale, 'preferences_saved_ok')), false);
-
-            const danger = settings('danger-zone');
-            assert.equal(danger.includes(item.danger), true);
-            assert.equal(danger.includes(translate(item.locale, 'purge_cache_description')), true);
-            assert.equal(danger.includes(translate(item.locale, 'purge_cache_clear')), true);
 
             const plans = render(createElement(SubscriptionPanel, { subscription: EMPTY_SUBSCRIPTION, notice: null }));
             assert.equal(plans.includes(item.plan), true);
@@ -170,8 +163,8 @@ test('profile, preferences, subscription, and dashboard render Portuguese and Sp
             assert.equal(dashboard.includes(translate(item.locale, 'dash_statistics')), true);
             assert.equal(dashboard.includes(translate(item.locale, 'dashboard')), true);
 
-            const tabs = render(createElement(AccountSettingsTabBar, { role: 'tenant_owner', active: 'home', onSelect: () => {} }));
-            const order = ['account_tab_home', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_security', 'account_tab_danger_zone'].map((key) => translate(item.locale, key));
+            const tabs = render(createElement(AccountSettingsTabBar, { role: 'tenant_owner', active: 'personal', onSelect: () => {} }));
+            const order = ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_security'].map((key) => translate(item.locale, key));
             let cursor = -1;
             for (const label of order) {
                 const index = tabs.indexOf(label);
@@ -203,12 +196,12 @@ test('switching locale updates the same screen without a reload', () => {
     assert.equal(spanish.includes('Navigation Position'), false);
 
     setLocale('pt');
-    const portuguese = settings('home');
+    const portuguese = settings('personal');
     assert.equal(portuguese.includes('Nome completo / legal'), true);
     assert.equal(portuguese.includes('Cidade'), true);
 
     setLocale('en');
-    const restored = settings('home');
+    const restored = settings('personal');
     assert.equal(restored.includes('Full / Legal Name'), true);
     assert.equal(restored.includes('City'), true);
     assert.equal(restored.includes('Nome completo / legal'), false);
