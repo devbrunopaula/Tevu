@@ -108,26 +108,26 @@ function ChatMessageBubbleTail({ outgoing }: { outgoing: boolean }) {
         return (
             <svg
                 data-chat-message-bubble-tail="outgoing"
-                className="pointer-events-none absolute bottom-0 text-primary ltr:-right-[5px] rtl:-left-[5px]"
+                className="pointer-events-none absolute bottom-0 text-primary ltr:-right-[6px] rtl:-left-[6px] rtl:-scale-x-100"
                 width="11"
                 height="14"
                 viewBox="0 0 11 14"
                 aria-hidden="true"
             >
-                <path fill="currentColor" d="M11 14V0c0 0-4.2 1.1-7.2 5.8C1.4 9.8 0 12.8 0 14h11z" />
+                <path fill="currentColor" d="M0 0v14h11c-2.6-1.2-5.4-4.2-7.2-8.2C2.3 2.5 1.1 0.8 0 0z" />
             </svg>
         );
     }
     return (
         <svg
             data-chat-message-bubble-tail="incoming"
-            className="pointer-events-none absolute bottom-0 text-black/10 dark:text-gray-800 ltr:-left-[5px] rtl:-right-[5px]"
+            className="pointer-events-none absolute bottom-0 text-[#e6e8ec] dark:text-gray-800 ltr:-left-[6px] rtl:-right-[6px] rtl:-scale-x-100"
             width="11"
             height="14"
             viewBox="0 0 11 14"
             aria-hidden="true"
         >
-            <path fill="currentColor" d="M0 14V0c0 0 4.2 1.1 7.2 5.8C9.6 9.8 11 12.8 11 14H0z" />
+            <path fill="currentColor" d="M11 0v14H0c2.6-1.2 5.4-4.2 7.2-8.2C8.7 2.5 9.9 0.8 11 0z" />
         </svg>
     );
 }
@@ -1085,7 +1085,7 @@ const ComponentsAppsChat = () => {
                                                                                 className={`select-none rounded-[20px] p-4 py-2 ${
                                                                                     message.fromUserId === selectedUser.userId
                                                                                         ? 'bg-primary text-white ltr:rounded-br-[6px] rtl:rounded-bl-[6px]'
-                                                                                        : 'bg-black/10 dark:bg-gray-800 ltr:rounded-bl-[6px] rtl:rounded-br-[6px]'
+                                                                                        : 'bg-[#e6e8ec] dark:bg-gray-800 ltr:rounded-bl-[6px] rtl:rounded-br-[6px]'
                                                                                 }`}
                                                                                 {...bindBubble(message.id, { allowReactions: !isOwnMessage })}
                                                                             >
