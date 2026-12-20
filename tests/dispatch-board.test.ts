@@ -27,7 +27,11 @@ test('dispatch board renders Vristo KPI cards from a dedicated component', () =>
     assert.match(cards, /react-apexcharts/);
     assert.match(cards, /TevuLoader/);
     assert.match(cards, /priorKpiPeriodLabel/);
-    assert.match(cards, /title="Missing PODs"/);
+    assert.match(cards, />Fuel Surcharge</);
+    assert.match(cards, /compareFuelSurchargePeriod/);
+    assert.match(cards, /from-\[#00ab55\] to-\[#1abc9c\]/);
+    assert.match(cards, /text-\[#009688\]/);
+    assert.match(cards, /sumKpiBcoLinehaulShareCents/);
     assert.match(cards, /from '@\/components\/dropdown'/);
 });
 
