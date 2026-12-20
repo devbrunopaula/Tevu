@@ -1,8 +1,49 @@
-import { truckShareSetupComplete, type TruckShareSetup } from '@/lib/onboarding/truck-share';
+import { mapTruckSetupRow, truckShareSetupComplete, type TruckShareSetup } from '@/lib/onboarding/truck-share';
+import { buildTruckSetupPatch, validateTruckSetupCompleteBody, type TruckSetupPatchBody } from '@/lib/onboarding/truck-setup-patch';
 import { requireVerifiedEmailApi } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
-import { EQUIPMENT_TYPES } from '@/lib/onboarding/truck-share';
+
+const SELECT_COLUMNS =
+    'company_address, city, base_state, zip_code, mc_number, usdot_number, truck_unit_number, trailer_mode, trailer_number, equipment_type, revenue_share_percent, setup_completed_at, dismissed_nudge_at';
+
+type PatchBody = TruckSetupPatchBody & { tenantId?: string };
+
+function blankToNull(value: string | undefined | null): string | null {
+    const trimmed = (value ?? '').trim();
+    return trimmed ? trimmed : null;
+}
+
+async function loadProfilePrefill(supabase: ReturnType<typeof createClient>, userId: string) {
+    const { data } = await supabase
+        .from('user_profiles')
+        .select('address, city, location, zip_code, unit_number, trailer_number')
+        .eq('id', userId)
+        .maybeSingle();
+    return data as {
+        address?: string | null;
+        city?: string | null;
+        location?: string | null;
+        zip_code?: string | null;
+        unit_number?: string | null;
+        trailer_number?: string | null;
+    } | null;
+}
+
+function mergeSetupWithProfile(setup: TruckShareSetup, profile: Awaited<ReturnType<typeof loadProfilePrefill>>): TruckShareSetup {
+    if (!profile) {
+        return setup;
+    }
+    return {
+        ...setup,
+        companyAddress: setup.companyAddress ?? blankToNull(profile.address ?? undefined),
+        city: setup.city ?? blankToNull(profile.city ?? undefined),
+        baseState: setup.baseState ?? blankToNull(profile.location ?? undefined),
+        zipCode: setup.zipCode ?? blankToNull(profile.zip_code ?? undefined),
+        truckUnitNumber: setup.truckUnitNumber ?? blankToNull(profile.unit_number ?? undefined),
+        trailerNumber: setup.trailerNumber ?? blankToNull(profile.trailer_number ?? undefined),
+    };
+}
 
 export async function GET(request: Request) {
     const gate = await requireVerifiedEmailApi();
@@ -18,16 +59,15 @@ export async function GET(request: Request) {
     if (allowed.error || allowed.data !== true) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
-    const { data, error } = await supabase.from('tenant_truck_setup').select('equipment_type, revenue_share_percent, setup_completed_at, dismissed_nudge_at').eq('tenant_id', tenantId).maybeSingle();
+    const { data, error } = await supabase.from('tenant_truck_setup').select(SELECT_COLUMNS).eq('tenant_id', tenantId).maybeSingle();
     if (error) {
         return NextResponse.json({ error: 'Could not load setup.' }, { status: 500 });
     }
-    const setup: TruckShareSetup = {
-        equipmentType: (data as { equipment_type?: string } | null)?.equipment_type ?? null,
-        revenueSharePercent: (data as { revenue_share_percent?: number } | null)?.revenue_share_percent ?? null,
-        setupCompletedAt: (data as { setup_completed_at?: string } | null)?.setup_completed_at ?? null,
-        dismissedNudgeAt: (data as { dismissed_nudge_at?: string } | null)?.dismissed_nudge_at ?? null,
-    };
+    let setup = mapTruckSetupRow((data as Record<string, unknown> | null) ?? null);
+    if (gate.user?.id) {
+        const profile = await loadProfilePrefill(supabase, gate.user.id);
+        setup = mergeSetupWithProfile(setup, profile);
+    }
     return NextResponse.json({ setup, complete: truckShareSetupComplete(setup) }, { headers: { 'cache-control': 'no-store' } });
 }
 
@@ -37,9 +77,9 @@ export async function PATCH(request: Request) {
         return gate.response;
     }
 
-    let body: { tenantId?: string; equipmentType?: string; revenueSharePercent?: number; complete?: boolean; dismissNudge?: boolean };
+    let body: PatchBody;
     try {
-        body = (await request.json()) as typeof body;
+        body = (await request.json()) as PatchBody;
     } catch {
         return NextResponse.json({ error: 'Invalid request.' }, { status: 400 });
     }
@@ -55,24 +95,18 @@ export async function PATCH(request: Request) {
         return NextResponse.json({ error: 'You cannot update this workspace.' }, { status: 403 });
     }
 
-    const patch: Record<string, unknown> = {};
-    if (body.equipmentType) {
-        if (!(EQUIPMENT_TYPES as readonly string[]).includes(body.equipmentType)) {
-            return NextResponse.json({ error: 'Choose an equipment type.' }, { status: 400 });
-        }
-        patch.equipment_type = body.equipmentType;
+    const { patch, error: buildError } = buildTruckSetupPatch(body);
+    if (buildError) {
+        return NextResponse.json({ error: buildError }, { status: 400 });
     }
-    if (typeof body.revenueSharePercent === 'number') {
-        if (body.revenueSharePercent < 0 || body.revenueSharePercent > 100) {
-            return NextResponse.json({ error: 'Enter a revenue share between 0 and 100.' }, { status: 400 });
-        }
-        patch.revenue_share_percent = body.revenueSharePercent;
+
+    const completeError = validateTruckSetupCompleteBody(body);
+    if (completeError) {
+        return NextResponse.json({ error: completeError }, { status: 400 });
     }
-    if (body.dismissNudge) {
-        patch.dismissed_nudge_at = new Date().toISOString();
-    }
-    if (body.complete) {
-        patch.setup_completed_at = new Date().toISOString();
+
+    if (Object.keys(patch).length === 0) {
+        return NextResponse.json({ error: 'Nothing to update.' }, { status: 400 });
     }
 
     const updated = await supabase.from('tenant_truck_setup').upsert({ tenant_id: tenantId, ...patch }, { onConflict: 'tenant_id' });

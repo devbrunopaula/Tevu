@@ -20,7 +20,6 @@ import {
     type SubscriptionSnapshot,
 } from '@/lib/billing/subscription';
 import TruckShareGateModal from '@/components/billing/truck-share-gate-modal';
-import { paidConversionBlockedWithoutTruckShare } from '@/lib/onboarding/truck-share';
 import React, { useState } from 'react';
 
 const PLAN_FEATURE_KEYS: Record<SubscriptionPlanTier, readonly string[]> = {
@@ -77,12 +76,7 @@ export function SubscriptionPanel({
         if (tenantId && action.kind === 'portal' && subscription.status === 'trialing') {
             const setupResponse = await fetch(`/api/onboarding/truck-setup?tenantId=${encodeURIComponent(tenantId)}`, { cache: 'no-store' });
             const setupPayload = (await setupResponse.json().catch(() => null)) as { complete?: boolean } | null;
-            if (
-                paidConversionBlockedWithoutTruckShare({
-                    convertingToPaid: true,
-                    setup: { equipmentType: null, revenueSharePercent: null, setupCompletedAt: setupPayload?.complete ? new Date().toISOString() : null, dismissedNudgeAt: null },
-                })
-            ) {
+            if (!setupPayload?.complete) {
                 setGateAction(action);
                 setGateOpen(true);
                 return;
