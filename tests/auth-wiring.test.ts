@@ -71,13 +71,14 @@ test('analytics keeps the Vristo sample data in the page component', () => {
     assert.doesNotMatch(read('app/(defaults)/analytics/page.tsx'), /supabase/i);
 });
 
-test('the home dashboard shows the same Vristo analytics sample', () => {
+test('the home dashboard loads fleet overview data while analytics keeps the Vristo sample', () => {
     const home = read('app/(defaults)/page.tsx');
-    assert.match(home, /ComponentsDashboardAnalytics/);
+    assert.match(home, /ComponentsDashboardFleetOverview/);
+    assert.match(home, /loadFleetOverview/);
     assert.match(home, /showBreadcrumb=\{false\}/);
     assert.match(home, /requireAccess\('\/'\)/);
+    assert.doesNotMatch(home, /ComponentsDashboardAnalytics/);
     assert.doesNotMatch(home, /PlaceholderPage/);
-    assert.doesNotMatch(home, /supabase/i);
     const analytics = read('app/(defaults)/analytics/page.tsx');
     assert.match(analytics, /ComponentsDashboardAnalytics/);
     assert.doesNotMatch(analytics, /showBreadcrumb=\{false\}/);
