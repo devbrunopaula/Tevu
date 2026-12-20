@@ -78,9 +78,45 @@ export async function normalizeComposeAttachmentFile(file: File): Promise<{ ok: 
     }
 }
 
+export type ComposeAttachmentUploadOptions = {
+    onProgress?: (percent: number) => void;
+};
+
+export async function putComposeAttachmentBytes(
+    signedUrl: string,
+    file: File,
+    contentType: string,
+    onProgress?: (percent: number) => void,
+): Promise<void> {
+    await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('PUT', signedUrl);
+        xhr.setRequestHeader('Content-Type', contentType);
+        if (onProgress) {
+            xhr.upload.addEventListener('progress', (event) => {
+                if (!event.lengthComputable || event.total <= 0) {
+                    return;
+                }
+                onProgress(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+            });
+        }
+        xhr.addEventListener('load', () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                onProgress?.(100);
+                resolve();
+                return;
+            }
+            reject(new Error(`upload ${xhr.status}`));
+        });
+        xhr.addEventListener('error', () => reject(new Error('upload failed')));
+        xhr.send(file);
+    });
+}
+
 export async function uploadComposeAttachmentViaSignedUrl(
     file: File,
     draftFields: ComposeDraftFields,
+    options?: ComposeAttachmentUploadOptions,
 ): Promise<{ ok: true; mailId: string; attachment: UploadedComposeAttachment } | { ok: false; error: string }> {
     const clientProblem = validateComposeAttachmentClient(file);
     if (clientProblem) {
@@ -105,10 +141,19 @@ export async function uploadComposeAttachmentViaSignedUrl(
     if (!browser) {
         return { ok: false, error: 'Could not store that attachment.' };
     }
-    const uploaded = await browser.storage.from(MAIL_ATTACHMENTS_BUCKET).uploadToSignedUrl(prepared.path, prepared.token, uploadFile, {
-        contentType: mimeType,
-    });
-    if (uploaded.error) {
+    try {
+        if (prepared.signedUrl) {
+            await putComposeAttachmentBytes(prepared.signedUrl, uploadFile, mimeType, options?.onProgress);
+        } else {
+            const uploaded = await browser.storage.from(MAIL_ATTACHMENTS_BUCKET).uploadToSignedUrl(prepared.path, prepared.token, uploadFile, {
+                contentType: mimeType,
+            });
+            if (uploaded.error) {
+                return { ok: false, error: 'Could not store that attachment.' };
+            }
+            options?.onProgress?.(100);
+        }
+    } catch {
         return { ok: false, error: 'Could not store that attachment.' };
     }
     return finalizeMailboxComposeAttachmentUpload({
