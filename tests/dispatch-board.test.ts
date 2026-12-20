@@ -16,9 +16,9 @@ test('dispatch board renders Vristo KPI cards from a dedicated component', () =>
     assert.doesNotMatch(board, /function Kpi\(/);
     assert.match(
         cards,
-        /mb-6 grid auto-rows-fr grid-cols-1 items-stretch gap-6 sm:grid-cols-2 xl:grid-cols-4/,
+        /mb-4 grid auto-rows-fr grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4/,
     );
-    assert.match(cards, /panel flex h-full flex-col justify-between/);
+    assert.match(cards, /panel flex h-full flex-col justify-between !p-4/);
     assert.match(cards, />Active Loads</);
     assert.match(cards, />BCO Gross</);
     assert.match(cards, /title="Avg Rate Per Mile"/);
