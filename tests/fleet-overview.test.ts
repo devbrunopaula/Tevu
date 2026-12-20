@@ -162,7 +162,11 @@ test('fleet overview dashboard renders core sections and TevuLoader usage', () =
     const loads = read('components/dashboard/fleet-overview/fleet-latest-loads.tsx');
     assert.match(loads, /table-hover/);
     assert.match(loads, /table-fixed/);
-    assert.match(loads, /useRouter/);
+    assert.match(loads, /fleet-loads-table/);
+    assert.match(loads, /fleet-loads-route/);
+    assert.doesNotMatch(loads, /lg:block/);
+    assert.match(read('styles/tailwind.css'), /@container loads \(min-width: 380px\)/);
+    assert.match(read('styles/tailwind.css'), /@container loads \(max-width: 500px\)[\s\S]*\.fleet-loads-route/);
     assert.match(loads, /cursor-pointer/);
     assert.match(loads, /router\.push\(`\/loads\/\$\{id\}`\)/);
     assert.match(read('components/dashboard/fleet-overview/fleet-shared.tsx'), /TevuLoader/);
@@ -266,4 +270,18 @@ test('fleet overview container queries keep two-column desktop layout with sideb
     assert.match(css, /@container kpi \(min-width: 620px\)/);
     const kpi = read('components/dashboard/fleet-overview/fleet-kpi-row.tsx');
     assert.match(kpi, /const WIDE_KPI_QUERY = 620;/);
+});
+
+test('fleet overview tablet tier keeps profitability beside main content between 680px and 919px', () => {
+    const css = read('styles/tailwind.css');
+    assert.match(css, /@container fleet \(min-width: 680px\) and \(max-width: 919px\)/);
+    assert.match(css, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(250px,\s*280px\)/);
+    const tabletBlock = css.slice(css.indexOf('@container fleet (min-width: 680px)'), css.indexOf('@container fleet (min-width: 920px)'));
+    assert.match(tabletBlock, /\.fleet-span-side \{[^}]*grid-column:\s*2;/);
+    assert.match(tabletBlock, /\.fleet-span-side \{[^}]*grid-row:\s*1\s*\/\s*span\s*3;/);
+    assert.match(tabletBlock, /\.fleet-span-main \{[^}]*grid-column:\s*1;/);
+    assert.match(tabletBlock, /\.fleet-docs-inline \{[^}]*display:\s*block/);
+    assert.match(tabletBlock, /\.fleet-docs-stack \{[^}]*display:\s*none/);
+    assert.match(tabletBlock, /\.fleet-span-side \.fleet-profit-figure/);
+    assert.match(tabletBlock, /\.fleet-loads-optional/);
 });
