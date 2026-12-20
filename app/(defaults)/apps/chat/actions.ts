@@ -21,7 +21,7 @@ export type ChatPayload = {
     reactionRowsById: Record<string, ChatReactionRow>;
 };
 
-type MemberRow = { user_id: string; full_name: string | null; email: string | null; avatar_path?: string | null };
+type MemberRow = { user_id: string; full_name: string | null; email: string | null; avatar_path?: string | null; role?: string | null };
 
 type ConversationRow = { id: string; type: string; title: string | null; last_message_at: string | null };
 
@@ -117,6 +117,8 @@ export async function loadChat(): Promise<ChatPayload | null> {
             userId: member.user_id,
             conversationId: conversation?.id ?? null,
             name,
+            email: member.email?.trim().toLowerCase() ?? '',
+            role: (member.role ?? '').trim().toLowerCase(),
             path: avatars.get(member.user_id) ?? '',
             lastMessageAt: last?.created_at ?? '',
             preview: last?.body ?? 'Start a conversation',
@@ -152,6 +154,8 @@ export async function loadChat(): Promise<ChatPayload | null> {
             userId: conversation.id,
             conversationId: conversation.id,
             name: conversation.title?.trim() || 'Group',
+            email: '',
+            role: '',
             path: '',
             lastMessageAt: last?.created_at ?? '',
             preview: last?.body ?? 'Group chat',

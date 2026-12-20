@@ -35,6 +35,8 @@ function contact(partial: Partial<ChatContactView> & Pick<ChatContactView, 'user
         userId: partial.userId,
         conversationId: partial.conversationId ?? null,
         name: partial.name ?? partial.userId,
+        email: partial.email ?? '',
+        role: partial.role ?? '',
         path: partial.path ?? '',
         lastMessageAt: partial.lastMessageAt ?? '',
         preview: partial.preview ?? '',

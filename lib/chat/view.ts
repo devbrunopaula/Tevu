@@ -26,6 +26,10 @@ export type ChatContactView = {
     userId: string;
     conversationId: string | null;
     name: string;
+    /** Lowercase email for search labels in teammate pickers. Empty for group threads. */
+    email: string;
+    /** Active membership role slug. Empty for group threads. */
+    role: string;
     /** Signed avatar URL from the initial load. Later message updates keep this value. */
     path: string;
     /** ISO timestamp of the latest message. Empty when the thread has no messages yet. */

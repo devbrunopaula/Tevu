@@ -24,6 +24,8 @@ function contactWithReaction(reactions: ChatContactView['messages'][number]['rea
             userId: 'ada',
             conversationId: 'c1',
             name: 'Ada',
+            email: '',
+            role: '',
             path: '',
             lastMessageAt: '',
             preview: '',
