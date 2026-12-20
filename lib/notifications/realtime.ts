@@ -190,21 +190,36 @@ export function attachTopbarNoticesRealtime(input: {
             const filter = input.tenantId ? topbarNoticesTenantFilter(input.tenantId) : undefined;
             const requested = input.channelName?.trim();
             const next = supabase.channel(requested ? requested : topbarNoticesChannelName(input.userId));
-            const listen = <EventName extends 'INSERT' | 'UPDATE' | 'DELETE'>(event: EventName) => {
-                next.on(
-                    'postgres_changes',
-                    {
-                        event,
-                        schema: 'public',
-                        table: 'notifications',
-                        ...(filter ? { filter } : {}),
-                    },
-                    handleChange,
-                );
-            };
-            listen('INSERT');
-            listen('UPDATE');
-            listen('DELETE');
+            next.on(
+                'postgres_changes',
+                {
+                    event: 'INSERT',
+                    schema: 'public',
+                    table: 'notifications',
+                    ...(filter ? { filter } : {}),
+                },
+                handleChange,
+            );
+            next.on(
+                'postgres_changes',
+                {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'notifications',
+                    ...(filter ? { filter } : {}),
+                },
+                handleChange,
+            );
+            // Realtime drops DELETE events when a column filter is set; tenant is checked in handleChange.
+            next.on(
+                'postgres_changes',
+                {
+                    event: 'DELETE',
+                    schema: 'public',
+                    table: 'notifications',
+                },
+                handleChange,
+            );
             next.subscribe((status) => {
                 if (status === 'SUBSCRIBED') {
                     refresh();

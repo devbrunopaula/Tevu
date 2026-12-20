@@ -804,7 +804,8 @@ test('a chat message notifies every other participant and the envelope opens cha
     assert.doesNotMatch(chatActions, /from\('notifications'\)/);
     assert.match(notices, /envelopeNoticeHref\(item\)/);
     assert.match(notices, /attachTopbarNoticesRealtime/);
-    assert.match(realtime, /listen\('INSERT'\)/);
+    assert.match(realtime, /event: 'INSERT'/);
+    assert.match(realtime, /Realtime drops DELETE events when a column filter is set/);
     assert.match(realtime, /table: 'notifications'/);
     assert.equal(messageNoticePath('/apps/chat'), CHAT_PATH);
     assert.equal(messageNoticePath(`/apps/mailbox?mail=${mailId}`), mailboxMessagePath(mailId));

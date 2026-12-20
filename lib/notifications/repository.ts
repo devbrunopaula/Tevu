@@ -205,8 +205,15 @@ export function createNotificationRepository(): NotificationRepository & {
                 throw new NotificationHttpError(500, 'Could not update notifications.');
             }
         },
-        async dismiss({ tenantId, userId, id }) {
-            const { error } = await userClient.from('notifications').delete().eq('tenant_id', tenantId).eq('id', id).or(userFilter(userId));
+        async dismiss({ tenantId, userId, id, types }) {
+            let query = userClient.from('notifications').delete().eq('tenant_id', tenantId).or(userFilter(userId));
+            if (id) {
+                query = query.eq('id', id);
+            }
+            if (types && types.length > 0) {
+                query = query.in('type', [...types]);
+            }
+            const { error } = await query;
             if (error) {
                 console.error('Notification dismiss failed.');
                 throw new NotificationHttpError(500, 'Could not dismiss the notification.');

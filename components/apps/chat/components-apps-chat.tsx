@@ -732,7 +732,7 @@ const ComponentsAppsChat = () => {
                     <ChatDeepLink ready={Boolean(viewer.id)} contacts={contacts} onOpen={openDeepLinkedChat} />
                 </Suspense>
             ) : null}
-            <div className={`relative flex h-full min-h-0 gap-5 overflow-hidden sm:h-[calc(100vh_-_150px)] ${isShowChatMenu ? 'min-h-[999px]' : ''}`}>
+            <div className="relative flex h-[calc(100dvh-175px)] min-h-0 gap-5 overflow-hidden sm:h-[calc(100vh-150px)]">
                 <div
                     data-chat-contact-sidebar=""
                     className={`panel absolute z-30 hidden h-full w-full max-w-xs shrink-0 flex-col space-y-4 overflow-hidden p-4 xl:relative xl:z-auto xl:flex xl:w-80 ${isShowChatMenu ? '!flex' : ''}`}
@@ -808,7 +808,7 @@ const ComponentsAppsChat = () => {
                     </div>
                     <div className="h-px w-full border-b border-white-light dark:border-[#1b2e4b]"></div>
                     <div className="!mt-0 min-h-0 flex-1">
-                        <div className="chat-users relative h-full min-h-[100px] space-y-0.5 overflow-x-hidden overflow-y-auto ltr:-mr-3.5 ltr:pr-3.5 rtl:-ml-3.5 rtl:pl-3.5 sm:h-[calc(100vh_-_357px)]">
+                        <div className="chat-users relative min-h-0 flex-1 space-y-0.5 overflow-x-hidden overflow-y-auto ltr:-mr-3.5 ltr:pr-3.5 rtl:-ml-3.5 rtl:pl-3.5">
                             {threadsReady ? (
                                 filteredItems.map((person: ChatContactView) => {
                                 const unread = isChatUnread(person);
@@ -917,7 +917,7 @@ const ComponentsAppsChat = () => {
                 </div>
                 <div className="relative z-0 min-w-0 flex-1">
                 <div className={`absolute inset-0 z-10 bg-black/60 xl:hidden ${isShowChatMenu ? '' : 'hidden'}`} onClick={() => setIsShowChatMenu(false)}></div>
-                <div className="panel h-full p-0">
+                <div className="panel flex h-full min-h-0 flex-col p-0">
                     {!isShowUserChat && (
                         <div className="relative flex h-full items-center justify-center p-4">
                             {chatMenuButton('absolute top-4 hover:text-primary ltr:left-4 rtl:right-4 xl:hidden')}
@@ -1035,7 +1035,7 @@ const ComponentsAppsChat = () => {
                         </div>
                     )}
                     {isShowUserChat && selectedUser ? (
-                        <div className="relative h-full">
+                        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                             <div className="flex items-center justify-between p-4">
                                 <div className="flex items-center space-x-2 rtl:space-x-reverse">
                                     {chatMenuButton('hover:text-primary xl:hidden')}
@@ -1101,9 +1101,9 @@ const ComponentsAppsChat = () => {
                             </div>
                             <div className="h-px w-full border-b border-white-light dark:border-[#1b2e4b]"></div>
 
-                            <PerfectScrollbar className="chat-conversation-box relative h-full overflow-x-hidden sm:h-[calc(100vh_-_300px)]">
+                            <PerfectScrollbar className="chat-conversation-box relative min-h-0 flex-1 overflow-x-hidden sm:min-h-[300px]">
                                 <div
-                                    className="min-h-[400px] touch-pan-y space-y-3 overflow-x-hidden p-4 pb-28 sm:min-h-[300px] sm:pb-24"
+                                    className="min-h-0 touch-pan-y space-y-3 overflow-x-hidden p-4 pb-4"
                                     onTouchStart={onTimestampSwipeTouchStart}
                                     onTouchMove={onTimestampSwipeTouchMove}
                                     onTouchEnd={resetTimestampSwipe}
@@ -1284,7 +1284,7 @@ const ComponentsAppsChat = () => {
                             ) : null}
                             <div
                                 data-chat-composer=""
-                                className="absolute bottom-0 left-0 w-full px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
+                                className="shrink-0 border-t border-white-light px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-[#1b2e4b] sm:px-4"
                             >
                                 <div className="flex w-full items-center gap-2 sm:gap-3">
                                     <div className="relative min-w-0 flex-1">

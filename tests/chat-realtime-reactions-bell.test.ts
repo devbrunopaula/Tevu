@@ -308,3 +308,29 @@ test('adding a chat reaction notifies the author on the bell with a chat deep li
     assert.doesNotMatch(actions, /from\('notifications'\)/);
     assert.match(presentation, /Billing and system alerts use the bell/);
 });
+
+test('removing a chat reaction deletes the matching bell notification', () => {
+    const migration = read('supabase/migrations/20261226140000_delete_chat_reaction_notification.sql').replace(/--.*$/gm, '');
+    const insertMigration = read('supabase/migrations/20261226120000_notify_chat_message_reactions.sql').replace(/--.*$/gm, '');
+
+    assert.match(insertMigration, /'chat-reaction:' \|\| NEW\.id::text/);
+    assert.match(migration, /CREATE OR REPLACE FUNCTION public\.delete_chat_reaction_notification\(\)/);
+    assert.match(migration, /SECURITY DEFINER/);
+    assert.match(migration, /SET search_path = ''/);
+    assert.match(migration, /SET row_security = off/);
+    assert.match(migration, /DELETE FROM public\.notifications/);
+    assert.match(migration, /tenant_id = OLD\.tenant_id/);
+    assert.match(migration, /dedupe_key = 'chat-reaction:' \|\| OLD\.id::text/);
+    assert.match(migration, /AFTER DELETE ON public\.chat_message_reactions/);
+    assert.match(migration, /REVOKE ALL ON FUNCTION public\.delete_chat_reaction_notification\(\) FROM PUBLIC, anon, authenticated/);
+});
+
+test('mobile chat fills the viewport between header and footer without menu bloat', () => {
+    const chat = read('components/apps/chat/components-apps-chat.tsx');
+    assert.match(chat, /h-\[calc\(100dvh-175px\)\][\s\S]*sm:h-\[calc\(100vh-150px\)\]/);
+    assert.doesNotMatch(chat, /min-h-\[999px\]/);
+    assert.match(chat, /flex min-h-0 flex-1 flex-col overflow-hidden/);
+    assert.match(chat, /chat-conversation-box relative min-h-0 flex-1/);
+    assert.match(chat, /data-chat-composer=""[\s\S]*shrink-0/);
+    assert.doesNotMatch(chat, /data-chat-composer=""[\s\S]{0,80}absolute bottom-0/);
+});

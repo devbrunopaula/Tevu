@@ -107,13 +107,17 @@ test('the per-user channel listens for notification inserts and updates and remo
 
     assert.equal(fake.channels.length, 1);
     assert.equal(fake.channels[0]?.name, `topbar-notices:${ownerA}`);
-    for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
+    for (const event of ['INSERT', 'UPDATE'] as const) {
         const match = binding(fake.channels[0], event);
         assert.equal(match.schema, 'public');
         assert.equal(match.table, 'notifications');
         assert.equal(match.filter, `tenant_id=eq.${tenantA}`);
         assert.equal(JSON.stringify(match).includes('user_id'), false);
     }
+    const deleteBinding = binding(fake.channels[0], 'DELETE');
+    assert.equal(deleteBinding.schema, 'public');
+    assert.equal(deleteBinding.table, 'notifications');
+    assert.equal(deleteBinding.filter, undefined);
     assert.equal(requests[0]?.url, '/api/notifications');
     assert.equal(requests[0]?.cache, 'no-store');
 
@@ -124,6 +128,57 @@ test('the per-user channel listens for notification inserts and updates and remo
     assert.match(notices, /createBrowserSupabaseClient\(\)/);
     assert.match(notices, /return attachTopbarNoticesRealtime\(/);
     assert.match(notices, /onPayload: \(next\) => \{\s*setPayload\(next\);/);
+});
+
+test('a delete refreshes notifications so a removed reaction bell row disappears live', async () => {
+    const fake = createRealtimeFake({ access_token: 'session-token', user: { id: ownerA } });
+    const responses = [
+        feed({
+            alerts: [
+                {
+                    id: '00000000-0000-4000-8000-0000000000c1',
+                    type: 'system',
+                    title: 'Peer User',
+                    body: 'Reacted ❤️ to your message',
+                    href: '/apps/chat?contact=00000000-0000-4000-8000-0000000000a2&message=00000000-0000-4000-8000-0000000000d1',
+                    read: false,
+                    createdAt: '2026-12-20T00:02:00.000Z',
+                    senderName: 'Peer User',
+                    senderAvatarUrl: null,
+                },
+            ],
+            alertUnreadCount: 1,
+        }),
+        feed(),
+    ];
+    let calls = 0;
+    const payloads: NotificationsPayload[] = [];
+    const fetcher: NotificationFetcher = async () => {
+        const body = responses[calls] ?? feed();
+        calls += 1;
+        return { ok: true, json: async () => body };
+    };
+
+    attachTopbarNoticesRealtime({
+        supabase: fake.client,
+        userId: ownerA,
+        tenantId: tenantA,
+        onPayload: (next) => {
+            payloads.push(next);
+        },
+        fetcher,
+    });
+    await flush();
+    assert.equal(payloads.at(-1)?.alertUnreadCount, 1);
+
+    binding(fake.channels[0]!, 'DELETE').callback({ old: { id: '00000000-0000-4000-8000-0000000000c1' }, new: {} });
+    await flush();
+    assert.equal(calls, 2);
+    assert.equal(payloads.at(-1)?.alertUnreadCount, 0);
+    assert.equal(payloads.at(-1)?.alerts.length, 0);
+
+    const realtime = readFileSync(path.join(process.cwd(), 'lib/notifications/realtime.ts'), 'utf8');
+    assert.match(realtime, /Realtime drops DELETE events when a column filter is set/);
 });
 
 test('an insert refreshes notifications and pulses the bell or the envelope without a reload', async () => {
