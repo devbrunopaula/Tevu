@@ -2,7 +2,8 @@ import DispatchBoard from '@/components/loads/dispatch-board';
 import LoadsHeader from '@/components/loads/loads-header';
 import { getTranslation } from '@/i18n';
 import { requireAccess } from '@/lib/auth/session';
-import { listTenantLoads } from '@/lib/loads/queries';
+import { DEFAULT_WEEK_DEFINITION } from '@/lib/account/week-definition';
+import { getTenantWeekDefinition, listTenantLoads } from '@/lib/loads/queries';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import React from 'react';
@@ -17,6 +18,7 @@ const LoadsPage = async () => {
     const { t } = getTranslation();
     const access = await requireAccess('/loads');
     const listed = access.tenant ? await listTenantLoads(access.tenant.id) : { loads: [], error: null };
+    const weekDefinition = access.tenant ? await getTenantWeekDefinition(access.tenant.id) : null;
 
     return (
         <div>
@@ -39,6 +41,7 @@ const LoadsPage = async () => {
                         loads={listed.loads}
                         tenantId={access.tenant.id}
                         userId={access.user.id}
+                        weekDefinition={weekDefinition ?? DEFAULT_WEEK_DEFINITION}
                         canDeleteLoads={access.role === 'tenant_owner' || access.role === 'platform_super_admin'}
                     />
                 )

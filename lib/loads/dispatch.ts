@@ -1,3 +1,4 @@
+import { DEFAULT_WEEK_DEFINITION, jsDayForWeekStart, parseCutoffTime, type WeekDefinition } from '@/lib/account/week-definition';
 import { buildLaneStops, roundRpm, type ParsedStop } from '@/lib/ratecon-parser';
 
 /** Stand-in until Settings (issue #22) stores a carrier target. */
@@ -22,12 +23,14 @@ export const DISPATCH_STATUS_LABELS: Record<DispatchStatus, string> = {
     confirmed: 'Confirmed',
 };
 
-export const DISPATCH_PERIODS = ['week', 'month', 'ytd', 'all'] as const;
+export const DISPATCH_PERIODS = ['week', 'last_week', 'month', 'last_month', 'ytd', 'all'] as const;
 export type DispatchPeriod = (typeof DISPATCH_PERIODS)[number];
 
 export const DISPATCH_PERIOD_LABELS: Record<DispatchPeriod, string> = {
     week: 'This Week',
+    last_week: 'Last Week',
     month: 'This Month',
+    last_month: 'Last Month',
     ytd: 'YTD',
     all: 'All',
 };
@@ -225,11 +228,67 @@ function isoDate(year: number, month: number, day: number): string {
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+function startOfLocalDay(date: Date): Date {
+    const copy = new Date(date);
+    copy.setHours(0, 0, 0, 0);
+    return copy;
+}
+
+function weekStartOnOrBefore(date: Date, weekStartDay: WeekDefinition['weekStartDay']): Date {
+    const target = jsDayForWeekStart(weekStartDay);
+    const cursor = startOfLocalDay(date);
+    while (cursor.getDay() !== target) {
+        cursor.setDate(cursor.getDate() - 1);
+    }
+    return cursor;
+}
+
+function weekEndInstant(weekStart: Date, weekDef: WeekDefinition): Date {
+    const cutoff = parseCutoffTime(weekDef.weekCutoffTime) ?? parseCutoffTime(DEFAULT_WEEK_DEFINITION.weekCutoffTime)!;
+    const end = new Date(weekStart);
+    end.setDate(end.getDate() + 6);
+    end.setHours(cutoff.hours, cutoff.minutes, 59, 999);
+    return end;
+}
+
+function addDays(date: Date, days: number): Date {
+    const copy = new Date(date);
+    copy.setDate(copy.getDate() + days);
+    return copy;
+}
+
+/** Week that contains `now`, honoring company week start day and cutoff time. */
+export function containingWorkWeek(now: Date, weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION): { start: Date; end: Date } {
+    let start = weekStartOnOrBefore(now, weekDef.weekStartDay);
+    let end = weekEndInstant(start, weekDef);
+    const time = now.getTime();
+    if (time > end.getTime()) {
+        start = addDays(start, 7);
+        end = weekEndInstant(start, weekDef);
+    }
+    return { start, end };
+}
+
+function shiftedWorkWeek(now: Date, weekOffset: number, weekDef: WeekDefinition): { start: Date; end: Date } {
+    const current = containingWorkWeek(now, weekDef);
+    const start = addDays(current.start, weekOffset * 7);
+    return { start, end: weekEndInstant(start, weekDef) };
+}
+
+function calendarMonthRange(year: number, monthIndex: number): { start: string; end: string } {
+    const last = new Date(year, monthIndex + 1, 0).getDate();
+    return { start: isoDate(year, monthIndex + 1, 1), end: isoDate(year, monthIndex + 1, last) };
+}
+
 /**
- * This Week is Sunday–Saturday in the viewer's local calendar.
- * This Month is the calendar month. YTD is January 1 through today.
+ * Period bounds in the local calendar. Weeks follow company week start day + cutoff time.
+ * Months remain calendar months. YTD is January 1 through today.
  */
-export function periodRange(period: DispatchPeriod, now: Date): { start: string | null; end: string | null } {
+export function periodRange(
+    period: DispatchPeriod,
+    now: Date,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+): { start: string | null; end: string | null } {
     if (period === 'all') {
         return { start: null, end: null };
     }
@@ -240,33 +299,120 @@ export function periodRange(period: DispatchPeriod, now: Date): { start: string 
         return { start: isoDate(year, 1, 1), end: isoDate(year, month + 1, day) };
     }
     if (period === 'month') {
-        const last = new Date(year, month + 1, 0).getDate();
-        return { start: isoDate(year, month + 1, 1), end: isoDate(year, month + 1, last) };
+        return calendarMonthRange(year, month);
     }
-    const weekday = now.getDay();
-    const start = new Date(year, month, day - weekday);
-    const end = new Date(year, month, day - weekday + 6);
+    if (period === 'last_month') {
+        const prev = new Date(year, month, 1);
+        prev.setMonth(prev.getMonth() - 1);
+        return calendarMonthRange(prev.getFullYear(), prev.getMonth());
+    }
+    const weekBounds = period === 'last_week' ? shiftedWorkWeek(now, -1, weekDef) : containingWorkWeek(now, weekDef);
     return {
-        start: isoDate(start.getFullYear(), start.getMonth() + 1, start.getDate()),
-        end: isoDate(end.getFullYear(), end.getMonth() + 1, end.getDate()),
+        start: isoDate(weekBounds.start.getFullYear(), weekBounds.start.getMonth() + 1, weekBounds.start.getDate()),
+        end: isoDate(weekBounds.end.getFullYear(), weekBounds.end.getMonth() + 1, weekBounds.end.getDate()),
     };
+}
+
+export function periodInstantRange(period: DispatchPeriod, now: Date, weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION): { start: Date; end: Date } | null {
+    if (period === 'all') {
+        return null;
+    }
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const day = now.getDate();
+    if (period === 'ytd') {
+        const start = new Date(year, 0, 1, 0, 0, 0, 0);
+        const end = new Date(year, month, day, 23, 59, 59, 999);
+        return { start, end };
+    }
+    if (period === 'month') {
+        const range = calendarMonthRange(year, month);
+        const [sy, sm, sd] = range.start.split('-').map(Number);
+        const [ey, em, ed] = range.end.split('-').map(Number);
+        return {
+            start: new Date(sy, sm - 1, sd, 0, 0, 0, 0),
+            end: new Date(ey, em - 1, ed, 23, 59, 59, 999),
+        };
+    }
+    if (period === 'last_month') {
+        const range = periodRange('last_month', now, weekDef);
+        if (!range.start || !range.end) {
+            return null;
+        }
+        const [sy, sm, sd] = range.start.split('-').map(Number);
+        const [ey, em, ed] = range.end.split('-').map(Number);
+        return {
+            start: new Date(sy, sm - 1, sd, 0, 0, 0, 0),
+            end: new Date(ey, em - 1, ed, 23, 59, 59, 999),
+        };
+    }
+    if (period === 'week' || period === 'last_week') {
+        return period === 'last_week' ? shiftedWorkWeek(now, -1, weekDef) : containingWorkWeek(now, weekDef);
+    }
+    return null;
 }
 
 export function anchorDate(load: Pick<DispatchLoad, 'deliveryAt' | 'deliveryDate' | 'pickupAt' | 'pickupDate'>): string | null {
     return dateOnly(load.deliveryAt) ?? dateOnly(load.deliveryDate) ?? dateOnly(load.pickupAt) ?? dateOnly(load.pickupDate);
 }
 
-export function loadsInPeriod(loads: readonly DispatchLoad[], period: DispatchPeriod, now: Date): DispatchLoad[] {
+function parseLocalDateTime(date: string, time: string | null): Date | null {
+    const day = dateOnly(date);
+    if (!day) {
+        return null;
+    }
+    const [year, month, dayOfMonth] = day.split('-').map(Number);
+    const clock = time ?? '12:00';
+    const match = /^(\d{2}):(\d{2})/.exec(clock);
+    if (!match) {
+        return new Date(year, month - 1, dayOfMonth, 12, 0, 0, 0);
+    }
+    return new Date(year, month - 1, dayOfMonth, Number(match[1]), Number(match[2]), 0, 0);
+}
+
+export function loadAnchorInstant(load: Pick<DispatchLoad, 'deliveryAt' | 'deliveryDate' | 'pickupAt' | 'pickupDate'>): Date | null {
+    if (load.deliveryAt) {
+        const parsed = parseLocalDateTime(load.deliveryAt, clockFromTimestamp(load.deliveryAt));
+        if (parsed) {
+            return parsed;
+        }
+    }
+    if (load.deliveryDate) {
+        const parsed = parseLocalDateTime(load.deliveryDate, clockFromTimestamp(load.deliveryAt));
+        if (parsed) {
+            return parsed;
+        }
+    }
+    if (load.pickupAt) {
+        const parsed = parseLocalDateTime(load.pickupAt, clockFromTimestamp(load.pickupAt));
+        if (parsed) {
+            return parsed;
+        }
+    }
+    if (load.pickupDate) {
+        return parseLocalDateTime(load.pickupDate, null);
+    }
+    return null;
+}
+
+export function loadsInPeriod(
+    loads: readonly DispatchLoad[],
+    period: DispatchPeriod,
+    now: Date,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+): DispatchLoad[] {
     if (period === 'all') {
         return [...loads];
     }
-    const range = periodRange(period, now);
-    if (!range.start || !range.end) {
+    const bounds = periodInstantRange(period, now, weekDef);
+    if (!bounds) {
         return [...loads];
     }
+    const startMs = bounds.start.getTime();
+    const endMs = bounds.end.getTime();
     return loads.filter((load) => {
-        const anchor = anchorDate(load);
-        return anchor != null && anchor >= range.start! && anchor <= range.end!;
+        const anchor = loadAnchorInstant(load);
+        return anchor != null && anchor.getTime() >= startMs && anchor.getTime() <= endMs;
     });
 }
 
@@ -301,9 +447,12 @@ export function dispatchKpis(loads: readonly DispatchLoad[]): DispatchKpis {
     };
 }
 
-export function filterDispatchTable(loads: readonly DispatchLoad[], input: { period: DispatchPeriod; now: Date; query: string; status: LoadStatus | 'all' }): DispatchLoad[] {
+export function filterDispatchTable(
+    loads: readonly DispatchLoad[],
+    input: { period: DispatchPeriod; now: Date; query: string; status: LoadStatus | 'all'; weekDef?: WeekDefinition },
+): DispatchLoad[] {
     const needle = input.query.trim().toLowerCase();
-    return loadsInPeriod(loads, input.period, input.now).filter((load) => {
+    return loadsInPeriod(loads, input.period, input.now, input.weekDef).filter((load) => {
         if (input.status !== 'all' && load.status !== input.status) {
             return false;
         }
