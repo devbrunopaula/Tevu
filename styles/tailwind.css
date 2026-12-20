@@ -1016,6 +1016,116 @@ img.dark-img {
 .fleet-profit-figure {
     font-size: clamp(22px, 9cqi, 32px);
 }
+
+/* Tablet / iPad landscape with the 260px sidebar open (~680–919px content container). */
+@container fleet (min-width: 680px) and (max-width: 919px) {
+    .fleet-overview-grid {
+        grid-template-columns: minmax(0, 1fr) minmax(250px, 280px);
+        align-items: start;
+    }
+    .fleet-span-main {
+        grid-column: 1;
+    }
+    .fleet-span-side {
+        grid-column: 2;
+        grid-row: 1 / span 3;
+    }
+    .fleet-docs-inline {
+        display: block;
+    }
+    .fleet-docs-stack {
+        display: none;
+    }
+
+  /* Compact Profitability card for the ~250–280px side column. */
+    .fleet-span-side .fleet-profit > div {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+    }
+    .fleet-span-side .fleet-profit > div.flex.items-center.justify-between {
+        padding-top: 0.75rem;
+        padding-bottom: 0.375rem;
+    }
+    .fleet-span-side .fleet-profit h5 {
+        font-size: 15px;
+    }
+    .fleet-span-side .fleet-profit-figure {
+        font-size: clamp(18px, 8cqi, 24px);
+    }
+    .fleet-span-side .fleet-profit .rounded-lg.bg-\[\#f1f4ff\] {
+        padding: 0.625rem 0.5rem;
+    }
+    .fleet-span-side .fleet-profit .rounded-lg.bg-\[\#f1f4ff\] p {
+        margin-top: 0.375rem;
+        font-size: 11px;
+    }
+    .fleet-span-side .fleet-profit .pb-1.pt-4 {
+        padding-top: 0.625rem;
+    }
+    .fleet-span-side .fleet-profit .grid.grid-cols-3 {
+        gap: 0.375rem;
+        padding-top: 0.625rem;
+        padding-bottom: 0.625rem;
+    }
+    .fleet-span-side .fleet-profit .grid.grid-cols-3 > div {
+        padding: 0.5rem 0.125rem;
+    }
+    .fleet-span-side .fleet-profit .grid.grid-cols-3 .text-lg {
+        font-size: 0.9375rem;
+    }
+    .fleet-span-side .fleet-profit .grid.grid-cols-3 .text-xs {
+        font-size: 0.625rem;
+        line-height: 1.15;
+    }
+    .fleet-span-side .fleet-profit .text-sm.font-bold {
+        font-size: 13px;
+    }
+    .fleet-span-side .fleet-profit .mt-1.flex.items-center.gap-4 {
+        gap: 0.5rem;
+        font-size: 10px;
+    }
+    .fleet-span-side .fleet-profit .h-7 {
+        height: 1.5rem;
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+        font-size: 10px;
+    }
+    .fleet-span-side .fleet-docs-inline {
+        padding-top: 0.625rem;
+        padding-bottom: 0.625rem;
+    }
+    .fleet-span-side .fleet-docs-inline h6 {
+        margin-bottom: 0.625rem;
+        font-size: 13px;
+    }
+    .fleet-span-side .fleet-docs-inline .h-10.w-10 {
+        height: 2rem;
+        width: 2rem;
+    }
+    .fleet-span-side .fleet-docs-inline .h-10.w-10 svg {
+        height: 1rem;
+        width: 1rem;
+    }
+    .fleet-span-side .fleet-docs-inline .flex.items-center.gap-3 {
+        gap: 0.5rem;
+    }
+    .fleet-span-side .fleet-docs-inline p.text-\[13px\] {
+        font-size: 11px;
+    }
+    .fleet-span-side .fleet-docs-inline .text-xs {
+        font-size: 10px;
+    }
+    .fleet-span-side .fleet-docs-inline .shrink-0.text-\[13px\] {
+        font-size: 11px;
+    }
+    .fleet-span-side .fleet-docs-inline li.border-b {
+        padding-bottom: 0.5rem;
+    }
+    .fleet-span-side .fleet-docs-inline li .pt-3 {
+        padding-top: 0.5rem;
+    }
+}
+
 @container fleet (min-width: 920px) {
     .fleet-overview-grid {
         grid-template-columns: repeat(12, minmax(0, 1fr));
