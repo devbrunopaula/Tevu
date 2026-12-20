@@ -19,6 +19,8 @@ import {
     type SubscriptionPlanTier,
     type SubscriptionSnapshot,
 } from '@/lib/billing/subscription';
+import TruckShareGateModal from '@/components/billing/truck-share-gate-modal';
+import { paidConversionBlockedWithoutTruckShare } from '@/lib/onboarding/truck-share';
 import React, { useState } from 'react';
 
 const PLAN_FEATURE_KEYS: Record<SubscriptionPlanTier, readonly string[]> = {
@@ -51,16 +53,40 @@ function PlanCheck() {
     return <img src="/assets/images/subscription-check.svg" alt="" width={20} height={20} className="shrink-0" aria-hidden="true" />;
 }
 
-export function SubscriptionPanel({ subscription, notice }: { subscription: SubscriptionSnapshot; notice: BillingReturnNotice | null }) {
+export function SubscriptionPanel({
+    subscription,
+    notice,
+    tenantId = null,
+}: {
+    subscription: SubscriptionSnapshot;
+    notice: BillingReturnNotice | null;
+    tenantId?: string | null;
+}) {
     const { t, locale } = useTranslation();
     const [pending, setPending] = useState<string | null>(null);
     const [error, setError] = useState('');
+    const [gateOpen, setGateOpen] = useState(false);
+    const [gateAction, setGateAction] = useState<BillingAction | null>(null);
     const pill = subscriptionStatusPill(subscription);
     const busy = pending !== null;
 
     const run = async (key: string, action: BillingAction) => {
         if (busy) {
             return;
+        }
+        if (tenantId && action.kind === 'portal' && subscription.status === 'trialing') {
+            const setupResponse = await fetch(`/api/onboarding/truck-setup?tenantId=${encodeURIComponent(tenantId)}`, { cache: 'no-store' });
+            const setupPayload = (await setupResponse.json().catch(() => null)) as { complete?: boolean } | null;
+            if (
+                paidConversionBlockedWithoutTruckShare({
+                    convertingToPaid: true,
+                    setup: { equipmentType: null, revenueSharePercent: null, setupCompletedAt: setupPayload?.complete ? new Date().toISOString() : null, dismissedNudgeAt: null },
+                })
+            ) {
+                setGateAction(action);
+                setGateOpen(true);
+                return;
+            }
         }
         setPending(key);
         setError('');
@@ -162,6 +188,23 @@ export function SubscriptionPanel({ subscription, notice }: { subscription: Subs
                     );
                 })}
             </div>
+            {tenantId ? (
+                <TruckShareGateModal
+                    open={gateOpen}
+                    tenantId={tenantId}
+                    onClose={() => {
+                        setGateOpen(false);
+                        setGateAction(null);
+                    }}
+                    onCompleted={() => {
+                        setGateOpen(false);
+                        if (gateAction) {
+                            void run('gate', gateAction);
+                        }
+                        setGateAction(null);
+                    }}
+                />
+            ) : null}
         </div>
     );
 }

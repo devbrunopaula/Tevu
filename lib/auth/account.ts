@@ -20,6 +20,7 @@ type ProfileRow = {
     email: string | null;
     full_name: string | null;
     display_name: string | null;
+    active_tenant_id: string | null;
     is_platform_super_admin: boolean;
     theme: string | null;
     avatar_path: string | null;
@@ -86,7 +87,9 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
     const [profileResult, membershipResult] = await Promise.all([
         supabase
             .from('user_profiles')
-            .select('email, full_name, display_name, is_platform_super_admin, theme, avatar_path, hide_left_nav, language, navigation_position, layout_style, direction, navbar_type, router_transition')
+            .select(
+                'email, full_name, display_name, active_tenant_id, is_platform_super_admin, theme, avatar_path, hide_left_nav, language, navigation_position, layout_style, direction, navbar_type, router_transition',
+            )
             .eq('id', user.id)
             .maybeSingle(),
         supabase.from('tenant_memberships').select('tenant_id, role, status').eq('user_id', user.id).eq('status', 'active'),
@@ -119,7 +122,14 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
         role: row.role,
         status: row.status,
     }));
-    const chosen = pickActiveMembership(memberships);
+    let chosen = pickActiveMembership(memberships);
+    const preferredTenantId = profile?.active_tenant_id ?? null;
+    if (preferredTenantId) {
+        const preferred = pickActiveMembership(memberships.filter((row) => row.tenantId === preferredTenantId));
+        if (preferred) {
+            chosen = preferred;
+        }
+    }
     const role = resolveRoleTier({
         isPlatformSuperAdmin: false,
         activeRoles: chosen ? [chosen.role] : [],

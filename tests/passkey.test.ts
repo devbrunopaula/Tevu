@@ -170,7 +170,7 @@ test('sign-in keeps the password form and adds the frosted Face ID button', () =
     assert.match(language, /SIGN_IN_LANGUAGE_BUTTON_CLASS/);
     assert.match(SIGN_IN_LANGUAGE_BUTTON_CLASS, /h-\[34px\] w-\[34px\]/);
     assert.match(SIGN_IN_LANGUAGE_BUTTON_CLASS, /rounded-full/);
-    assert.doesNotMatch(read('app/(auth)/auth/signup/page.tsx'), /variant="sign-in"/);
+    assert.match(read('app/(auth)/auth/signup/page.tsx'), /TevuBrandShell/);
 });
 
 test('security tab keeps preferences sections separate and hosts Face ID and passkeys', () => {

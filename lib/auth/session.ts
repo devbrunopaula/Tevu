@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { ACTIVE_SESSION_REJECTED_HEADER } from '@/lib/auth/active-session';
 import { activeSessionAllows } from '@/lib/auth/session-check';
 import { decideAccess, loginRedirect, roleLabel, safeNextPath, type AccountSummary, type AppRole } from '@/lib/auth/access';
+import { confirmEmailRedirect, requireVerifiedEmailUser, type VerifiedEmailApiResult } from '@/lib/auth/verified-email';
 import { loadAccount } from '@/lib/auth/account';
 import { isOwnAvatarPath, isProfileLanguage, type ProfileLanguage } from '@/lib/account/settings';
 import { signedAvatarUrl } from '@/lib/account/avatar-url';
@@ -133,6 +134,40 @@ export const getAccessContext = cache(async (): Promise<AccessContext> => {
         return signedOut();
     }
 });
+
+export async function requireVerifiedEmail(): Promise<{ email: string } | null> {
+    const supabase = createClient();
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+        return null;
+    }
+    const gate = requireVerifiedEmailUser(data.user);
+    if (!gate.ok) {
+        redirect(confirmEmailRedirect(data.user.email));
+    }
+    return { email: data.user.email ?? '' };
+}
+
+export function verifiedEmailApiResponse(gate: VerifiedEmailApiResult): Response | null {
+    if (gate.ok) {
+        return null;
+    }
+    return Response.json({ error: gate.message }, { status: gate.status });
+}
+
+export async function requireVerifiedEmailApi(): Promise<{ user: { id: string; email: string }; response: null } | { user: null; response: Response }> {
+    const supabase = createClient();
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+        return { user: null, response: Response.json({ error: 'Sign in to continue.' }, { status: 401 }) };
+    }
+    const gate = requireVerifiedEmailUser(data.user);
+    const denied = verifiedEmailApiResponse(gate);
+    if (denied) {
+        return { user: null, response: denied };
+    }
+    return { user: { id: data.user.id, email: data.user.email ?? '' }, response: null };
+}
 
 export async function requireAccess(pathname: string): Promise<ResolvedAccess> {
     const access = await getAccessContext();

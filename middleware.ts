@@ -15,6 +15,7 @@ import {
 } from '@/lib/auth/active-session';
 import { loadAccount } from '@/lib/auth/account';
 import { decideAccess, type AppRole } from '@/lib/auth/access';
+import { isEmailVerified } from '@/lib/auth/verified-email';
 import { avatarUrlFromMetadata, encodeForwardedSession, FORWARDED_SESSION_HEADER } from '@/lib/auth/forwarded-session';
 import { hasSupabaseAuthCookie, hintedUserFromAuthCookies, hintedUserRecord } from '@/lib/auth/session-hint';
 import { resolveVerifiedAccount } from '@/lib/auth/verified-account';
@@ -192,6 +193,8 @@ export async function middleware(request: NextRequest) {
         authenticated: Boolean(user),
         role,
         pathname: pathWithSearch,
+        emailVerified: user ? isEmailVerified(user) : undefined,
+        userEmail: user?.email ?? null,
     });
 
     if (!decision.allow) {

@@ -4,6 +4,7 @@ import { AuthAlert, AuthField, AuthSubmit, formatAuthError } from '@/components/
 import IconFaceId from '@/components/icon/icon-face-id';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { signInDestination } from '@/lib/auth/access';
+import { confirmEmailRedirect, isEmailVerified } from '@/lib/auth/verified-email';
 import { devSignInAliasesEnabled, resolveDevSignInEmail, type DevSignInContext } from '@/lib/auth/dev-sign-in';
 import { authenticateWithPasskey, passkeyClientMessage, passkeysSupported } from '@/lib/auth/passkey-client';
 import { PASSKEY_BUTTON_CLASS } from '@/lib/auth/passkey-styles';
@@ -79,12 +80,14 @@ const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signIn
         const signInEmail = resolveDevSignInEmail(email, signInContext);
         let signInError: { message: string } | null = null;
         let signedInUserId: string | null = null;
+        let signedInUser: { id: string; email?: string; email_confirmed_at?: string | null } | null = null;
         try {
             const result = await supabase.auth.signInWithPassword({
                 email: signInEmail,
                 password,
             });
             signInError = result.error;
+            signedInUser = result.data.user;
             signedInUserId = result.data.user?.id ?? null;
         } catch (caught) {
             submitting.current = false;
@@ -95,6 +98,12 @@ const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signIn
         if (signInError) {
             submitting.current = false;
             setError(localize(signInError.message));
+            return;
+        }
+
+        if (signedInUser && !isEmailVerified(signedInUser)) {
+            submitting.current = false;
+            navigateAfterSignIn(confirmEmailRedirect(signedInUser.email));
             return;
         }
 
