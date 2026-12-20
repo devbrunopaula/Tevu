@@ -37,7 +37,13 @@ const LoadsPage = async () => {
                         <p className="text-sm text-white-dark">{listed.error}</p>
                     </div>
                 ) : (
-                    <DispatchBoard loads={listed.loads} tenantId={access.tenant.id} userId={access.user.id} weekDefinition={weekDefinition ?? DEFAULT_WEEK_DEFINITION} />
+                    <DispatchBoard
+                        loads={listed.loads}
+                        tenantId={access.tenant.id}
+                        userId={access.user.id}
+                        weekDefinition={weekDefinition ?? DEFAULT_WEEK_DEFINITION}
+                        canDeleteLoads={access.role === 'tenant_owner' || access.role === 'platform_super_admin'}
+                    />
                 )
             ) : (
                 <div className="panel">

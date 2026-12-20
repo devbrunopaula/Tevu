@@ -1,6 +1,42 @@
 'use client';
 
-import { DISPATCH_STATUS_LABELS, LOAD_STATUSES, LOAD_STATUS_LABELS, dispatchLabel, isDispatchStatus, isLoadStatus, type DispatchStatus, type LoadStatus } from '@/lib/loads/dispatch';
+import {
+    DISPATCH_STATUS_LABELS,
+    LOAD_STATUSES,
+    LOAD_STATUS_LABELS,
+    dispatchLabel,
+    isDispatchStatus,
+    isLoadStatus,
+    loadStatusTextClass,
+    type DispatchStatus,
+    type LoadStatus,
+} from '@/lib/loads/dispatch';
+
+/** Colored hover-table status control (no badge pills). */
+export function StatusHoverSelect({ value, disabled, label, onChange }: { value: string; disabled?: boolean; label: string; onChange: (status: LoadStatus) => void }) {
+    const status = isLoadStatus(value) ? value : 'booked';
+    return (
+        <select
+            className={`form-select form-select-sm w-[7.5rem] cursor-pointer border-0 bg-transparent py-1 text-xs font-semibold shadow-none focus:ring-0 dark:bg-transparent ${loadStatusTextClass(status)}`}
+            aria-label={label}
+            value={status}
+            disabled={disabled}
+            onClick={(event) => event.stopPropagation()}
+            onChange={(event) => {
+                event.stopPropagation();
+                if (isLoadStatus(event.target.value)) {
+                    onChange(event.target.value);
+                }
+            }}
+        >
+            {LOAD_STATUSES.map((item) => (
+                <option key={item} value={item}>
+                    {LOAD_STATUS_LABELS[item]}
+                </option>
+            ))}
+        </select>
+    );
+}
 
 export function StatusSelect({ value, disabled, label, onChange }: { value: string; disabled?: boolean; label: string; onChange: (status: LoadStatus) => void }) {
     return (

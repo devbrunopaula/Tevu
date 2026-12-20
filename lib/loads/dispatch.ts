@@ -136,6 +136,29 @@ export function statusLabel(status: string): string {
     return isLoadStatus(status) ? LOAD_STATUS_LABELS[status] : status;
 }
 
+/** Vristo hover-table tone classes (plain text, not badge pills). */
+export function loadStatusTextClass(status: string): string {
+    if (!isLoadStatus(status)) {
+        return 'text-white-dark';
+    }
+    switch (status) {
+        case 'booked':
+            return 'text-primary';
+        case 'picked_up':
+            return 'text-info';
+        case 'in_route':
+            return 'text-warning';
+        case 'delivered':
+            return 'text-success';
+        case 'settled':
+            return 'text-secondary';
+        default: {
+            const exhaustive: never = status;
+            return exhaustive;
+        }
+    }
+}
+
 export function dispatchLabel(status: string): string {
     return isDispatchStatus(status) ? DISPATCH_STATUS_LABELS[status] : status;
 }
@@ -510,19 +533,21 @@ function columnValue(load: DispatchLoad, column: DispatchColumn): number | strin
     }
 }
 
+export function compareDispatchColumn(left: DispatchLoad, right: DispatchLoad, column: DispatchColumn, direction: SortDirection): number {
+    const leftValue = columnValue(left, column);
+    const rightValue = columnValue(right, column);
+    const result =
+        typeof leftValue === 'number' || typeof rightValue === 'number'
+            ? compareNullableNumber(typeof leftValue === 'number' ? leftValue : null, typeof rightValue === 'number' ? rightValue : null, direction)
+            : compareNullableText(typeof leftValue === 'string' ? leftValue : null, typeof rightValue === 'string' ? rightValue : null, direction);
+    if (result !== 0) {
+        return result;
+    }
+    return left.id.localeCompare(right.id);
+}
+
 export function sortDispatchLoads(loads: readonly DispatchLoad[], column: DispatchColumn, direction: SortDirection): DispatchLoad[] {
-    return [...loads].sort((left, right) => {
-        const leftValue = columnValue(left, column);
-        const rightValue = columnValue(right, column);
-        const result =
-            typeof leftValue === 'number' || typeof rightValue === 'number'
-                ? compareNullableNumber(typeof leftValue === 'number' ? leftValue : null, typeof rightValue === 'number' ? rightValue : null, direction)
-                : compareNullableText(typeof leftValue === 'string' ? leftValue : null, typeof rightValue === 'string' ? rightValue : null, direction);
-        if (result !== 0) {
-            return result;
-        }
-        return left.id.localeCompare(right.id);
-    });
+    return [...loads].sort((left, right) => compareDispatchColumn(left, right, column, direction));
 }
 
 export function nextSort(current: { column: DispatchColumn; direction: SortDirection }, column: DispatchColumn): { column: DispatchColumn; direction: SortDirection } {
