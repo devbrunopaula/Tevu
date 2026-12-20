@@ -12,7 +12,8 @@ import {
     validateTruckStep,
 } from '@/lib/onboarding/truck-share';
 import { passkeyClientMessage, passkeysSupported, registerPasskey } from '@/lib/auth/passkey-client';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 type FirstVisitSetupModalProps = {
     tenantId: string;
@@ -34,7 +35,7 @@ type FieldProps = {
 
 function FormField({ id, label, optional, error, touched, value, children }: FieldProps) {
     const valid = touched && !error && value.trim().length > 0;
-  const wrapperClass = error && touched ? 'has-error' : valid ? 'has-success' : '';
+    const wrapperClass = error && touched ? 'has-error' : valid ? 'has-success' : '';
     return (
         <div className={wrapperClass}>
             <label htmlFor={id}>
@@ -246,20 +247,40 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
         void finish();
     };
 
+    const requestDismiss = () => {
+        if (pending) {
+            return;
+        }
+        void dismissModal();
+    };
+
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="first-visit-setup-title">
-            <div className="panel w-full max-w-[600px] p-0 shadow-lg dark:bg-[#0e1726]">
-                <div className="flex items-start justify-between border-b border-white-light px-5 py-4 dark:border-[#1b2e4b]">
-                    <div className="pe-8">
-                        <h2 id="first-visit-setup-title" className="text-lg font-bold text-black dark:text-white-light">
-                            Welcome to Tevu — Quick Setup
-                        </h2>
-                        <p className="mt-1 text-sm text-white-dark">Takes under a minute. You can update this anytime in Settings.</p>
-                    </div>
-                    <button type="button" className="text-white-dark hover:text-primary" onClick={() => void dismissModal()} disabled={pending} aria-label="Close">
-                        <IconX />
-                    </button>
-                </div>
+        <Transition appear show as={Fragment}>
+            <Dialog as="div" open onClose={requestDismiss} className="relative z-[999]" static={pending}>
+                <TransitionChild as={Fragment} enter="ease-out duration-300" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200" leaveFrom="opacity-100" leaveTo="opacity-0">
+                    <div className="fixed inset-0 bg-[black]/60" aria-hidden="true" />
+                </TransitionChild>
+                <div className="fixed inset-0 overflow-y-auto">
+                    <div className="flex min-h-screen items-center justify-center px-4 py-8">
+                        <TransitionChild
+                            as={Fragment}
+                            enter="ease-out duration-300"
+                            enterFrom="opacity-0 scale-95"
+                            enterTo="opacity-100 scale-100"
+                            leave="ease-in duration-200"
+                            leaveFrom="opacity-100 scale-100"
+                            leaveTo="opacity-0 scale-95"
+                        >
+                            <DialogPanel className="panel w-full max-w-[600px] p-0 shadow-lg dark:bg-[#0e1726]">
+                                <div className="flex items-start justify-between border-b border-white-light px-5 py-4 dark:border-[#1b2e4b]">
+                                    <div className="pe-8">
+                                        <DialogTitle className="text-lg font-bold text-black dark:text-white-light">Welcome to Tevu — Quick Setup</DialogTitle>
+                                        <p className="mt-1 text-sm text-white-dark">Takes under a minute. You can update this anytime in Settings.</p>
+                                    </div>
+                                    <button type="button" className="text-white-dark hover:text-primary" onClick={requestDismiss} disabled={pending} aria-label="Close">
+                                        <IconX />
+                                    </button>
+                                </div>
 
                 <div className="px-5 pb-5 pt-4">
                     <Stepper step={step} />
@@ -445,7 +466,11 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
                         </div>
                     </footer>
                 </div>
-            </div>
-        </div>
+                            </DialogPanel>
+                        </TransitionChild>
+                    </div>
+                </div>
+            </Dialog>
+        </Transition>
     );
 }

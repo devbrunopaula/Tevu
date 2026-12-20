@@ -106,7 +106,10 @@ test('first-visit setup UI wiring and banned jargon', () => {
     const migration = read('supabase/migrations/20261229120000_tenant_truck_setup_company_fields.sql');
 
     assert.match(modal, /Welcome to Tevu — Quick Setup/);
-    assert.match(modal, /fixed inset-0 z-50 flex items-center justify-center bg-black\/50/);
+    assert.match(modal, /@headlessui\/react/);
+    assert.match(modal, /DialogPanel/);
+    assert.match(modal, /flex min-h-screen items-center justify-center px-4/);
+    assert.match(modal, /bg-\[black\]\/60/);
     assert.match(modal, /max-w-\[600px\]/);
     assert.match(modal, /STEPS = \['Company', 'Truck & Share', 'Device & Alerts'\]/);
     assert.match(modal, /\{number\}\. \{label\}/);
