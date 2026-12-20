@@ -13,6 +13,7 @@ import IconMessagesDot from '@/components/icon/icon-messages-dot';
 import IconMoodSmile from '@/components/icon/icon-mood-smile';
 import IconPhone from '@/components/icon/icon-phone';
 import IconPhoneCall from '@/components/icon/icon-phone-call';
+import IconPlus from '@/components/icon/icon-plus';
 import IconSearch from '@/components/icon/icon-search';
 import IconSettings from '@/components/icon/icon-settings';
 import IconShare from '@/components/icon/icon-share';
@@ -60,6 +61,7 @@ import OnlineStatusDot from '@/components/presence/online-dot';
 import { useIsOnline } from '@/components/presence/online-provider';
 import { ChatMessagePaneSkeleton, ChatThreadRowsSkeleton } from '@/components/layouts/route-skeletons';
 import { AVATAR_UPDATED_EVENT, chooseAvatarUrl, readAvatarUpdatedDetail, readStagedAvatar } from '@/lib/account/avatar-sync';
+import ChatNewMessageModal from '@/components/apps/chat/chat-new-message-modal';
 import { ChatPersonAvatar, ChatViewerAvatar } from '@/components/apps/chat/chat-avatar';
 import { emptyChatViewer, formatChatClock, nextViewerPath, type ChatContactView, type ChatMessageView, type ChatViewer } from '@/lib/chat/view';
 import { resolveChatContact, shouldApplyChatDeepLink } from '@/lib/notifications/envelope-link';
@@ -214,6 +216,7 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
     const [filteredItems, setFilteredItems] = useState<ChatContactView[]>([]);
     const [readMenuFor, setReadMenuFor] = useState<string | null>(null);
     const [threadsReady, setThreadsReady] = useState(false);
+    const [newMessageOpen, setNewMessageOpen] = useState(false);
     const isOnline = useIsOnline();
     const openUserIdRef = useRef<string | null>(null);
     const openConversationRef = useRef<string | null>(null);
@@ -567,6 +570,20 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
         }
     };
     selectUserRef.current = selectUser;
+
+    const openNewMessageModal = () => {
+        setReadMenuFor(null);
+        setNewMessageOpen(true);
+    };
+
+    const startChatFromNewMessageModal = (userId: string) => {
+        const person = contactsRef.current.find((item) => item.userId === userId && !item.group);
+        setNewMessageOpen(false);
+        if (person) {
+            selectUser(person);
+        }
+    };
+
     const openDeepLinkedChat = (userId: string, messageId: string | null) => {
         const person = contactsRef.current.find((item) => item.userId === userId);
         if (!person) {
@@ -769,6 +786,7 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
 
     return (
         <div className="chat-app">
+            <ChatNewMessageModal open={newMessageOpen} contacts={contacts} onClose={() => setNewMessageOpen(false)} onStartChat={startChatFromNewMessageModal} />
             {deepLinkMounted ? (
                 <Suspense fallback={null}>
                     <ChatDeepLink ready={Boolean(viewer.id)} contacts={contacts} onOpen={openDeepLinkedChat} />
@@ -818,11 +836,22 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
                             </Dropdown>
                         </div>
                     </div>
-                    <div className="relative">
-                        <input type="text" className="peer form-input ltr:pr-9 rtl:pl-9" placeholder="Searching..." value={searchUser} onChange={(e) => setSearchUser(e.target.value)} />
-                        <div className="absolute top-1/2 -translate-y-1/2 peer-focus:text-primary ltr:right-2 rtl:left-2">
-                            <IconSearch />
+                    <div className="flex items-center gap-2">
+                        <div className="relative min-w-0 flex-1">
+                            <input type="text" className="peer form-input ltr:pr-9 rtl:pl-9" placeholder="Searching..." value={searchUser} onChange={(e) => setSearchUser(e.target.value)} />
+                            <div className="absolute top-1/2 -translate-y-1/2 peer-focus:text-primary ltr:right-2 rtl:left-2">
+                                <IconSearch />
+                            </div>
                         </div>
+                        <button
+                            type="button"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#f4f4f4] text-white-dark hover:bg-primary-light hover:text-primary dark:bg-[#1b2e4b]"
+                            aria-label="New message"
+                            data-chat-new-message-trigger="compose"
+                            onClick={openNewMessageModal}
+                        >
+                            <IconPlus className="h-5 w-5" />
+                        </button>
                     </div>
                     <div className="flex items-center justify-between text-xs">
                         <button type="button" className="hover:text-primary">
@@ -835,7 +864,7 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
                             Calls
                         </button>
 
-                        <button type="button" className="hover:text-primary">
+                        <button type="button" className="hover:text-primary" data-chat-new-message-trigger="contacts" onClick={openNewMessageModal}>
                             <IconUserPlus className="mx-auto mb-1" />
                             Contacts
                         </button>
