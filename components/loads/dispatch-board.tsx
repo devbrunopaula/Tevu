@@ -10,6 +10,7 @@ import IconPencil from '@/components/icon/icon-pencil';
 import IconShare from '@/components/icon/icon-share';
 import IconTrashLines from '@/components/icon/icon-trash-lines';
 import DeleteLoadsConfirmModal, { type DeleteLoadsConfirmState } from '@/components/loads/delete-loads-confirm-modal';
+import DispatchKpiCards from '@/components/loads/dispatch-kpi-cards';
 import { DispatchToggle, StatusHoverSelect } from '@/components/loads/load-workflow';
 import ViewPdfButton from '@/components/loads/view-pdf-button';
 import {
@@ -21,11 +22,9 @@ import {
     LOAD_STATUS_LABELS,
     agentLabel,
     cityState,
-    dispatchKpis,
     driverLabel,
     filterDispatchTable,
     formatAppointment,
-    loadsInPeriod,
     nextSort,
     podMark,
     rpmTone,
@@ -39,7 +38,7 @@ import {
 } from '@/lib/loads/dispatch';
 import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
 import { attachLoadsListRealtime } from '@/lib/loads/realtime';
-import { formatCents, formatRpm } from '@/lib/ratecon-parser';
+import { formatRpm } from '@/lib/ratecon-parser';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { MantineProvider, createTheme } from '@mantine/core';
 import '@mantine/core/styles.layer.css';
@@ -119,8 +118,6 @@ const DispatchBoard = ({
         return () => observer.disconnect();
     }, []);
 
-    const periodLoads = useMemo(() => loadsInPeriod(rows, period, now, weekDefinition), [rows, period, now, weekDefinition]);
-    const kpis = useMemo(() => dispatchKpis(periodLoads), [periodLoads]);
     const visible = useMemo(
         () => sortDispatchLoads(filterDispatchTable(rows, { period, now, query, status, weekDef: weekDefinition }), sort.column, sort.direction),
         [rows, period, now, query, status, sort, weekDefinition],
@@ -431,19 +428,13 @@ const DispatchBoard = ({
         ];
     }, [canDeleteLoads, deletePending, pendingId, shareFeedbackId, sort.direction]);
 
-    const periodLabel = DISPATCH_PERIOD_LABELS[period];
     const selectedCount = selectedRecords.length;
     const bulkTrashDisabled = selectedCount === 0 || !canDeleteLoads || deletePending;
     const bulkTrashLabel = selectedCount > 0 ? `Delete selected loads (${selectedCount})` : 'Delete selected loads';
 
     return (
         <div>
-            <div className="mb-6 grid auto-rows-fr grid-cols-1 items-stretch gap-6 sm:grid-cols-2 xl:grid-cols-4">
-                <Kpi title="Active Loads" value={String(kpis.activeLoads)} />
-                <Kpi title={`BCO Gross · ${periodLabel}`} value={formatCents(kpis.bcoGrossCents)} />
-                <Kpi title={`Avg RPM · ${periodLabel}`} value={formatRpm(kpis.avgRpm)} />
-                <Kpi title="Missing PODs" value={String(kpis.missingPods)} accent={kpis.missingPods > 0} />
-            </div>
+            <DispatchKpiCards loads={rows} tablePeriod={period} weekDefinition={weekDefinition} now={now} />
             <div className="panel">
                 <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
                     <div className="relative w-56 shrink-0">
@@ -576,15 +567,6 @@ const DispatchBoard = ({
         </div>
     );
 };
-
-function Kpi({ title, value, accent = false }: { title: string; value: string; accent?: boolean }) {
-    return (
-        <div className="panel flex h-full min-h-[116px] flex-col justify-between">
-            <h2 className="text-sm font-semibold text-white-dark">{title}</h2>
-            <p className={`mt-3 text-3xl font-semibold tabular-nums ${accent ? 'text-warning' : 'text-black dark:text-white-light'}`}>{value}</p>
-        </div>
-    );
-}
 
 function PlaceLine({ city, state, date, timestamp }: { city: string | null; state: string | null; date: string | null; timestamp: string | null }) {
     return (
