@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
 const SELECT_COLUMNS =
-    'company_address, city, base_state, zip_code, company_phone, company_email, logo_path, mc_number, usdot_number, truck_unit_number, trailer_mode, trailer_number, equipment_type, revenue_share_percent, setup_completed_at, dismissed_nudge_at, week_start_day, week_cutoff_time';
+    'company_address, city, base_state, zip_code, company_phone, company_email, logo_path, mc_number, usdot_number, truck_unit_number, trailer_mode, trailer_number, equipment_type, revenue_share_percent, setup_completed_at, dismissed_nudge_at, week_start_day';
 
 type PatchBody = TruckSetupPatchBody & { tenantId?: string };
 

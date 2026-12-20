@@ -70,7 +70,7 @@ export async function getTenantWeekDefinition(tenantId: string): Promise<WeekDef
         const supabase = createClient();
         const { data, error } = await supabase
             .from('tenant_truck_setup')
-            .select('week_start_day, week_cutoff_time')
+            .select('week_start_day')
             .eq('tenant_id', tenantId)
             .maybeSingle();
         if (error) {
