@@ -41,8 +41,10 @@ function load(patch: Partial<DispatchLoad> & Pick<DispatchLoad, 'id'>): Dispatch
 
 test('period ranges use the local calendar and YTD stops today', () => {
     assert.deepEqual(periodRange('all', NOW), { start: null, end: null });
-    assert.deepEqual(periodRange('week', NOW), { start: '2026-12-13', end: '2026-12-19' });
+    assert.deepEqual(periodRange('week', NOW), { start: '2026-12-14', end: '2026-12-20' });
+    assert.deepEqual(periodRange('last_week', NOW), { start: '2026-12-07', end: '2026-12-13' });
     assert.deepEqual(periodRange('month', NOW), { start: '2026-12-01', end: '2026-12-31' });
+    assert.deepEqual(periodRange('last_month', NOW), { start: '2026-11-01', end: '2026-11-30' });
     assert.deepEqual(periodRange('ytd', NOW), { start: '2026-01-01', end: '2026-12-18' });
 });
 

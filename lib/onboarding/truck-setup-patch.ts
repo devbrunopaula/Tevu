@@ -1,4 +1,5 @@
 import { normalizeCompanyPhoneStorage, validateCompanyEmail, validateCompanyPhone } from '@/lib/account/company-settings';
+import { normalizeWeekCutoffTimeInput, validateWeekCutoffTime, validateWeekStartDay } from '@/lib/account/week-definition';
 import { isUsStateName } from '@/lib/geo/us-states';
 import {
     equipmentTypeForSave,
@@ -29,6 +30,8 @@ export type TruckSetupPatchBody = {
     revenueSharePercent?: number;
     complete?: boolean;
     dismissNudge?: boolean;
+    weekStartDay?: string;
+    weekCutoffTime?: string;
 };
 
 function blankToNull(value: string | undefined): string | null {
@@ -119,6 +122,22 @@ export function buildTruckSetupPatch(body: TruckSetupPatchBody): { patch: Record
             return { patch: {}, error: shareError };
         }
         patch.revenue_share_percent = body.revenueSharePercent;
+    }
+
+    if (body.weekStartDay !== undefined) {
+        const dayError = validateWeekStartDay(body.weekStartDay);
+        if (dayError) {
+            return { patch: {}, error: dayError };
+        }
+        patch.week_start_day = body.weekStartDay;
+    }
+    if (body.weekCutoffTime !== undefined) {
+        const normalized = normalizeWeekCutoffTimeInput(body.weekCutoffTime);
+        const timeError = validateWeekCutoffTime(normalized);
+        if (timeError) {
+            return { patch: {}, error: timeError };
+        }
+        patch.week_cutoff_time = normalized;
     }
 
     if (body.dismissNudge) {

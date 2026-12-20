@@ -1,3 +1,4 @@
+import { weekDefinitionFromRow, type WeekDefinition } from '@/lib/account/week-definition';
 import { isUsStateName } from '@/lib/geo/us-states';
 
 export const PRESET_EQUIPMENT_TYPES = ['Dry Van', 'Flatbed', 'Step Deck', 'Reefer', 'RGN'] as const;
@@ -29,6 +30,8 @@ export type TruckShareSetup = {
     revenueSharePercent: number | null;
     setupCompletedAt: string | null;
     dismissedNudgeAt: string | null;
+    weekStartDay: WeekDefinition['weekStartDay'];
+    weekCutoffTime: string;
 };
 
 export const BANNED_ONBOARDING_UI_STRINGS = ['Landstar', 'BCO', 'tenant', 'multi-tenant', 'RLS', 'Postgres'] as const;
@@ -210,6 +213,7 @@ export function mapTruckSetupRow(row: Record<string, unknown> | null): TruckShar
         revenueSharePercent: typeof row?.revenue_share_percent === 'number' ? row.revenue_share_percent : row?.revenue_share_percent != null ? Number(row.revenue_share_percent) : null,
         setupCompletedAt: textOrNull(row?.setup_completed_at),
         dismissedNudgeAt: textOrNull(row?.dismissed_nudge_at),
+        ...weekDefinitionFromRow(row),
     };
 }
 

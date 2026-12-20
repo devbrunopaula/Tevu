@@ -62,7 +62,9 @@ test('rate confirmation forwarding card UI wiring', () => {
 
     assert.match(card, /fetchRateConfirmationForwardingToken\(tenantId\)/);
     assert.match(panel, /className="space-y-5" data-company-tab/);
-    assert.match(panel, /<RateConfirmationForwardingCard tenantId=\{tenantId\} role=\{role\} \/>/);
+    assert.match(panel, /<RateConfirmationForwardingCard/);
+    assert.match(panel, /WeekPeriodDefinitionCard/);
+    assert.match(panel, /grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2/);
     assert.doesNotMatch(panel, /RateConfirmationForwardingCard[^/]*embedded/);
 });
 
@@ -71,12 +73,12 @@ test('company tab renders rate confirmation forwarding below the company form', 
     const equipmentIdx = panel.indexOf('Equipment Type');
     const saveIdx = panel.lastIndexOf('Save Changes');
     const formCloseIdx = panel.indexOf('</form>');
-    const cardIdx = panel.indexOf('<RateConfirmationForwardingCard');
+    const gridIdx = panel.indexOf('grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2');
 
     assert.ok(equipmentIdx > 0, 'expected Equipment Type section');
     assert.ok(saveIdx > equipmentIdx, 'Save Changes should follow Equipment Type');
     assert.ok(formCloseIdx > saveIdx, 'form should close after Save Changes');
-    assert.ok(cardIdx > formCloseIdx, 'forwarding card should render after the company form');
+    assert.ok(gridIdx > formCloseIdx, 'secondary cards should render after the company form');
     const formStart = panel.indexOf('<form');
     const formBody = panel.slice(formStart, formCloseIdx);
     assert.ok(!formBody.includes('<RateConfirmationForwardingCard'), 'forwarding card must not be inside the form');

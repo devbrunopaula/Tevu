@@ -15,6 +15,7 @@ import {
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import type { CompanySettingsPreloadState } from '@/lib/account/company-truck-setup-client';
 import { RateConfirmationForwardingCard } from '@/components/users/account-settings/rate-confirmation-forwarding-card';
+import { WeekPeriodDefinitionCard, weekDefinitionFromSetup } from '@/components/users/account-settings/week-period-definition-card';
 import type { AppRole } from '@/lib/auth/access';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -404,7 +405,10 @@ export function CompanyTabPanel({ tenantId, role, preload }: CompanyTabPanelProp
             </div>
             {saveError ? <p className="mt-2 text-sm text-danger">{saveError}</p> : null}
             </form>
-            <RateConfirmationForwardingCard tenantId={tenantId} role={role} />
+            <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
+                <RateConfirmationForwardingCard tenantId={tenantId} role={role} panelClassName="panel h-full" />
+                <WeekPeriodDefinitionCard tenantId={tenantId} hydrated={hydrated} initial={weekDefinitionFromSetup(preload.status === 'ready' ? preload.data.setup : null)} />
+            </div>
         </div>
     );
 }
