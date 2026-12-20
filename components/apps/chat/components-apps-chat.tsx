@@ -1005,7 +1005,7 @@ const ComponentsAppsChat = () => {
                                                     <div
                                                         key={message.id}
                                                         data-chat-message={message.id}
-                                                        className={`${focusMessageId === message.id ? 'rounded-md ring-2 ring-primary' : ''} ${reactionFocused ? 'relative z-30' : ''}`}
+                                                        className={reactionFocused ? 'relative z-30' : ''}
                                                         onMouseEnter={() => setHoverReactionFor(message.id)}
                                                         onMouseLeave={() => setHoverReactionFor((current) => (current === message.id ? null : current))}
                                                     >

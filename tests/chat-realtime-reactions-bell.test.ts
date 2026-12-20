@@ -5,7 +5,12 @@ import { test } from 'node:test';
 
 import { applyReactionRealtime } from '../lib/chat/reactions';
 import type { ChatContactView } from '../lib/chat/view';
-import { attachCommunicationRealtime, communicationChannelName } from '../lib/communication/realtime';
+import {
+    attachCommunicationRealtime,
+    COMMUNICATION_REALTIME_TABLES,
+    communicationChangeMatchesTenant,
+    communicationChannelName,
+} from '../lib/communication/realtime';
 
 const root = process.cwd();
 
@@ -98,7 +103,82 @@ test('applyReactionRealtime tracks peer add then remove and viewer toggle withou
     assert.equal(afterPeerRemove[0]?.messages[0]?.reactions, undefined);
 });
 
-test('communication realtime exposes subscribe status and unique channel names per instance', async () => {
+type CommunicationChangeBinding = {
+    event: string;
+    schema?: string;
+    table?: string;
+    filter?: string;
+    callback: (payload: { eventType?: string; new?: unknown; old?: unknown }) => void;
+};
+
+type CommunicationFakeChannel = {
+    name: string;
+    bindings: CommunicationChangeBinding[];
+};
+
+function flushCommunicationRealtime(): Promise<void> {
+    return new Promise((resolve) => {
+        setImmediate(resolve);
+    });
+}
+
+function createCommunicationRealtimeFake() {
+    const channels: CommunicationFakeChannel[] = [];
+    const client = {
+        channel(name: string) {
+            const channel: CommunicationFakeChannel & {
+                on: (type: string, filter: Omit<CommunicationChangeBinding, 'callback'>, callback: CommunicationChangeBinding['callback']) => typeof channel;
+                subscribe: (handler?: (status: string) => void) => typeof channel;
+            } = {
+                name,
+                bindings: [],
+                on(_type, filter, callback) {
+                    channel.bindings.push({ ...filter, callback });
+                    return channel;
+                },
+                subscribe() {
+                    return channel;
+                },
+            };
+            channels.push(channel);
+            return channel;
+        },
+        removeChannel: async () => undefined,
+        auth: {
+            getSession: async () => ({
+                data: { session: { access_token: 't', user: { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' } } },
+            }),
+        },
+    };
+    return { client, channels };
+}
+
+function communicationBinding(channel: CommunicationFakeChannel, table: string, event: 'INSERT' | 'UPDATE' | 'DELETE'): CommunicationChangeBinding {
+    const match = channel.bindings.find((item) => item.table === table && item.event === event);
+    assert.ok(match, `${table} ${event} binding`);
+    return match;
+}
+
+test('communicationChangeMatchesTenant accepts matching tenant on DELETE old records and rejects other tenants', () => {
+    const tenantId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+    const otherTenant = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+
+    assert.equal(
+        communicationChangeMatchesTenant(tenantId, {
+            old: { tenant_id: tenantId, message_id: 'm1', user_id: 'u1', emoji: '❤️' },
+        }),
+        true,
+    );
+    assert.equal(
+        communicationChangeMatchesTenant(tenantId, {
+            old: { tenant_id: otherTenant, message_id: 'm1', user_id: 'u1', emoji: '❤️' },
+        }),
+        false,
+    );
+    assert.equal(communicationChangeMatchesTenant(tenantId, { new: { tenant_id: tenantId } }), true);
+});
+
+test('attachCommunicationRealtime keeps tenant filter on INSERT and UPDATE and omits it on DELETE', async () => {
     const source = read('lib/communication/realtime.ts');
     assert.match(source, /onStatus\?: \(status: string\) => void/);
     assert.match(source, /next\.subscribe\(\(status\) => input\.onStatus\?\.\(status\)\)/);
@@ -107,15 +187,60 @@ test('communication realtime exposes subscribe status and unique channel names p
     assert.equal(communicationChannelName('user-1'), 'communication:user-1');
     assert.equal(communicationChannelName('user-1', 'mount-a'), 'communication:user-1:mount-a');
 
+    const fake = createCommunicationRealtimeFake();
+    const userId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+    const tenantId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+    const statuses: string[] = [];
+    attachCommunicationRealtime({
+        supabase: fake.client as never,
+        userId,
+        tenantId,
+        onChange: () => undefined,
+        onStatus: (status) => statuses.push(status),
+    });
+
+    await flushCommunicationRealtime();
+
+    assert.equal(fake.channels.length, 1);
+    assert.match(fake.channels[0]?.name ?? '', /^communication:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa:/);
+
+    const expectedFilter = `tenant_id=eq.${tenantId}`;
+    for (const table of COMMUNICATION_REALTIME_TABLES) {
+        assert.equal(communicationBinding(fake.channels[0]!, table, 'INSERT').filter, expectedFilter);
+        assert.equal(communicationBinding(fake.channels[0]!, table, 'UPDATE').filter, expectedFilter);
+        assert.equal(communicationBinding(fake.channels[0]!, table, 'DELETE').filter, undefined);
+    }
+
+    const received: unknown[] = [];
+    attachCommunicationRealtime({
+        supabase: fake.client as never,
+        userId,
+        tenantId,
+        onChange: (payload) => received.push(payload),
+    });
+    await flushCommunicationRealtime();
+
+    const deleteBinding = communicationBinding(fake.channels[1]!, 'chat_message_reactions', 'DELETE');
+    deleteBinding.callback({
+        eventType: 'DELETE',
+        old: { tenant_id: tenantId, message_id: 'm1', user_id: 'peer', emoji: '❤️' },
+    });
+    assert.equal(received.length, 1);
+
+    received.length = 0;
+    deleteBinding.callback({
+        eventType: 'DELETE',
+        old: { tenant_id: 'cccccccc-cccc-cccc-cccc-cccccccccccc', message_id: 'm1', user_id: 'peer', emoji: '❤️' },
+    });
+    assert.equal(received.length, 0);
+});
+
+test('communication realtime exposes subscribe status via onStatus', async () => {
     const subscriptions: Array<{ name: string; handler?: (status: string) => void }> = [];
     const supabase = {
         channel(name: string) {
-            const handlers: Record<string, () => void> = {};
             const chain = {
-                on: (_event: string, _filter: unknown, cb: () => void) => {
-                    handlers.change = cb;
-                    return chain;
-                },
+                on: () => chain,
                 subscribe(handler?: (status: string) => void) {
                     subscriptions.push({ name, handler });
                 },
@@ -137,10 +262,9 @@ test('communication realtime exposes subscribe status and unique channel names p
         onStatus: (status) => statuses.push(status),
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flushCommunicationRealtime();
 
     assert.equal(subscriptions.length, 1);
-    assert.match(subscriptions[0]?.name ?? '', /^communication:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa:/);
     subscriptions[0]?.handler?.('SUBSCRIBED');
     assert.deepEqual(statuses, ['SUBSCRIBED']);
 });
