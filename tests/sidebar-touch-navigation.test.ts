@@ -42,6 +42,25 @@ test('sidebar uses native scrolling instead of PerfectScrollbar', () => {
     assert.match(sidebar, /touch-pan-y/);
 });
 
+test('active sidebar nav item uses Tevu primary icon and wordmark navy label', () => {
+    const css = read('styles/tailwind.css');
+    const sidebarSection = css.slice(css.indexOf('/* Sidebar'), css.indexOf('/* Horizontal layouts'));
+
+    assert.match(sidebarSection, /\.sidebar \.nav-item > button\.active,/);
+    assert.match(sidebarSection, /\.sidebar \.nav-item > a\.active \{[^}]*bg-\[#000\]\/\[0\.08\]/);
+    assert.match(sidebarSection, /\.sidebar \.nav-item > a\.active div:first-child svg/);
+    assert.match(sidebarSection, /\.sidebar \.nav-item > button\.active div:first-child svg/);
+    assert.match(
+        sidebarSection,
+        /\.sidebar \.nav-item > (?:button|a)\.active div:first-child svg \{[^}]*@apply !text-primary;/,
+    );
+    assert.match(sidebarSection, /\.sidebar \.nav-item > (?:button|a)\.active > div > span/);
+    assert.match(
+        sidebarSection,
+        /\.sidebar \.nav-item > (?:button|a)\.active > div > span \{[^}]*@apply !text-\[#0F2B5B\] dark:!text-white-light;/,
+    );
+});
+
 test('sidebar link taps defer mobile drawer close until after the click cycle', () => {
     const sidebar = read('components/layouts/sidebar.tsx');
     assert.match(sidebar, /onClick=\{onSidebarNavigate\}/);

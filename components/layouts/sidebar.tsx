@@ -39,6 +39,13 @@ import { useEffect, useRef, useState } from 'react';
 import AnimateHeight from 'react-animate-height';
 import { useDispatch, useSelector } from 'react-redux';
 
+export function isSidebarLinkActive(pathname: string, href: string): boolean {
+    if (href === '/') {
+        return pathname === '/';
+    }
+    return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 const Sidebar = ({ account }: { account: AccountSummary | null }) => {
     const dispatch = useDispatch();
     const { t } = useTranslation();
@@ -75,38 +82,50 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
         });
     };
 
-    useEffect(() => {
-        const selector = document.querySelector('.sidebar ul a[href="' + window.location.pathname + '"]');
-        if (selector) {
-            selector.classList.add('active');
-            const ul: any = selector.closest('ul.sub-menu');
-            if (ul) {
-                let ele: any = ul.closest('li.menu').querySelectorAll('.nav-link') || [];
-                if (ele.length) {
-                    ele = ele[0];
-                    setTimeout(() => {
-                        ele.click();
-                    });
-                }
+    const findBestSidebarNavLink = (path: string): HTMLAnchorElement | null => {
+        const anchors = document.querySelectorAll<HTMLAnchorElement>('.sidebar ul a[href]');
+        let best: HTMLAnchorElement | null = null;
+        let bestHrefLength = -1;
+        anchors.forEach((anchor) => {
+            const href = anchor.getAttribute('href');
+            if (!href || href.startsWith('http') || anchor.getAttribute('target') === '_blank') {
+                return;
             }
+            if (!isSidebarLinkActive(path, href)) {
+                return;
+            }
+            if (href.length > bestHrefLength) {
+                best = anchor;
+                bestHrefLength = href.length;
+            }
+        });
+        return best;
+    };
+
+    const expandMenuForActiveSubLink = (activeLink: HTMLAnchorElement | null) => {
+        const ul = activeLink?.closest('ul.sub-menu');
+        if (!ul) {
+            return;
         }
-    }, []);
+        const menuItem = ul.closest('li.menu');
+        const navLink = menuItem?.querySelector<HTMLElement>('.nav-link');
+        if (navLink) {
+            setTimeout(() => {
+                navLink.click();
+            });
+        }
+    };
 
     useEffect(() => {
-        setActiveRoute();
+        document.querySelectorAll('.sidebar ul a.active').forEach((element) => {
+            element.classList.remove('active');
+        });
+        const activeLink = findBestSidebarNavLink(pathname);
+        activeLink?.classList.add('active');
+        expandMenuForActiveSubLink(activeLink);
         closeMobileDrawer();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pathname]);
-
-    const setActiveRoute = () => {
-        let allLinks = document.querySelectorAll('.sidebar ul a.active');
-        for (let i = 0; i < allLinks.length; i++) {
-            const element = allLinks[i];
-            element?.classList.remove('active');
-        }
-        const selector = document.querySelector('.sidebar ul a[href="' + window.location.pathname + '"]');
-        selector?.classList.add('active');
-    };
 
     return (
         <div className={semidark ? 'dark' : ''}>
@@ -142,7 +161,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                     <div className="relative h-[calc(100vh-80px)] overflow-y-auto overscroll-contain touch-pan-y">
                         <ul className="relative space-y-0.5 p-4 py-0 font-semibold">
                             <li className="menu nav-item">
-                                <Link href="/" prefetch className={pathname === '/' ? 'active group' : 'group'}>
+                                <Link href="/" prefetch className={isSidebarLinkActive(pathname, '/') ? 'active group' : 'group'}>
                                     <div className="flex items-center">
                                         <IconMenuDashboard className="shrink-0 group-hover:!text-primary" />
                                         <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('dashboard')}</span>
@@ -158,7 +177,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             <li className="nav-item">
                                 <ul>
                                     <li className="nav-item">
-                                        <Link href="/apps/chat" prefetch className={pathname === '/apps/chat' ? 'active group' : 'group'}>
+                                        <Link href="/apps/chat" prefetch className={isSidebarLinkActive(pathname, '/apps/chat') ? 'active group' : 'group'}>
                                             <div className="flex items-center">
                                                 <IconMenuChat className="shrink-0 group-hover:!text-primary" />
                                                 <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('chat')}</span>
@@ -166,7 +185,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                         </Link>
                                     </li>
                                     <li className="nav-item">
-                                        <Link href="/apps/mailbox" prefetch className={pathname === '/apps/mailbox' ? 'active group' : 'group'}>
+                                        <Link href="/apps/mailbox" prefetch className={isSidebarLinkActive(pathname, '/apps/mailbox') ? 'active group' : 'group'}>
                                             <div className="flex items-center">
                                                 <IconMenuMailbox className="shrink-0 group-hover:!text-primary" />
                                                 <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('mailbox')}</span>

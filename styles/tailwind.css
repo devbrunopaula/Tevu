@@ -63,7 +63,7 @@
 
     .sidebar .nav-item > button.active > div > span,
     .sidebar .nav-item > a.active > div > span {
-        @apply dark:!text-white-dark;
+        @apply !text-[#0F2B5B] dark:!text-white-light;
     }
 
     .sidebar ul.sub-menu li button,
@@ -94,6 +94,11 @@
     .sidebar .nav-item a div:first-child svg,
     .sidebar .nav-item button div:first-child svg {
         @apply h-5 w-5 text-black/50 dark:text-white/50;
+    }
+
+    .sidebar .nav-item > button.active div:first-child svg,
+    .sidebar .nav-item > a.active div:first-child svg {
+        @apply !text-primary;
     }
 
     .main-container .main-content {
