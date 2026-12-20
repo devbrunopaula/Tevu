@@ -65,5 +65,6 @@ test('onboarding UI and API wiring exists', () => {
     assert.match(read('app/api/onboarding/workspace/route.ts'), /create_onboarding_workspace/);
     assert.match(read('components/team/invite-team-modal.tsx'), /Invite by Email/);
     assert.match(read('supabase/migrations/20261227120000_onboarding_workspace_invites_truck.sql'), /tenant_invites/);
-    assert.match(read('components/onboarding/tevu-brand-shell.tsx'), /3B82F6/);
+    assert.match(read('components/onboarding/tevu-brand-shell.tsx'), /AuthCoverBackdrop/);
+    assert.doesNotMatch(read('components/onboarding/tevu-brand-shell.tsx'), /3B82F6/);
 });
