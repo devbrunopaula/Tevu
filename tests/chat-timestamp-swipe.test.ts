@@ -51,6 +51,9 @@ test('chat thread wires swipe helpers and receipt-only-on-latest', () => {
     assert.match(chat, /shouldEngageTimestampSwipe/);
     assert.match(chat, /swipeOffsetFromDelta/);
     assert.match(chat, /overflow-x-hidden/);
+    assert.match(chat, /touch-pan-y/);
+    assert.match(chat, /event\.cancelable/);
+    assert.doesNotMatch(chat, /transition-opacity duration-200 sm:hidden/);
     assert.match(chat, /transition-transform duration-200 ease-out/);
     assert.match(chat, /text-\[11px\] text-white-dark tabular-nums whitespace-nowrap/);
     assert.match(chat, /group-hover:opacity-100/);

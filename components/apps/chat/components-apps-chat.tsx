@@ -266,7 +266,9 @@ const ComponentsAppsChat = () => {
             state.dragging = true;
             clearLongPress();
         }
-        event.preventDefault();
+        if (event.cancelable) {
+            event.preventDefault();
+        }
         setTimestampSwipePx(swipeOffsetFromDelta(dx));
     };
 
@@ -1101,7 +1103,7 @@ const ComponentsAppsChat = () => {
 
                             <PerfectScrollbar className="chat-conversation-box relative h-full overflow-x-hidden sm:h-[calc(100vh_-_300px)]">
                                 <div
-                                    className="min-h-[400px] space-y-3 overflow-x-hidden p-4 pb-28 sm:min-h-[300px] sm:pb-24"
+                                    className="min-h-[400px] touch-pan-y space-y-3 overflow-x-hidden p-4 pb-28 sm:min-h-[300px] sm:pb-24"
                                     onTouchStart={onTimestampSwipeTouchStart}
                                     onTouchMove={onTimestampSwipeTouchMove}
                                     onTouchEnd={resetTimestampSwipe}
@@ -1137,7 +1139,7 @@ const ComponentsAppsChat = () => {
                                                         onMouseLeave={() => setHoverReactionFor((current) => (current === message.id ? null : current))}
                                                     >
                                                         <span
-                                                            className={`pointer-events-none absolute right-0 top-1/2 z-0 -translate-y-1/2 text-[11px] text-white-dark tabular-nums whitespace-nowrap transition-opacity duration-200 sm:hidden ${
+                                                            className={`pointer-events-none absolute right-0 top-1/2 z-0 -translate-y-1/2 text-[11px] text-white-dark tabular-nums whitespace-nowrap transition-opacity duration-200 ${
                                                                 timestampSwipePx > 0 ? 'opacity-100' : 'opacity-0'
                                                             }`}
                                                             aria-hidden={timestampSwipePx <= 0}
@@ -1173,11 +1175,6 @@ const ComponentsAppsChat = () => {
                                                             </div>
                                                             <div className={`max-w-[min(100%,280px)] sm:max-w-md ${outgoing ? 'items-end' : 'items-start'} flex flex-col`}>
                                                                 <div className={`group flex items-center gap-2 ${outgoing ? 'flex-row-reverse' : ''}`}>
-                                                                    {outgoing ? (
-                                                                        <span className="pointer-events-none hidden shrink-0 text-[11px] text-white-dark tabular-nums whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 sm:block">
-                                                                            {formatChatClock(message.createdAt)}
-                                                                        </span>
-                                                                    ) : null}
                                                                     <div className={`relative flex flex-col overflow-visible ${outgoing ? 'items-end' : 'items-start'}`}>
                                                                         <div className="relative max-w-full">
                                                                             <div
@@ -1204,6 +1201,11 @@ const ComponentsAppsChat = () => {
                                                                             </div>
                                                                         ) : null}
                                                                     </div>
+                                                                    {outgoing ? (
+                                                                        <span className="pointer-events-none hidden shrink-0 text-[11px] text-white-dark tabular-nums whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 sm:block">
+                                                                            {formatChatClock(message.createdAt)}
+                                                                        </span>
+                                                                    ) : null}
                                                                     {!isOwnMessage ? (
                                                                         <div className="hidden shrink-0 sm:flex">
                                                                             <ChatReactionTriggerButton
