@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 
 const OnboardingProgress = ({ step }: { step: 1 | 2 }) => (
-    <ol className="mb-6 flex items-center justify-center gap-3 text-sm font-semibold">
+    <ol className="mb-3 flex items-center justify-center gap-3 text-sm font-semibold">
         <li className={`flex items-center gap-2 ${step === 1 ? 'text-primary' : 'text-success'}`}>
             <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${step === 1 ? 'bg-primary text-white' : 'bg-success text-white'}`}>1</span>
             Workspace
@@ -83,10 +83,17 @@ const WorkspaceOnboardingForm = () => {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ name: companyName.trim(), slug, planTier: plan }),
+            redirect: 'manual',
         });
-        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        const contentType = response.headers.get('content-type') ?? '';
+        if (response.redirected || response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400) || !contentType.includes('application/json')) {
+            setPending(false);
+            setError('Could not create your workspace. Try again.');
+            return;
+        }
+        const payload = (await response.json().catch(() => null)) as { error?: string; tenantId?: string } | null;
         setPending(false);
-        if (!response.ok) {
+        if (!response.ok || !payload?.tenantId) {
             setError(payload?.error ?? 'Could not create your workspace. Try again.');
             return;
         }
@@ -100,13 +107,15 @@ const WorkspaceOnboardingForm = () => {
 
     return (
         <form onSubmit={submit} noValidate className="dark:text-white">
-            <div className="mb-6 inline-flex w-full justify-center">
-                <span className="rounded-full bg-success/15 px-4 py-1.5 text-center text-sm font-semibold text-success">14-Day Free Trial — No Credit Card Needed</span>
+            <div className="mb-2 flex flex-col items-center gap-2 max-md:text-center md:mb-3 md:flex-row md:items-center md:justify-between">
+                <h2 className="text-lg font-bold text-black dark:text-white-light">Create your workspace</h2>
+                <span className="shrink-0 rounded-full bg-success/15 px-4 py-1.5 text-center text-sm font-semibold text-success">
+                    14-Day Free Trial — No Credit Card Needed
+                </span>
             </div>
             <OnboardingProgress step={1} />
             <section>
-                <h2 className="text-lg font-bold text-black dark:text-white-light">Create your workspace</h2>
-                <div className="mt-4 space-y-4">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
                     <div>
                         <label htmlFor="company-legal-name">Company Legal Name</label>
                         <input
@@ -143,16 +152,16 @@ const WorkspaceOnboardingForm = () => {
                     </div>
                 </div>
             </section>
-            <section className="mt-6 max-sm:mt-6 sm:mt-6">
-                <h2 className="mb-2.5 text-lg font-bold text-black dark:text-white-light max-sm:mb-2.5">Choose your plan</h2>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-4 max-sm:gap-4">
+            <section className="mt-4 overflow-visible md:mt-5">
+                <h2 className="mb-2 text-lg font-bold text-black dark:text-white-light">Choose your plan</h2>
+                <div className="mt-4 grid grid-cols-1 gap-3 overflow-visible md:grid-cols-3 md:gap-4">
                     {ONBOARDING_PLAN_CARDS.map((card) => {
                         const selected = plan === card.tier;
                         return (
                             <button
                                 key={card.tier}
                                 type="button"
-                                className={`relative rounded-xl border p-4 text-start transition ${selected ? 'border-primary bg-primary/5 shadow-[0_0_0_1px_rgba(59,130,246,1)]' : 'border-[#e0e6ed] bg-white dark:border-[#1b2e4b]'} ${card.highlighted ? 'md:border-primary' : ''}`}
+                                className={`relative rounded-xl border p-3.5 text-start transition md:p-4 ${selected ? 'border-primary bg-primary/5 shadow-[0_0_0_1px_rgba(59,130,246,1)]' : 'border-white-light bg-white dark:border-[#1b2e4b]'}`}
                                 onClick={() => setPlan(card.tier)}
                                 disabled={pending}
                             >
@@ -164,7 +173,7 @@ const WorkspaceOnboardingForm = () => {
                                     {card.price}
                                     <span className="text-sm font-semibold text-white-dark">{card.period}</span>
                                 </p>
-                                <ul className="mt-3 space-y-1 text-sm text-white-dark">
+                                <ul className="mt-2 space-y-0.5 text-sm text-white-dark md:mt-3 md:space-y-1">
                                     {card.features.map((feature) => (
                                         <li key={feature}>{feature}</li>
                                     ))}
@@ -173,14 +182,14 @@ const WorkspaceOnboardingForm = () => {
                         );
                     })}
                 </div>
-                <p className="mt-4 text-center text-sm text-white-dark">{ONBOARDING_BILLING_CAPTION}</p>
+                <p className="mt-3 text-center text-sm text-white-dark md:mt-4">{ONBOARDING_BILLING_CAPTION}</p>
             </section>
             {error ? (
-                <p role="alert" className="mt-4 text-sm font-semibold text-danger">
+                <p role="alert" className="mt-3 text-sm font-semibold text-danger md:mt-4">
                     {error}
                 </p>
             ) : null}
-            <AuthSubmit label={ONBOARDING_PLAN_CTA} pendingLabel="Creating workspace…" pending={pending} className="!mt-6" />
+            <AuthSubmit label={ONBOARDING_PLAN_CTA} pendingLabel="Creating workspace…" pending={pending} className="!mt-4 md:!mt-5" />
         </form>
     );
 };

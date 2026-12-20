@@ -118,6 +118,11 @@ const SignupForm = () => {
             return;
         }
 
+        if (data.user?.identities?.length === 0) {
+            setError('An account with this email already exists. Please sign in.');
+            return;
+        }
+
         if (data.session && data.user?.email_confirmed_at) {
             router.push('/onboarding');
             router.refresh();

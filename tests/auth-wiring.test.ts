@@ -157,15 +157,15 @@ test('auth shells paint edge-to-edge viewport backdrops with safe-area padding',
 
     const shell = read('components/onboarding/tevu-brand-shell.tsx');
     assert.match(shell, /AuthCoverBackdrop/);
-    assert.match(shell, /h-dvh max-h-dvh/);
+    assert.match(shell, /min-h-dvh/);
     assert.doesNotMatch(shell, /min-h-screen/);
     assert.doesNotMatch(shell, /3B82F6/);
     assert.match(shell, /pt-\[env\(safe-area-inset-top\)\]/);
     assert.match(shell, /pb-\[env\(safe-area-inset-bottom\)\]/);
-    assert.match(shell, /document\.documentElement/);
-    assert.match(shell, /html\.style\.overflow = 'hidden'/);
+    assert.doesNotMatch(shell, /html\.style\.overflow = 'hidden'/);
     assert.match(shell, /text-slate-600/);
-    assert.match(shell, /my-auto flex w-full flex-col items-center justify-center/);
+    assert.match(shell, /flex flex-1 flex-col items-center justify-center/);
+    assert.doesNotMatch(shell, /overflow-y-auto/);
     assert.match(shell, /TevuLockup/);
     assert.doesNotMatch(shell, /TevuLockupOnDark/);
     assert.match(read('components/auth/auth-cover-backdrop.tsx'), /bg-gradient\.png/);

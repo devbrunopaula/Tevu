@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { confirmEmailRedirect } from '../lib/auth/verified-email';
 import { decideAccess } from '../lib/auth/access';
 import { isReservedWorkspaceSlug, isValidWorkspaceSlug, slugifyWorkspaceInput, RESERVED_WORKSPACE_SLUGS } from '../lib/onboarding/slug';
 import { INVITE_UI_ROLES, inviteRoleToMembershipRole } from '../lib/onboarding/invite-roles';
@@ -60,6 +61,23 @@ test('route access for launch step and email gate on onboarding', () => {
     assert.equal(blocked.allow, false);
 });
 
+test('verified unassigned users may POST workspace creation; unverified users stay gated', () => {
+    assert.deepEqual(decideAccess({ authenticated: true, role: 'unassigned', pathname: '/api/onboarding/workspace', emailVerified: true }), { allow: true });
+    const blocked = decideAccess({
+        authenticated: true,
+        role: 'unassigned',
+        pathname: '/api/onboarding/workspace',
+        emailVerified: false,
+        userEmail: 'new@carrier.com',
+    });
+    assert.equal(blocked.allow, false);
+    if (!blocked.allow) {
+        assert.equal(blocked.redirectTo, confirmEmailRedirect('new@carrier.com'));
+    }
+    assert.equal(decideAccess({ authenticated: true, role: 'tenant_owner', pathname: '/api/onboarding/launch', emailVerified: true }).allow, true);
+    assert.equal(decideAccess({ authenticated: true, role: 'tenant_owner', pathname: '/api/onboarding/truck-setup', emailVerified: true }).allow, true);
+});
+
 test('onboarding UI and API wiring exists', () => {
     assert.match(read('components/onboarding/workspace-onboarding-form.tsx'), /create_onboarding_workspace|\/api\/onboarding\/workspace/);
     assert.match(read('app/api/onboarding/workspace/route.ts'), /create_onboarding_workspace/);
@@ -67,4 +85,11 @@ test('onboarding UI and API wiring exists', () => {
     assert.match(read('supabase/migrations/20261227120000_onboarding_workspace_invites_truck.sql'), /tenant_invites/);
     assert.match(read('components/onboarding/tevu-brand-shell.tsx'), /AuthCoverBackdrop/);
     assert.doesNotMatch(read('components/onboarding/tevu-brand-shell.tsx'), /3B82F6/);
+    const workspaceForm = read('components/onboarding/workspace-onboarding-form.tsx');
+    assert.match(workspaceForm, /md:grid-cols-2/);
+    assert.match(workspaceForm, /md:flex-row md:items-center md:justify-between/);
+    assert.match(workspaceForm, /mt-4 grid grid-cols-1/);
+    assert.doesNotMatch(workspaceForm, /md:border-primary/);
+    assert.match(workspaceForm, /tenantId/);
+    assert.match(read('lib/auth/access.ts'), /\/api\/onboarding\/workspace/);
 });

@@ -7,6 +7,9 @@ export const CONFIRM_EMAIL_PATH = '/auth/signup/confirm-email';
 
 export const EMAIL_VERIFICATION_GATED_PREFIXES = ['/onboarding'] as const;
 
+/** Onboarding APIs that call `requireVerifiedEmailApi` — slug check stays public. */
+export const EMAIL_VERIFICATION_GATED_API_PATHS = ['/api/onboarding/workspace', '/api/onboarding/launch', '/api/onboarding/truck-setup'] as const;
+
 export const SIGNUP_EMAIL_SESSION_KEY = 'tevu-signup-email';
 
 export function isEmailVerified(user: { email_confirmed_at?: string | null } | null | undefined): boolean {
@@ -30,6 +33,9 @@ export function isConfirmEmailPath(pathname: string): boolean {
 
 export function isEmailVerificationGatedPath(pathname: string): boolean {
     const path = normalizeConfirmEmailPath(pathname);
+    if (EMAIL_VERIFICATION_GATED_API_PATHS.some((entry) => path === entry || path.startsWith(`${entry}/`))) {
+        return true;
+    }
     return EMAIL_VERIFICATION_GATED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 }
 

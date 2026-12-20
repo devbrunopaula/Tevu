@@ -64,6 +64,9 @@ type RouteRule = {
  * and unassigned users are sent to onboarding.
  */
 const ROUTE_RULES: readonly RouteRule[] = [
+    { path: '/api/onboarding/workspace', roles: ['unassigned'] },
+    { path: '/api/onboarding/truck-setup', roles: ['tenant_owner'] },
+    { path: '/api/onboarding/launch', roles: ['tenant_owner'] },
     { path: '/admin', roles: ['platform_super_admin'] },
     { path: '/bco-driver-test', roles: ['tenant_owner', 'driver'] },
     { path: '/onboarding/launch', roles: ['tenant_owner'] },
