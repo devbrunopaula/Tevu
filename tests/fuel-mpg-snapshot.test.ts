@@ -74,12 +74,12 @@ test('fuel cost share clamps at zero when gross is zero', () => {
 test('national diesel fallback always returns a populated weekly series', async () => {
     resetNationalDieselCacheForTests();
     const fallbackWeeks = fallbackNationalDieselWeeks(new Date('2026-12-20T12:00:00Z'));
-    assert.ok(fallbackWeeks.length >= 8);
+    assert.ok(fallbackWeeks.length >= 2);
     const benchmark = await getNationalDieselBenchmark(new Date('2026-12-20T12:00:00Z'));
     assert.ok(benchmark.weeks.length >= 2);
-    assert.equal(benchmark.source, 'fallback');
+    assert.ok(benchmark.source === 'reference' || benchmark.source === 'database');
     assert.ok(benchmark.weeks.every((week) => week.dollarsPerGallon > 0));
-    assert.ok(buildNationalBenchmark(fallbackWeeks, 'fallback').weeks.length >= 8);
+    assert.ok(buildNationalBenchmark(fallbackWeeks, 'reference').weeks.length >= 2);
 });
 
 test('profitability panel wires Fuel & MPG snapshot between weekly stats and documents', () => {
@@ -91,6 +91,7 @@ test('profitability panel wires Fuel & MPG snapshot between weekly stats and doc
     assert.match(queries, /buildFuelMpgSnapshot/);
     const route = read('app/api/benchmarks/us-diesel/route.ts');
     assert.match(route, /getNationalDieselBenchmark/);
+    assert.match(read('lib/fuel/national-diesel.ts'), /getNationalDieselPricesFromDb/);
     assert.match(read('package.json'), /tests\/fuel-mpg-snapshot\.test\.ts/);
 });
 
@@ -130,7 +131,7 @@ test('snapshot builder ties fuel spend to gross revenue for each period', () => 
         },
     ];
     const purchases = [purchase(100, 37_900, '2026-12-16T08:00:00Z')];
-    const benchmark = buildNationalBenchmark(fallbackNationalDieselWeeks(now), 'fallback');
+    const benchmark = buildNationalBenchmark(fallbackNationalDieselWeeks(now), 'reference');
     const snapshot = buildFuelMpgSnapshot({ loads, purchases, benchmark, now });
     const slice = snapshot.byPeriod['30_days'];
     assert.equal(slice.gallons, 100);

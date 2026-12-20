@@ -24,7 +24,7 @@ export type NationalDieselWeek = {
 };
 
 export type NationalDieselBenchmark = {
-    source: 'eia' | 'fallback';
+    source: 'database' | 'reference';
     weeks: NationalDieselWeek[];
 };
 

@@ -1,7 +1,7 @@
 import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
 import type { FuelMpgSnapshot } from '@/lib/fuel/types';
 import { emptyFuelMpgSnapshot } from '@/lib/fuel/snapshot';
-import { fallbackNationalDieselWeeks, buildNationalBenchmark } from '@/lib/fuel/national-diesel';
+import { referenceSnapshotBenchmark } from '@/lib/fuel/national-diesel-snapshot';
 import {
     compareNumericPeriods,
     dispatchKpis,
@@ -627,7 +627,7 @@ export function buildFleetOverviewMetrics(input: {
             inRouteCount: countInRoute(loads),
             hasLivePositions: false,
         },
-        fuelMpgSnapshot: emptyFuelMpgSnapshot(buildNationalBenchmark(fallbackNationalDieselWeeks(now), 'fallback'), now, weekDef),
+        fuelMpgSnapshot: emptyFuelMpgSnapshot(referenceSnapshotBenchmark(), now, weekDef),
     };
 }
 
