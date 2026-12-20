@@ -1,21 +1,29 @@
 'use client';
 
 import AccountAvatar from '@/components/account/account-avatar';
-import OnlineStatusDot from '@/components/presence/online-dot';
+import AvatarUploadHalo from '@/components/users/account-settings/avatar-upload-halo';
 import IconPencil from '@/components/icon/icon-pencil';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { translateKnown } from '@/lib/i18n/known-copy';
 import { contentTypeFromFileName } from '@/lib/account/settings';
+import { AVATAR_UPLOAD_COMPLETE_HOLD_MS, AVATAR_UPLOAD_HALO_FADE_MS, dismissAvatarUploadProgressToast, showAvatarUploadProgressToast, showAvatarUploadSuccessToast } from '@/lib/account/avatar-upload-toast';
+import { easedInflightProgress } from '@/lib/account/avatar-upload-progress';
 import { removeAccountAvatar, uploadAccountAvatar } from '@/lib/account/client-settings';
 import { useEffect, useRef, useState } from 'react';
 
 const ACCEPT = 'image/jpeg,image/png,image/webp';
 
+function waitMs(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+        window.setTimeout(resolve, ms);
+    });
+}
+
 export default function AvatarEditor({
     name,
     avatarUrl,
     avatarPath,
-    userId = null,
+    userId: _userId = null,
     onUploaded,
 }: {
     name: string;
@@ -26,14 +34,71 @@ export default function AvatarEditor({
 }) {
     const { t } = useTranslation();
     const inputRef = useRef<HTMLInputElement>(null);
+    const progressFrameRef = useRef<number | null>(null);
+    const uploadStartedAtRef = useRef<number | null>(null);
     const [preview, setPreview] = useState(avatarUrl);
     const [path, setPath] = useState(avatarPath);
     const [busy, setBusy] = useState<'upload' | 'remove' | null>(null);
     const [error, setError] = useState('');
+    const [uploadProgress, setUploadProgress] = useState(0);
+    const [haloVisible, setHaloVisible] = useState(false);
+    const [haloFading, setHaloFading] = useState(false);
 
     useEffect(() => {
         setPreview(avatarUrl);
     }, [avatarUrl]);
+
+    useEffect(() => {
+        return () => {
+            if (progressFrameRef.current !== null) {
+                cancelAnimationFrame(progressFrameRef.current);
+            }
+            dismissAvatarUploadProgressToast();
+        };
+    }, []);
+
+    const stopInflightProgress = () => {
+        if (progressFrameRef.current !== null) {
+            cancelAnimationFrame(progressFrameRef.current);
+            progressFrameRef.current = null;
+        }
+        uploadStartedAtRef.current = null;
+    };
+
+    const startInflightProgress = () => {
+        stopInflightProgress();
+        uploadStartedAtRef.current = performance.now();
+        const tick = (now: number) => {
+            const started = uploadStartedAtRef.current;
+            if (started === null) {
+                return;
+            }
+            setUploadProgress(easedInflightProgress(now - started));
+            progressFrameRef.current = requestAnimationFrame(tick);
+        };
+        progressFrameRef.current = requestAnimationFrame(tick);
+    };
+
+    const resetUploadRing = () => {
+        stopInflightProgress();
+        setUploadProgress(0);
+        setHaloVisible(false);
+        setHaloFading(false);
+    };
+
+    const finishSuccessfulUpload = async () => {
+        stopInflightProgress();
+        setUploadProgress(100);
+        setHaloVisible(true);
+        setHaloFading(false);
+        await waitMs(AVATAR_UPLOAD_COMPLETE_HOLD_MS);
+        setHaloFading(true);
+        await waitMs(AVATAR_UPLOAD_HALO_FADE_MS);
+        dismissAvatarUploadProgressToast();
+        showAvatarUploadSuccessToast();
+        resetUploadRing();
+        setBusy(null);
+    };
 
     const openPicker = () => {
         if (!busy) {
@@ -52,15 +117,24 @@ export default function AvatarEditor({
             return;
         }
         setBusy('upload');
+        setHaloVisible(true);
+        setHaloFading(false);
+        setUploadProgress(0);
+        showAvatarUploadProgressToast();
+        startInflightProgress();
+
         const result = await uploadAccountAvatar(new File([file], file.name, { type: contentType }), path);
-        setBusy(null);
         if (!result.ok) {
+            dismissAvatarUploadProgressToast();
+            resetUploadRing();
+            setBusy(null);
             setError(result.error);
             return;
         }
         setPreview(result.avatarUrl);
         setPath(result.path);
         onUploaded({ path: result.path, avatarUrl: result.avatarUrl });
+        await finishSuccessfulUpload();
     };
 
     const onRemove = async () => {
@@ -80,16 +154,18 @@ export default function AvatarEditor({
         onUploaded({ path: null, avatarUrl: null });
     };
 
+    const uploading = busy === 'upload';
+
     return (
         <div className="mx-auto w-fit text-center">
             <div className="relative mx-auto h-20 w-20 md:h-32 md:w-32">
                 <button type="button" className="h-full w-full overflow-hidden rounded-full disabled:opacity-70" onClick={openPicker} disabled={busy !== null} aria-label={t('upload_profile_photo')}>
                     <AccountAvatar name={name} src={preview} className="h-full w-full rounded-full text-xl" />
                 </button>
-                <OnlineStatusDot userId={userId} side="start" size="md" />
+                {haloVisible ? <AvatarUploadHalo progress={uploadProgress} fading={haloFading} /> : null}
                 <button
                     type="button"
-                    className="absolute bottom-0 right-0 grid h-8 w-8 place-content-center rounded-full bg-primary text-white shadow disabled:opacity-70 ltr:translate-x-0.5 rtl:-translate-x-0.5"
+                    className={`absolute bottom-0 right-0 grid h-8 w-8 place-content-center rounded-full bg-primary text-white shadow ltr:translate-x-0.5 rtl:-translate-x-0.5 disabled:opacity-70 ${uploading ? 'opacity-50' : ''}`}
                     onClick={openPicker}
                     disabled={busy !== null}
                     aria-label={t('edit_profile_photo')}
@@ -103,7 +179,6 @@ export default function AvatarEditor({
                     {t('remove_profile_photo')}
                 </button>
             ) : null}
-            {busy === 'upload' ? <p className="mt-1 text-xs text-primary">{t('uploading_photo')}</p> : null}
             {busy === 'remove' ? <p className="mt-1 text-xs text-primary">{t('removing_photo')}</p> : null}
             {error ? <p className="mt-1 text-xs text-danger">{translateKnown(t, error)}</p> : null}
             <input
