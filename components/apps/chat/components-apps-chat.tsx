@@ -45,7 +45,8 @@ import {
     type ChatReactionRow,
 } from '@/lib/chat/reactions';
 import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealtime, confirmSentMessage, preserveChatAvatars, removePendingMessage } from '@/lib/chat/live';
-import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, chatMenuUnreadTotal, conversationPreviewCheck, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
+import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, chatMenuUnreadTotal, conversationPreviewCheck, deliveryCheckLabel, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
+import { isLatestOutgoingMessage, shouldEngageTimestampSwipe, swipeOffsetFromDelta } from '@/lib/chat/timestamp-swipe';
 import OnlineStatusDot from '@/components/presence/online-dot';
 import { useIsOnline } from '@/components/presence/online-provider';
 import { ChatMessagePaneSkeleton, ChatThreadRowsSkeleton } from '@/components/layouts/route-skeletons';
@@ -226,10 +227,48 @@ const ComponentsAppsChat = () => {
 
     const closeReactionPicker = () => setReactionPicker(null);
 
-    const { bindBubble } = useMessageReactionTriggers({
+    const { bindBubble, clearLongPress } = useMessageReactionTriggers({
         disabled: !isShowUserChat,
         onOpen: (messageId, rect) => openReactionPicker(messageId, rect, false),
     });
+
+    const [timestampSwipePx, setTimestampSwipePx] = useState(0);
+    const [timestampSwipeAnimating, setTimestampSwipeAnimating] = useState(false);
+    const timestampSwipeTouchRef = useRef<{ startX: number; startY: number; dragging: boolean } | null>(null);
+
+    const resetTimestampSwipe = () => {
+        timestampSwipeTouchRef.current = null;
+        setTimestampSwipeAnimating(true);
+        setTimestampSwipePx(0);
+    };
+
+    const onTimestampSwipeTouchStart = (event: React.TouchEvent) => {
+        const touch = event.touches[0];
+        if (!touch) {
+            return;
+        }
+        timestampSwipeTouchRef.current = { startX: touch.clientX, startY: touch.clientY, dragging: false };
+        setTimestampSwipeAnimating(false);
+    };
+
+    const onTimestampSwipeTouchMove = (event: React.TouchEvent) => {
+        const touch = event.touches[0];
+        const state = timestampSwipeTouchRef.current;
+        if (!touch || !state) {
+            return;
+        }
+        const dx = touch.clientX - state.startX;
+        const dy = touch.clientY - state.startY;
+        if (!state.dragging) {
+            if (!shouldEngageTimestampSwipe(dx, dy)) {
+                return;
+            }
+            state.dragging = true;
+            clearLongPress();
+        }
+        event.preventDefault();
+        setTimestampSwipePx(swipeOffsetFromDelta(dx));
+    };
 
     const refreshChat = async () => {
         try {
@@ -1060,13 +1099,15 @@ const ComponentsAppsChat = () => {
                             </div>
                             <div className="h-px w-full border-b border-white-light dark:border-[#1b2e4b]"></div>
 
-                            <PerfectScrollbar className="chat-conversation-box relative h-full sm:h-[calc(100vh_-_300px)]">
-                                <div className="min-h-[400px] space-y-5 p-4 pb-28 sm:min-h-[300px] sm:pb-24">
-                                    <div className="m-6 mt-0 block">
-                                        <h4 className="relative border-b border-[#f4f4f4] text-center text-xs dark:border-gray-800">
-                                            <span className="relative top-2 bg-white px-3 dark:bg-black">{'Today, ' + formatChatClock(selectedUser.lastMessageAt)}</span>
-                                        </h4>
-                                    </div>
+                            <PerfectScrollbar className="chat-conversation-box relative h-full overflow-x-hidden sm:h-[calc(100vh_-_300px)]">
+                                <div
+                                    className="min-h-[400px] space-y-3 overflow-x-hidden p-4 pb-28 sm:min-h-[300px] sm:pb-24"
+                                    onTouchStart={onTimestampSwipeTouchStart}
+                                    onTouchMove={onTimestampSwipeTouchMove}
+                                    onTouchEnd={resetTimestampSwipe}
+                                    onTouchCancel={resetTimestampSwipe}
+                                >
+                                    <p className="py-2 text-center text-xs text-white-dark">{`Today ${formatChatClock(selectedUser.lastMessageAt)}`}</p>
                                     {selectedUser.messages && selectedUser.messages.length ? (
                                         <>
                                             {selectedUser.messages.map((message) => {
@@ -1081,16 +1122,36 @@ const ComponentsAppsChat = () => {
                                                           group: selectedUser.group,
                                                       })
                                                     : null;
+                                                const showReadReceipt =
+                                                    receipt &&
+                                                    isLatestOutgoingMessage(message.id, selectedUser.messages, selectedUser.userId);
                                                 const reactionFocused = !isOwnMessage && reactionPicker?.messageId === message.id;
                                                 const showDesktopTrigger = !isOwnMessage && (hoverReactionFor === message.id || reactionFocused);
+                                                const rowSlideClass = timestampSwipeAnimating ? 'transition-transform duration-200 ease-out' : '';
                                                 return (
                                                     <div
                                                         key={message.id}
                                                         data-chat-message={message.id}
-                                                        className={reactionFocused ? 'relative z-30' : ''}
+                                                        className={`relative ${reactionFocused ? 'z-30' : ''}`}
                                                         onMouseEnter={() => setHoverReactionFor(message.id)}
                                                         onMouseLeave={() => setHoverReactionFor((current) => (current === message.id ? null : current))}
                                                     >
+                                                        <span
+                                                            className={`pointer-events-none absolute right-0 top-1/2 z-0 -translate-y-1/2 text-[11px] text-white-dark tabular-nums whitespace-nowrap transition-opacity duration-200 sm:hidden ${
+                                                                timestampSwipePx > 0 ? 'opacity-100' : 'opacity-0'
+                                                            }`}
+                                                            aria-hidden={timestampSwipePx <= 0}
+                                                        >
+                                                            {formatChatClock(message.createdAt)}
+                                                        </span>
+                                                        <div
+                                                            className={rowSlideClass}
+                                                            style={
+                                                                timestampSwipePx > 0
+                                                                    ? { transform: `translateX(-${timestampSwipePx}px)` }
+                                                                    : undefined
+                                                            }
+                                                        >
                                                         <div className={`flex items-start gap-3 ${selectedUser.userId === message.fromUserId ? 'justify-end' : ''}`}>
                                                             <div className={`flex-none ${selectedUser.userId === message.fromUserId ? 'order-2' : ''}`}>
                                                                 {selectedUser.userId === message.fromUserId ? (
@@ -1112,6 +1173,11 @@ const ComponentsAppsChat = () => {
                                                             </div>
                                                             <div className={`max-w-[min(100%,280px)] sm:max-w-md ${outgoing ? 'items-end' : 'items-start'} flex flex-col`}>
                                                                 <div className={`group flex items-center gap-2 ${outgoing ? 'flex-row-reverse' : ''}`}>
+                                                                    {outgoing ? (
+                                                                        <span className="pointer-events-none hidden shrink-0 text-[11px] text-white-dark tabular-nums whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 sm:block">
+                                                                            {formatChatClock(message.createdAt)}
+                                                                        </span>
+                                                                    ) : null}
                                                                     <div className={`relative flex flex-col overflow-visible ${outgoing ? 'items-end' : 'items-start'}`}>
                                                                         <div className="relative max-w-full">
                                                                             <div
@@ -1145,6 +1211,11 @@ const ComponentsAppsChat = () => {
                                                                                 onOpen={(rect) => openReactionPicker(message.id, rect, false)}
                                                                             />
                                                                         </div>
+                                                                    ) : null}
+                                                                    {!isOwnMessage ? (
+                                                                        <span className="pointer-events-none hidden shrink-0 text-[11px] text-white-dark tabular-nums whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 sm:block">
+                                                                            {formatChatClock(message.createdAt)}
+                                                                        </span>
                                                                     ) : null}
                                                                     <button
                                                                         type="button"
@@ -1182,11 +1253,14 @@ const ComponentsAppsChat = () => {
                                                                         <IconMoodSmile className="hover:text-primary" />
                                                                     </button>
                                                                 </div>
-                                                                <div className={`mb-3 mt-3 flex items-center gap-1 text-xs text-white-dark ${outgoing ? 'justify-end' : ''}`}>
-                                                                    <span>{formatChatClock(message.createdAt)}</span>
-                                                                    {receipt ? <ChatDeliveryChecks state={receipt} /> : null}
-                                                                </div>
+                                                                {showReadReceipt ? (
+                                                                    <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-white-dark">
+                                                                        <ChatDeliveryChecks state={receipt} />
+                                                                        <span>{deliveryCheckLabel(receipt)}</span>
+                                                                    </div>
+                                                                ) : null}
                                                             </div>
+                                                        </div>
                                                         </div>
                                                     </div>
                                                 );

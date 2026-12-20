@@ -111,8 +111,10 @@ test('outgoing messages use inline ticks and never a second read timestamp', () 
     assert.match(chat, /title=\{label\}/);
     assert.match(chat, /read \? 'Read'/);
     assert.match(chat, /data-read-receipt=\{state\}/);
-    assert.match(chat, /flex items-center gap-1 text-xs text-white-dark/);
+    assert.match(chat, /mt-1 flex items-center justify-end gap-1 text-\[11px\] text-white-dark/);
     assert.match(chat, /ChatDeliveryChecks state=\{receipt\}/);
+    assert.match(chat, /deliveryCheckLabel\(receipt\)/);
+    assert.match(chat, /isLatestOutgoingMessage/);
     assert.match(chat, /conversationPreviewCheck/);
     assert.doesNotMatch(chat, /formatReadReceiptStamp/);
     assert.doesNotMatch(chat, /Read \{/);
