@@ -88,6 +88,7 @@ test('email confirmation auto-redirect helpers and wiring', () => {
     const confirmedPage = read('app/(auth)/auth/signup/confirm-email/page.tsx');
     assert.match(confirmedPage, /isEmailConfirmRedirectParam/);
     assert.match(read('components/auth/signup-form.tsx'), /emailConfirmationCallbackUrl/);
+    assert.match(read('app/(auth)/auth/callback/route.ts'), /verifyOtp/);
 
     const redirectingHtml = renderToStaticMarkup(createElement(ConfirmEmailScreen, { initialEmail: 'ada@example.com', initialConfirmed: true }));
     assert.match(redirectingHtml, /Email confirmed, redirecting/);
