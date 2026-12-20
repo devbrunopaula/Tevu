@@ -164,7 +164,7 @@ test('profile, preferences, subscription, and dashboard render Portuguese and Sp
             assert.equal(dashboard.includes(translate(item.locale, 'dashboard')), true);
 
             const tabs = render(createElement(AccountSettingsTabBar, { role: 'tenant_owner', active: 'personal', onSelect: () => {} }));
-            const order = ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_security'].map((key) => translate(item.locale, key));
+            const order = ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences'].map((key) => translate(item.locale, key));
             let cursor = -1;
             for (const label of order) {
                 const index = tabs.indexOf(label);

@@ -7,15 +7,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Provider } from 'react-redux';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime.js';
 import LoginForm from '../components/auth/login-form';
-import ComponentsUsersAccountSettingsTabs from '../components/users/account-settings/components-users-account-settings-tabs';
+import { SecurityTabPanel } from '../components/users/account-settings/security-tab-panel';
 import { setLocale } from '../i18n';
 import { decideAccess, isPublicPath } from '../lib/auth/access';
 import { challengeFromClientData } from '../lib/auth/passkey-client-data';
 import { formatPasskeyDate, friendlyPasskeyName } from '../lib/auth/passkey-name';
 import { PASSKEY_BUTTON_CLASS, SIGN_IN_LANGUAGE_BUTTON_CLASS, SIGN_IN_PANEL_LOGO_CLASS } from '../lib/auth/passkey-styles';
 import { webAuthnRelyingParty } from '../lib/auth/webauthn-origin';
-import { profileFromRow } from '../lib/account/load-profile';
-import { EMPTY_SUBSCRIPTION } from '../lib/billing/subscription';
 import store from '../store';
 
 const root = process.cwd();
@@ -176,43 +174,16 @@ test('sign-in keeps the password form and adds the frosted Face ID button', () =
 
 test('security tab keeps preferences sections separate and hosts Face ID and passkeys', () => {
     setLocale('en');
-    const profile = profileFromRow(
-        '00000000-0000-4000-8000-0000000000a1',
-        {
-            full_name: 'Ada Owner',
-            display_name: 'Ada',
-            email: 'ada@tevu.app',
-            phone: '5551234567',
-            address: '1 Main',
-            city: 'Austin',
-            zip_code: '78701',
-            country: 'United States',
-            company_name: 'Ada Freight',
-            unit_number: '12',
-            trailer_number: '9',
-            language: 'en',
-            theme: 'light',
-        } as Parameters<typeof profileFromRow>[1],
-        { name: 'Ada Owner', email: 'ada@tevu.app', theme: 'light', avatarUrl: null, hideLeftNav: false, language: 'en' },
-        null,
-    );
-    const html = render(
-        createElement(ComponentsUsersAccountSettingsTabs, {
-            account: { name: 'Ada', email: 'ada@tevu.app', role: 'tenant_owner', roleLabel: 'BCO Tenant Owner', avatarUrl: null },
-            profile,
-            initialTab: 'security',
-            initialEditing: false,
-            titleKey: 'settings',
-            subscription: EMPTY_SUBSCRIPTION,
-        }),
-    );
+    const html = render(createElement(SecurityTabPanel, { email: 'ada@tevu.app' }));
     assert.equal(html.includes('Change Password'), true);
     assert.equal(html.includes('Face ID &amp; Passkeys'), true);
     assert.equal(html.includes('Sign in faster on this device or your iPhone Home Screen using Face ID, Touch ID, or a passkey.'), true);
     assert.equal(html.includes('Set up Face ID / Passkey'), true);
     assert.equal(html.includes('Saved passkeys'), true);
     const source = read('components/users/account-settings/components-users-account-settings-tabs.tsx');
-    assert.match(source, /SecurityTabPanel/);
+    assert.doesNotMatch(source, /SecurityTabPanel/);
+    assert.doesNotMatch(source, /<PasskeySettings/);
+    assert.match(read('app/(defaults)/settings/security/page.tsx'), /SecurityTabPanel/);
     assert.match(read('components/users/account-settings/security-tab-panel.tsx'), /<PasskeySettings variant="card"/);
 });
 

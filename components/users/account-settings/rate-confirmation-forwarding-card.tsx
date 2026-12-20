@@ -1,6 +1,7 @@
 'use client';
 
 import IconCircleCheck from '@/components/icon/icon-circle-check';
+import IconCopy from '@/components/icon/icon-copy';
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import {
     canSeeRateConfirmationForwarding,
@@ -83,8 +84,11 @@ export function RateConfirmationForwardingCard({ tenantId, role, embedded = fals
 
     return (
         <div className={`${shellClass}${embedded ? '' : ' flex h-full flex-col'}`} data-rate-confirmation-forwarding>
-            <h5 className="mb-1 text-lg font-semibold text-black dark:text-white-light">Rate Confirmation Forwarding</h5>
+            <h5 className="mb-1 text-lg font-semibold text-black dark:text-white-light">Rate Confirmation Email Forwarding</h5>
             <p className="mb-4 text-sm text-white-dark">Forward rate confirmation PDFs to this address to automatically create loads and attach the PDF.</p>
+            <label htmlFor="rate-confirmation-forwarding-address" className="mb-2 text-sm font-semibold text-black dark:text-white-light">
+                Company Forwarding Email
+            </label>
             <div className="flex min-w-0">
                 <input
                     id="rate-confirmation-forwarding-address"
@@ -104,9 +108,21 @@ export function RateConfirmationForwardingCard({ tenantId, role, embedded = fals
                             Copied
                         </>
                     ) : (
-                        'Copy'
+                        <>
+                            <IconCopy className="h-4 w-4 shrink-0" />
+                            Copy
+                        </>
                     )}
                 </button>
+            </div>
+            <p className="mt-2 text-xs text-white-dark">Forward the PDF from your email app to this company address.</p>
+            <div className="mt-4 text-sm text-white-dark">
+                <p className="font-semibold text-black dark:text-white-light">How it works</p>
+                <ol className="mt-2 space-y-1">
+                    <li>1. Open the rate confirmation in your email app.</li>
+                    <li>2. Forward it as a PDF attachment to your company address above.</li>
+                    <li>3. Tevu reads the PDF and creates the load as Booked for your review.</li>
+                </ol>
             </div>
         </div>
     );

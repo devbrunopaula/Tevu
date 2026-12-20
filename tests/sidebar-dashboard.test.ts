@@ -82,19 +82,26 @@ test('Dashboard renders as a direct home link with no submenu and no caret', () 
     assert.equal(item.includes('href="/finance"'), false);
     assert.equal(item.includes('href="/crypto"'), false);
 
-    const loadsLink = linkFor(item, 'Loads');
-    assert.match(loadsLink, /href="\/loads"/);
+    assert.equal(item.includes('>Loads<'), false, 'Loads moves into the Apps section');
 
     const dashboardAt = html.indexOf('>Dashboard<');
     const loadsAt = html.indexOf('>Loads<');
     const appsAt = html.indexOf('>Apps<');
+    const userAt = html.indexOf('>User<');
     const roleAt = html.indexOf('>Role Test View<');
-    assert.ok(loadsAt > dashboardAt, 'Loads sits under Dashboard');
-    assert.ok(appsAt > loadsAt, 'Loads stays above the Apps heading');
-    assert.ok(roleAt > loadsAt, 'Role Test View stays after Loads');
+    assert.ok(appsAt > dashboardAt, 'Apps heading follows Dashboard');
+    assert.ok(loadsAt > appsAt, 'Loads sits in the Apps section');
+    assert.ok(userAt > loadsAt, 'User heading follows the app links');
+    assert.ok(roleAt > loadsAt && roleAt < userAt, 'Role Test View stays with the app links');
     assert.match(html, /href="\/loads"/);
     assert.match(html, /href="\/bco-driver-test"/);
-    assert.match(html.slice(appsAt), new RegExp(caretPath));
+    assert.match(html, /href="\/settings\/account"/);
+    assert.match(html, /href="\/docs"/);
+    assert.equal(html.includes('href="/apps/calendar"'), false);
+    assert.equal(html.includes('href="/apps/todolist"'), false);
+    assert.equal(html.includes('>Widgets<'), false);
+    assert.equal(html.includes('>Documentation<'), false);
+    assert.match(html.slice(userAt), new RegExp(caretPath));
 });
 
 test('Dashboard is highlighted only on the home path and keeps the dashboard translation', () => {
@@ -160,9 +167,10 @@ test('the horizontal menu keeps Dashboard as a direct home link without those su
     const source = readFileSync(path.join(process.cwd(), 'components/layouts/sidebar.tsx'), 'utf8');
     const dashboardSource = source.slice(source.indexOf('IconMenuDashboard'), source.indexOf("{t('apps')}"));
     assert.match(dashboardSource, /t\('dashboard'\)/);
-    assert.match(dashboardSource, /t\('loads'\)/);
     assert.match(dashboardSource, /href="\/"/);
-    assert.match(dashboardSource, /href="\/loads"/);
+    assert.doesNotMatch(dashboardSource, /t\('loads'\)/);
     assert.doesNotMatch(dashboardSource, /toggleMenu\('dashboard'\)/);
     assert.doesNotMatch(dashboardSource, /t\('sales'\)|t\('analytics'\)|t\('finance'\)|t\('crypto'\)/);
+    assert.match(source, /href="\/loads"/);
+    assert.match(source, /t\('loads'\)/);
 });

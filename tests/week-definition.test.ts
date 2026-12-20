@@ -178,11 +178,11 @@ test('week period definition card uses responsive slider and mobile dropdown', (
 test('company tab uses two separate panel cards in a grid', () => {
     const panel = readFileSync(path.join(process.cwd(), 'components/users/account-settings/company-tab-panel.tsx'), 'utf8');
     assert.match(panel, /grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2/);
-    assert.match(panel, /<RateConfirmationForwardingCard/);
+    assert.match(panel, /data-company-open-slot/);
     assert.match(panel, /<WeekPeriodDefinitionCard/);
-    assert.doesNotMatch(panel, /RateConfirmationForwardingCard[^/]*embedded/);
+    assert.doesNotMatch(panel, /RateConfirmationForwardingCard/);
     const gridIdx = panel.indexOf('grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2');
-    const forwardingIdx = panel.indexOf('<RateConfirmationForwardingCard');
+    const slotIdx = panel.indexOf('data-company-open-slot');
     const weekIdx = panel.indexOf('<WeekPeriodDefinitionCard');
-    assert.ok(gridIdx > 0 && forwardingIdx > gridIdx && weekIdx > gridIdx);
+    assert.ok(gridIdx > 0 && slotIdx > gridIdx && weekIdx > slotIdx);
 });

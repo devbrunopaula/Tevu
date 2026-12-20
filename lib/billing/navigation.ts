@@ -33,7 +33,7 @@ import type { AccountSettingsTabId } from '@/lib/billing/subscription';
 
 export const BILLING_HISTORY_STORAGE_KEY = 'tevu.billing-history';
 
-const SETTINGS_PATHS = new Set(['/users/profile', '/users/user-account-settings']);
+const SETTINGS_PATHS = new Set(['/users/profile', '/users/user-account-settings', '/settings/account']);
 
 export type BillingHistoryStorage = {
     getItem: (key: string) => string | null;

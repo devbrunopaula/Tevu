@@ -1,5 +1,18 @@
 import { PUBLIC_API_BASE_URL } from '@/lib/api/v1/types';
 
+/** Spec server URL follows the caller so docs on each host test that host. */
+export function openApiServerUrl(request: Pick<Request, 'url'>): string {
+    try {
+        const origin = new URL(request.url).origin;
+        if (!origin || origin === 'null') {
+            return PUBLIC_API_BASE_URL;
+        }
+        return `${origin}/api/v1`;
+    } catch {
+        return PUBLIC_API_BASE_URL;
+    }
+}
+
 export const openApiDocument = {
     openapi: '3.1.0',
     info: {

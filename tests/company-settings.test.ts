@@ -64,8 +64,8 @@ test('API patch maps company phone and email', () => {
 test('account tabs include company for owners only', () => {
     assert.equal(canSeeCompanySettings('tenant_owner'), true);
     assert.equal(canSeeCompanySettings('driver'), false);
-    assert.deepEqual(visibleAccountSettingsTabs('tenant_owner'), ['personal', 'company', 'payment-details', 'subscription', 'preferences', 'security']);
-    assert.deepEqual(visibleAccountSettingsTabs('driver'), ['personal', 'preferences', 'security']);
+    assert.deepEqual(visibleAccountSettingsTabs('tenant_owner'), ['personal', 'company', 'payment-details', 'subscription', 'preferences']);
+    assert.deepEqual(visibleAccountSettingsTabs('driver'), ['personal', 'preferences']);
     assert.equal(resolveAccountSettingsTab('home', 'driver'), 'personal');
     assert.equal(resolveAccountSettingsTab('company', 'driver'), 'personal');
 });

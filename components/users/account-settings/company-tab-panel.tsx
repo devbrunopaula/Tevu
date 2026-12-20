@@ -14,7 +14,6 @@ import {
 } from '@/lib/onboarding/truck-share';
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import type { CompanySettingsPreloadState } from '@/lib/account/company-truck-setup-client';
-import { RateConfirmationForwardingCard } from '@/components/users/account-settings/rate-confirmation-forwarding-card';
 import { WeekPeriodDefinitionCard, weekDefinitionFromSetup } from '@/components/users/account-settings/week-period-definition-card';
 import type { AppRole } from '@/lib/auth/access';
 import { useEffect, useMemo, useState } from 'react';
@@ -29,7 +28,7 @@ function setupBody(tenantId: string, fields: Record<string, unknown>) {
     return JSON.stringify({ tenantId, ...fields });
 }
 
-export function CompanyTabPanel({ tenantId, role, preload }: CompanyTabPanelProps) {
+export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
     const [hydrated, setHydrated] = useState(false);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
@@ -406,7 +405,7 @@ export function CompanyTabPanel({ tenantId, role, preload }: CompanyTabPanelProp
             {saveError ? <p className="mt-2 text-sm text-danger">{saveError}</p> : null}
             </form>
             <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
-                <RateConfirmationForwardingCard tenantId={tenantId} role={role} panelClassName="panel h-full" />
+                <div className="hidden lg:block" data-company-open-slot="" />
                 <WeekPeriodDefinitionCard tenantId={tenantId} hydrated={hydrated} initial={weekDefinitionFromSetup(preload.status === 'ready' ? preload.data.setup : null)} />
             </div>
         </div>

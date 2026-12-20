@@ -6,7 +6,8 @@ import { createCompanyKey, mutateAdminControl, readAdminControl, revokeCompanyKe
 import { handleCreateDocument, handleCreateLoad, handleGetLoad, handleListDocuments, handleListLoads, handlePatchLoad } from '../lib/api/v1/handlers';
 import { generateApiKey, hashApiKey, newId } from '../lib/api/v1/keys';
 import { MemoryApiStore } from '../lib/api/v1/memory-store';
-import { openApiDocument } from '../lib/api/v1/openapi';
+import { GET as openApiJson } from '../app/api/v1/openapi.json/route';
+import { openApiDocument, openApiServerUrl } from '../lib/api/v1/openapi';
 import { permissionBadges } from '../lib/api/v1/present';
 import type { ApiKeyRecord, ApiScope } from '../lib/api/v1/types';
 import { PUBLIC_API_BASE_URL } from '../lib/api/v1/types';
@@ -260,6 +261,7 @@ test('plaintext keys are hashed and admin controls reject non-admins', async () 
 test('OpenAPI uses the Tevu app base URL and routes stay public for API keys', () => {
     assert.equal(openApiDocument.servers[0]?.url, PUBLIC_API_BASE_URL);
     assert.equal(PUBLIC_API_BASE_URL, 'https://tevu.app/api/v1');
+    assert.match(readFileSync(path.join(process.cwd(), 'components/api/api-docs.tsx'), 'utf8'), /url: '\/api\/v1\/openapi.json'/);
     assert.equal(openApiDocument.openapi, '3.1.0');
     assert.ok(openApiDocument.paths['/loads']);
     assert.ok(openApiDocument.paths['/loads/{id}/documents']);
@@ -288,6 +290,19 @@ function customerCopy(source: string): string {
     return Array.from(source.matchAll(/`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g)).map((match) => match[0]).join('\n');
 }
 
+test('OpenAPI server URL follows the request origin', async () => {
+    assert.equal(openApiServerUrl(new Request('https://dev.tevu.app/api/v1/openapi.json')), 'https://dev.tevu.app/api/v1');
+    assert.equal(openApiServerUrl(new Request('https://tevu.app/docs')), 'https://tevu.app/api/v1');
+    assert.equal(openApiServerUrl(new Request('https://tevu-git-preview.vercel.app/api/v1/openapi.json')), 'https://tevu-git-preview.vercel.app/api/v1');
+    assert.equal(openApiServerUrl({ url: 'not a url' }), PUBLIC_API_BASE_URL);
+
+    const response = await openApiJson(new Request('https://dev.tevu.app/api/v1/openapi.json'));
+    const body = (await response.json()) as { servers: Array<{ url: string }>; paths: Record<string, unknown> };
+    assert.equal(body.servers[0]?.url, 'https://dev.tevu.app/api/v1');
+    assert.ok(body.paths['/loads']);
+    assert.equal(openApiDocument.servers[0]?.url, 'https://tevu.app/api/v1');
+});
+
 test('customer and admin screens avoid internal jargon', () => {
     const files = [
         'components/api/api-keys-screen.tsx',
@@ -308,4 +323,7 @@ test('customer and admin screens avoid internal jargon', () => {
     assert.match(readFileSync(path.join(process.cwd(), 'components/api/api-keys-screen.tsx'), 'utf8'), /TevuLoader/);
     assert.match(readFileSync(path.join(process.cwd(), 'components/api/admin-api-screen.tsx'), 'utf8'), /Pause All API Traffic/);
     assert.match(readFileSync(path.join(process.cwd(), 'components/api/admin-api-screen.tsx'), 'utf8'), /Error Rate/);
+    assert.match(readFileSync(path.join(process.cwd(), 'lib/api/v1/supabase-store.ts'), 'utf8'), /id: record\.id/);
+    assert.match(readFileSync(path.join(process.cwd(), 'supabase/migrations/20270101120500_fix_api_keys_insert_id_grant.sql'), 'utf8'), /GRANT INSERT \(id\) ON TABLE public\.api_keys TO authenticated;/);
+    assert.match(readFileSync(path.join(process.cwd(), 'components/api/api-keys-screen.tsx'), 'utf8'), /href="\/docs"/);
 });
