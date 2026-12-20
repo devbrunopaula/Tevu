@@ -245,9 +245,9 @@ export function CompanyTabPanel({ tenantId, role, preload }: CompanyTabPanelProp
     }
 
     return (
-        <form
+        <div className="space-y-5" data-company-tab>
+            <form
             className="panel"
-            data-company-tab
             onSubmit={(event) => {
                 event.preventDefault();
                 void save();
@@ -321,8 +321,6 @@ export function CompanyTabPanel({ tenantId, role, preload }: CompanyTabPanelProp
                             <input id="usdot-number" className="form-input" value={usdotNumber} onChange={(e) => setUsdotNumber(e.target.value)} />
                         </AccountFormField>
                     </div>
-
-                    <RateConfirmationForwardingCard tenantId={tenantId} role={role} embedded />
 
                     <hr className="border-[#ebedf2] dark:border-[#1b2e4b]" />
 
@@ -405,6 +403,8 @@ export function CompanyTabPanel({ tenantId, role, preload }: CompanyTabPanelProp
                 </button>
             </div>
             {saveError ? <p className="mt-2 text-sm text-danger">{saveError}</p> : null}
-        </form>
+            </form>
+            <RateConfirmationForwardingCard tenantId={tenantId} role={role} />
+        </div>
     );
 }
