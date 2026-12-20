@@ -1,3 +1,4 @@
+import { formatComposeAttachmentSize, resolveComposeAttachmentChipKind } from '@/lib/mailbox/compose-attachment-ui';
 import { mailboxEmailsForIds, mailboxIdsFromEmails, type MailTeammate } from '@/lib/mailbox/directory';
 
 export type ComposeRecipientParams = {
@@ -76,6 +77,8 @@ export type PendingComposeAttachment = {
     storagePath?: string;
     attachmentId?: string;
     uploading: boolean;
+    uploadProgress?: number;
+    uploaded?: boolean;
     error?: string;
 };
 
@@ -89,13 +92,6 @@ export type ComposeDraftFields = {
 };
 
 export function attachmentPreviewFromFile(file: File): Pick<PendingComposeAttachment, 'name' | 'size' | 'type'> {
-    const mime = file.type || '';
-    let type = 'file';
-    if (mime.includes('image/')) {
-        type = 'image';
-    } else if (mime.includes('zip')) {
-        type = 'zip';
-    }
-    const size = file.size < 1_000_000 ? `${Math.max(1, Math.floor(file.size / 1000))}KB` : `${Math.floor(file.size / 1_000_000)}MB`;
-    return { name: file.name, size, type };
+    const type = resolveComposeAttachmentChipKind(file.name, file.type);
+    return { name: file.name, size: formatComposeAttachmentSize(file.size), type };
 }

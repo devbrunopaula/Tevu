@@ -38,6 +38,13 @@ import IconVideo from '@/components/icon/icon-video';
 import IconWheel from '@/components/icon/icon-wheel';
 import IconZipFile from '@/components/icon/icon-zip-file';
 import { deleteMailbox, loadMailbox, removeMailboxComposeAttachment, sendMailbox, updateMailbox } from '@/app/(defaults)/apps/mailbox/actions';
+import {
+    composeAttachmentUploadingToast,
+    composeAttachmentsUploadedToast,
+    filterNewComposeFiles,
+    formatComposeAttachmentSize,
+    resolveComposeAttachmentChipKind,
+} from '@/lib/mailbox/compose-attachment-ui';
 import { uploadComposeAttachmentViaSignedUrl, validateComposeAttachmentClient } from '@/lib/mailbox/compose-attachment-upload';
 import {
     attachmentPreviewFromFile,
@@ -54,6 +61,7 @@ import { MAIL_UNREAD_DOT_CLASS, applyMailboxReadState, inboxUnreadCount, mailRow
 import { mailboxDeepLinkId, shouldOpenMailboxDeepLink } from '@/lib/notifications/envelope-link';
 import { isOpenedMailInTrash, openedMailHeaderAddresses, printOpenedMailboxMail } from '@/lib/mailbox/opened-message';
 import { formatMailboxListTime, formatMailboxOpenedStamp, formatMailboxRelativeTime } from '@/lib/mailbox/time';
+import { MailboxComposeAttachFooter, MailboxComposeAttachmentList } from '@/components/apps/mailbox/compose-attachments';
 import MailRecipientPicker from '@/components/apps/mailbox/recipient-field';
 import OnlineStatusDot from '@/components/presence/online-dot';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
@@ -101,6 +109,15 @@ const ComponentsAppsMailbox = () => {
     const [pendingAttachments, setPendingAttachments] = useState<PendingComposeAttachment[]>([]);
     const [composeSubmitting, setComposeSubmitting] = useState<'save' | 'send' | null>(null);
     const composeFileInputRef = useRef<HTMLInputElement>(null);
+    const composeUploadTracker = useRef({ inFlight: 0, successInBatch: 0, uploadToastActive: false });
+
+    const resetComposeAttachments = () => {
+        setPendingAttachments([]);
+        composeUploadTracker.current = { inFlight: 0, successInBatch: 0, uploadToastActive: false };
+        if (composeFileInputRef.current) {
+            composeFileInputRef.current.value = '';
+        }
+    };
 
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
     const router = useRouter();
@@ -429,10 +446,7 @@ const ComponentsAppsMailbox = () => {
             return;
         }
         setComposeKey((key) => key + 1);
-        setPendingAttachments([]);
-        if (composeFileInputRef.current) {
-            composeFileInputRef.current.value = '';
-        }
+        resetComposeAttachments();
         setIsEdit(true);
     };
 
@@ -538,10 +552,7 @@ const ComponentsAppsMailbox = () => {
                 showMessage(draft ? 'Mail has been saved successfully to draft.' : 'Mail has been sent successfully.');
                 setSelectedMail(null);
                 setIsEdit(false);
-                setPendingAttachments([]);
-                if (composeFileInputRef.current) {
-                    composeFileInputRef.current.value = '';
-                }
+                resetComposeAttachments();
                 setParams(blankMailCompose(viewer.email || defaultParams.from));
                 void refreshMailbox();
             })
@@ -551,6 +562,19 @@ const ComponentsAppsMailbox = () => {
             })
             .finally(() => setComposeSubmitting(null));
         return true;
+    };
+
+    const finishComposeUploadBatch = () => {
+        const tracker = composeUploadTracker.current;
+        if (tracker.inFlight > 0) {
+            return;
+        }
+        tracker.uploadToastActive = false;
+        const uploadedCount = tracker.successInBatch;
+        tracker.successInBatch = 0;
+        if (uploadedCount > 0) {
+            showComposeToast(composeAttachmentsUploadedToast(uploadedCount));
+        }
     };
 
     const uploadComposeFiles = (files: File[]) => {
@@ -569,7 +593,20 @@ const ComponentsAppsMailbox = () => {
             }
             return;
         }
-        for (const file of files) {
+        const existing = pendingAttachments.map((row) => ({ name: row.name, size: row.size }));
+        const freshFiles = filterNewComposeFiles(files, existing, (file) => formatComposeAttachmentSize(file.size));
+        if (!freshFiles.length) {
+            return;
+        }
+        const draftFields = {
+            to: toEmail,
+            cc: ccEmail,
+            subject: params.title,
+            html: params.description || '',
+            parentMailId: params.parentMailId,
+            draftMailId: params.mailId,
+        };
+        for (const file of freshFiles) {
             const clientProblem = validateComposeAttachmentClient(file);
             if (clientProblem) {
                 showMessage(clientProblem, 'error');
@@ -577,23 +614,24 @@ const ComponentsAppsMailbox = () => {
             }
             const clientId = `pending:${crypto.randomUUID()}`;
             const preview = attachmentPreviewFromFile(file);
-            setPendingAttachments((current) => [...current, { clientId, ...preview, uploading: true }]);
-            const draftFields = {
-                to: toEmail,
-                cc: ccEmail,
-                subject: params.title,
-                html: params.description || '',
-                parentMailId: params.parentMailId,
-                draftMailId: params.mailId,
-            };
-            void uploadComposeAttachmentViaSignedUrl(file, draftFields)
+            composeUploadTracker.current.inFlight += 1;
+            if (!composeUploadTracker.current.uploadToastActive) {
+                composeUploadTracker.current.uploadToastActive = true;
+                showComposeToast(composeAttachmentUploadingToast(), 'info');
+            }
+            setPendingAttachments((current) => [...current, { clientId, ...preview, uploading: true, uploadProgress: 0 }]);
+            void uploadComposeAttachmentViaSignedUrl(file, draftFields, {
+                onProgress: (percent) => {
+                    setPendingAttachments((current) => current.map((row) => (row.clientId === clientId ? { ...row, uploadProgress: percent } : row)));
+                },
+            })
                 .then((result) => {
                     if (!result?.ok) {
                         showMessage(result?.error ?? 'Could not store that attachment.', 'error');
                         setPendingAttachments((current) => current.filter((row) => row.clientId !== clientId));
                         return;
                     }
-                    showMessage('Attachment uploaded.');
+                    composeUploadTracker.current.successInBatch += 1;
                     setParams((current: any) => ({
                         ...current,
                         mailId: result.mailId,
@@ -606,6 +644,8 @@ const ComponentsAppsMailbox = () => {
                                 ? {
                                       ...row,
                                       uploading: false,
+                                      uploaded: true,
+                                      uploadProgress: 100,
                                       attachmentId: result.attachment.id,
                                       storagePath: result.attachment.storagePath,
                                       name: result.attachment.name,
@@ -619,8 +659,19 @@ const ComponentsAppsMailbox = () => {
                 .catch(() => {
                     showMessage('Could not store that attachment.', 'error');
                     setPendingAttachments((current) => current.filter((row) => row.clientId !== clientId));
+                })
+                .finally(() => {
+                    composeUploadTracker.current.inFlight -= 1;
+                    finishComposeUploadBatch();
                 });
         }
+    };
+
+    const resolveComposeChipKind = (row: PendingComposeAttachment) => {
+        if (row.type === 'image' || row.type === 'pdf' || row.type === 'spreadsheet' || row.type === 'zip' || row.type === 'file') {
+            return row.type;
+        }
+        return resolveComposeAttachmentChipKind(row.name, row.type);
     };
 
     const removeComposeAttachment = (row: PendingComposeAttachment) => {
@@ -681,10 +732,7 @@ const ComponentsAppsMailbox = () => {
 
     const closeMsgPopUp = () => {
         setIsEdit(false);
-        setPendingAttachments([]);
-        if (composeFileInputRef.current) {
-            composeFileInputRef.current.value = '';
-        }
+        resetComposeAttachments();
         setSelectedTab('inbox');
         searchMails();
     };
@@ -705,6 +753,23 @@ const ComponentsAppsMailbox = () => {
             padding: '10px 20px',
         });
     };
+
+    const showComposeToast = (msg = '', type: 'success' | 'error' | 'info' = 'success') => {
+        const toast: any = Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: type === 'info' ? 5000 : 3000,
+            customClass: { container: 'toast' },
+        });
+        toast.fire({
+            icon: type,
+            title: msg,
+            padding: '10px 20px',
+        });
+    };
+
+    const composeAttachmentsUploading = pendingAttachments.some((row) => row.uploading);
 
     return (
         <div className="mailbox-app">
@@ -1736,65 +1801,43 @@ const ComponentsAppsMailbox = () => {
                                     />
                                 </div>
 
-                                <div className="space-y-3">
-                                    <h4 className="text-sm font-semibold">Attachments</h4>
-                                    {pendingAttachments.length > 0 ? (
-                                        <ul className="space-y-2">
-                                            {pendingAttachments.map((attachment) => (
-                                                <li
-                                                    key={attachment.clientId}
-                                                    className="flex items-center justify-between gap-3 rounded-md border border-white-light px-3 py-2 dark:border-[#1b2e4b]"
-                                                >
-                                                    <div className="flex min-w-0 items-center gap-2">
-                                                        {attachment.uploading ? <IconRefresh className="h-4 w-4 shrink-0 animate-spin text-primary" /> : <IconPaperclip className="h-4 w-4 shrink-0" />}
-                                                        <span className="min-w-0">
-                                                            <p className="truncate text-sm font-medium">{attachment.name}</p>
-                                                            <p className="text-xs text-white-dark">{attachment.uploading ? 'Uploading…' : attachment.size}</p>
-                                                        </span>
-                                                    </div>
-                                                    <button
-                                                        type="button"
-                                                        className="btn btn-outline-danger px-2 py-1"
-                                                        aria-label={`Remove ${attachment.name}`}
-                                                        disabled={attachment.uploading}
-                                                        onClick={() => removeComposeAttachment(attachment)}
-                                                    >
-                                                        <IconTrash className="h-4 w-4" />
-                                                    </button>
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    ) : null}
-                                    <div className="relative">
-                                        <input
-                                            ref={composeFileInputRef}
-                                            type="file"
-                                            className="form-input p-0 file:border-0 file:bg-primary/90 file:px-4 file:py-2 file:font-semibold file:text-white file:hover:bg-primary ltr:file:mr-5 rtl:file:ml-5"
-                                            multiple
-                                            accept="image/*,.heic,.heif,.zip,.pdf,.xls,.xlsx,.txt,.doc,.docx"
-                                            disabled={pendingAttachments.some((row) => row.uploading) || composeSubmitting !== null}
-                                            onChange={(event) => {
-                                                const picked = normalizeComposeFiles(event.target.files);
-                                                if (picked.length) {
-                                                    uploadComposeFiles(picked);
-                                                }
-                                                event.target.value = '';
-                                            }}
-                                        />
+                                <MailboxComposeAttachmentList
+                                    pendingAttachments={pendingAttachments}
+                                    fileInputRef={composeFileInputRef}
+                                    attachDisabled={composeSubmitting !== null}
+                                    onPickFiles={(picked) => uploadComposeFiles(normalizeComposeFiles(picked))}
+                                    onRemove={removeComposeAttachment}
+                                    resolveChipKind={resolveComposeChipKind}
+                                />
+                                <div className="mailbox-compose-footer mt-8 flex flex-col gap-4 border-t border-white-light pt-4 dark:border-[#1b2e4b] sm:flex-row sm:flex-wrap sm:items-center">
+                                    <MailboxComposeAttachFooter
+                                        pendingAttachments={pendingAttachments}
+                                        fileInputRef={composeFileInputRef}
+                                        attachDisabled={composeSubmitting !== null}
+                                        sendBlocked={composeAttachmentsUploading}
+                                        onPickFiles={(picked) => uploadComposeFiles(normalizeComposeFiles(picked))}
+                                        onRemove={removeComposeAttachment}
+                                        resolveChipKind={resolveComposeChipKind}
+                                    />
+                                    <div className="flex flex-wrap items-center gap-3 ltr:sm:ml-auto rtl:sm:mr-auto">
+                                        <button type="button" className="btn btn-outline-danger" onClick={closeMsgPopUp} disabled={composeSubmitting !== null}>
+                                            Close
+                                        </button>
+                                        <button type="button" className="btn btn-success flex items-center gap-2" onClick={() => saveMail('save')} disabled={composeSubmitting !== null}>
+                                            {composeSubmitting === 'save' ? <IconRefresh className="h-5 w-5 animate-spin" /> : null}
+                                            Save
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn btn-primary flex items-center gap-2"
+                                            data-mailbox-compose-send=""
+                                            onClick={() => saveMail('send')}
+                                            disabled={composeSubmitting !== null || composeAttachmentsUploading}
+                                        >
+                                            {composeSubmitting === 'send' ? <IconRefresh className="h-5 w-5 animate-spin" /> : null}
+                                            Send
+                                        </button>
                                     </div>
-                                </div>
-                                <div className="mt-8 flex items-center ltr:ml-auto rtl:mr-auto">
-                                    <button type="button" className="btn btn-outline-danger ltr:mr-3 rtl:ml-3" onClick={closeMsgPopUp} disabled={composeSubmitting !== null}>
-                                        Close
-                                    </button>
-                                    <button type="button" className="btn btn-success flex items-center gap-2 ltr:mr-3 rtl:ml-3" onClick={() => saveMail('save')} disabled={composeSubmitting !== null}>
-                                        {composeSubmitting === 'save' ? <IconRefresh className="h-5 w-5 animate-spin" /> : null}
-                                        Save
-                                    </button>
-                                    <button type="button" className="btn btn-primary flex items-center gap-2" onClick={() => saveMail('send')} disabled={composeSubmitting !== null}>
-                                        {composeSubmitting === 'send' ? <IconRefresh className="h-5 w-5 animate-spin" /> : null}
-                                        Send
-                                    </button>
                                 </div>
                             </form>
                         </div>
