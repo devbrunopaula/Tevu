@@ -7,6 +7,7 @@ import {
     loadsInPeriod,
     loadsInPriorKpiPeriod,
     periodInstantRange,
+    rpmSparklineSeries,
     type DispatchLoad,
     type KpiPeriod,
     type LoadStatus,
@@ -58,6 +59,14 @@ export type FleetWeeklyProfitDay = {
     fuelAndCostCents: number;
 };
 
+export type FleetStateProfit = {
+    code: string;
+    avgRpm: number | null;
+    loadCount: number;
+};
+
+export type FleetStateProfitTone = 'strong' | 'average' | 'weak' | 'empty';
+
 export type FleetOverviewMetrics = {
     trucksInRoute: { active: number; fleetSize: number; comparison: PeriodMetricComparison };
     totalLoads: { count: number; comparison: PeriodMetricComparison; sparkline: number[] };
@@ -68,6 +77,15 @@ export type FleetOverviewMetrics = {
         fuelAndCostCents: number | null;
         weeklyDays: FleetWeeklyProfitDay[];
     };
+    /** Month average RPM and fuel series for the Statistics card. */
+    pulse: {
+        avgRpm: number | null;
+        rpmSparkline: number[];
+        fuelCostCents: number | null;
+        fuelSparkline: number[];
+    };
+    /** Pickup-state profitability for the mini map. States with no loads are omitted. */
+    stateProfits: FleetStateProfit[];
     latestLoads: FleetLatestLoadRow[];
     complianceAlerts: FleetComplianceAlert[];
     recentDocuments: FleetDocumentRow[];
@@ -203,6 +221,105 @@ export function weeklyProfitDays(
         const fuelAndCostCents = Math.max(0, grossCents - revenueCents);
         return { key: `d-${index}`, label, revenueCents, fuelAndCostCents };
     });
+}
+
+const STATE_NAME_TO_CODE: Record<string, string> = {
+    alabama: 'AL',
+    alaska: 'AK',
+    arizona: 'AZ',
+    arkansas: 'AR',
+    california: 'CA',
+    colorado: 'CO',
+    connecticut: 'CT',
+    delaware: 'DE',
+    'district of columbia': 'DC',
+    florida: 'FL',
+    georgia: 'GA',
+    hawaii: 'HI',
+    idaho: 'ID',
+    illinois: 'IL',
+    indiana: 'IN',
+    iowa: 'IA',
+    kansas: 'KS',
+    kentucky: 'KY',
+    louisiana: 'LA',
+    maine: 'ME',
+    maryland: 'MD',
+    massachusetts: 'MA',
+    michigan: 'MI',
+    minnesota: 'MN',
+    mississippi: 'MS',
+    missouri: 'MO',
+    montana: 'MT',
+    nebraska: 'NE',
+    nevada: 'NV',
+    'new hampshire': 'NH',
+    'new jersey': 'NJ',
+    'new mexico': 'NM',
+    'new york': 'NY',
+    'north carolina': 'NC',
+    'north dakota': 'ND',
+    ohio: 'OH',
+    oklahoma: 'OK',
+    oregon: 'OR',
+    pennsylvania: 'PA',
+    'rhode island': 'RI',
+    'south carolina': 'SC',
+    'south dakota': 'SD',
+    tennessee: 'TN',
+    texas: 'TX',
+    utah: 'UT',
+    vermont: 'VT',
+    virginia: 'VA',
+    washington: 'WA',
+    'west virginia': 'WV',
+    wisconsin: 'WI',
+    wyoming: 'WY',
+};
+
+export function stateCodeFromLabel(value: string | null | undefined): string | null {
+    if (!value) {
+        return null;
+    }
+    const trimmed = value.trim();
+    if (/^[A-Za-z]{2}$/.test(trimmed)) {
+        return trimmed.toUpperCase();
+    }
+    return STATE_NAME_TO_CODE[trimmed.toLowerCase()] ?? null;
+}
+
+/** Profit-map bands: strong ≥ $3.25/mi, average $2.50–$3.24, weak below $2.50. */
+export function stateProfitTone(avgRpm: number | null): FleetStateProfitTone {
+    if (avgRpm == null || !Number.isFinite(avgRpm)) {
+        return 'empty';
+    }
+    if (avgRpm >= 3.25) {
+        return 'strong';
+    }
+    if (avgRpm >= 2.5) {
+        return 'average';
+    }
+    return 'weak';
+}
+
+export function buildStateProfits(loads: readonly DispatchLoad[]): FleetStateProfit[] {
+    const buckets = new Map<string, DispatchLoad[]>();
+    for (const load of loads) {
+        const code = stateCodeFromLabel(load.originState);
+        if (!code) {
+            continue;
+        }
+        const list = buckets.get(code) ?? [];
+        list.push(load);
+        buckets.set(code, list);
+    }
+    return Array.from(buckets.entries())
+        .map(([code, stateLoads]) => ({
+            code,
+            loadCount: stateLoads.length,
+            avgRpm: dispatchKpis(stateLoads).avgRpm,
+        }))
+        .sort((left, right) => left.code.localeCompare(right.code));
 }
 
 export function formatCompactMoney(cents: number | null): string {
@@ -423,6 +540,8 @@ export function buildFleetOverviewMetrics(input: {
     const netProfitCents = sumNetProfitCents(monthLoads);
     const totalGrossCents = sumTotalGrossCents(monthLoads);
     const fuelAndCostCents = deriveFuelAndCostCents(totalGrossCents, netProfitCents);
+    const weeklyDays = weeklyProfitDays(loads, now, weekDef);
+    const monthKpis = dispatchKpis(monthLoads);
 
     return {
         trucksInRoute: {
@@ -443,8 +562,15 @@ export function buildFleetOverviewMetrics(input: {
             netProfitCents,
             totalGrossCents,
             fuelAndCostCents,
-            weeklyDays: weeklyProfitDays(loads, now, weekDef),
+            weeklyDays,
         },
+        pulse: {
+            avgRpm: monthKpis.avgRpm,
+            rpmSparkline: rpmSparklineSeries(monthLoads),
+            fuelCostCents: fuelAndCostCents,
+            fuelSparkline: weeklyDays.map((day) => Math.round(day.fuelAndCostCents / 100)),
+        },
+        stateProfits: buildStateProfits(loads),
         latestLoads: buildLatestLoadRows(loads, input.members, input.truckUnitLabel),
         complianceAlerts: buildComplianceAlerts(input.compliance, now),
         recentDocuments: buildRecentDocuments(loads),
