@@ -2,6 +2,7 @@
 
 import { useTranslation } from '@/components/i18n/use-translation';
 import IconEye from '@/components/icon/icon-eye';
+import IconEyeOff from '@/components/icon/icon-eye-off';
 import IconLockDots from '@/components/icon/icon-lock-dots';
 import IconMail from '@/components/icon/icon-mail';
 import IconPhone from '@/components/icon/icon-phone';
@@ -61,6 +62,10 @@ export function AuthField({ id, label, type, placeholder, autoComplete, icon, va
     );
 }
 
+export function togglePasswordVisible(visible: boolean) {
+    return !visible;
+}
+
 export function AuthPasswordField({
     id,
     label,
@@ -70,6 +75,7 @@ export function AuthPasswordField({
     onChange,
     disabled,
     error,
+    defaultVisible = false,
 }: {
     id: string;
     label: string;
@@ -79,8 +85,9 @@ export function AuthPasswordField({
     onChange: (value: string) => void;
     disabled?: boolean;
     error?: string | null;
+    defaultVisible?: boolean;
 }) {
-    const [visible, setVisible] = useState(false);
+    const [visible, setVisible] = useState(defaultVisible);
     return (
         <div>
             <label htmlFor={id}>{label}</label>
@@ -94,19 +101,21 @@ export function AuthPasswordField({
                     value={value}
                     disabled={disabled}
                     onChange={(event) => onChange(event.target.value)}
-                    className={`form-input ps-10 pe-10 placeholder:text-white-dark disabled:cursor-not-allowed disabled:opacity-70 ${error ? 'border-danger focus:border-danger' : ''}`}
+                    aria-invalid={error ? true : undefined}
+                    className={`form-input ps-10 pe-10 pr-10 placeholder:text-white-dark disabled:cursor-not-allowed disabled:opacity-70 ${error ? 'border-danger focus:border-danger' : ''}`}
                 />
                 <span className="absolute start-4 top-1/2 -translate-y-1/2">
                     <IconLockDots fill={true} />
                 </span>
                 <button
                     type="button"
-                    className="absolute top-1/2 -translate-y-1/2 text-white-dark hover:text-primary ltr:right-3 rtl:left-3"
-                    onClick={() => setVisible((current) => !current)}
+                    className="absolute top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-white-dark hover:text-primary ltr:right-0 rtl:left-0"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => setVisible(togglePasswordVisible)}
                     aria-label={visible ? 'Hide password' : 'Show password'}
-                    tabIndex={-1}
+                    aria-pressed={visible}
                 >
-                    <IconEye className="h-5 w-5" />
+                    {visible ? <IconEyeOff className="h-5 w-5" /> : <IconEye className="h-5 w-5" />}
                 </button>
             </div>
             {error ? (
