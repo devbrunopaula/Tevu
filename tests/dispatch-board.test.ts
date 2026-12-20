@@ -9,17 +9,21 @@ function read(relativePath: string): string {
     return readFileSync(path.join(root, relativePath), 'utf8');
 }
 
-test('dispatch board KPI cards use equal-height grid and flex layout', () => {
+test('dispatch board renders Vristo KPI cards from a dedicated component', () => {
     const board = read('components/loads/dispatch-board.tsx');
+    const cards = read('components/loads/dispatch-kpi-cards.tsx');
+    assert.match(board, /<DispatchKpiCards loads=\{rows\} tablePeriod=\{period\}/);
+    assert.doesNotMatch(board, /function Kpi\(/);
     assert.match(
-        board,
+        cards,
         /mb-6 grid auto-rows-fr grid-cols-1 items-stretch gap-6 sm:grid-cols-2 xl:grid-cols-4/,
     );
-    assert.match(board, /panel flex h-full min-h-\[116px\] flex-col justify-between/);
-    assert.match(board, /<Kpi title="Active Loads"/);
-    assert.match(board, /<Kpi title=\{`BCO Gross · \$\{periodLabel\}`\}/);
-    assert.match(board, /<Kpi title=\{`Avg RPM · \$\{periodLabel\}`\}/);
-    assert.match(board, /<Kpi title="Missing PODs"/);
+    assert.match(cards, /panel flex h-full flex-col justify-between/);
+    assert.match(cards, />Active Loads</);
+    assert.match(cards, />BCO Gross</);
+    assert.match(cards, /title="Avg Rate Per Mile"/);
+    assert.match(cards, /title="Missing PODs"/);
+    assert.match(cards, /from '@\/components\/dropdown'/);
 });
 
 test('loads page passes canDeleteLoads for carrier owners and platform admins', () => {
@@ -31,7 +35,6 @@ test('dispatch board uses company week definition for period filters', () => {
     const board = read('components/loads/dispatch-board.tsx');
     const page = read('app/(defaults)/loads/page.tsx');
     assert.match(page, /weekDefinition=\{weekDefinition \?\? DEFAULT_WEEK_DEFINITION\}/);
-    assert.match(board, /loadsInPeriod\(rows, period, now, weekDefinition\)/);
     assert.match(board, /weekDef: weekDefinition/);
     assert.match(board, /DISPATCH_PERIODS\.map/);
     const dispatch = read('lib/loads/dispatch.ts');

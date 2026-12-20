@@ -35,6 +35,18 @@ export const DISPATCH_PERIOD_LABELS: Record<DispatchPeriod, string> = {
     all: 'All',
 };
 
+export const KPI_PERIODS = ['week', 'last_week', 'month', 'last_month'] as const;
+export type KpiPeriod = (typeof KPI_PERIODS)[number];
+
+export function isKpiPeriod(period: DispatchPeriod): period is KpiPeriod {
+    return (KPI_PERIODS as readonly string[]).includes(period);
+}
+
+/** KPI card period defaults to the table period, or This Week when the table is All Time / YTD. */
+export function kpiPeriodFromTable(period: DispatchPeriod): KpiPeriod {
+    return isKpiPeriod(period) ? period : 'week';
+}
+
 export const DISPATCH_COLUMNS = ['freightBill', 'status', 'agent', 'driver', 'dispatch', 'pickup', 'delivery', 'rpm', 'pod', 'rateCon'] as const;
 export type DispatchColumn = (typeof DISPATCH_COLUMNS)[number];
 
@@ -394,6 +406,56 @@ export function loadAnchorInstant(load: Pick<DispatchLoad, 'deliveryAt' | 'deliv
     return null;
 }
 
+function filterLoadsInInstantRange(loads: readonly DispatchLoad[], bounds: { start: Date; end: Date }): DispatchLoad[] {
+    const startMs = bounds.start.getTime();
+    const endMs = bounds.end.getTime();
+    return loads.filter((load) => {
+        const anchor = loadAnchorInstant(load);
+        return anchor != null && anchor.getTime() >= startMs && anchor.getTime() <= endMs;
+    });
+}
+
+function calendarMonthInstantRange(year: number, monthIndex: number): { start: Date; end: Date } {
+    const range = calendarMonthRange(year, monthIndex);
+    const [sy, sm, sd] = range.start.split('-').map(Number);
+    const [ey, em, ed] = range.end.split('-').map(Number);
+    return {
+        start: new Date(sy, sm - 1, sd, 0, 0, 0, 0),
+        end: new Date(ey, em - 1, ed, 23, 59, 59, 999),
+    };
+}
+
+/** Instant range for the period immediately before the selected KPI window. */
+export function priorKpiPeriodBounds(period: KpiPeriod, now: Date, weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION): { start: Date; end: Date } {
+    switch (period) {
+        case 'week':
+            return shiftedWorkWeek(now, -1, weekDef);
+        case 'last_week':
+            return shiftedWorkWeek(now, -2, weekDef);
+        case 'month': {
+            const anchor = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            return calendarMonthInstantRange(anchor.getFullYear(), anchor.getMonth());
+        }
+        case 'last_month': {
+            const anchor = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+            return calendarMonthInstantRange(anchor.getFullYear(), anchor.getMonth());
+        }
+        default: {
+            const exhaustive: never = period;
+            return exhaustive;
+        }
+    }
+}
+
+export function loadsInPriorKpiPeriod(
+    loads: readonly DispatchLoad[],
+    period: KpiPeriod,
+    now: Date,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+): DispatchLoad[] {
+    return filterLoadsInInstantRange(loads, priorKpiPeriodBounds(period, now, weekDef));
+}
+
 export function loadsInPeriod(
     loads: readonly DispatchLoad[],
     period: DispatchPeriod,
@@ -407,12 +469,73 @@ export function loadsInPeriod(
     if (!bounds) {
         return [...loads];
     }
-    const startMs = bounds.start.getTime();
-    const endMs = bounds.end.getTime();
-    return loads.filter((load) => {
-        const anchor = loadAnchorInstant(load);
-        return anchor != null && anchor.getTime() >= startMs && anchor.getTime() <= endMs;
-    });
+    return filterLoadsInInstantRange(loads, bounds);
+}
+
+export function loadStatusCounts(loads: readonly DispatchLoad[]): Record<LoadStatus, number> {
+    const counts = Object.fromEntries(LOAD_STATUSES.map((status) => [status, 0])) as Record<LoadStatus, number>;
+    for (const load of loads) {
+        if (isLoadStatus(load.status)) {
+            counts[load.status] += 1;
+        }
+    }
+    return counts;
+}
+
+export type PeriodMetricComparison = {
+    current: number;
+    prior: number;
+    changePercent: number | null;
+    progressPercent: number;
+    trend: 'up' | 'down' | 'flat' | 'new';
+};
+
+export function compareNumericPeriods(currentValue: number, priorValue: number): PeriodMetricComparison {
+    const current = Math.max(0, currentValue);
+    const prior = Math.max(0, priorValue);
+    const peak = Math.max(current, prior, 1);
+    const progressPercent = Math.round((current / peak) * 100);
+    if (prior <= 0 && current > 0) {
+        return { current, prior, changePercent: null, progressPercent: progressPercent || 100, trend: 'new' };
+    }
+    if (prior <= 0 && current <= 0) {
+        return { current, prior, changePercent: null, progressPercent: 0, trend: 'flat' };
+    }
+    const changePercent = ((current - prior) / prior) * 100;
+    const trend = changePercent > 0 ? 'up' : changePercent < 0 ? 'down' : 'flat';
+    return { current, prior, changePercent, progressPercent, trend };
+}
+
+export function compareBcoGrossPeriod(
+    loads: readonly DispatchLoad[],
+    period: KpiPeriod,
+    now: Date,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+): PeriodMetricComparison {
+    const currentLoads = loadsInPeriod(loads, period, now, weekDef);
+    const priorLoads = loadsInPriorKpiPeriod(loads, period, now, weekDef);
+    const current = dispatchKpis(currentLoads).bcoGrossCents ?? 0;
+    const prior = dispatchKpis(priorLoads).bcoGrossCents ?? 0;
+    return compareNumericPeriods(current, prior);
+}
+
+export function compareAvgRpmPeriod(
+    loads: readonly DispatchLoad[],
+    period: KpiPeriod,
+    now: Date,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+): PeriodMetricComparison & { currentRpm: number | null; priorRpm: number | null } {
+    const currentLoads = loadsInPeriod(loads, period, now, weekDef);
+    const priorLoads = loadsInPriorKpiPeriod(loads, period, now, weekDef);
+    const currentRpm = dispatchKpis(currentLoads).avgRpm;
+    const priorRpm = dispatchKpis(priorLoads).avgRpm;
+    const currentCentsPerMile = currentRpm != null ? currentRpm * 100 : 0;
+    const priorCentsPerMile = priorRpm != null ? priorRpm * 100 : 0;
+    return {
+        ...compareNumericPeriods(currentCentsPerMile, priorCentsPerMile),
+        currentRpm,
+        priorRpm,
+    };
 }
 
 export function dispatchKpis(loads: readonly DispatchLoad[]): DispatchKpis {
