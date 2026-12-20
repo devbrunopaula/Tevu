@@ -10,12 +10,10 @@ import IconLogin from '@/components/icon/icon-login';
 import IconMenu from '@/components/icon/icon-menu';
 import IconMessage from '@/components/icon/icon-message';
 import IconMessagesDot from '@/components/icon/icon-messages-dot';
-import IconMicrophoneOff from '@/components/icon/icon-microphone-off';
 import IconMoodSmile from '@/components/icon/icon-mood-smile';
 import IconPhone from '@/components/icon/icon-phone';
 import IconPhoneCall from '@/components/icon/icon-phone-call';
 import IconSearch from '@/components/icon/icon-search';
-import IconSend from '@/components/icon/icon-send';
 import IconSettings from '@/components/icon/icon-settings';
 import IconShare from '@/components/icon/icon-share';
 import IconTrashLines from '@/components/icon/icon-trash-lines';
@@ -82,6 +80,55 @@ function ChatDeliveryChecks({ state }: { state: DeliveryCheck }) {
                 </svg>
             )}
         </span>
+    );
+}
+
+function ChatComposerMicIcon() {
+    return (
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true" className="text-white-dark">
+            <rect x="9" y="3" width="6" height="10" rx="3" stroke="currentColor" strokeWidth="2" />
+            <path d="M5 11a7 7 0 0 0 14 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path d="M12 18v3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path d="M8 21h8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+    );
+}
+
+function ChatComposerSendArrowIcon() {
+    return (
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+            <path d="M12 19V5" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M7 10l5-5 5 5" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+}
+
+function ChatMessageBubbleTail({ outgoing }: { outgoing: boolean }) {
+    if (outgoing) {
+        return (
+            <svg
+                data-chat-message-bubble-tail="outgoing"
+                className="pointer-events-none absolute bottom-0 text-primary ltr:-right-[5px] rtl:-left-[5px]"
+                width="11"
+                height="14"
+                viewBox="0 0 11 14"
+                aria-hidden="true"
+            >
+                <path fill="currentColor" d="M11 14V0c0 0-4.2 1.1-7.2 5.8C1.4 9.8 0 12.8 0 14h11z" />
+            </svg>
+        );
+    }
+    return (
+        <svg
+            data-chat-message-bubble-tail="incoming"
+            className="pointer-events-none absolute bottom-0 text-black/10 dark:text-gray-800 ltr:-left-[5px] rtl:-right-[5px]"
+            width="11"
+            height="14"
+            viewBox="0 0 11 14"
+            aria-hidden="true"
+        >
+            <path fill="currentColor" d="M0 14V0c0 0 4.2 1.1 7.2 5.8C9.6 9.8 11 12.8 11 14H0z" />
+        </svg>
     );
 }
 
@@ -601,6 +648,7 @@ const ComponentsAppsChat = () => {
             sendMessage();
         }
     };
+    const composerHasText = textMessage.trim().length > 0;
 
     return (
         <div className="chat-app">
@@ -1031,16 +1079,19 @@ const ComponentsAppsChat = () => {
                                                             <div className={`max-w-[min(100%,280px)] sm:max-w-md ${outgoing ? 'items-end' : 'items-start'} flex flex-col`}>
                                                                 <div className={`group flex items-center gap-2 ${outgoing ? 'flex-row-reverse' : ''}`}>
                                                                     <div className={`relative flex flex-col overflow-visible ${outgoing ? 'items-end' : 'items-start'}`}>
-                                                                        <div
-                                                                            data-chat-message-bubble=""
-                                                                            className={`select-none rounded-md bg-black/10 p-4 py-2 dark:bg-gray-800 ${
-                                                                                message.fromUserId === selectedUser.userId
-                                                                                    ? '!bg-primary text-white ltr:rounded-br-none rtl:rounded-bl-none'
-                                                                                    : 'ltr:rounded-bl-none rtl:rounded-br-none'
-                                                                            }`}
-                                                                            {...bindBubble(message.id, { allowReactions: !isOwnMessage })}
-                                                                        >
-                                                                            {message.text}
+                                                                        <div className="relative max-w-full">
+                                                                            <div
+                                                                                data-chat-message-bubble=""
+                                                                                className={`select-none rounded-[20px] p-4 py-2 ${
+                                                                                    message.fromUserId === selectedUser.userId
+                                                                                        ? 'bg-primary text-white ltr:rounded-br-[6px] rtl:rounded-bl-[6px]'
+                                                                                        : 'bg-black/10 dark:bg-gray-800 ltr:rounded-bl-[6px] rtl:rounded-br-[6px]'
+                                                                                }`}
+                                                                                {...bindBubble(message.id, { allowReactions: !isOwnMessage })}
+                                                                            >
+                                                                                {message.text}
+                                                                            </div>
+                                                                            <ChatMessageBubbleTail outgoing={message.fromUserId === selectedUser.userId} />
                                                                         </div>
                                                                         {message.reactions ? (
                                                                             <div className={outgoing ? 'self-start' : undefined}>
@@ -1129,7 +1180,7 @@ const ComponentsAppsChat = () => {
                                     <div className="relative min-w-0 flex-1">
                                         <input
                                             ref={messageInputRef}
-                                            className="form-input h-14 min-h-[56px] w-full rounded-full border-0 bg-[#f4f4f4] py-0 text-base focus:outline-none dark:bg-[#1b2e4b] ltr:pl-12 ltr:pr-4 rtl:pl-4 rtl:pr-12"
+                                            className="form-input h-14 min-h-[56px] w-full rounded-[18px] border-0 bg-[#f4f4f4] py-0 text-base focus:outline-none dark:bg-[#1b2e4b] ltr:pl-12 ltr:pr-14 rtl:pl-14 rtl:pr-12"
                                             placeholder="Type a message"
                                             value={textMessage}
                                             onChange={(e: any) => setTextMessage(e.target.value)}
@@ -1146,6 +1197,26 @@ const ComponentsAppsChat = () => {
                                         >
                                             <IconMoodSmile className="h-6 w-6" />
                                         </button>
+                                        {composerHasText ? (
+                                            <button
+                                                type="button"
+                                                aria-label="Send message"
+                                                data-chat-composer-send=""
+                                                className="absolute top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[11px] bg-primary text-white transition-colors hover:bg-primary/90 ltr:right-2 rtl:left-2"
+                                                onClick={() => sendMessage()}
+                                            >
+                                                <ChatComposerSendArrowIcon />
+                                            </button>
+                                        ) : (
+                                            <button
+                                                type="button"
+                                                aria-label="Voice message"
+                                                data-chat-composer-mic=""
+                                                className="absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center ltr:right-1 rtl:left-1"
+                                            >
+                                                <ChatComposerMicIcon />
+                                            </button>
+                                        )}
                                         <ChatComposerEmojiPicker
                                             open={composerEmojiOpen}
                                             anchorRef={composerEmojiToggleRef}
@@ -1153,27 +1224,12 @@ const ComponentsAppsChat = () => {
                                             onPick={insertComposerEmoji}
                                         />
                                     </div>
-                                    <button
-                                        type="button"
-                                        aria-label="Send message"
-                                        data-chat-composer-send=""
-                                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-colors hover:bg-primary/90"
-                                        onClick={() => sendMessage()}
-                                    >
-                                        <IconSend className="h-7 w-7" />
-                                    </button>
-                                    <div className="hidden items-center space-x-3 rtl:space-x-reverse sm:flex">
-                                        <button type="button" className="rounded-md bg-[#f4f4f4] p-2 hover:bg-primary-light hover:text-primary dark:bg-[#1b2e4b]">
-                                            <IconMicrophoneOff />
-                                        </button>
+                                    <div className="hidden shrink-0 items-center space-x-3 rtl:space-x-reverse sm:flex">
                                         <button type="button" className="rounded-md bg-[#f4f4f4] p-2 hover:bg-primary-light hover:text-primary dark:bg-[#1b2e4b]">
                                             <IconDownload />
                                         </button>
                                         <button type="button" className="rounded-md bg-[#f4f4f4] p-2 hover:bg-primary-light hover:text-primary dark:bg-[#1b2e4b]">
                                             <IconCamera />
-                                        </button>
-                                        <button type="button" className="rounded-md bg-[#f4f4f4] p-2 hover:bg-primary-light hover:text-primary dark:bg-[#1b2e4b]">
-                                            <IconHorizontalDots className="opacity-70" />
                                         </button>
                                     </div>
                                 </div>

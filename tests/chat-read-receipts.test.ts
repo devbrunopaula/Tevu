@@ -344,7 +344,8 @@ test('chat wires receipts, the unread dot, and the peer realtime filter without 
     assert.match(chat, /data-chat-read-action="menu"/);
     assert.match(chat, /shrink-0/);
     assert.match(chat, /attachOwnChatRead/);
-    assert.match(chat, /IconSend/);
+    assert.match(chat, /data-chat-composer-send=""/);
+    assert.match(chat, /ChatComposerSendArrowIcon/);
     assert.match(chat, /IconPhone/);
     assert.match(chat, /IconMoodSmile/);
     assert.match(chat, /h-2\.5 w-2\.5 shrink-0 rounded-full bg-primary/);
