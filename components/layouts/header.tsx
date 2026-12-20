@@ -18,6 +18,7 @@ import IconSettings from '@/components/icon/icon-settings';
 import IconXCircle from '@/components/icon/icon-x-circle';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { navItems } from '@/components/layouts/nav-items';
+import HeaderQuickAdd from '@/components/layouts/header-quick-add';
 import TopbarNotices from '@/components/layouts/topbar-notices';
 import { TrialStatusBanner } from '@/components/layouts/trial-status-banner';
 import { useSyncedAvatarUrl } from '@/lib/account/use-avatar-sync';
@@ -100,7 +101,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                     <div className="horizontal-logo flex shrink-0 items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
                         <Link href="/" className="main-logo flex shrink-0 items-center">
                             <TevuIcon className="inline w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
-                            <span className={`align-middle transition-all duration-300 ltr:ml-1.5 rtl:mr-1.5 ${trial ? 'hidden' : 'hidden md:inline'}`}>
+                            <span className="align-middle hidden transition-all duration-300 ltr:ml-1.5 rtl:mr-1.5 md:inline">
                                 <TevuWordmark className="h-9" />
                             </span>
                         </Link>
@@ -122,7 +123,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                         </button>
                     </div>
 
-                    <div className={`${trial ? 'hidden xl:block' : 'hidden sm:block'} shrink-0 ltr:mr-2 rtl:ml-2`}>
+                    <div className="hidden shrink-0 sm:block ltr:mr-2 rtl:ml-2">
                         <ul className="flex items-center space-x-2 rtl:space-x-reverse dark:text-[#d0d2d6]">
                             <li>
                                 <button type="button" className={iconButtonClass} aria-label={t('calendar')} data-topbar-item="calendar">
@@ -142,8 +143,8 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                         </ul>
                     </div>
 
-                    <div className="flex min-w-0 flex-none items-center justify-end gap-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:flex-1 sm:justify-start sm:gap-2 sm:ltr:ml-0 sm:rtl:mr-0 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:items-center">
-                        <div className="flex w-auto min-w-0 items-center ltr:mr-auto rtl:ml-auto md:col-start-1 md:max-w-56 md:justify-self-start md:ltr:mr-0 md:rtl:ml-0">
+                    <div className="flex min-w-0 flex-none items-center justify-end gap-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:flex-1 sm:justify-start sm:gap-2 sm:ltr:ml-0 sm:rtl:mr-0">
+                        <div className="flex w-auto min-w-0 items-center ltr:mr-auto rtl:ml-auto md:max-w-56 md:ltr:mr-0 md:rtl:ml-0">
                             <div className="min-w-0 md:w-full md:max-w-56">
                                 <form
                                     className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:min-w-0 sm:translate-y-0 md:w-full`}
@@ -179,12 +180,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                                 </button>
                             </div>
                         </div>
-                        {trial ? (
-                            <div className="hidden shrink-0 md:col-start-2 md:flex md:items-center md:justify-self-center" data-trial-slot="center">
-                                <TrialStatusBanner trial={trial} placement="pill" />
-                            </div>
-                        ) : null}
-                        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 md:col-start-3 md:justify-self-end">
+                        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                             <div className="shrink-0">
                                 {themeConfig.theme === 'light' ? (
                                     <button className={iconButtonClass} onClick={() => chooseTheme('dark')} aria-label="Use dark mode" data-topbar-item="theme">
@@ -233,6 +229,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                                     </ul>
                                 </Dropdown>
                             </div>
+                            <HeaderQuickAdd />
                             <TopbarNotices role={account?.role ?? null} />
                             <div className="dropdown flex shrink-0">
                                 <Dropdown
@@ -294,7 +291,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                     </div>
                 </div>
 
-                <TrialStatusBanner trial={trial} placement="bar" />
+                <TrialStatusBanner trial={trial} />
 
                 <ul className="horizontal-menu hidden border-t border-[#ebedf2] bg-white px-6 py-1.5 font-semibold text-black rtl:space-x-reverse dark:border-[#191e3a] dark:bg-black dark:text-white-dark lg:space-x-1.5 xl:space-x-8">
                     {visibleNav.map((item) => (

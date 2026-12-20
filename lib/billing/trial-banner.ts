@@ -45,20 +45,22 @@ export function trialDaysRemaining(trialEndsAt: string | null | undefined, now: 
     return Math.ceil(remaining / DAY_MS);
 }
 
-function dayCount(days: number): string {
-    return `${days} ${days === 1 ? 'day' : 'days'}`;
+function trialStatusEnglish(daysLeft: number | null): string {
+    if (daysLeft === null) {
+        return 'Free Trial';
+    }
+    if (daysLeft === 0) {
+        return 'Free Trial · Ends today';
+    }
+    if (daysLeft === 1) {
+        return 'Free Trial · 1 day left';
+    }
+    return `Free Trial · ${daysLeft} days left`;
 }
 
-export function trialBannerLabel(input: { planName: string | null; daysLeft: number | null; urgent: boolean; surface: TrialBannerSurface }): string {
-    const plan = input.planName?.trim() || null;
-    if (input.daysLeft === null) {
-        return plan ? `${plan} Trial` : 'Trial';
-    }
-    const count = dayCount(input.daysLeft);
-    if (input.surface === 'mobile' && input.urgent) {
-        return plan ? `${plan} trial ends in ${count}` : `Trial ends in ${count}`;
-    }
-    return plan ? `${plan} Trial · ${count} left` : `Trial · ${count} left`;
+export function trialBannerLabel(input: { daysLeft: number | null; surface?: TrialBannerSurface }): string {
+    void input.surface;
+    return trialStatusEnglish(input.daysLeft);
 }
 
 /**
@@ -72,12 +74,13 @@ export function trialBannerModel(input: { role: AppRole; status: SubscriptionSta
     const planName = input.planTier ? planByTier(input.planTier).name : null;
     const daysLeft = trialDaysRemaining(input.trialEndsAt, input.now);
     const urgent = daysLeft !== null && daysLeft <= TRIAL_ENDING_SOON_DAYS;
+    const label = trialBannerLabel({ daysLeft });
     return {
         planName,
         daysLeft,
         urgent,
-        desktopLabel: trialBannerLabel({ planName, daysLeft, urgent, surface: 'desktop' }),
-        mobileLabel: trialBannerLabel({ planName, daysLeft, urgent, surface: 'mobile' }),
+        desktopLabel: label,
+        mobileLabel: label,
         upgradeHref: TRIAL_BANNER_UPGRADE_HREF,
     };
 }

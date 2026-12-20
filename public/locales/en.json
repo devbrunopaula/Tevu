@@ -497,6 +497,8 @@
     "month_dec": "Dec",
     "trial_banner_plan": "{plan} Trial",
     "trial_banner_plain": "Trial",
+    "trial_banner_free_trial": "Free Trial",
+    "trial_banner_free_trial_status": "Free Trial · {status}",
     "trial_banner_plan_status": "{plan} Trial · {status}",
     "trial_banner_status": "Trial · {status}",
     "trial_days_left": "{count} days left",

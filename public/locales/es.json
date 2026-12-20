@@ -497,6 +497,8 @@
     "month_dec": "dic",
     "trial_banner_plan": "Prueba {plan}",
     "trial_banner_plain": "Prueba",
+    "trial_banner_free_trial": "Prueba gratuita",
+    "trial_banner_free_trial_status": "Prueba gratuita · {status}",
     "trial_banner_plan_status": "Prueba {plan} · {status}",
     "trial_banner_status": "Prueba · {status}",
     "trial_days_left": "{count} días restantes",
