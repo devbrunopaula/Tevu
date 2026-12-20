@@ -7,6 +7,9 @@ export const TRIAL_BANNER_UPGRADE_HREF = '/users/profile?tab=subscription';
 /** Ending-soon treatment starts when this many days, or fewer, remain. */
 export const TRIAL_ENDING_SOON_DAYS = 3;
 
+/** Top-bar trial pill label — never names the subscribed plan tier while trialing. */
+export const TRIAL_BANNER_TRIAL_NAME = 'Free Trial';
+
 const DAY_MS = 86_400_000;
 
 export type TrialBannerSurface = 'desktop' | 'mobile';
@@ -49,16 +52,15 @@ function dayCount(days: number): string {
     return `${days} ${days === 1 ? 'day' : 'days'}`;
 }
 
-export function trialBannerLabel(input: { planName: string | null; daysLeft: number | null; urgent: boolean; surface: TrialBannerSurface }): string {
-    const plan = input.planName?.trim() || null;
+export function trialBannerLabel(input: { daysLeft: number | null; urgent: boolean; surface: TrialBannerSurface }): string {
     if (input.daysLeft === null) {
-        return plan ? `${plan} Trial` : 'Trial';
+        return TRIAL_BANNER_TRIAL_NAME;
     }
     const count = dayCount(input.daysLeft);
     if (input.surface === 'mobile' && input.urgent) {
-        return plan ? `${plan} trial ends in ${count}` : `Trial ends in ${count}`;
+        return `Free trial ends in ${count}`;
     }
-    return plan ? `${plan} Trial · ${count} left` : `Trial · ${count} left`;
+    return `${TRIAL_BANNER_TRIAL_NAME} · ${count} left`;
 }
 
 /**
@@ -76,8 +78,8 @@ export function trialBannerModel(input: { role: AppRole; status: SubscriptionSta
         planName,
         daysLeft,
         urgent,
-        desktopLabel: trialBannerLabel({ planName, daysLeft, urgent, surface: 'desktop' }),
-        mobileLabel: trialBannerLabel({ planName, daysLeft, urgent, surface: 'mobile' }),
+        desktopLabel: trialBannerLabel({ daysLeft, urgent, surface: 'desktop' }),
+        mobileLabel: trialBannerLabel({ daysLeft, urgent, surface: 'mobile' }),
         upgradeHref: TRIAL_BANNER_UPGRADE_HREF,
     };
 }

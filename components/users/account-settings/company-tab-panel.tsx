@@ -12,19 +12,21 @@ import {
     type TrailerMode,
     type TruckShareSetup,
 } from '@/lib/onboarding/truck-share';
+import { TevuLoader } from '@/components/elements/tevu-loader';
+import type { CompanySettingsPreloadState } from '@/lib/account/company-truck-setup-client';
 import { useEffect, useMemo, useState } from 'react';
 
 type CompanyTabPanelProps = {
     tenantId: string;
+    preload: CompanySettingsPreloadState;
 };
 
 function setupBody(tenantId: string, fields: Record<string, unknown>) {
     return JSON.stringify({ tenantId, ...fields });
 }
 
-export function CompanyTabPanel({ tenantId }: CompanyTabPanelProps) {
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState('');
+export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
+    const [hydrated, setHydrated] = useState(false);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
     const [touched, setTouched] = useState(false);
@@ -92,28 +94,13 @@ export function CompanyTabPanel({ tenantId }: CompanyTabPanelProps) {
     };
 
     useEffect(() => {
-        let cancelled = false;
-        const load = async () => {
-            setLoading(true);
-            setLoadError('');
-            const response = await fetch(`/api/onboarding/truck-setup?tenantId=${encodeURIComponent(tenantId)}`, { cache: 'no-store' });
-            if (cancelled) {
-                return;
-            }
-            if (!response.ok) {
-                setLoadError('Could not load company settings.');
-                setLoading(false);
-                return;
-            }
-            const body = (await response.json()) as { setup: TruckShareSetup; companyName: string | null; logoUrl: string | null };
-            applySetup(body.setup, body.companyName, body.logoUrl);
-            setLoading(false);
-        };
-        void load();
-        return () => {
-            cancelled = true;
-        };
-    }, [tenantId]);
+        if (preload.status !== 'ready') {
+            setHydrated(false);
+            return;
+        }
+        applySetup(preload.data.setup, preload.data.companyName, preload.data.logoUrl);
+        setHydrated(true);
+    }, [preload, tenantId]);
 
     const errors = useMemo(
         () =>
@@ -247,11 +234,11 @@ export function CompanyTabPanel({ tenantId }: CompanyTabPanelProps) {
         setTouched(false);
     };
 
-    if (loading) {
-        return <p className="panel text-white-dark">Loading company settings…</p>;
+    if (preload.status === 'error') {
+        return <p className="panel text-danger">{preload.error}</p>;
     }
-    if (loadError) {
-        return <p className="panel text-danger">{loadError}</p>;
+    if (preload.status === 'idle' || preload.status === 'loading' || !hydrated) {
+        return <TevuLoader label="Loading company settings" />;
     }
 
     return (

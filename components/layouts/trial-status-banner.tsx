@@ -1,49 +1,33 @@
 'use client';
 
 import { useTranslation } from '@/components/i18n/use-translation';
-import { getTranslation, type TranslateVars } from '@/i18n';
+import { getTranslation } from '@/i18n';
 import type { TrialBannerModel } from '@/lib/billing/trial-banner';
 import Link from 'next/link';
 import React from 'react';
 
-type Translate = (key: string, vars?: TranslateVars) => string;
-
-function translatedPlan(t: Translate, planName: string | null): string | null {
-    if (planName === 'Solo') {
-        return t('plan_name_solo');
-    }
-    if (planName === 'Fleet') {
-        return t('plan_name_fleet');
-    }
-    if (planName === 'Enterprise') {
-        return t('plan_name_enterprise');
-    }
-    return planName;
-}
-
 /** Visible banner copy. English stays identical to the billing labels, except the last day reads "Ends today". */
 export function trialBannerCopy(trial: TrialBannerModel, placement: 'pill' | 'bar'): string {
     const { t } = getTranslation();
-    const plan = translatedPlan(t, trial.planName);
     const days = trial.daysLeft;
     const mobileUrgent = placement === 'bar' && trial.urgent && days !== null;
 
     if (days === null) {
-        return plan ? t('trial_banner_plan', { plan }) : t('trial_banner_plain');
+        return t('trial_banner_free');
     }
     if (days === 0) {
         if (mobileUrgent) {
-            return plan ? t('trial_banner_ends_today', { plan }) : t('trial_ends_today');
+            return t('trial_banner_free_ends_today');
         }
         const status = t('trial_ends_today');
-        return plan ? t('trial_banner_plan_status', { plan, status }) : t('trial_banner_status', { status });
+        return t('trial_banner_free_status', { status });
     }
     if (mobileUrgent) {
         const time = days === 1 ? t('trial_day') : t('trial_days', { count: days });
-        return plan ? t('trial_banner_ends_in', { plan, time }) : t('trial_banner_plain_ends_in', { time });
+        return t('trial_banner_free_ends_in', { time });
     }
     const status = days === 1 ? t('trial_day_left') : t('trial_days_left', { count: days });
-    return plan ? t('trial_banner_plan_status', { plan, status }) : t('trial_banner_status', { status });
+    return t('trial_banner_free_status', { status });
 }
 
 const TONE = {
