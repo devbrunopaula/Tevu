@@ -338,15 +338,21 @@ function field<T>(value: T | null): ParsedField<T> {
     return value == null ? { value: null, source: 'missing' } : { value, source: 'extracted' };
 }
 
+const POSTING_CODE = /\bposting\s+code\s*[:#-]?\s*([A-Za-z]{3})\b/i;
 const LABELED_AGENCY_CODE = /(?:agency|agent)\s+code\s*[:#-]?\s*([A-Za-z]{3})\b/i;
 
 /**
- * Landstar agency codes are three letters (KCH, BDR, SBL). A labeled
- * "Agency Code" wins. Otherwise the agency name itself may be the code,
- * an all-caps code before the agency name, or a three-letter suffix after a dash.
+ * Landstar agency codes are three letters (KCH, BDR, SBL). Priority:
+ * labeled "Posting Code", then "Agency Code" / "Agent Code", then the agency
+ * name itself (bare three letters, leading code before the name, or suffix after a dash).
  */
 export function extractAgencyCode(documentText: string | null | undefined, agencyName: string | null | undefined): string | null {
-    const labeled = `${documentText ?? ''}\n${agencyName ?? ''}`.match(LABELED_AGENCY_CODE);
+    const doc = documentText ?? '';
+    const posting = doc.match(POSTING_CODE);
+    if (posting?.[1]) {
+        return posting[1].toUpperCase();
+    }
+    const labeled = `${doc}\n${agencyName ?? ''}`.match(LABELED_AGENCY_CODE);
     if (labeled?.[1]) {
         return labeled[1].toUpperCase();
     }

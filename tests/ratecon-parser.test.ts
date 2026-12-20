@@ -341,7 +341,7 @@ test('reads a 3-letter Landstar agency code without treating an agency name as a
             'Posting Code: AUH\nAgency Name: Taylor Shipping Solutions LLC - ALA',
             'Taylor Shipping Solutions LLC - ALA',
         ),
-        'ALA',
+        'AUH',
     );
 
     const parsed = parseRateConfirmation(`
@@ -380,7 +380,7 @@ Description Charge
 Total Line Haul $1,000.00
 `);
     assert.equal(bcoTrailingAgency.brokerOrAgent.value, 'Taylor Shipping Solutions LLC - ALA');
-    assert.equal(bcoTrailingAgency.agentCode.value, 'ALA');
+    assert.equal(bcoTrailingAgency.agentCode.value, 'AUH');
     assert.equal(bcoTrailingAgency.agentCode.source, 'extracted');
 });
 
