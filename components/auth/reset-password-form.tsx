@@ -1,6 +1,6 @@
 'use client';
 
-import { AuthAlert, AuthField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
+import { AuthAlert, AuthPasswordField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
@@ -63,13 +63,11 @@ const ResetPasswordForm = () => {
                     </Link>
                 </AuthAlert>
             ) : null}
-            <AuthField
+            <AuthPasswordField
                 id="password"
                 label={t('new_password')}
-                type="password"
                 placeholder={t('enter_new_password')}
                 autoComplete="new-password"
-                icon="lock"
                 value={password}
                 onChange={setPassword}
                 disabled={pending || success}
