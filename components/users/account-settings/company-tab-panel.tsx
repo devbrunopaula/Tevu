@@ -322,7 +322,7 @@ export function CompanyTabPanel({ tenantId, role, preload }: CompanyTabPanelProp
                         </AccountFormField>
                     </div>
 
-                    <RateConfirmationForwardingCard role={role} embedded />
+                    <RateConfirmationForwardingCard tenantId={tenantId} role={role} embedded />
 
                     <hr className="border-[#ebedf2] dark:border-[#1b2e4b]" />
 

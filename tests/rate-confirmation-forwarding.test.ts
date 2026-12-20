@@ -13,6 +13,7 @@ import {
 import { formatInboundEmailAddress } from '../lib/mailgun/recipient';
 
 const root = process.cwd();
+const TENANT = '00000000-0000-4000-8000-0000000000a1';
 
 test('role visibility matches inbound address RLS', () => {
     assert.equal(canSeeRateConfirmationForwarding('tenant_owner'), true);
@@ -34,6 +35,13 @@ test('copyTextToClipboard returns false without a DOM', async () => {
     assert.equal(await copyTextToClipboard('demo@in.tevu.app'), false);
 });
 
+test('fetchRateConfirmationForwardingToken scopes by tenant_id', () => {
+    const client = readFileSync(path.join(root, 'lib/account/rate-confirmation-forwarding-client.ts'), 'utf8');
+    assert.match(client, /fetchRateConfirmationForwardingToken\(tenantId: string\)/);
+    assert.match(client, /\.eq\('tenant_id', tenantId\)/);
+    assert.match(client, /\.maybeSingle\(\)/);
+});
+
 test('rate confirmation forwarding card UI wiring', () => {
     const card = readFileSync(path.join(root, 'components/users/account-settings/rate-confirmation-forwarding-card.tsx'), 'utf8');
     const panel = readFileSync(path.join(root, 'components/users/account-settings/company-tab-panel.tsx'), 'utf8');
@@ -52,16 +60,17 @@ test('rate confirmation forwarding card UI wiring', () => {
     assert.equal(card.includes('RLS'), false);
     assert.doesNotMatch(card, /Loading\.\.\./);
 
-    assert.match(panel, /RateConfirmationForwardingCard role=\{role\} embedded/);
+    assert.match(card, /fetchRateConfirmationForwardingToken\(tenantId\)/);
+    assert.match(panel, /RateConfirmationForwardingCard tenantId=\{tenantId\} role=\{role\} embedded/);
 });
 
 test('drivers render no forwarding card markup', () => {
-    const html = renderToStaticMarkup(createElement(RateConfirmationForwardingCard, { role: 'driver' }));
+    const html = renderToStaticMarkup(createElement(RateConfirmationForwardingCard, { tenantId: TENANT, role: 'driver' }));
     assert.equal(html, '');
 });
 
 test('eligible roles show loader until the address is fetched', () => {
-    const html = renderToStaticMarkup(createElement(RateConfirmationForwardingCard, { role: 'tenant_owner' }));
+    const html = renderToStaticMarkup(createElement(RateConfirmationForwardingCard, { tenantId: TENANT, role: 'tenant_owner' }));
     assert.match(html, /Loading forwarding address/);
     assert.doesNotMatch(html, /Loading\.\.\./);
 });

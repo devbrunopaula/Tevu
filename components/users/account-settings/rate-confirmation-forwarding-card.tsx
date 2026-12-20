@@ -14,12 +14,13 @@ import { useEffect, useState } from 'react';
 const COPIED_FEEDBACK_MS = 2000;
 
 type RateConfirmationForwardingCardProps = {
+    tenantId: string;
     role: AppRole;
     /** When true, renders as a section inside the company profile panel (no nested panel chrome). */
     embedded?: boolean;
 };
 
-export function RateConfirmationForwardingCard({ role, embedded = false }: RateConfirmationForwardingCardProps) {
+export function RateConfirmationForwardingCard({ tenantId, role, embedded = false }: RateConfirmationForwardingCardProps) {
     const [loading, setLoading] = useState(canSeeRateConfirmationForwarding(role));
     const [forwardingEmail, setForwardingEmail] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
@@ -32,7 +33,7 @@ export function RateConfirmationForwardingCard({ role, embedded = false }: RateC
         let cancelled = false;
         setLoading(true);
         void (async () => {
-            const result = await fetchRateConfirmationForwardingToken();
+            const result = await fetchRateConfirmationForwardingToken(tenantId);
             if (cancelled) {
                 return;
             }
@@ -44,7 +45,7 @@ export function RateConfirmationForwardingCard({ role, embedded = false }: RateC
         return () => {
             cancelled = true;
         };
-    }, [role]);
+    }, [role, tenantId]);
 
     useEffect(() => {
         if (!copied) {
