@@ -16,6 +16,17 @@ export type ChatReactionRow = {
     emoji: string;
 };
 
+export type ChatReactionDbRow = {
+    id: string;
+    message_id: string;
+    user_id: string;
+    emoji: string;
+};
+
+export type ReactionRealtimeChange =
+    | { kind: 'upsert'; row: ChatReactionRow; id?: string }
+    | { kind: 'remove'; row: ChatReactionRow };
+
 type ReactionAggregateRow = {
     emoji: string;
     count: number;
@@ -119,14 +130,59 @@ function readReactionRecord(record: Record<string, unknown> | null | undefined):
     return { messageId, userId, emoji };
 }
 
+function readReactionId(record: Record<string, unknown> | null | undefined): string | null {
+    if (!record || typeof record.id !== 'string') {
+        return null;
+    }
+    const id = record.id.trim();
+    return id.length > 0 ? id : null;
+}
+
+/** Supabase RLS DELETE payloads often include only `{ id }` in `payload.old`. */
+export function reactionDeleteIdFromRealtime(payload: RealtimeChange | null | undefined): string | null {
+    if (!payload || payload.table !== 'chat_message_reactions' || payload.eventType !== 'DELETE') {
+        return null;
+    }
+    return readReactionId(payload.old);
+}
+
+export function reactionRowIndexFromDbRows(rows: readonly ChatReactionDbRow[]): Map<string, ChatReactionRow> {
+    const byId = new Map<string, ChatReactionRow>();
+    for (const row of rows) {
+        const id = typeof row.id === 'string' ? row.id.trim() : '';
+        if (!id || !isAllowedChatReaction(row.emoji)) {
+            continue;
+        }
+        byId.set(id, { messageId: row.message_id, userId: row.user_id, emoji: row.emoji });
+    }
+    return byId;
+}
+
+export function removeReactionRowFromIndex(byId: Map<string, ChatReactionRow>, row: ChatReactionRow): void {
+    for (const [id, entry] of Array.from(byId.entries())) {
+        if (entry.messageId === row.messageId && entry.userId === row.userId && entry.emoji === row.emoji) {
+            byId.delete(id);
+        }
+    }
+}
+
+export function resolveReactionRemoveFromId(byId: ReadonlyMap<string, ChatReactionRow>, reactionId: string): ReactionRealtimeChange | null {
+    const row = byId.get(reactionId);
+    return row ? { kind: 'remove', row } : null;
+}
+
 /** INSERT or DELETE on chat_message_reactions for live updates. */
-export function reactionChangeFromRealtime(payload: RealtimeChange | null | undefined): { kind: 'upsert'; row: ChatReactionRow } | { kind: 'remove'; row: ChatReactionRow } | null {
+export function reactionChangeFromRealtime(payload: RealtimeChange | null | undefined): ReactionRealtimeChange | null {
     if (!payload || payload.table !== 'chat_message_reactions') {
         return null;
     }
     if (payload.eventType === 'INSERT') {
         const row = readReactionRecord(payload.new);
-        return row ? { kind: 'upsert', row } : null;
+        if (!row) {
+            return null;
+        }
+        const id = readReactionId(payload.new) ?? undefined;
+        return { kind: 'upsert', row, id };
     }
     if (payload.eventType === 'DELETE') {
         const row = readReactionRecord(payload.old);
@@ -195,7 +251,7 @@ export function applyReactionRealtime(contacts: readonly ChatContactView[], view
     });
 }
 
-export function reactionsFromDbRows(rows: readonly { message_id: string; user_id: string; emoji: string }[]): ChatReactionRow[] {
+export function reactionsFromDbRows(rows: readonly ChatReactionDbRow[]): ChatReactionRow[] {
     const out: ChatReactionRow[] = [];
     for (const row of rows) {
         if (!isAllowedChatReaction(row.emoji)) {

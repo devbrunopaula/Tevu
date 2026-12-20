@@ -11,6 +11,10 @@ import {
     applyReactionRealtime,
     applyReactionToggleLocal,
     reactionChangeFromRealtime,
+    reactionDeleteIdFromRealtime,
+    reactionRowIndexFromDbRows,
+    removeReactionRowFromIndex,
+    resolveReactionRemoveFromId,
     reactionViewFromItems,
     summarizeMessageReactions,
 } from '../lib/chat/reactions';
@@ -159,9 +163,9 @@ test('reactions toggle locally and realtime payload maps to upsert/remove', () =
     const insert = reactionChangeFromRealtime({
         eventType: 'INSERT',
         table: 'chat_message_reactions',
-        new: { message_id: 'm1', user_id: 'peer', emoji: '🚛' },
+        new: { id: 'r1', message_id: 'm1', user_id: 'peer', emoji: '🚛' },
     });
-    assert.deepEqual(insert, { kind: 'upsert', row: { messageId: 'm1', userId: 'peer', emoji: '🚛' } });
+    assert.deepEqual(insert, { kind: 'upsert', row: { messageId: 'm1', userId: 'peer', emoji: '🚛' }, id: 'r1' });
 
     const remove = reactionChangeFromRealtime({
         eventType: 'DELETE',
@@ -174,6 +178,76 @@ test('reactions toggle locally and realtime payload maps to upsert/remove', () =
 
 test('applyReactionRealtime is covered for peer and viewer paths', () => {
     assert.equal(typeof applyReactionRealtime, 'function');
+});
+
+test('reactionDeleteIdFromRealtime reads Supabase RLS DELETE payloads with only id', () => {
+    const reactionId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+    const payload = {
+        eventType: 'DELETE',
+        table: 'chat_message_reactions',
+        old: { id: reactionId },
+    };
+    assert.equal(reactionDeleteIdFromRealtime(payload), reactionId);
+    assert.equal(reactionChangeFromRealtime(payload), null);
+
+    const resolved = resolveReactionRemoveFromId(
+        new Map([[reactionId, { messageId: 'm1', userId: 'peer', emoji: '❤️' }]]),
+        reactionId,
+    );
+    assert.deepEqual(resolved, { kind: 'remove', row: { messageId: 'm1', userId: 'peer', emoji: '❤️' } });
+    assert.equal(resolveReactionRemoveFromId(new Map(), reactionId), null);
+});
+
+test('reaction id index supports instant DELETE resolution and cleanup', () => {
+    const dbRows = [
+        { id: 'r1', message_id: 'm1', user_id: 'peer', emoji: '👍' },
+        { id: 'r2', message_id: 'm1', user_id: 'me', emoji: '🔥' },
+    ];
+    const byId = reactionRowIndexFromDbRows(dbRows);
+    assert.equal(byId.size, 2);
+    assert.deepEqual(byId.get('r1'), { messageId: 'm1', userId: 'peer', emoji: '👍' });
+
+    const contacts = applyReactionRealtime(
+        [
+            {
+                userId: 'ada',
+                conversationId: 'c1',
+                name: 'Ada',
+                path: '',
+                lastMessageAt: '',
+                preview: '',
+                messages: [
+                    {
+                        id: 'm1',
+                        fromUserId: 'ada',
+                        toUserId: 'me',
+                        text: 'hi',
+                        createdAt: '',
+                        reactions: reactionViewFromItems([{ emoji: '👍', count: 1, mine: false }], 1),
+                    },
+                ],
+                unreadCount: 0,
+                markedUnread: false,
+                peerLastReadAt: null,
+                active: false,
+                group: false,
+            },
+        ],
+        'me',
+        { kind: 'remove', row: { messageId: 'm1', userId: 'peer', emoji: '👍' } },
+    );
+    assert.equal(contacts[0]?.messages[0]?.reactions, undefined);
+
+    removeReactionRowFromIndex(byId, { messageId: 'm1', userId: 'peer', emoji: '👍' });
+    assert.equal(byId.has('r1'), false);
+    assert.equal(byId.has('r2'), true);
+
+    const chat = read('components/apps/chat/components-apps-chat.tsx');
+    assert.match(chat, /reactionRowsByIdRef/);
+    assert.match(chat, /reactionDeleteIdFromRealtime/);
+    assert.match(chat, /resolveReactionRemoveFromId/);
+    assert.match(chat, /scheduleRefreshChat\(\)/);
+    assert.match(read('app/(defaults)/apps/chat/actions.ts'), /select\('id, message_id, user_id, emoji'\)/);
 });
 
 test('chat actions and migration stay tenant scoped', () => {

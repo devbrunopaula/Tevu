@@ -3,7 +3,7 @@
 import { signedAvatarUrls } from '@/lib/communication/avatars';
 import { requireCommunicationAccess } from '@/lib/communication/access';
 import { countUnreadMessages, sortChatContacts } from '@/lib/chat/live';
-import { isAllowedChatReaction, mergeMessagesWithReactions, reactionsFromDbRows } from '@/lib/chat/reactions';
+import { isAllowedChatReaction, mergeMessagesWithReactions, reactionRowIndexFromDbRows, reactionsFromDbRows, type ChatReactionRow } from '@/lib/chat/reactions';
 import { chatReadStateRow, chatReadWriteForMark } from '@/lib/chat/receipts';
 import { chatMessageView, type ChatContactView, type ChatViewer } from '@/lib/chat/view';
 import { isUuid } from '@/lib/loads/files';
@@ -17,6 +17,8 @@ export type ChatPayload = {
     viewer: ChatViewer;
     contacts: ChatContactView[];
     tenantId: string;
+    /** Reaction row ids for resolving RLS-truncated Realtime DELETE payloads (`old: { id }` only). */
+    reactionRowsById: Record<string, ChatReactionRow>;
 };
 
 type MemberRow = { user_id: string; full_name: string | null; email: string | null; avatar_path?: string | null };
@@ -51,12 +53,12 @@ export async function loadChat(): Promise<ChatPayload | null> {
         supabase.from('chat_conversations').select('id, type, title, last_message_at').eq('tenant_id', access.tenantId),
         supabase.from('chat_participants').select('conversation_id, user_id').eq('tenant_id', access.tenantId),
         supabase.from('chat_messages').select('id, conversation_id, sender_id, body, created_at, deleted_at').eq('tenant_id', access.tenantId).order('created_at', { ascending: true }),
-        supabase.from('chat_message_reactions').select('message_id, user_id, emoji').eq('tenant_id', access.tenantId),
+        supabase.from('chat_message_reactions').select('id, message_id, user_id, emoji').eq('tenant_id', access.tenantId),
         supabase.from('chat_read_state').select('conversation_id, last_read_at, marked_unread').eq('tenant_id', access.tenantId).eq('user_id', access.userId),
         supabase.from('chat_read_state').select('conversation_id, last_read_at').eq('tenant_id', access.tenantId).eq('peer_user_id', access.userId),
     ]);
     if (directory.error || conversationsResult.error || participantsResult.error || messagesResult.error) {
-        return { viewer: viewerFrom(access, ''), contacts: [], tenantId: access.tenantId };
+        return { viewer: viewerFrom(access, ''), contacts: [], tenantId: access.tenantId, reactionRowsById: {} };
     }
 
     const directoryRows = (directory.data ?? []) as MemberRow[];
@@ -64,7 +66,9 @@ export async function loadChat(): Promise<ChatPayload | null> {
     const conversations = (conversationsResult.data ?? []) as ConversationRow[];
     const participants = (participantsResult.data ?? []) as ParticipantRow[];
     const messages = ((messagesResult.data ?? []) as MessageRow[]).filter((message) => !message.deleted_at);
-    const reactionRows = reactionsResult.error ? [] : reactionsFromDbRows((reactionsResult.data ?? []) as { message_id: string; user_id: string; emoji: string }[]);
+    const reactionDbRows = reactionsResult.error ? [] : ((reactionsResult.data ?? []) as { id: string; message_id: string; user_id: string; emoji: string }[]);
+    const reactionRows = reactionsFromDbRows(reactionDbRows);
+    const reactionRowsById = Object.fromEntries(reactionRowIndexFromDbRows(reactionDbRows));
     const readByConversation = new Map<string, string | null>();
     const markedUnreadByConversation = new Map<string, boolean>();
     if (!readResult.error) {
@@ -173,7 +177,7 @@ export async function loadChat(): Promise<ChatPayload | null> {
         });
     }
 
-    return { viewer: viewerFrom(access, avatars.get(access.userId) ?? ''), contacts: sortChatContacts(contacts), tenantId: access.tenantId };
+    return { viewer: viewerFrom(access, avatars.get(access.userId) ?? ''), contacts: sortChatContacts(contacts), tenantId: access.tenantId, reactionRowsById };
 }
 
 function unreadFor(thread: MessageRow[], viewerId: string, conversationId: string | null, read: Map<string, string | null> | 'failed'): number {
