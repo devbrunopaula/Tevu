@@ -108,10 +108,25 @@ function memoryNotifications(seed: StoredNotification[] = []) {
                     row.read = true;
                 }
             },
-            async dismiss({ tenantId, userId, id }) {
-                const index = rows.findIndex((row) => row.tenantId === tenantId && row.id === id && (row.userId === null || row.userId === userId));
-                if (index >= 0) {
+            async dismiss({ tenantId, userId, id, types }) {
+                for (let index = rows.length - 1; index >= 0; index -= 1) {
+                    const row = rows[index]!;
+                    if (row.tenantId !== tenantId) {
+                        continue;
+                    }
+                    if (row.userId !== null && row.userId !== userId) {
+                        continue;
+                    }
+                    if (id && row.id !== id) {
+                        continue;
+                    }
+                    if (types && !types.includes(row.type)) {
+                        continue;
+                    }
                     rows.splice(index, 1);
+                    if (id) {
+                        return;
+                    }
                 }
             },
         },
@@ -315,6 +330,7 @@ test('dismiss removes a visible alert and refuses billing or another tenant', as
         (error: unknown) => error instanceof NotificationHttpError && error.status === 400,
     );
     assert.equal(readDismissInput({ id: systemId }).id, systemId);
+    assert.deepEqual(readDismissInput({ all: true, channel: 'alerts' }), { all: true, channel: 'alerts' });
 
     await assert.rejects(
         () => dismissNotification({ userId: null, role: 'driver', tenantId: tenantA }, { id: systemId }, deps),
@@ -367,6 +383,42 @@ test('dismiss removes a visible alert and refuses billing or another tenant', as
     assert.equal(
         rows.some((row) => row.id === billingId),
         true,
+    );
+});
+
+test('dismiss all alerts clears every visible bell row without touching messages', async () => {
+    const { rows, deps } = memoryNotifications([
+        stored({ id: '00000000-0000-4000-8000-0000000000c1', type: 'trial_ending', title: 'Trial', tenantId: tenantA }),
+        stored({ id: '00000000-0000-4000-8000-0000000000c5', type: 'system', title: 'Maintenance', tenantId: tenantA }),
+        stored({ id: '00000000-0000-4000-8000-0000000000c4', type: 'message', title: 'Ada', body: 'Hello', tenantId: tenantA }),
+    ]);
+
+    const cleared = await dismissNotification(actor('tenant_owner', ownerA), { all: true, channel: 'alerts' }, deps);
+    assert.equal(cleared.status, 200);
+    assert.equal(
+        rows.some((row) => row.type !== 'message'),
+        false,
+    );
+    assert.equal(rows.filter((row) => row.type === 'message').length, 1);
+
+    const feed = await getNotifications(actor('tenant_owner', ownerA), deps, Date.now());
+    const body = await feed.json();
+    assert.deepEqual(body.alerts, []);
+    assert.equal(body.alertUnreadCount, 0);
+    assert.equal(body.messages.length, 1);
+
+    const { rows: driverRows, deps: driverDeps } = memoryNotifications([
+        stored({ id: '00000000-0000-4000-8000-0000000000c1', type: 'trial_ending', title: 'Trial', tenantId: tenantA }),
+        stored({ id: '00000000-0000-4000-8000-0000000000c5', type: 'system', title: 'Maintenance', tenantId: tenantA }),
+    ]);
+    await dismissNotification(actor('driver', driverA), { all: true, channel: 'alerts' }, driverDeps);
+    assert.equal(
+        driverRows.some((row) => row.id === '00000000-0000-4000-8000-0000000000c1'),
+        true,
+    );
+    assert.equal(
+        driverRows.some((row) => row.id === '00000000-0000-4000-8000-0000000000c5'),
+        false,
     );
 });
 
@@ -580,8 +632,13 @@ test('the webhook route records notifications and the menus split mail from the 
     assert.match(notices, /data-topbar-item="messages"[\s\S]*IconMailDot[\s\S]*tone="primary"/);
     assert.match(notices, /data-topbar-item="alerts"[\s\S]*IconBellBing[\s\S]*UnreadPulse unreadCount=\{alertUnread\}/);
     assert.match(notices, /canSeeNotificationBell/);
+    assert.match(notices, /IconX/);
     assert.doesNotMatch(notices, /IconXCircle/);
     assert.match(notices, /event\.stopPropagation\(\)/);
+    assert.match(notices, /void dismiss\(item\.id\)/);
+    assert.match(notices, /readAllAlerts/);
+    assert.match(notices, /dismissAllAlertsLocal/);
+    assert.match(notices, /all: true, channel: 'alerts'/);
     assert.match(notices, /\/api\/notifications\/dismiss/);
     assert.match(notices, /openAlert\(item\)/);
     assert.match(notices, /btn btn-primary btn-small block w-full/);

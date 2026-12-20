@@ -38,7 +38,7 @@ export type NotificationRepository = {
     find(input: { tenantId: string; userId: string; id: string }): Promise<StoredNotification | null>;
     insert(draft: NotificationDraft): Promise<void>;
     markRead(input: { tenantId: string; userId: string; id?: string; types?: readonly string[] }): Promise<void>;
-    dismiss(input: { tenantId: string; userId: string; id: string }): Promise<void>;
+    dismiss(input: { tenantId: string; userId: string; id?: string; types?: readonly string[] }): Promise<void>;
 };
 
 export type NotificationDeps = {
@@ -205,18 +205,37 @@ export async function markNotificationsRead(actor: NotificationActor, input: Mar
 }
 
 export type DismissNotificationInput = {
-    id: string;
+    id?: string;
+    all?: boolean;
+    channel?: 'alerts';
 };
+
+function alertTypesForRole(role: AppRole): readonly string[] {
+    return canSeeBillingAlerts(role)
+        ? (['trial_ending', 'plan_upgraded', 'plan_switched', 'trial_started', 'system'] as const)
+        : (['system'] as const);
+}
 
 export function readDismissInput(body: unknown): DismissNotificationInput {
     if (!body || typeof body !== 'object') {
         throw new NotificationHttpError(400, 'Request body must be JSON.');
     }
-    const id = typeof (body as { id?: unknown }).id === 'string' ? (body as { id: string }).id.trim() : '';
-    if (!UUID.test(id)) {
-        throw new NotificationHttpError(400, 'Notification id must be a UUID.');
+    const record = body as { id?: unknown; all?: unknown; channel?: unknown };
+    const id = typeof record.id === 'string' ? record.id.trim() : '';
+    const channel = record.channel === 'alerts' ? record.channel : undefined;
+    if (id) {
+        if (!UUID.test(id)) {
+            throw new NotificationHttpError(400, 'Notification id must be a UUID.');
+        }
+        return { id };
     }
-    return { id };
+    if (record.all === true) {
+        if (channel !== 'alerts') {
+            throw new NotificationHttpError(400, 'channel must be alerts.');
+        }
+        return { all: true, channel };
+    }
+    throw new NotificationHttpError(400, 'Provide a notification id or dismiss every alert.');
 }
 
 export async function dismissNotification(actor: NotificationActor, input: DismissNotificationInput, deps: NotificationDeps): Promise<Response> {
@@ -227,11 +246,29 @@ export async function dismissNotification(actor: NotificationActor, input: Dismi
         throw new NotificationHttpError(400, 'No tenant is available for notifications.');
     }
 
-    const scope = { userId: actor.userId, role: actor.role, tenantId: actor.tenantId };
-    const row = await deps.notifications.find({ tenantId: actor.tenantId, userId: actor.userId, id: input.id });
-    if (!row || !visibleToActor(row, scope)) {
-        throw new NotificationHttpError(404, 'Notification not found.');
+    if (input.channel === 'alerts' && !canSeeNotificationBell(actor.role)) {
+        throw new NotificationHttpError(403, 'Notifications are not available for this role.');
     }
-    await deps.notifications.dismiss({ tenantId: actor.tenantId, userId: actor.userId, id: row.id });
-    return Response.json({ ok: true });
+
+    const scope = { userId: actor.userId, role: actor.role, tenantId: actor.tenantId };
+
+    if (input.id) {
+        const row = await deps.notifications.find({ tenantId: actor.tenantId, userId: actor.userId, id: input.id });
+        if (!row || !visibleToActor(row, scope)) {
+            throw new NotificationHttpError(404, 'Notification not found.');
+        }
+        await deps.notifications.dismiss({ tenantId: actor.tenantId, userId: actor.userId, id: row.id });
+        return Response.json({ ok: true });
+    }
+
+    if (input.all && input.channel === 'alerts') {
+        await deps.notifications.dismiss({
+            tenantId: actor.tenantId,
+            userId: actor.userId,
+            types: alertTypesForRole(actor.role),
+        });
+        return Response.json({ ok: true });
+    }
+
+    throw new NotificationHttpError(400, 'Provide a notification id or dismiss every alert.');
 }

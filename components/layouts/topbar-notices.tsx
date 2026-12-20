@@ -13,6 +13,7 @@ import IconInfoTriangle from '@/components/icon/icon-info-triangle';
 import IconMailDot from '@/components/icon/icon-mail-dot';
 import IconMessage from '@/components/icon/icon-message';
 import IconSettings from '@/components/icon/icon-settings';
+import IconX from '@/components/icon/icon-x';
 import { UnreadPulse } from '@/components/layouts/unread-pulse';
 import type { AppRole } from '@/lib/auth/access';
 import {
@@ -61,6 +62,14 @@ function dismissLocal(payload: NotificationsPayload, id: string): NotificationsP
         ...payload,
         alerts,
         alertUnreadCount: alerts.filter((item) => !item.read).length,
+    };
+}
+
+function dismissAllAlertsLocal(payload: NotificationsPayload): NotificationsPayload {
+    return {
+        ...payload,
+        alerts: [],
+        alertUnreadCount: 0,
     };
 }
 
@@ -247,6 +256,32 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
         }
     };
 
+    const readAllAlerts = async () => {
+        setPayload((current) => dismissAllAlertsLocal(current));
+        try {
+            const [readResponse, dismissResponse] = await Promise.all([
+                fetch('/api/notifications/read', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ all: true, channel: 'alerts' }),
+                }),
+                fetch('/api/notifications/dismiss', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ all: true, channel: 'alerts' }),
+                }),
+            ]);
+            if (!readResponse.ok || !dismissResponse.ok) {
+                const feed = await loadNotificationFeed();
+                if (feed) {
+                    setPayload(feed);
+                }
+            }
+        } catch {
+            // The optimistic empty list stays until the next load.
+        }
+    };
+
     const openAlert = (item: TopbarNotification) => {
         void dismiss(item.id);
         setOpen(null);
@@ -413,7 +448,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                         {payload.alerts.map((item) => (
                                             <li key={item.id} className={rowBackground(item)}>
                                                 <div
-                                                    className="flex w-full min-w-0 items-start gap-3 px-4 py-3.5 text-left focus:outline-none"
+                                                    className="relative flex w-full min-w-0 items-start gap-3 py-3.5 pl-4 pr-11 text-left focus:outline-none"
                                                     onClick={() => openAlert(item)}
                                                     role="button"
                                                     tabIndex={0}
@@ -462,6 +497,17 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                                             ) : null}
                                                         </span>
                                                     </span>
+                                                    <button
+                                                        type="button"
+                                                        aria-label={t('dismiss_message')}
+                                                        className="absolute right-3 top-3.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white-dark opacity-60 transition hover:bg-white-light/80 hover:text-primary hover:opacity-100 dark:hover:bg-dark/60"
+                                                        onClick={(event) => {
+                                                            event.stopPropagation();
+                                                            void dismiss(item.id);
+                                                        }}
+                                                    >
+                                                        <IconX className="h-4 w-4" />
+                                                    </button>
                                                 </div>
                                             </li>
                                         ))}
@@ -469,7 +515,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                 )}
                                 {payload.alerts.length > 0 ? (
                                     <div className="p-4">
-                                        <button type="button" className="btn btn-primary btn-small block w-full" onClick={() => void mark('alerts')}>
+                                        <button type="button" className="btn btn-primary btn-small block w-full" onClick={() => void readAllAlerts()}>
                                             {t('read_all_notifications')}
                                         </button>
                                     </div>

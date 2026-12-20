@@ -403,7 +403,8 @@ test('chat wires receipts, the unread dot, and the peer realtime filter without 
     assert.doesNotMatch(sync, /CREATE FUNCTION public\.sync_chat_read_from_notice\(\)[\s\S]*row_security = off/);
     assert.match(notices, /attachTopbarNoticesRealtime/);
     assert.match(notices, /IconMailDot/);
-    assert.match(realtime, /listen\('UPDATE'\)/);
+    assert.match(realtime, /event: 'UPDATE'/);
+    assert.match(realtime, /Realtime drops DELETE events when a column filter is set/);
     assert.match(realtime, /table: 'notifications'/);
     assert.match(read('components/layouts/header.tsx'), /TopbarNotices/);
 });
