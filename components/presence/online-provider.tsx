@@ -13,6 +13,12 @@ import {
     type PresenceTracking,
 } from '@/lib/presence/idle';
 import { onlineUserIdsFromPresence, presenceChannelName } from '@/lib/presence/online';
+import {
+    presenceNeedsReconnect,
+    presenceReconnectBackoffMs,
+    presenceSubscribeDisconnected,
+    presenceTrackFailed,
+} from '@/lib/presence/reconnect';
 import { isUuid } from '@/lib/loads/files';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -62,7 +68,12 @@ export default function OnlineProvider({ userId, tenantId, children }: { userId:
         let stopped = false;
         let channel: RealtimeChannel | null = null;
         let subscribed = false;
-        let timer: ReturnType<typeof setTimeout> | null = null;
+        let idleTimer: ReturnType<typeof setTimeout> | null = null;
+        let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+        let reconnectAttempt = 0;
+        let generation = 0;
+        let connecting = false;
+        let connectRequested = false;
         const visibility = document.visibilityState === 'hidden' ? 'hidden' : 'visible';
         let idle: PresenceIdleState = initialPresenceIdleState(Date.now(), visibility);
         const listenerOptions: AddEventListenerOptions = { capture: true, passive: true };
@@ -74,29 +85,148 @@ export default function OnlineProvider({ userId, tenantId, children }: { userId:
             });
         };
 
-        const syncChannel = () => {
+        const publish = (next: RealtimeChannel) => {
+            const remote = onlineUserIdsFromPresence(next.presenceState() as Record<string, { user_id?: unknown }[]>);
+            commitLocal(idle.tracking, remote);
+        };
+
+        const clearReconnectTimer = () => {
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+            }
+            reconnectTimer = null;
+        };
+
+        const scheduleReconnect = () => {
+            if (stopped || document.visibilityState !== 'visible') {
+                return;
+            }
+            clearReconnectTimer();
+            const delay = presenceReconnectBackoffMs(reconnectAttempt++);
+            reconnectTimer = setTimeout(() => {
+                reconnectTimer = null;
+                void connect();
+            }, delay);
+        };
+
+        const handleSubscribeStatus = (status: string, active: RealtimeChannel) => {
+            if (stopped || channel !== active) {
+                return;
+            }
+            if (status === 'SUBSCRIBED') {
+                subscribed = true;
+                reconnectAttempt = 0;
+                clearReconnectTimer();
+                publish(active);
+                void syncChannel();
+                return;
+            }
+            if (presenceSubscribeDisconnected(status)) {
+                subscribed = false;
+                scheduleReconnect();
+            }
+        };
+
+        const syncChannel = async () => {
             if (!channel || !subscribed || stopped) {
                 return;
             }
             if (idle.tracking === 'online') {
-                void channel.track({ user_id: userId });
+                try {
+                    const result = await channel.track({ user_id: userId });
+                    if (presenceTrackFailed(result)) {
+                        subscribed = false;
+                        void connect();
+                    }
+                } catch {
+                    subscribed = false;
+                    void connect();
+                }
                 return;
             }
             // Idle sessions must leave the room. A later sync must not force this user back in.
             void channel.untrack();
         };
 
-        const schedule = () => {
-            if (timer) {
-                clearTimeout(timer);
+        const connect = async () => {
+            if (stopped) {
+                return;
             }
-            timer = null;
+            if (connecting) {
+                connectRequested = true;
+                return;
+            }
+            connecting = true;
+            const gen = ++generation;
+            try {
+                const { data } = await supabase.auth.getSession();
+                if (stopped || gen !== generation || data.session?.user?.id !== userId) {
+                    return;
+                }
+                if (channel) {
+                    const stale = channel;
+                    channel = null;
+                    subscribed = false;
+                    await supabase.removeChannel(stale);
+                }
+                const next = supabase.channel(presenceChannelName(tenantId), {
+                    config: { presence: { key: userId } },
+                });
+                channel = next;
+                const onPresenceChange = () => {
+                    if (!stopped && channel === next) {
+                        publish(next);
+                    }
+                };
+                next.on('presence', { event: 'sync' }, onPresenceChange);
+                next.on('presence', { event: 'join' }, onPresenceChange);
+                next.on('presence', { event: 'leave' }, onPresenceChange);
+                next.subscribe((status) => {
+                    if (stopped || gen !== generation || channel !== next) {
+                        return;
+                    }
+                    handleSubscribeStatus(status, next);
+                });
+                if (stopped || gen !== generation) {
+                    void supabase.removeChannel(next);
+                }
+            } catch {
+                subscribed = false;
+                scheduleReconnect();
+            } finally {
+                connecting = false;
+                if (connectRequested && !stopped) {
+                    connectRequested = false;
+                    if (presenceNeedsReconnect(subscribed, channel)) {
+                        void connect();
+                    }
+                }
+            }
+        };
+
+        const ensureConnected = () => {
+            if (stopped) {
+                return;
+            }
+            if (presenceNeedsReconnect(subscribed, channel)) {
+                clearReconnectTimer();
+                void connect();
+                return;
+            }
+            void syncChannel();
+        };
+
+        const scheduleIdle = () => {
+            if (idleTimer) {
+                clearTimeout(idleTimer);
+            }
+            idleTimer = null;
             const delay = presenceIdleDelay(idle, Date.now(), PRESENCE_IDLE_TIMEOUT_MS);
             if (delay == null) {
                 return;
             }
-            timer = setTimeout(() => {
-                timer = null;
+            idleTimer = setTimeout(() => {
+                idleTimer = null;
                 apply(reducePresenceIdle(idle, { type: 'tick', at: Date.now() }, PRESENCE_IDLE_TIMEOUT_MS));
             }, delay);
         };
@@ -111,16 +241,11 @@ export default function OnlineProvider({ userId, tenantId, children }: { userId:
                 commitLocal(idle.tracking);
             }
             if (step.effect !== 'none') {
-                syncChannel();
+                void syncChannel();
             }
             if (step.armTimer) {
-                schedule();
+                scheduleIdle();
             }
-        };
-
-        const publish = (next: RealtimeChannel) => {
-            const remote = onlineUserIdsFromPresence(next.presenceState() as Record<string, { user_id?: unknown }[]>);
-            commitLocal(idle.tracking, remote);
         };
 
         const onActivity = () => {
@@ -132,9 +257,16 @@ export default function OnlineProvider({ userId, tenantId, children }: { userId:
         const onVisibility = () => {
             const nextVisibility = document.visibilityState === 'hidden' ? 'hidden' : 'visible';
             apply(reducePresenceIdle(idle, { type: 'visibility', visibility: nextVisibility, at: Date.now() }, PRESENCE_IDLE_TIMEOUT_MS));
+            if (nextVisibility === 'visible') {
+                ensureConnected();
+            }
         };
         const onReturn = () => {
             apply(reducePresenceIdle(idle, { type: 'return', at: Date.now() }, PRESENCE_IDLE_TIMEOUT_MS));
+            ensureConnected();
+        };
+        const onNetworkOnline = () => {
+            ensureConnected();
         };
 
         for (const eventName of PRESENCE_ACTIVITY_EVENTS) {
@@ -144,40 +276,19 @@ export default function OnlineProvider({ userId, tenantId, children }: { userId:
         document.addEventListener('visibilitychange', onVisibility);
         window.addEventListener('focus', onReturn);
         window.addEventListener('pageshow', onReturn);
-        schedule();
+        window.addEventListener('online', onNetworkOnline);
+        scheduleIdle();
 
-        void (async () => {
-            try {
-                const { data } = await supabase.auth.getSession();
-                if (stopped || data.session?.user?.id !== userId) {
-                    return;
-                }
-                const next = supabase.channel(presenceChannelName(tenantId), {
-                    config: { presence: { key: userId } },
-                });
-                channel = next;
-                next.on('presence', { event: 'sync' }, () => publish(next));
-                next.subscribe((status) => {
-                    if (stopped || status !== 'SUBSCRIBED') {
-                        return;
-                    }
-                    subscribed = true;
-                    syncChannel();
-                });
-                if (stopped) {
-                    void supabase.removeChannel(next);
-                }
-            } catch {
-                // Avatars stay without a live dot when Realtime cannot connect.
-            }
-        })();
+        void connect();
 
         return () => {
             stopped = true;
-            if (timer) {
-                clearTimeout(timer);
+            generation += 1;
+            if (idleTimer) {
+                clearTimeout(idleTimer);
             }
-            timer = null;
+            idleTimer = null;
+            clearReconnectTimer();
             for (const eventName of PRESENCE_ACTIVITY_EVENTS) {
                 window.removeEventListener(eventName, onActivity, listenerOptions);
             }
@@ -185,9 +296,12 @@ export default function OnlineProvider({ userId, tenantId, children }: { userId:
             document.removeEventListener('visibilitychange', onVisibility);
             window.removeEventListener('focus', onReturn);
             window.removeEventListener('pageshow', onReturn);
+            window.removeEventListener('online', onNetworkOnline);
             if (channel) {
                 void supabase.removeChannel(channel);
             }
+            channel = null;
+            subscribed = false;
         };
     }, [userId, tenantId]);
 
