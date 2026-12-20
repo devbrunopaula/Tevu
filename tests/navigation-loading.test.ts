@@ -191,7 +191,8 @@ test('signed-in navigation shows a progress bar and skeletons without touching s
 
     const sidebar = read('components/layouts/sidebar.tsx');
     assert.match(sidebar, /onClick=\{onSidebarNavigate\}/);
-    assert.match(sidebar, /onSidebarNavigate[\s\S]*closeMobileDrawer\(\)/);
+    assert.match(sidebar, /requestAnimationFrame\(\(\) => \{[\s\S]*closeMobileDrawer\(\)/);
+    assert.doesNotMatch(sidebar, /PerfectScrollbar/);
     assert.match(sidebar, /shouldCloseMobileDrawer/);
     assert.match(sidebar, /resetToggleSidebar/);
     assert.match(sidebar, /href="\/apps\/chat" prefetch/);
