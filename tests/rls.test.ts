@@ -74,6 +74,33 @@ test('RLS isolates inbound email tables between tenants', async () => {
         await db.exec(readSql('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
         await db.exec(readSql('supabase/migrations/20261218103000_dispatch_load_fields.sql'));
         await db.exec(readSql('supabase/migrations/20261231120000_mailgun_inbound_email.sql'));
+
+        const legacyTenantId = '00000000-0000-4000-8000-0000000000c1';
+        await db.exec(
+            `INSERT INTO public.tenants (id, name, slug) VALUES ('${legacyTenantId}', 'Legacy Inbound Freight', 'legacy-inbound');`,
+        );
+        const legacyToken = await db.query<{ token: string }>(
+            `SELECT token FROM public.tenant_inbound_addresses WHERE tenant_id = '${legacyTenantId}'`,
+        );
+        assert.match(legacyToken.rows[0]?.token ?? '', /^[0-9a-f]{24}$/);
+
+        await db.exec(readSql('supabase/migrations/20261231130000_tenant_inbound_slug_email.sql'));
+
+        const migratedToken = await db.query<{ token: string }>(
+            `SELECT token FROM public.tenant_inbound_addresses WHERE tenant_id = '${legacyTenantId}'`,
+        );
+        assert.doesNotMatch(migratedToken.rows[0]?.token ?? '', /^[0-9a-f]{24}$/);
+        assert.match(migratedToken.rows[0]?.token ?? '', /^legacy-inbound-[a-z0-9]{4}$/);
+
+        await assert.rejects(
+            () =>
+                db.exec(
+                    `INSERT INTO public.tenant_inbound_addresses (tenant_id, purpose, active, token)
+                     VALUES ('${legacyTenantId}', 'rate_confirmations', false, 'bad-token');`,
+                ),
+            /tenant_inbound_addresses_token_check|check constraint/i,
+        );
+
         await db.exec(readSql('supabase/tests/rls_inbound_email.sql'));
 
         const events = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.inbound_email_events');

@@ -6,7 +6,7 @@ import { decideAccess } from '../lib/auth/access';
 import { shouldEnforceActiveSession } from '../lib/auth/active-session';
 import { postInbound } from '../lib/mailgun/handlers';
 import { withInboundNotificationGuard } from '../lib/mailgun/notifications';
-import { extractInboundRecipientToken } from '../lib/mailgun/recipient';
+import { extractInboundRecipientToken, formatInboundEmailAddress } from '../lib/mailgun/recipient';
 import { readMailgunSigningKey, signMailgunWebhook, verifyMailgunSignature } from '../lib/mailgun/signature';
 import type { InboundEmailEventRow, InboundMailgunStore, TenantInboundAddressRow } from '../lib/mailgun/store';
 import type { NotificationDraft } from '../lib/notifications/billing-copy';
@@ -15,7 +15,11 @@ import { SAMPLE_RATE_CONFIRMATION_TEXT } from '../lib/ratecon-sample';
 const tenantA = '00000000-0000-4000-8000-0000000000b1';
 const ownerA = '00000000-0000-4000-8000-0000000000a1';
 const dispatcherA = '00000000-0000-4000-8000-0000000000a3';
-const inboundToken = 'abcd1234abcd1234abcd1234';
+const inboundToken = 'varius-7k3m';
+
+function inboundRecipient(token = inboundToken) {
+    return formatInboundEmailAddress(token);
+}
 
 function signingKey() {
     return 'test-mailgun-signing-key';
@@ -108,11 +112,16 @@ test('verifyMailgunSignature accepts a valid signature and rejects tampering', (
     assert.throws(() => verifyMailgunSignature({ timestamp: stale, token, signature: staleSignature, signingKey: key }));
 });
 
-test('extractInboundRecipientToken handles display names and unknown recipients', () => {
-    assert.equal(extractInboundRecipientToken('loads-abcd1234abcd1234abcd1234@in.tevu.app'), 'abcd1234abcd1234abcd1234');
-    assert.equal(extractInboundRecipientToken('Tevu <loads-abcd1234abcd1234abcd1234@in.tevu.app>'), 'abcd1234abcd1234abcd1234');
+test('formatInboundEmailAddress and extractInboundRecipientToken handle slug tokens', () => {
+    assert.equal(formatInboundEmailAddress('varius-7k3m'), 'varius-7k3m@in.tevu.app');
+    assert.equal(extractInboundRecipientToken('varius-7k3m@in.tevu.app'), 'varius-7k3m');
+    assert.equal(extractInboundRecipientToken('Varius <varius-7k3m@in.tevu.app>'), 'varius-7k3m');
+    assert.equal(extractInboundRecipientToken('VARIUS-7K3M@in.tevu.app'), 'varius-7k3m');
     assert.equal(extractInboundRecipientToken('broker@example.com'), null);
-    assert.equal(extractInboundRecipientToken(`xloads-${inboundToken}@in.tevu.app`), null);
+    assert.equal(extractInboundRecipientToken('loads-abcd1234abcd1234abcd1234@in.tevu.app'), null);
+    assert.equal(extractInboundRecipientToken(`${inboundToken}@mail.in.tevu.app`), null);
+    assert.equal(extractInboundRecipientToken('varius-7k3@in.tevu.app'), null);
+    assert.equal(extractInboundRecipientToken('unknown-slug-zzzz@in.tevu.app'), 'unknown-slug-zzzz');
 });
 
 test('postInbound is idempotent on replay tokens and drops unknown recipients with 200', async () => {
@@ -123,7 +132,7 @@ test('postInbound is idempotent on replay tokens and drops unknown recipients wi
                 tenant_id: tenantA,
                 mailgun_signature_token: 'seen-token',
                 message_id: null,
-                recipient: `loads-${inboundToken}@in.tevu.app`,
+                recipient: inboundRecipient(),
                 sender: null,
                 subject: null,
                 attachment_count: 1,
@@ -152,7 +161,7 @@ test('postInbound is idempotent on replay tokens and drops unknown recipients wi
         extractText: async () => SAMPLE_RATE_CONFIRMATION_TEXT,
     };
 
-    const replay = await postInbound(await buildRequest({ ...signedFields({ token: 'seen-token' }), recipient: `loads-${inboundToken}@in.tevu.app` }), deps);
+    const replay = await postInbound(await buildRequest({ ...signedFields({ token: 'seen-token' }), recipient: inboundRecipient() }), deps);
     assert.equal(replay.status, 200);
     assert.equal(state.insertLoadCalls, 0);
 
@@ -165,6 +174,16 @@ test('postInbound is idempotent on replay tokens and drops unknown recipients wi
     );
     assert.equal(unknown.status, 200);
     assert.deepEqual(await unknown.json(), { ok: true, status: 'ignored_unknown_recipient' });
+
+    const unknownToken = await postInbound(
+        await buildRequest({
+            ...signedFields(),
+            recipient: inboundRecipient('nobody-9q2w'),
+        }),
+        deps,
+    );
+    assert.equal(unknownToken.status, 200);
+    assert.deepEqual(await unknownToken.json(), { ok: true, status: 'ignored_unknown_recipient' });
 });
 
 test('postInbound records ignored_no_pdf when attachments are missing or invalid', async () => {
@@ -187,7 +206,7 @@ test('postInbound records ignored_no_pdf when attachments are missing or invalid
     const response = await postInbound(
         await buildRequest({
             ...signedFields(),
-            recipient: `loads-${inboundToken}@in.tevu.app`,
+            recipient: inboundRecipient(),
             'attachment-1': new File([new Uint8Array([1, 2, 3])], 'notes.txt', { type: 'text/plain' }),
         }),
         deps,
@@ -218,7 +237,7 @@ test('postInbound creates load, event, storage, and owner/dispatcher notificatio
     const response = await postInbound(
         await buildRequest({
             ...fields,
-            recipient: `"Tevu" <loads-${inboundToken}@in.tevu.app>`,
+            recipient: `"Varius" <${inboundRecipient()}>`,
             sender: 'broker@example.com',
             subject: 'Rate con attached',
             'Message-Id': '<msg-1@mailgun.test>',
@@ -271,7 +290,7 @@ test('postInbound keeps the stored PDF when guarded notifications fail after the
     const response = await postInbound(
         await buildRequest({
             ...signedFields(),
-            recipient: `loads-${inboundToken}@in.tevu.app`,
+            recipient: inboundRecipient(),
             'attachment-1': new File([pdfBytes], 'northwind-rate.pdf', { type: 'application/pdf' }),
         }),
         {
@@ -320,7 +339,7 @@ test('postInbound returns 401 for a bad signature and 500 when the signing key i
             timestamp: String(Math.floor(Date.now() / 1000)),
             token: 'bad-token',
             signature: 'bad-signature',
-            recipient: `loads-${inboundToken}@in.tevu.app`,
+            recipient: inboundRecipient(),
         }),
         deps,
     );

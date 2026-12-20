@@ -33,13 +33,13 @@ INSERT INTO public.tenant_memberships (tenant_id, user_id, role, status) VALUES
   ('00000000-0000-4000-8000-0000000000b2', '00000000-0000-4000-8000-0000000000a4', 'tenant_owner', 'active');
 
 UPDATE public.tenant_inbound_addresses
-SET token = 'aaaaaaaaaaaaaaaaaaaaaaaa'
+SET token = 'tenant-a-7k3m'
 WHERE tenant_id = '00000000-0000-4000-8000-0000000000b1'
   AND purpose = 'rate_confirmations'
   AND active = true;
 
 UPDATE public.tenant_inbound_addresses
-SET token = 'bbbbbbbbbbbbbbbbbbbbbbbb'
+SET token = 'tenant-b-x2n9'
 WHERE tenant_id = '00000000-0000-4000-8000-0000000000b2'
   AND purpose = 'rate_confirmations'
   AND active = true;
@@ -52,7 +52,7 @@ INSERT INTO public.inbound_email_events (
 ) VALUES (
   '00000000-0000-4000-8000-0000000000b1',
   'event-token-a',
-  'loads-aaaaaaaaaaaaaaaaaaaaaaaa@in.tevu.app',
+  'tenant-a-7k3m@in.tevu.app',
   'processed'
 );
 
