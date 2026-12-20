@@ -110,6 +110,9 @@ const DELIVERY_DATE_PATTERNS = [/^(?:delivery\s*date|del\s*date|drop\s*date)\s*:
 
 const MILES_PATTERNS = [/^(?:loaded\s*miles|loaded\s*mileage)\s*:\s*(.*)$/i, /^total\s*miles\s*:\s*(.*)$/i, /^miles\s*:\s*(.*)$/i];
 
+/** Matches grouped thousands or plain integers; keep in sync with parseMilesToken. */
+const MILES_NUMBER_CAPTURE = '(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]{1,2})?';
+
 const LINEHAUL_PATTERNS = [/^(?:line\s*-?\s*haul(?:\s*rate)?|lh)\s*:\s*(.*)$/i];
 
 const FSC_PATTERNS = [/^(?:fuel\s*surcharge|fsc)\s*:\s*(.*)$/i];
@@ -803,7 +806,7 @@ function parseLandstarBcoLoadDetail(original: string, normalized: string): Parse
     const pickupTime = firstPickup?.time ?? null;
     const deliveryTime = lastDrop?.time ?? null;
 
-    const milesMatch = flat.match(/Total\s+Distance:\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]+)?)\s*Miles/i);
+    const milesMatch = flat.match(new RegExp(`Total\\s+Distance:\\s*(${MILES_NUMBER_CAPTURE})\\s*Miles`, 'i'));
     const loadedMiles = milesMatch?.[1] ? parseMilesToken(milesMatch[1]) : null;
     if (loadedMiles == null) {
         warnings.push('Loaded miles were not found, so RPM stays blank.');
@@ -917,7 +920,7 @@ function parseLandstarCustomerAgreement(original: string, normalized: string): P
         deliveryTime,
     });
 
-    const milesMatch = flat.match(/Total\s+Miles:\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]+)?)/i);
+    const milesMatch = flat.match(new RegExp(`Total\\s+Miles:\\s*(${MILES_NUMBER_CAPTURE})`, 'i'));
     const loadedMiles = milesMatch?.[1] ? parseMilesToken(milesMatch[1]) : null;
     if (loadedMiles == null) {
         warnings.push('Loaded miles were not found, so RPM stays blank.');

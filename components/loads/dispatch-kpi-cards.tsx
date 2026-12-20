@@ -42,14 +42,6 @@ const STATUS_BAR_CLASS: Record<LoadStatus, string> = {
     settled: 'bg-gradient-to-r from-[#805dca] to-[#4361ee]',
 };
 
-const STATUS_ICON_CLASS: Record<LoadStatus, string> = {
-    booked: 'bg-primary/10 text-primary dark:bg-primary dark:text-white-light',
-    picked_up: 'bg-info/10 text-info dark:bg-info dark:text-white-light',
-    in_route: 'bg-warning/10 text-warning dark:bg-warning dark:text-white-light',
-    delivered: 'bg-success/10 text-success dark:bg-success dark:text-white-light',
-    settled: 'bg-secondary/10 text-secondary dark:bg-secondary dark:text-white-light',
-};
-
 const CURRENT_RPM_SPARKLINE_COLOR = '#009688';
 const PRIOR_RPM_SPARKLINE_COLOR = '#e2a03f';
 
@@ -161,23 +153,16 @@ function StatusRow({ status, count, total }: { status: LoadStatus; count: number
     const percent = total > 0 ? `${Math.round((count / total) * 100)}%` : '0%';
     const width = total > 0 ? `${Math.max((count / total) * 100, count > 0 ? 8 : 0)}%` : '0%';
     return (
-        <div className="flex items-center">
-            <div className="h-9 w-9">
-                <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${STATUS_ICON_CLASS[status]}`}>
-                    <span className={`text-xs font-bold ${loadStatusTextClass(status)}`}>{count}</span>
-                </div>
+        <div>
+            <div className="mb-0.5 flex items-center justify-between text-[11px] leading-tight">
+                <span className={`font-semibold ${loadStatusTextClass(status)}`}>{LOAD_STATUS_LABELS[status]}</span>
+                <span className="tabular-nums text-white-dark">
+                    {count}
+                    <span className="ltr:ml-1 rtl:mr-1">{percent}</span>
+                </span>
             </div>
-            <div className="w-full flex-initial px-3">
-                <div className="w-summary-info mb-1 flex justify-between font-semibold text-white-dark">
-                    <h6 className={loadStatusTextClass(status)}>{LOAD_STATUS_LABELS[status]}</h6>
-                    <p className="text-xs ltr:ml-auto rtl:mr-auto tabular-nums">{percent}</p>
-                </div>
-                <div className="h-5 w-full overflow-hidden rounded-full bg-dark-light p-1 shadow-3xl dark:bg-dark-light/10 dark:shadow-none">
-                    <div
-                        className={`relative h-full w-full rounded-full before:absolute before:inset-y-0 before:m-auto before:h-2 before:w-2 before:rounded-full before:bg-white ltr:before:right-0.5 rtl:before:left-0.5 ${STATUS_BAR_CLASS[status]}`}
-                        style={{ width }}
-                    />
-                </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-dark-light dark:bg-dark-light/10">
+                <div className={`h-full rounded-full ${STATUS_BAR_CLASS[status]}`} style={{ width }} />
             </div>
         </div>
     );
@@ -247,16 +232,16 @@ function SingleStatCard({
     trailing?: ReactNode;
 }) {
     return (
-        <div className="panel flex h-full flex-col justify-between">
-            <div className="mb-5 flex items-center justify-between dark:text-white-light">
-                <h5 className="text-lg font-semibold">{title}</h5>
+        <div className="panel flex h-full flex-col justify-between !p-4">
+            <div className="mb-2 flex items-center justify-between dark:text-white-light">
+                <h5 className="text-sm font-semibold">{title}</h5>
                 {showPeriodMenu && period != null && onPeriodChange ? <KpiPeriodMenu value={period} onChange={onPeriodChange} /> : null}
             </div>
             <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center">
-                    <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconTone}`}>{icon}</div>
+                    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconTone}`}>{icon}</div>
                     <div className="min-w-0 font-semibold ltr:ml-3 rtl:mr-3">
-                        <p className={`truncate text-xl tabular-nums ${valueClassName}`}>{value}</p>
+                        <p className={`truncate text-2xl tabular-nums ${valueClassName}`}>{value}</p>
                         <h5 className="text-xs text-[#506690]">{caption}</h5>
                     </div>
                 </div>
@@ -315,46 +300,46 @@ export default function DispatchKpiCards({
     const rpmChartKey = `${rpmPeriod}-${currentRpmSeries.join(',')}-${priorRpmSeries.join(',')}`;
 
     return (
-        <div className="mb-6 grid auto-rows-fr grid-cols-1 items-stretch gap-6 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="panel flex h-full flex-col justify-between">
-                <div className="mb-5 flex items-center justify-between dark:text-white-light">
-                    <h5 className="text-lg font-semibold">Active Loads</h5>
+        <div className="mb-4 grid auto-rows-fr grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="panel flex h-full flex-col justify-between !p-4">
+                <div className="mb-2 flex items-center justify-between dark:text-white-light">
+                    <h5 className="text-sm font-semibold">Active Loads</h5>
+                    <span className="text-xl font-bold tabular-nums text-[#515365] dark:text-white-light">{totalLoads}</span>
                 </div>
-                <div className="mb-4 text-3xl font-bold tabular-nums text-[#515365] dark:text-white-light">{totalLoads}</div>
-                <div className="flex flex-col space-y-4">
+                <div className="flex flex-col space-y-1.5">
                     {LOAD_STATUSES.map((status) => (
                         <StatusRow key={status} status={status} count={statusCounts[status]} total={totalLoads} />
                     ))}
                 </div>
             </div>
 
-            <div className="panel flex h-full flex-col justify-between">
-                <div className="mb-5 flex items-center justify-between dark:text-white-light">
-                    <h5 className="text-lg font-semibold">BCO Gross</h5>
+            <div className="panel flex h-full flex-col justify-between !p-4">
+                <div className="mb-2 flex items-center justify-between dark:text-white-light">
+                    <h5 className="text-sm font-semibold">BCO Gross</h5>
                     <KpiPeriodMenu value={bcoPeriod} onChange={setBcoPeriod} />
                 </div>
-                <div className="my-4 text-3xl font-bold text-[#e95f2b]">
+                <div className="my-2 text-2xl font-bold text-[#e95f2b]">
                     <span className="tabular-nums">{bcoValue}</span>
                     <span className="text-sm font-semibold text-black ltr:ml-1 rtl:mr-1 dark:text-white-light">{DISPATCH_PERIOD_LABELS[bcoPeriod].toLowerCase()} </span>
                     <TrendIcon trend={bcoComparison.trend} />
                 </div>
-                <div className="flex items-center justify-between">
-                    <div className="h-5 w-full overflow-hidden rounded-full bg-dark-light p-1 shadow-3xl dark:bg-dark-light/10 dark:shadow-none">
+                <div className="flex items-center justify-between gap-3">
+                    <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-dark-light dark:bg-dark-light/10">
                         <div
-                            className="relative h-full w-full rounded-full bg-gradient-to-r from-[#4361ee] to-[#805dca] before:absolute before:inset-y-0 before:m-auto before:h-2 before:w-2 before:rounded-full before:bg-white ltr:before:right-0.5 rtl:before:left-0.5"
+                            className={`h-full rounded-full bg-gradient-to-r from-[#4361ee] to-[#805dca]`}
                             style={{ width: `${bcoComparison.progressPercent}%` }}
                         />
                     </div>
-                    <span className="whitespace-nowrap text-xs font-semibold tabular-nums ltr:ml-5 rtl:mr-5 dark:text-white-light">
+                    <span className="shrink-0 text-xs font-semibold tabular-nums dark:text-white-light">
                         {formatChangePercent(bcoComparison.changePercent)}
                         <span className="block font-normal text-white-dark">{comparisonCaption(bcoPeriod)}</span>
                     </span>
                 </div>
             </div>
 
-            <div className="panel flex h-full flex-col justify-between">
-                <div className="mb-5 flex items-center justify-between dark:text-white-light">
-                    <h5 className="text-lg font-semibold">Avg Rate Per Mile</h5>
+            <div className="panel flex h-full flex-col justify-between !p-4">
+                <div className="mb-2 flex items-center justify-between dark:text-white-light">
+                    <h5 className="text-sm font-semibold">Avg Rate Per Mile</h5>
                     <KpiPeriodMenu value={rpmPeriod} onChange={setRpmPeriod} />
                 </div>
                 <div className="grid grid-cols-2 gap-4 text-sm font-bold text-[#515365] dark:text-white-light">

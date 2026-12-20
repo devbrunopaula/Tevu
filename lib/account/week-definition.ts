@@ -66,6 +66,37 @@ export function weekEndDayLabel(weekStartDay: WeekStartDay): string {
     return DAY_LABEL[WEEK_START_DAYS[endIdx]];
 }
 
+/** Account Settings slider order: 0 = Monday … 6 = Sunday. */
+export const WEEK_SLIDER_DAY_ORDER = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const satisfies readonly WeekStartDay[];
+
+export const WEEK_SLIDER_MARKS = [
+    { value: 0, label: 'Mon' },
+    { value: 1, label: 'Tue' },
+    { value: 2, label: 'Wed' },
+    { value: 3, label: 'Thu' },
+    { value: 4, label: 'Fri' },
+    { value: 5, label: 'Sat' },
+    { value: 6, label: 'Sun' },
+] as const;
+
+export function weekStartDayToSliderIndex(weekStartDay: WeekStartDay): number {
+    return WEEK_SLIDER_DAY_ORDER.indexOf(weekStartDay);
+}
+
+export function sliderIndexToWeekStartDay(index: number): WeekStartDay | null {
+    const rounded = Math.round(index);
+    if (rounded < 0 || rounded > 6) {
+        return null;
+    }
+    return WEEK_SLIDER_DAY_ORDER[rounded] ?? null;
+}
+
+/** Slider index for the calendar day before the next week starts (wraps Sunday ↔ Monday). */
+export function weekEndSliderIndex(startSliderIndex: number): number {
+    const normalized = ((Math.round(startSliderIndex) % 7) + 7) % 7;
+    return (normalized + 6) % 7;
+}
+
 export function describeWeekPeriod(def: WeekDefinition): string {
     const startLabel = DAY_LABEL[def.weekStartDay];
     const endLabel = weekEndDayLabel(def.weekStartDay);
