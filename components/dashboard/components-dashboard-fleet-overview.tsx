@@ -31,33 +31,35 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
                 </li>
             </ul>
 
-            <div className="grid grid-cols-1 gap-5 pt-5 lg:grid-cols-12">
-                <div className="lg:col-span-8">
+            <div className="fleet-overview">
+                <div className="fleet-overview-grid">
+                <div className="fleet-span-main">
                     <FleetKpiRow metrics={metrics} loadsSparkSource={metrics.totalLoads.sparkline} />
                 </div>
 
-                <div className="lg:col-span-4 lg:row-span-3">
+                <div className="fleet-span-side">
                     <FleetProfitability metrics={metrics} showDocuments />
                 </div>
 
-                <div className="lg:col-span-8">
-                    <div className="grid h-full grid-cols-1 gap-5 lg:grid-cols-12">
-                        <div className="lg:col-span-7">
+                <div className="fleet-span-main">
+                    <div className="fleet-split">
+                        <div className="fleet-span-map">
                             <FleetMiniProfitMap states={metrics.stateProfits} />
                         </div>
-                        <div className="lg:col-span-5">
+                        <div className="fleet-span-stats">
                             <FleetStatistics metrics={metrics} />
                         </div>
                     </div>
                 </div>
 
-                <div className="lg:col-span-8">
+                <div className="fleet-span-main">
                     <FleetLatestLoads metrics={metrics} />
                 </div>
 
-                <div className="panel order-last border border-[#e0e6ed] !p-5 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b] lg:hidden">
+                <div className="fleet-docs-stack panel order-last border border-[#e0e6ed] !p-5 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
                     <h6 className="mb-4 text-[15px] font-bold text-black dark:text-white-light">Recent Documents</h6>
                     <FleetRecentDocuments items={metrics.recentDocuments} />
+                </div>
                 </div>
             </div>
         </div>

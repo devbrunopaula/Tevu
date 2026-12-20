@@ -111,7 +111,7 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
     const options = useMemo(() => weeklyChartOptions(days), [days]);
 
     return (
-        <div className="panel flex h-full flex-col border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
+        <div className="fleet-profit panel flex h-full min-w-0 flex-col border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
             <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
                 <div className="flex items-center gap-2">
                     <IconBarChart className="h-5 w-5 text-primary" />
@@ -128,7 +128,7 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
             <div className="px-5">
                 <div className="flex items-end justify-between gap-3 rounded-lg bg-[#f1f4ff] px-4 py-4 dark:bg-primary/10">
                     <div>
-                        <div className="text-[32px] font-extrabold leading-none tabular-nums text-black dark:text-white-light">{formatCents(metrics.profitability.netProfitCents)}</div>
+                        <div className="fleet-profit-figure font-extrabold leading-none tabular-nums text-black dark:text-white-light">{formatCents(metrics.profitability.netProfitCents)}</div>
                         <p className="mt-2 text-[13px] font-semibold text-[#888ea8]">BCO Net Profit</p>
                     </div>
                     <FleetPeriodButton label="This month" />
@@ -171,7 +171,7 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
             </div>
 
             {showDocuments ? (
-                <div className="mt-auto hidden border-t border-[#ebedf2] px-5 py-4 dark:border-[#1b2e4b] lg:block">
+                <div className="fleet-docs-inline mt-auto border-t border-[#ebedf2] px-5 py-4 dark:border-[#1b2e4b]">
                     <h6 className="mb-4 text-[15px] font-bold text-black dark:text-white-light">Recent Documents</h6>
                     <FleetRecentDocuments items={metrics.recentDocuments} />
                 </div>
@@ -226,8 +226,8 @@ function WeekBarLabels({ days, revenueDollars }: { days: FleetWeeklyProfitDay[];
 
 function StatTile({ label, value, tone }: { label: string; value: string; tone: string }) {
     return (
-        <div className="rounded-md border border-[#e0e6ed] bg-[#f6f8fa] px-1 py-3 text-center dark:border-[#1b2e4b] dark:bg-[#1b2e4b]/40">
-            <div className={`text-lg font-extrabold tabular-nums leading-none ${tone}`}>{value}</div>
+        <div className="min-w-0 rounded-md border border-[#e0e6ed] bg-[#f6f8fa] px-1 py-3 text-center dark:border-[#1b2e4b] dark:bg-[#1b2e4b]/40">
+            <div className={`truncate text-lg font-extrabold tabular-nums leading-none ${tone}`}>{value}</div>
             <div className="mt-1.5 text-xs font-semibold text-[#888ea8]">{label}</div>
         </div>
     );
