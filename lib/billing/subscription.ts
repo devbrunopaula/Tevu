@@ -194,6 +194,9 @@ export function visibleAccountSettingsTabs(role: AppRole): AccountSettingsTabId[
     const billing = canSeePaymentDetails(role);
     const company = canSeeCompanySettings(role);
     return ACCOUNT_SETTINGS_TABS.filter((tab) => {
+        if (tab === 'security') {
+            return false;
+        }
         if (tab === 'payment-details' || tab === 'subscription') {
             return billing;
         }

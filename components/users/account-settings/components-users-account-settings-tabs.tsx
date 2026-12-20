@@ -7,7 +7,6 @@ import { AccountSettingsTabBar } from '@/components/users/account-settings/accou
 import { CompanyTabPanel } from '@/components/users/account-settings/company-tab-panel';
 import AvatarEditor from '@/components/users/account-settings/avatar-editor';
 import { PushNotificationControl } from '@/components/push/push-notification-control';
-import { SecurityTabPanel } from '@/components/users/account-settings/security-tab-panel';
 import { SubscriptionPanel } from '@/components/users/account-settings/subscription-panel';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { setLocale } from '@/i18n';
@@ -1174,7 +1173,6 @@ const ComponentsUsersAccountSettingsTabs = ({
                 ''
             )}
             {showCompanySettings && tabs === 'company' && tenantId ? <CompanyTabPanel tenantId={tenantId} role={account.role} preload={companyPreload} /> : null}
-            {tabs === 'security' ? <SecurityTabPanel email={profile.email} /> : ''}
         </div>
     );
 };

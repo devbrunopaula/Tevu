@@ -49,14 +49,16 @@ test('cost profile screen wiring uses TevuLoader and settings navigation', () =>
     const page = readFileSync(path.join(root, 'app/(defaults)/settings/costs/page.tsx'), 'utf8');
     const panel = readFileSync(path.join(root, 'components/settings/cost-profile/cost-profile-panel.tsx'), 'utf8');
     const sidebar = readFileSync(path.join(root, 'components/layouts/sidebar.tsx'), 'utf8');
+    const navigation = readFileSync(path.join(root, 'lib/settings/navigation.ts'), 'utf8');
     const migration = readFileSync(path.join(root, 'supabase/migrations/20261231220000_create_cost_profiles.sql'), 'utf8');
 
     assert.match(page, /CostProfilePanel/);
     assert.match(page, /SettingsBreadcrumb/);
     assert.match(panel, /TevuLoader/);
     assert.match(panel, /\/api\/settings\/cost-profile/);
-    assert.match(sidebar, /\/settings\/costs/);
-    assert.match(sidebar, />\s*Account\s*</);
+    assert.match(sidebar, /SETTINGS_NAV_ITEMS/);
+    assert.match(navigation, /href: '\/settings\/costs'/);
+    assert.match(navigation, /href: '\/settings\/account'/);
     assert.match(migration, /cost_profiles/);
     assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
 });

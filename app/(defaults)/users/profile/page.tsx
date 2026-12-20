@@ -6,8 +6,10 @@ import { wantsGeneralEdit } from '@/lib/account/profile-card';
 import { billingReturnNotice, firstQueryValue, resolveAccountSettingsTab } from '@/lib/billing/subscription';
 import { loadTenantSubscription } from '@/lib/billing/load-subscription';
 import { requireAccess } from '@/lib/auth/session';
+import { legacyAccountSettingsHref, searchParamsToQuery } from '@/lib/settings/navigation';
 import { getTranslation } from '@/i18n';
 import { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import React from 'react';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,6 +25,9 @@ const Profile = async ({
     const access = await requireAccess('/users/profile');
     const canManageBilling = canSeePaymentDetails(access.account.role);
     const tab = firstQueryValue(searchParams.tab);
+    if (tab === 'security' || tab === 'api') {
+        redirect(legacyAccountSettingsHref(searchParamsToQuery(searchParams)));
+    }
     const [profile, subscription] = await Promise.all([
         loadAccountProfile(access.user.id, {
             name: access.account.name,

@@ -8,6 +8,7 @@ import { Provider } from 'react-redux';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime.js';
 import { ChangePasswordCard } from '../components/users/account-settings/change-password-card';
 import ComponentsUsersAccountSettingsTabs from '../components/users/account-settings/components-users-account-settings-tabs';
+import { SecurityTabPanel } from '../components/users/account-settings/security-tab-panel';
 import { profileFromRow } from '../lib/account/load-profile';
 import { passwordMeetsRules, passwordRuleState } from '../lib/auth/password-rules';
 import { sessionDeviceSubtitle, sessionDeviceTitle } from '../lib/auth/session-device';
@@ -75,16 +76,7 @@ test('session device labels parse common user-agents', () => {
 
 test('security tab renders all four cards', () => {
     setLocale('en');
-    const html = render(
-        createElement(ComponentsUsersAccountSettingsTabs, {
-            account: { name: 'Ada', email: 'ada@tevu.app', role: 'tenant_owner', roleLabel: 'BCO Tenant Owner', avatarUrl: null },
-            profile: sampleProfile(),
-            initialTab: 'security',
-            initialEditing: false,
-            titleKey: 'settings',
-            subscription: EMPTY_SUBSCRIPTION,
-        }),
-    );
+    const html = render(createElement(SecurityTabPanel, { email: 'ada@tevu.app' }));
     assert.match(html, /Change Password/);
     assert.match(html, /Face ID &amp; Passkeys/);
     assert.match(html, /Active Session/);
@@ -121,18 +113,10 @@ test('preferences no longer includes passkeys; security tab does', () => {
     assert.equal(preferences.includes('Face ID &amp; Passkeys'), false);
     assert.equal(preferences.includes('Set up Face ID / Passkey'), false);
 
-    const security = render(
-        createElement(ComponentsUsersAccountSettingsTabs, {
-            account: { name: 'Ada', email: 'ada@tevu.app', role: 'tenant_owner', roleLabel: 'BCO Tenant Owner', avatarUrl: null },
-            profile,
-            initialTab: 'security',
-            initialEditing: false,
-            titleKey: 'settings',
-            subscription: EMPTY_SUBSCRIPTION,
-        }),
-    );
+    const security = render(createElement(SecurityTabPanel, { email: 'ada@tevu.app' }));
     assert.match(security, /Face ID &amp; Passkeys/);
     assert.match(security, /Set up Face ID \/ Passkey/);
     assert.equal(read('components/users/account-settings/components-users-account-settings-tabs.tsx').includes('<PasskeySettings'), false);
-    assert.match(read('components/users/account-settings/components-users-account-settings-tabs.tsx'), /SecurityTabPanel/);
+    assert.doesNotMatch(read('components/users/account-settings/components-users-account-settings-tabs.tsx'), /SecurityTabPanel/);
+    assert.match(read('app/(defaults)/settings/security/page.tsx'), /SecurityTabPanel/);
 });

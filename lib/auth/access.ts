@@ -77,6 +77,8 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/onboarding/launch', roles: ['tenant_owner'] },
     { path: '/onboarding', roles: ['unassigned'] },
     { path: '/settlements', roles: ['platform_super_admin', 'tenant_owner'] },
+    { path: '/settings/security', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
+    { path: '/settings/account', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/settings', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher'] },
     { path: '/maintenance', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/fuel', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },

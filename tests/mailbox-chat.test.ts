@@ -91,7 +91,7 @@ test('the top bar keeps search, theme, language, envelope, bell, and avatar', ()
     assert.match(notices, /data-topbar-item="messages"[\s\S]*IconMailDot/);
     assert.match(notices, /data-topbar-item="alerts"[\s\S]*IconBellBing/);
     const sidebar = read('components/layouts/sidebar.tsx');
-    for (const href of ['href="/"', 'href="/apps/chat"', 'href="/apps/mailbox"', 'href="/loads"', 'href="/apps/calendar"', 'href="/apps/todolist"', 'href="/users/profile"']) {
+    for (const href of ['href="/"', 'href="/apps/chat"', 'href="/apps/mailbox"', 'href="/loads"', 'href="/users/profile"', 'href="/docs"']) {
         assert.match(sidebar, new RegExp(href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), href);
     }
     assert.equal(canAccessPath('driver', '/apps/chat'), true);
