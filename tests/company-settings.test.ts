@@ -13,8 +13,8 @@ import {
 import { buildTruckSetupPatch } from '../lib/onboarding/truck-setup-patch';
 import { visibleAccountSettingsTabs, resolveAccountSettingsTab } from '../lib/billing/subscription';
 
-const TENANT = '00000000-0000-4000-8000-00000000a1';
-const OTHER = '00000000-0000-4000-8000-00000000b2';
+const TENANT = '00000000-0000-4000-8000-0000000000a1';
+const OTHER = '00000000-0000-4000-8000-0000000000b2';
 
 test('company contact validation accepts empty optional fields', () => {
     assert.equal(validateCompanyPhone(''), null);

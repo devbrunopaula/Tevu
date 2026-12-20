@@ -36,7 +36,7 @@ function markup(trial: TrialBannerModel | null) {
 test('the trial banner is visible only while the subscription is trialing', () => {
     const trialing = model({ status: 'trialing' });
     assert.ok(trialing);
-    assert.equal(trialing.desktopLabel, 'Fleet Trial · 14 days left');
+    assert.equal(trialing.desktopLabel, 'Free Trial · 14 days left');
 
     for (const status of ['active', 'canceled', 'past_due', 'unpaid', 'paused', 'incomplete', 'incomplete_expired'] as const) {
         assert.equal(model({ status }), null, status);
@@ -67,8 +67,8 @@ test('company drivers and office staff never see the banner; owners and super ad
     const admin = model({ role: 'platform_super_admin', planTier: 'enterprise' });
     assert.ok(owner);
     assert.ok(admin);
-    assert.equal(owner.desktopLabel, 'Solo Trial · 14 days left');
-    assert.equal(admin.desktopLabel, 'Enterprise Trial · 14 days left');
+    assert.equal(owner.desktopLabel, 'Free Trial · 14 days left');
+    assert.equal(admin.desktopLabel, 'Free Trial · 14 days left');
     assert.equal(owner.upgradeHref, '/users/profile?tab=subscription');
     assert.equal(admin.upgradeHref, TRIAL_BANNER_UPGRADE_HREF);
 });
@@ -89,33 +89,33 @@ test('days remaining switches to the urgent state at 3 days left, including the 
     assert.ok(comfortable);
     assert.equal(comfortable.urgent, false);
     assert.equal(comfortable.daysLeft, 4);
-    assert.equal(comfortable.desktopLabel, 'Fleet Trial · 4 days left');
-    assert.equal(comfortable.mobileLabel, 'Fleet Trial · 4 days left');
+    assert.equal(comfortable.desktopLabel, 'Free Trial · 4 days left');
+    assert.equal(comfortable.mobileLabel, 'Free Trial · 4 days left');
 
     const boundary = model({ trialEndsAt: endsInDays(3) });
     assert.ok(boundary);
     assert.equal(boundary.urgent, true);
     assert.equal(boundary.daysLeft, 3);
-    assert.equal(boundary.desktopLabel, 'Fleet Trial · 3 days left');
-    assert.equal(boundary.mobileLabel, 'Fleet trial ends in 3 days');
+    assert.equal(boundary.desktopLabel, 'Free Trial · 3 days left');
+    assert.equal(boundary.mobileLabel, 'Free trial ends in 3 days');
 
     const ending = model({ trialEndsAt: endsInDays(2), planTier: 'fleet' });
     assert.ok(ending);
     assert.equal(ending.urgent, true);
-    assert.equal(ending.desktopLabel, 'Fleet Trial · 2 days left');
-    assert.equal(ending.mobileLabel, 'Fleet trial ends in 2 days');
+    assert.equal(ending.desktopLabel, 'Free Trial · 2 days left');
+    assert.equal(ending.mobileLabel, 'Free trial ends in 2 days');
 
     const tomorrow = model({ trialEndsAt: endsInDays(1) });
     assert.ok(tomorrow);
-    assert.equal(tomorrow.desktopLabel, 'Fleet Trial · 1 day left');
-    assert.equal(tomorrow.mobileLabel, 'Fleet trial ends in 1 day');
+    assert.equal(tomorrow.desktopLabel, 'Free Trial · 1 day left');
+    assert.equal(tomorrow.mobileLabel, 'Free trial ends in 1 day');
 
     const lastDay = model({ trialEndsAt: endsInDays(0) });
     assert.ok(lastDay);
     assert.equal(lastDay.urgent, true);
     assert.equal(lastDay.daysLeft, 0);
-    assert.equal(lastDay.desktopLabel, 'Fleet Trial · 0 days left');
-    assert.equal(lastDay.mobileLabel, 'Fleet trial ends in 0 days');
+    assert.equal(lastDay.desktopLabel, 'Free Trial · 0 days left');
+    assert.equal(lastDay.mobileLabel, 'Free trial ends in 0 days');
 
     const stillTrialingAfterEnd = model({ trialEndsAt: endsInDays(-1) });
     assert.ok(stillTrialingAfterEnd);
@@ -150,7 +150,7 @@ test('rendered banner links to the subscription tab and never names the payment 
     assert.match(calmHtml, /data-trial-banner="pill"/);
     assert.match(calmHtml, /data-trial-banner="bar"/);
     assert.match(calmHtml, /data-trial-state="default"/);
-    assert.match(calmHtml, /Fleet Trial · 14 days left/);
+    assert.match(calmHtml, /Free Trial · 14 days left/);
     const calmPill = calmHtml.match(/<div[^>]*data-trial-banner="pill"[^>]*>/)?.[0] ?? '';
     const calmBar = calmHtml.match(/<div[^>]*data-trial-banner="bar"[^>]*>/)?.[0] ?? '';
     assert.match(calmPill, /w-auto/);
@@ -186,8 +186,8 @@ test('rendered banner links to the subscription tab and never names the payment 
     const urgentHtml = markup(urgent);
     assert.equal((urgentHtml.match(/href="\/users\/profile\?tab=subscription"/g) || []).length, 2);
     assert.match(urgentHtml, /data-trial-state="ending-soon"/);
-    assert.match(urgentHtml, /Fleet Trial · 2 days left/);
-    assert.match(urgentHtml, /Fleet trial ends in 2 days/);
+    assert.match(urgentHtml, /Free Trial · 2 days left/);
+    assert.match(urgentHtml, /Free trial ends in 2 days/);
     assert.match(urgentHtml, /bg-\[#FEE2E2\]/);
     assert.match(urgentHtml, /border-\[#DC2626\]/);
     assert.match(urgentHtml, /text-\[#991B1B\]/);
@@ -250,6 +250,10 @@ test('the shell centers the compact pill in the top bar, keeps the bar under it 
 
 test('trial banner copy is translated in en, pt, and es, including the last day and Upgrade', () => {
     const keys = [
+        'trial_banner_free',
+        'trial_banner_free_status',
+        'trial_banner_free_ends_today',
+        'trial_banner_free_ends_in',
         'trial_banner_plan',
         'trial_banner_plain',
         'trial_banner_plan_status',
@@ -277,7 +281,7 @@ test('trial banner copy is translated in en, pt, and es, including the last day 
         assert.notEqual(file.trial_days_left, file.trial_day_left);
         assert.notEqual(file.trial_ends_today, file.trial_days_left);
     }
-    assert.equal(translate('en', 'trial_banner_plan_status', { plan: 'Fleet', status: translate('en', 'trial_days_left', { count: 14 }) }), 'Fleet Trial · 14 days left');
+    assert.equal(translate('en', 'trial_banner_free_status', { status: translate('en', 'trial_days_left', { count: 14 }) }), 'Free Trial · 14 days left');
     assert.equal(translate('en', 'trial_day_left'), '1 day left');
     assert.equal(translate('en', 'trial_ends_today'), 'Ends today');
     assert.equal(translate('en', 'upgrade'), 'Upgrade');
@@ -295,28 +299,28 @@ test('trial banner copy is translated in en, pt, and es, including the last day 
     assert.ok(calm && ending && last);
     try {
         setLocale('en');
-        assert.equal(trialBannerCopy(calm, 'pill'), 'Fleet Trial · 14 days left');
-        assert.equal(trialBannerCopy(ending, 'bar'), 'Fleet trial ends in 2 days');
-        assert.equal(trialBannerCopy(last, 'pill'), 'Fleet Trial · Ends today');
-        assert.equal(trialBannerCopy(last, 'bar'), 'Fleet trial ends today');
+        assert.equal(trialBannerCopy(calm, 'pill'), 'Free Trial · 14 days left');
+        assert.equal(trialBannerCopy(ending, 'bar'), 'Free trial ends in 2 days');
+        assert.equal(trialBannerCopy(last, 'pill'), 'Free Trial · Ends today');
+        assert.equal(trialBannerCopy(last, 'bar'), 'Free trial ends today');
         const english = markup(calm);
-        assert.match(english, /Fleet Trial · 14 days left/);
+        assert.match(english, /Free Trial · 14 days left/);
         assert.match(english, />Upgrade</);
 
         setLocale('pt');
-        assert.equal(trialBannerCopy(calm, 'pill'), 'Teste Frota · 14 dias restantes');
-        assert.equal(trialBannerCopy(ending, 'bar'), 'Teste Frota termina em 2 dias');
-        assert.equal(trialBannerCopy(last, 'pill'), 'Teste Frota · Termina hoje');
+        assert.equal(trialBannerCopy(calm, 'pill'), 'Teste grátis · 14 dias restantes');
+        assert.equal(trialBannerCopy(ending, 'bar'), 'Teste grátis termina em 2 dias');
+        assert.equal(trialBannerCopy(last, 'pill'), 'Teste grátis · Termina hoje');
         const portuguese = markup(calm);
-        assert.match(portuguese, /Teste Frota · 14 dias restantes/);
+        assert.match(portuguese, /Teste grátis · 14 dias restantes/);
         assert.match(portuguese, />Atualizar</);
         assert.equal(portuguese.includes('Fleet Trial'), false);
         assert.equal(portuguese.includes('>Upgrade<'), false);
 
         setLocale('es');
-        assert.equal(trialBannerCopy(calm, 'pill'), 'Prueba Flota · 14 días restantes');
-        assert.equal(trialBannerCopy(ending, 'bar'), 'Prueba Flota termina en 2 días');
-        assert.equal(trialBannerCopy(last, 'bar'), 'Prueba Flota termina hoy');
+        assert.equal(trialBannerCopy(calm, 'pill'), 'Prueba gratis · 14 días restantes');
+        assert.equal(trialBannerCopy(ending, 'bar'), 'Prueba gratis termina en 2 días');
+        assert.equal(trialBannerCopy(last, 'bar'), 'Prueba gratis termina hoy');
         const spanish = markup(last);
         assert.match(spanish, /Termina hoy/);
         assert.match(spanish, />Mejorar</);
