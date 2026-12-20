@@ -312,9 +312,9 @@ export default function ApiKeysScreen({
                     <EndpointCard title="Loads" items={LOADS} icon={<IconBox className="h-5 w-5" />} />
                     <EndpointCard title="Documents" items={DOCUMENTS} icon={<IconFile className="h-5 w-5" />} />
                 </div>
-                <Link href="/docs" className="mt-4 inline-flex text-[13px] font-semibold text-primary">
+                <a href="/docs" target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex text-[13px] font-semibold text-primary">
                     Need help integrating? View API Docs →
-                </Link>
+                </a>
             </section>
 
             <Modal open={modal === 'create'} title="Create API Key" onClose={() => (pending ? undefined : setModal(null))}>
