@@ -21,7 +21,12 @@ test('dispatch board renders Vristo KPI cards from a dedicated component', () =>
     assert.match(cards, /panel flex h-full flex-col justify-between !p-4/);
     assert.match(cards, />Active Loads</);
     assert.match(cards, />BCO Gross</);
-    assert.match(cards, /title="Avg Rate Per Mile"/);
+    assert.match(cards, />Avg Rate Per Mile</);
+    assert.match(cards, /rpmSparklineSeries/);
+    assert.match(cards, /grid grid-cols-2 gap-4/);
+    assert.match(cards, /react-apexcharts/);
+    assert.match(cards, /TevuLoader/);
+    assert.match(cards, /priorKpiPeriodLabel/);
     assert.match(cards, /title="Missing PODs"/);
     assert.match(cards, /from '@\/components\/dropdown'/);
 });

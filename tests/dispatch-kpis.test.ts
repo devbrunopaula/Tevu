@@ -7,6 +7,8 @@ import {
     loadStatusCounts,
     loadsInPriorKpiPeriod,
     priorKpiPeriodBounds,
+    priorKpiPeriodLabel,
+    rpmSparklineSeries,
     type DispatchLoad,
 } from '../lib/loads/dispatch';
 
@@ -93,6 +95,26 @@ test('BCO gross comparison uses the prior KPI window', () => {
         priorWeekLoads.map((item) => item.id),
         ['last'],
     );
+});
+
+test('priorKpiPeriodLabel names the comparison window for each KPI period', () => {
+    assert.equal(priorKpiPeriodLabel('week'), 'Last Week');
+    assert.equal(priorKpiPeriodLabel('last_week'), 'Prior Week');
+    assert.equal(priorKpiPeriodLabel('month'), 'Last Month');
+    assert.equal(priorKpiPeriodLabel('last_month'), 'Prior Month');
+});
+
+test('rpmSparklineSeries returns empty, flat duplicate, and chronological multi-load series', () => {
+    assert.deepEqual(rpmSparklineSeries([]), []);
+
+    const lone = load({ id: 'one', deliveryDate: '2026-12-10', bcoGrossCents: 10000, loadedMiles: 100 });
+    assert.deepEqual(rpmSparklineSeries([lone]), [1, 1]);
+
+    const noMiles = load({ id: 'skip', deliveryDate: '2026-12-11', rpm: 2.5, loadedMiles: null });
+    const byGross = load({ id: 'a', deliveryDate: '2026-12-12', bcoGrossCents: 30000, loadedMiles: 100 });
+    const byRpm = load({ id: 'b', pickupDate: '2026-12-10', loadedMiles: null, rpm: 3.25 });
+    const nullRpm = load({ id: 'c', deliveryDate: '2026-12-13', loadedMiles: 0, bcoGrossCents: 5000, rpm: null });
+    assert.deepEqual(rpmSparklineSeries([noMiles, byGross, byRpm, nullRpm]), [3.25, 1, 2.5]);
 });
 
 test('avg RPM comparison follows weighted miles in each window', () => {

@@ -519,6 +519,63 @@ export function compareBcoGrossPeriod(
     return compareNumericPeriods(current, prior);
 }
 
+/** Human label for the KPI window immediately before the selected period. */
+export function priorKpiPeriodLabel(period: KpiPeriod): string {
+    switch (period) {
+        case 'week':
+            return 'Last Week';
+        case 'last_week':
+            return 'Prior Week';
+        case 'month':
+            return 'Last Month';
+        case 'last_month':
+            return 'Prior Month';
+        default: {
+            const exhaustive: never = period;
+            return exhaustive;
+        }
+    }
+}
+
+function loadSparklineRpm(load: Pick<DispatchLoad, 'bcoGrossCents' | 'loadedMiles' | 'rpm'>): number | null {
+    if (load.bcoGrossCents != null && load.loadedMiles != null && load.loadedMiles > 0) {
+        return roundRpm(load.bcoGrossCents / 100 / load.loadedMiles);
+    }
+    if (load.rpm != null && Number.isFinite(load.rpm)) {
+        return roundRpm(load.rpm);
+    }
+    return null;
+}
+
+/** Chronological per-load RPM values for Apex sparklines (duplicates a lone point so the line renders flat). */
+export function rpmSparklineSeries(loads: readonly DispatchLoad[]): number[] {
+    const entries = loads
+        .map((load) => ({
+            load,
+            rpm: loadSparklineRpm(load),
+            anchor: loadAnchorInstant(load),
+        }))
+        .filter((entry): entry is { load: DispatchLoad; rpm: number; anchor: Date | null } => entry.rpm != null);
+
+    entries.sort((left, right) => {
+        const leftMs = left.anchor?.getTime() ?? Number.POSITIVE_INFINITY;
+        const rightMs = right.anchor?.getTime() ?? Number.POSITIVE_INFINITY;
+        if (leftMs !== rightMs) {
+            return leftMs - rightMs;
+        }
+        return left.load.id.localeCompare(right.load.id);
+    });
+
+    const values = entries.map((entry) => entry.rpm);
+    if (values.length === 0) {
+        return [];
+    }
+    if (values.length === 1) {
+        return [values[0], values[0]];
+    }
+    return values;
+}
+
 export function compareAvgRpmPeriod(
     loads: readonly DispatchLoad[],
     period: KpiPeriod,
