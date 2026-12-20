@@ -2,9 +2,7 @@
 
 import Dropdown from '@/components/dropdown';
 import IconPlus from '@/components/icon/icon-plus';
-import { IRootState } from '@/store';
 import Link from 'next/link';
-import { useSelector } from 'react-redux';
 
 const quickAddButtonClass =
     'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#4361ee] p-0 text-white hover:bg-[#3651d4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4361ee]';
@@ -23,13 +21,11 @@ export const QUICK_ADD_ITEMS = [
 ] as const;
 
 export default function HeaderQuickAdd() {
-    const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
-
     return (
         <div className="dropdown shrink-0" data-topbar-item="quick-add">
             <Dropdown
                 offset={[0, 8]}
-                placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
+                placement="bottom"
                 popperClassName="z-50"
                 btnClassName={quickAddButtonClass}
                 ariaLabel="Quick Add"
