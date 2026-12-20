@@ -21,7 +21,7 @@ const WEEK_END_MARKER_COLOR = '#e2a03f';
 
 function WeekPeriodLegend() {
     return (
-        <div className="mb-4 flex flex-wrap items-center gap-4 text-xs font-semibold">
+        <div className="mb-2 flex flex-wrap items-center gap-4 text-xs font-semibold">
             <span className="inline-flex items-center gap-2 text-black dark:text-white-light">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#4361ee]" aria-hidden />
                 Starts
@@ -59,9 +59,9 @@ export function WeekPeriodSliderDesktop({
 
     return (
         <MantineProvider theme={WEEK_PERIOD_MANTINE_THEME} forceColorScheme={colorScheme}>
-            <div className="px-1 pb-2 pt-1">
+            <div className="px-1 pb-1 pt-0">
                 <WeekPeriodLegend />
-                <div className="relative mt-2 px-2 pb-10">
+                <div className="relative mt-6 px-2 pb-8 mb-2">
                     <WeekEndMarker left={endMarkerLeft} />
                     <Slider
                         aria-label="Week start day"

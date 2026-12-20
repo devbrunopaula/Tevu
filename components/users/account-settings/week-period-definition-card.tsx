@@ -124,7 +124,7 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
                         </select>
                     </AccountFormField>
                 </div>
-                <p className="mt-1 text-sm text-white-dark" data-week-period-preview>
+                <p className="mt-3 text-sm text-white-dark" data-week-period-preview>
                     {periodSummary}
                 </p>
             </div>
