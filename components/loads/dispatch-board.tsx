@@ -41,9 +41,10 @@ import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week
 import { attachLoadsListRealtime } from '@/lib/loads/realtime';
 import { formatCents, formatRpm } from '@/lib/ratecon-parser';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
-import { MantineProvider } from '@mantine/core';
+import { MantineProvider, createTheme } from '@mantine/core';
+import '@mantine/core/styles.layer.css';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
-import 'mantine-datatable/styles.css';
+import 'mantine-datatable/styles.layer.css';
 import { useRouter } from 'next/navigation';
 import Tippy from '@tippyjs/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -51,6 +52,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 const stopRowNav = (event: React.MouseEvent | React.KeyboardEvent) => {
     event.stopPropagation();
 };
+
+/** Mantine theme aligned with Vristo primary (#4361ee) for DataTable checkboxes and borders. */
+const dispatchMantineTheme = createTheme({
+    primaryColor: 'vristo',
+    colors: {
+        vristo: ['#eaf1ff', '#d4e2ff', '#a8c4ff', '#7ca5ff', '#5087ff', '#4361ee', '#3b56d6', '#3149b8', '#283c9a', '#1f2f7c'],
+    },
+});
 
 const DispatchBoard = ({
     loads,
@@ -525,7 +534,7 @@ const DispatchBoard = ({
                             ))}
                         </div>
                         <div className="datatables hidden md:block">
-                            <MantineProvider forceColorScheme={mantineScheme}>
+                            <MantineProvider theme={dispatchMantineTheme} forceColorScheme={mantineScheme}>
                                 <DataTable
                                     highlightOnHover
                                     withTableBorder
