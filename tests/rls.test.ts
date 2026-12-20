@@ -74,6 +74,7 @@ test('RLS isolates inbound email tables between tenants', async () => {
         await db.exec(readSql('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
         await db.exec(readSql('supabase/migrations/20261218103000_dispatch_load_fields.sql'));
         await db.exec(readSql('supabase/migrations/20261231120000_mailgun_inbound_email.sql'));
+        await db.exec(readSql('supabase/migrations/20261231130000_tenant_inbound_slug_email.sql'));
         await db.exec(readSql('supabase/tests/rls_inbound_email.sql'));
 
         const events = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.inbound_email_events');

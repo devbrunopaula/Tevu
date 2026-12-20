@@ -1,4 +1,9 @@
-const INBOUND_RECIPIENT_RE = /^loads-([0-9a-f]{24})@in\.tevu\.app$/i;
+const INBOUND_LOCAL_PART_RE = /^[a-z0-9](?:[a-z0-9-]{0,23})-[a-z0-9]{4}$/i;
+const INBOUND_RECIPIENT_RE = /^([a-z0-9](?:[a-z0-9-]{0,23})-[a-z0-9]{4})@in\.tevu\.app$/i;
+
+export function formatInboundEmailAddress(token: string): string {
+    return `${token}@in.tevu.app`;
+}
 
 export function normalizeInboundRecipient(value: string): string {
     const trimmed = value.trim();
@@ -13,7 +18,7 @@ export function extractInboundRecipientToken(...values: Array<string | null | un
         }
         const normalized = normalizeInboundRecipient(value).toLowerCase();
         const match = INBOUND_RECIPIENT_RE.exec(normalized);
-        if (match?.[1]) {
+        if (match?.[1] && INBOUND_LOCAL_PART_RE.test(match[1])) {
             return match[1].toLowerCase();
         }
     }
