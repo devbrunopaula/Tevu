@@ -51,7 +51,9 @@ const TevuBrandShell = ({ children, showLanguage = true, headerRight, compactHea
                     {showLanguage ? <LanguageDropdown className="static" variant="sign-in" /> : null}
                 </div>
             </header>
-            <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center overflow-x-clip overflow-y-auto px-4 pb-4 pt-2 sm:px-4 sm:pt-4">{children}</main>
+            <main className="relative z-10 flex min-h-0 flex-1 flex-col overflow-x-clip overflow-y-auto px-4 pb-4 pt-2 sm:px-4 sm:pt-4">
+                <div className="my-auto flex w-full flex-col items-center justify-center py-2 sm:py-4">{children}</div>
+            </main>
             <footer className="relative z-10 shrink-0 pb-6 text-center text-sm text-slate-600 sm:pb-8 dark:text-slate-400">
                 © {year} Tevu. {t('auth_independent_footer')}
             </footer>

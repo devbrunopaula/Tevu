@@ -150,6 +150,8 @@ test('auth shells paint edge-to-edge viewport backdrops with safe-area padding',
     assert.match(cover, /min-h-dvh/);
     assert.doesNotMatch(cover, /min-h-screen/);
     assert.match(cover, /lg:self-stretch/);
+    assert.match(cover, /ltr:lg:skew-x-\[14deg\]/);
+    assert.match(cover, /ltr:lg:-skew-x-\[14deg\]/);
     assert.match(cover, /pt-\[env\(safe-area-inset-top\)\]/);
     assert.match(cover, /pb-\[env\(safe-area-inset-bottom\)\]/);
 
@@ -163,6 +165,7 @@ test('auth shells paint edge-to-edge viewport backdrops with safe-area padding',
     assert.match(shell, /document\.documentElement/);
     assert.match(shell, /html\.style\.overflow = 'hidden'/);
     assert.match(shell, /text-slate-600/);
+    assert.match(shell, /my-auto flex w-full flex-col items-center justify-center/);
     assert.match(shell, /TevuLockup/);
     assert.doesNotMatch(shell, /TevuLockupOnDark/);
     assert.match(read('components/auth/auth-cover-backdrop.tsx'), /bg-gradient\.png/);
