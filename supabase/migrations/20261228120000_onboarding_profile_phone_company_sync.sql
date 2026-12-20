@@ -159,14 +159,14 @@ CREATE OR REPLACE VIEW public.tenant_billing
 WITH (security_barrier = true, security_invoker = false) AS
 SELECT
   tenants.id,
-  tenants.plan_tier,
   tenants.stripe_customer_id,
   tenants.stripe_subscription_id,
   tenants.stripe_price_id,
   tenants.subscription_status,
   tenants.trial_ends_at,
   tenants.current_period_end,
-  tenants.cancel_at_period_end
+  tenants.cancel_at_period_end,
+  tenants.plan_tier
 FROM public.tenants AS tenants
 WHERE public.has_tenant_role(tenants.id, ARRAY['tenant_owner']::text[])
    OR COALESCE(public.is_platform_super_admin(), false);
