@@ -1,4 +1,5 @@
 import RoleBadge from '@/components/auth/role-badge';
+import { SettingsBreadcrumb } from '@/components/settings/settings-breadcrumb';
 import EnterpriseWorkspacesCard from '@/components/settings/enterprise-workspaces-card';
 import SettingsTeamInviteLauncher from '@/components/settings/settings-team-invite-launcher';
 import { requireAccess } from '@/lib/auth/session';
@@ -37,6 +38,7 @@ const SettingsPage = async () => {
 
     return (
         <div className="space-y-6">
+            <SettingsBreadcrumb current="account" />
             <div>
                 <p className="text-sm font-semibold uppercase tracking-wide text-primary">Workspace</p>
                 <h1 className="text-2xl font-bold text-black dark:text-white-light">Account & Team Settings</h1>

@@ -25,6 +25,7 @@ import IconMenuTables from '@/components/icon/menu/icon-menu-tables';
 import IconMenuDatatables from '@/components/icon/menu/icon-menu-datatables';
 import IconMenuForms from '@/components/icon/menu/icon-menu-forms';
 import IconMenuUsers from '@/components/icon/menu/icon-menu-users';
+import IconSettings from '@/components/icon/icon-settings';
 import IconMenuPages from '@/components/icon/menu/icon-menu-pages';
 import IconMenuAuthentication from '@/components/icon/menu/icon-menu-authentication';
 import IconMenuDocumentation from '@/components/icon/menu/icon-menu-documentation';
@@ -604,6 +605,44 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                     </ul>
                                 </AnimateHeight>
                             </li>
+
+                            {account && canAccessPath(account.role, '/settings') ? (
+                                <li className="menu nav-item">
+                                    <button type="button" className={`${currentMenu === 'settings' ? 'active' : ''} nav-link group w-full`} onClick={() => toggleMenu('settings')}>
+                                        <div className="flex items-center">
+                                            <IconSettings className="shrink-0 group-hover:!text-primary" />
+                                            <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">Settings</span>
+                                        </div>
+
+                                        <div className={currentMenu !== 'settings' ? '-rotate-90 rtl:rotate-90' : ''}>
+                                            <IconCaretDown />
+                                        </div>
+                                    </button>
+
+                                    <AnimateHeight duration={300} height={currentMenu === 'settings' ? 'auto' : 0}>
+                                        <ul className="sub-menu text-gray-500">
+                                            <li>
+                                                <Link href="/settings">Account</Link>
+                                            </li>
+                                            <li>
+                                                <Link href="/settings/costs">Costs</Link>
+                                            </li>
+                                            <li>
+                                                <span className="!cursor-default !text-white-dark/70 hover:!bg-transparent">Import</span>
+                                            </li>
+                                            <li>
+                                                <span className="!cursor-default !text-white-dark/70 hover:!bg-transparent">Integrations</span>
+                                            </li>
+                                            <li>
+                                                <span className="!cursor-default !text-white-dark/70 hover:!bg-transparent">API</span>
+                                            </li>
+                                            <li>
+                                                <Link href="/users/user-account-settings?tab=security">Security</Link>
+                                            </li>
+                                        </ul>
+                                    </AnimateHeight>
+                                </li>
+                            ) : null}
 
                             <li className="menu nav-item">
                                 <button type="button" className={`${currentMenu === 'page' ? 'active' : ''} nav-link group w-full`} onClick={() => toggleMenu('page')}>
