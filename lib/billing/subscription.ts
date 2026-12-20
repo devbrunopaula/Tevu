@@ -91,6 +91,7 @@ export const EMPTY_SUBSCRIPTION: SubscriptionSnapshot = {
 export type BillingPriceIds = Record<SubscriptionPlanTier, string | null | undefined>;
 
 export type BillingRowInput = {
+    plan_tier?: string | null;
     stripe_customer_id?: string | null;
     stripe_price_id?: string | null;
     subscription_status?: string | null;
@@ -159,6 +160,17 @@ export function planTierFromPriceId(priceId: string | null | undefined, prices: 
     return null;
 }
 
+export function planTierFromBillingRow(row: BillingRowInput, prices: BillingPriceIds): SubscriptionPlanTier | null {
+    const fromPrice = planTierFromPriceId(row.stripe_price_id, prices);
+    if (fromPrice) {
+        return fromPrice;
+    }
+    if (isSubscriptionPlanTier(row.plan_tier)) {
+        return row.plan_tier;
+    }
+    return null;
+}
+
 export function snapshotFromBillingRow(row: BillingRowInput | null, prices: BillingPriceIds, tenantReady = true): SubscriptionSnapshot {
     if (!tenantReady) {
         return { ...EMPTY_SUBSCRIPTION, tenantReady: false };
@@ -168,7 +180,7 @@ export function snapshotFromBillingRow(row: BillingRowInput | null, prices: Bill
     }
     return {
         tenantReady: true,
-        planTier: planTierFromPriceId(row.stripe_price_id, prices),
+        planTier: planTierFromBillingRow(row, prices),
         status: isSubscriptionStatus(row.subscription_status) ? row.subscription_status : null,
         trialEndsAt: row.trial_ends_at ?? null,
         currentPeriodEnd: row.current_period_end ?? null,

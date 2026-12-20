@@ -60,7 +60,8 @@ import OnlineStatusDot from '@/components/presence/online-dot';
 import { useIsOnline } from '@/components/presence/online-provider';
 import { ChatMessagePaneSkeleton, ChatThreadRowsSkeleton } from '@/components/layouts/route-skeletons';
 import { AVATAR_UPDATED_EVENT, chooseAvatarUrl, readAvatarUpdatedDetail, readStagedAvatar } from '@/lib/account/avatar-sync';
-import { chatAvatarSrc, formatChatClock, nextViewerPath, type ChatContactView, type ChatMessageView, type ChatViewer } from '@/lib/chat/view';
+import { initialsFromName } from '@/lib/account/settings';
+import { chatAvatarSrc, emptyChatViewer, formatChatClock, nextViewerPath, type ChatContactView, type ChatMessageView, type ChatViewer } from '@/lib/chat/view';
 import { resolveChatContact, shouldApplyChatDeepLink } from '@/lib/notifications/envelope-link';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -151,6 +152,24 @@ function ChatMessageBubbleTail({ outgoing }: { outgoing: boolean }) {
     );
 }
 
+function ChatViewerAvatar({ viewer, loading, className }: { viewer: ChatViewer; loading: boolean; className: string }) {
+    if (loading) {
+        return <span className={`${className} animate-pulse rounded-full bg-slate-200 dark:bg-slate-700`} aria-hidden="true" />;
+    }
+    const path = viewer.path?.trim() ?? '';
+    if (path) {
+        return <img src={chatAvatarSrc(path)} className={`${className} rounded-full object-cover`} alt="" />;
+    }
+    return (
+        <span
+            aria-hidden="true"
+            className={`grid place-content-center rounded-full bg-white-light font-semibold text-primary dark:bg-dark/40 ${className}`}
+        >
+            {initialsFromName(viewer.name)}
+        </span>
+    );
+}
+
 function ChatDeepLink({
     ready,
     contacts,
@@ -195,7 +214,11 @@ function ChatDeepLink({
     return null;
 }
 
-const ComponentsAppsChat = () => {
+type ComponentsAppsChatProps = {
+    initialViewer?: ChatViewer;
+};
+
+const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
     const isDark = useSelector((state: IRootState) => state.themeConfig.theme === 'dark' || state.themeConfig.isDarkMode);
 
@@ -203,7 +226,7 @@ const ComponentsAppsChat = () => {
     const [isShowUserChat, setIsShowUserChat] = useState(false);
     const [openUserId, setOpenUserId] = useState<string | null>(null);
     const [textMessage, setTextMessage] = useState('');
-    const [viewer, setViewer] = useState<ChatViewer>({ id: '', name: '', path: 'profile-34.jpeg', designation: '' });
+    const [viewer, setViewer] = useState<ChatViewer>(initialViewer ?? emptyChatViewer());
     const [contacts, setContacts] = useState<ChatContactView[]>([]);
     const [tenantId, setTenantId] = useState<string | null>(null);
     const [filteredItems, setFilteredItems] = useState<ChatContactView[]>([]);
@@ -760,6 +783,7 @@ const ComponentsAppsChat = () => {
         }
     };
     const composerHasText = textMessage.trim().length > 0;
+    const viewerAvatarLoading = Boolean(viewer.id) && !threadsReady && !(viewer.path?.trim() ?? '');
 
     return (
         <div className="chat-app">
@@ -773,7 +797,7 @@ const ComponentsAppsChat = () => {
                     <div className="flex items-center justify-between">
                         <div className="flex items-center">
                             <div className="relative flex-none">
-                                <img src={chatAvatarSrc(viewer.path)} className="h-12 w-12 rounded-full object-cover" alt="" />
+                                <ChatViewerAvatar viewer={viewer} loading={viewerAvatarLoading} className="h-12 w-12" />
                                 <OnlineStatusDot userId={viewer.id} size="md" />
                             </div>
                             <div className="mx-3">
@@ -1200,7 +1224,7 @@ const ComponentsAppsChat = () => {
                                                             <div className={`flex-none ${selectedUser.userId === message.fromUserId ? 'order-2' : ''}`}>
                                                                 {selectedUser.userId === message.fromUserId ? (
                                                                     <span className="relative inline-flex">
-                                                                        <img src={chatAvatarSrc(viewer.path)} className="h-10 w-10 rounded-full object-cover" alt="" />
+                                                                        <ChatViewerAvatar viewer={viewer} loading={viewerAvatarLoading} className="h-10 w-10" />
                                                                         <OnlineStatusDot userId={viewer.id} />
                                                                     </span>
                                                                 ) : (

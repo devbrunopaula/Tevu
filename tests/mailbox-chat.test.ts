@@ -100,6 +100,19 @@ test('the top bar keeps search, theme, language, envelope, bell, and avatar', ()
     assert.equal(canAccessPath('unassigned', '/apps/mailbox'), false);
 });
 
+test('chat never seeds the signed-in viewer with a stock profile photo', () => {
+    const chat = read('components/apps/chat/components-apps-chat.tsx');
+    const chatPage = read('app/(defaults)/apps/chat/page.tsx');
+    assert.doesNotMatch(chat, /useState<ChatViewer>\(\{[^}]*profile-34\.jpeg/);
+    assert.doesNotMatch(chat, /path:\s*'profile-\d+\.jpeg'/);
+    assert.match(chat, /emptyChatViewer\(\)/);
+    assert.match(chat, /ChatViewerAvatar/);
+    assert.match(chat, /animate-pulse rounded-full bg-slate-200 dark:bg-slate-700/);
+    assert.match(chat, /initialsFromName/);
+    assert.match(chatPage, /chatViewerFromSession/);
+    assert.match(chatPage, /initialViewer/);
+});
+
 test('chat uses list-first mobile navigation and mailbox uses the carrier labels', async () => {
     const chat = read('components/apps/chat/components-apps-chat.tsx');
     const mailbox = read('components/apps/mailbox/components-apps-mailbox.tsx');

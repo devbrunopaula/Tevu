@@ -93,3 +93,17 @@ test('onboarding UI and API wiring exists', () => {
     assert.match(workspaceForm, /tenantId/);
     assert.match(read('lib/auth/access.ts'), /\/api\/onboarding\/workspace/);
 });
+
+test('onboarding profile sync migration copies phone and backfills company on workspace create', () => {
+    const migration = read('supabase/migrations/20261228120000_onboarding_profile_phone_company_sync.sql');
+    assert.match(migration, /CREATE OR REPLACE FUNCTION public\.handle_new_user\(\)/);
+    assert.match(migration, /raw_user_meta_data ->> 'phone'/);
+    assert.match(migration, /INSERT INTO public\.user_profiles \(id, email, full_name, phone/);
+    assert.match(migration, /CREATE OR REPLACE FUNCTION public\.create_onboarding_workspace/);
+    assert.match(migration, /company_name = COALESCE\(NULLIF\(pg_catalog\.btrim\(company_name\), ''\), v_name\)/);
+    assert.match(migration, /phone = COALESCE\(NULLIF\(pg_catalog\.btrim\(phone\), ''\), v_meta_phone\)/);
+    assert.match(migration, /SECURITY DEFINER/);
+    assert.match(migration, /SET search_path = ''/);
+    assert.match(migration, /SET row_security = off/);
+    assert.match(migration, /tenants\.plan_tier/);
+});
