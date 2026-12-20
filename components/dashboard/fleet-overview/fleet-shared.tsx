@@ -35,12 +35,55 @@ export function FleetDotsMenu({ items }: { items: string[] }) {
     );
 }
 
-export function FleetPeriodButton({ label }: { label: string }) {
-    return (
-        <button type="button" className="inline-flex items-center gap-1 rounded-md py-0.5 text-xs font-semibold text-[#888ea8] hover:text-primary">
+const periodTriggerClass = 'inline-flex items-center gap-1 whitespace-nowrap rounded-md py-0.5 text-xs font-semibold text-[#888ea8] hover:text-primary';
+
+export function FleetPeriodButton({
+    label,
+    options,
+    value,
+    onChange,
+    ariaLabel,
+}: {
+    label: string;
+    options?: { value: string; label: string }[];
+    value?: string;
+    onChange?: (next: string) => void;
+    ariaLabel?: string;
+}) {
+    const trigger = (
+        <>
             <span>{label}</span>
-            <IconCaretDown className="h-3 w-3 opacity-80" />
-        </button>
+            <IconCaretDown className="h-3 w-3 shrink-0 opacity-80" />
+        </>
+    );
+    if (!options || !onChange) {
+        return (
+            <button type="button" className={periodTriggerClass}>
+                {trigger}
+            </button>
+        );
+    }
+    return (
+        <div className="dropdown inline-flex">
+            <Dropdown
+                offset={[0, 4]}
+                placement="bottom-start"
+                btnClassName={periodTriggerClass}
+                closeOnContentClick
+                ariaLabel={ariaLabel ?? label}
+                button={trigger}
+            >
+                <ul className="!my-0 min-w-[140px]">
+                    {options.map((option) => (
+                        <li key={option.value}>
+                            <button type="button" className={option.value === value ? '!text-primary' : ''} onClick={() => onChange(option.value)}>
+                                {option.label}
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            </Dropdown>
+        </div>
     );
 }
 
