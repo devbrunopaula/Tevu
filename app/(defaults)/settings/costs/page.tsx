@@ -1,21 +1,29 @@
-import { SettingsPageIntro } from '@/components/settings/settings-page-intro';
+import { CostProfilePanel } from '@/components/settings/cost-profile/cost-profile-panel';
+import { SettingsBreadcrumb } from '@/components/settings/settings-breadcrumb';
 import { requireAccess } from '@/lib/auth/session';
-import type { Metadata } from 'next';
+import { Metadata } from 'next';
 
 export const metadata: Metadata = {
     title: 'Cost Profile',
 };
 
-export default async function SettingsCostsPage() {
-    await requireAccess('/settings/costs');
+const CostProfilePage = async () => {
+    const access = await requireAccess('/settings/costs');
+    const tenantId = access.tenant?.id;
+    if (!tenantId) {
+        return (
+            <div className="panel">
+                <p className="text-white-dark">Choose a workspace to edit cost settings.</p>
+            </div>
+        );
+    }
 
     return (
-        <div className="min-w-0 max-w-full">
-            <SettingsPageIntro current="Costs" title="Cost Profile" description="Set your real operating costs so profit tools can use them." />
-            <section className="panel">
-                <h2 className="text-lg font-semibold text-black dark:text-white-light">Cost profile</h2>
-                <p className="mt-2 text-white-dark">Cost profiles are not available yet.</p>
-            </section>
+        <div className="space-y-2">
+            <SettingsBreadcrumb current="costs" />
+            <CostProfilePanel tenantId={tenantId} />
         </div>
     );
-}
+};
+
+export default CostProfilePage;
