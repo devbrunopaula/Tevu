@@ -129,7 +129,7 @@ export function dollarsFromCents(cents: number | null): string {
     return (cents / 100).toFixed(2);
 }
 
-export function parserPayload(parsed: ParsedRateConfirmation, submitted: ReviewedLoadFields, source: 'pdf' | 'sample', fileName: string | null) {
+export function parserPayload(parsed: ParsedRateConfirmation, submitted: ReviewedLoadFields, source: 'pdf' | 'sample' | 'email_inbound', fileName: string | null) {
     return {
         source,
         fileName,

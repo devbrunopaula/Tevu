@@ -80,6 +80,9 @@ export function shouldEnforceActiveSession(pathname: string): boolean {
     if (isAuthEntryPath(path)) {
         return true;
     }
+    if (path === '/api/mailgun/inbound' || path.startsWith('/api/mailgun/inbound/')) {
+        return false;
+    }
     if (isPublicPath(path)) {
         return false;
     }

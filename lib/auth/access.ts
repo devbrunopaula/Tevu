@@ -45,6 +45,7 @@ const PUBLIC_PATHS = [
     '/setup',
     '/office',
     '/api/stripe/webhook',
+    '/api/mailgun/inbound',
     '/api/auth/passkey/authenticate',
     '/api/auth/session',
     '/sw.js',
