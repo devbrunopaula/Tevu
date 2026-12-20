@@ -122,7 +122,8 @@ test('the envelope row navigates, and chat and mailbox consume the query', () =>
     assert.match(notices, /openMessage\(item\)/);
     assert.match(notices, /router\.push\(href/);
     assert.match(notices, /setOpen\(null\)/);
-    assert.match(notices, /void mark\('messages', item\.id\)/);
+    assert.match(notices, /openMessageFromNotice\(item\)/);
+    assert.match(notices, /markReadThenDismiss/);
     assert.match(notices, /envelopeMessageUsesClientNavigation/);
     assert.doesNotMatch(notices, /onPointerDown=/);
     assert.doesNotMatch(header, /\/apps\/chat/);

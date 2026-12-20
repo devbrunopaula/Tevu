@@ -58,10 +58,13 @@ function markLocal(payload: NotificationsPayload, channel: Channel, id?: string)
 
 function dismissLocal(payload: NotificationsPayload, id: string): NotificationsPayload {
     const alerts = payload.alerts.filter((item) => item.id !== id);
+    const messages = payload.messages.filter((item) => item.id !== id);
     return {
         ...payload,
         alerts,
         alertUnreadCount: alerts.filter((item) => !item.read).length,
+        messages,
+        messageUnreadCount: messages.filter((item) => !item.read).length,
     };
 }
 
@@ -71,6 +74,47 @@ function dismissAllAlertsLocal(payload: NotificationsPayload): NotificationsPayl
         alerts: [],
         alertUnreadCount: 0,
     };
+}
+
+function removeMessageLocal(payload: NotificationsPayload, id: string): NotificationsPayload {
+    const messages = payload.messages.filter((item) => item.id !== id);
+    return {
+        ...payload,
+        messages,
+        messageUnreadCount: messages.filter((item) => !item.read).length,
+    };
+}
+
+function dismissAllMessagesLocal(payload: NotificationsPayload): NotificationsPayload {
+    return {
+        ...payload,
+        messages: [],
+        messageUnreadCount: 0,
+    };
+}
+
+async function markReadThenDismiss(id: string, onFailure: () => void) {
+    try {
+        const readResponse = await fetch('/api/notifications/read', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id }),
+        });
+        if (!readResponse.ok) {
+            onFailure();
+            return;
+        }
+        const dismissResponse = await fetch('/api/notifications/dismiss', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id }),
+        });
+        if (!dismissResponse.ok) {
+            onFailure();
+        }
+    } catch {
+        // The optimistic removal stays until the next load.
+    }
 }
 
 function AlertIcon({ type }: { type: TopbarNotification['type'] }) {
@@ -282,6 +326,43 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
         }
     };
 
+    const reloadFeedOnFailure = async () => {
+        const feed = await loadNotificationFeed();
+        if (feed) {
+            setPayload(feed);
+        }
+    };
+
+    const readAllMessages = async () => {
+        setPayload((current) => dismissAllMessagesLocal(current));
+        try {
+            const [readResponse, dismissResponse] = await Promise.all([
+                fetch('/api/notifications/read', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ all: true, channel: 'messages' }),
+                }),
+                fetch('/api/notifications/dismiss', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ all: true, channel: 'messages' }),
+                }),
+            ]);
+            if (!readResponse.ok || !dismissResponse.ok) {
+                await reloadFeedOnFailure();
+            }
+        } catch {
+            // The optimistic empty list stays until the next load.
+        }
+    };
+
+    const openMessageFromNotice = (item: TopbarNotification) => {
+        setPayload((current) => removeMessageLocal(current, item.id));
+        void markReadThenDismiss(item.id, () => {
+            void reloadFeedOnFailure();
+        });
+    };
+
     const openAlert = (item: TopbarNotification) => {
         void dismiss(item.id);
         setOpen(null);
@@ -296,7 +377,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
         }
         openingMessage.current = item.id;
         const href = envelopeNoticeHref(item);
-        void mark('messages', item.id);
+        openMessageFromNotice(item);
         router.push(href, { scroll: false });
         setOpen(null);
     };
@@ -334,8 +415,8 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                             <header className="flex h-[54px] items-center gap-2 px-4">
                                 <h4 className="text-base font-bold text-black dark:text-white-light">{t('messages')}</h4>
                                 <span className="flex-1" />
-                                {showPulsingUnreadDot(messageUnread) ? (
-                                    <button type="button" className="text-xs font-semibold text-primary" onClick={() => void mark('messages')}>
+                                {payload.messages.length > 0 ? (
+                                    <button type="button" className="text-xs font-semibold text-primary" onClick={() => void readAllMessages()}>
                                         {t('mark_all_read')}
                                     </button>
                                 ) : null}
@@ -358,14 +439,14 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                         const href = envelopeNoticeHref(item);
                                         return (
                                             <li key={item.id} className={item.read ? 'bg-white dark:bg-black' : 'bg-[#f0fdfa] dark:bg-success/10'}>
-                                                <div>
+                                                <div className="relative">
                                                     <Link
                                                         href={href}
                                                         data-envelope-href={href}
-                                                        className="flex w-full min-w-0 cursor-pointer items-start gap-3 px-4 py-3.5 text-left"
+                                                        className="flex w-full min-w-0 cursor-pointer items-start gap-3 px-4 py-3.5 pr-11 text-left"
                                                         onClick={(event) => {
                                                             if (!envelopeMessageUsesClientNavigation(event)) {
-                                                                void mark('messages', item.id);
+                                                                openMessageFromNotice(item);
                                                                 setOpen(null);
                                                                 return;
                                                             }
@@ -383,6 +464,18 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                                             <span className="mt-1.5 block text-xs font-semibold text-white-dark">{formatNotificationTime(item.createdAt, now)}</span>
                                                         </span>
                                                     </Link>
+                                                    <button
+                                                        type="button"
+                                                        aria-label={t('dismiss_message')}
+                                                        className="absolute right-3 top-3.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white-dark opacity-60 transition hover:bg-white-light/80 hover:text-primary hover:opacity-100 dark:hover:bg-dark/60"
+                                                        onClick={(event) => {
+                                                            event.stopPropagation();
+                                                            event.preventDefault();
+                                                            void dismiss(item.id);
+                                                        }}
+                                                    >
+                                                        <IconX className="h-4 w-4" />
+                                                    </button>
                                                 </div>
                                             </li>
                                         );

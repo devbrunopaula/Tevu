@@ -386,6 +386,52 @@ test('dismiss removes a visible alert and refuses billing or another tenant', as
     );
 });
 
+test('the envelope payload omits read message rows but keeps unread counts accurate', async () => {
+    const unreadId = '00000000-0000-4000-8000-0000000000c2';
+    const readId = '00000000-0000-4000-8000-0000000000c3';
+    const { deps } = memoryNotifications([
+        stored({ id: unreadId, type: 'message', title: 'Ada', body: 'Hello', userId: ownerA, tenantId: tenantA, createdAt: '2026-12-19T02:00:00.000Z' }),
+        stored({ id: readId, type: 'message', title: 'Bob', body: 'Thanks', userId: ownerA, tenantId: tenantA, read: true, createdAt: '2026-12-19T01:00:00.000Z' }),
+    ]);
+
+    const response = await getNotifications(actor('tenant_owner', ownerA), deps, Date.now());
+    const body = await response.json();
+    assert.deepEqual(
+        body.messages.map((row: { id: string }) => row.id),
+        [unreadId],
+    );
+    assert.equal(body.messageUnreadCount, 1);
+});
+
+test('dismiss all messages clears only message rows and leaves alerts intact', async () => {
+    const messageId = '00000000-0000-4000-8000-0000000000c4';
+    const alertId = '00000000-0000-4000-8000-0000000000c5';
+    const { rows, deps } = memoryNotifications([
+        stored({ id: messageId, type: 'message', title: 'Ada', body: 'Hello', tenantId: tenantA }),
+        stored({ id: '00000000-0000-4000-8000-0000000000c6', type: 'message', title: 'Cy', body: 'Ping', tenantId: tenantA }),
+        stored({ id: alertId, type: 'system', title: 'Maintenance', tenantId: tenantA }),
+        stored({ id: '00000000-0000-4000-8000-0000000000c1', type: 'trial_ending', title: 'Trial', tenantId: tenantA }),
+    ]);
+
+    assert.deepEqual(readDismissInput({ all: true, channel: 'messages' }), { all: true, channel: 'messages' });
+    assert.throws(
+        () => readDismissInput({ all: true, channel: 'invalid' }),
+        (error: unknown) => error instanceof NotificationHttpError && error.status === 400,
+    );
+
+    const cleared = await dismissNotification(actor('tenant_owner', ownerA), { all: true, channel: 'messages' }, deps);
+    assert.equal(cleared.status, 200);
+    assert.equal(rows.filter((row) => row.type === 'message').length, 0);
+    assert.equal(rows.filter((row) => row.type !== 'message').length, 2);
+
+    const feed = await getNotifications(actor('tenant_owner', ownerA), deps, Date.now());
+    const body = await feed.json();
+    assert.equal(body.messages.length, 0);
+    assert.equal(body.messageUnreadCount, 0);
+    assert.equal(body.alerts.length, 2);
+    assert.equal(body.alertUnreadCount, 2);
+});
+
 test('dismiss all alerts clears every visible bell row without touching messages', async () => {
     const { rows, deps } = memoryNotifications([
         stored({ id: '00000000-0000-4000-8000-0000000000c1', type: 'trial_ending', title: 'Trial', tenantId: tenantA }),
@@ -637,8 +683,16 @@ test('the webhook route records notifications and the menus split mail from the 
     assert.match(notices, /event\.stopPropagation\(\)/);
     assert.match(notices, /void dismiss\(item\.id\)/);
     assert.match(notices, /readAllAlerts/);
+    assert.match(notices, /readAllMessages/);
     assert.match(notices, /dismissAllAlertsLocal/);
+    assert.match(notices, /dismissAllMessagesLocal/);
+    assert.match(notices, /removeMessageLocal/);
+    assert.match(notices, /openMessageFromNotice/);
+    assert.match(notices, /markReadThenDismiss/);
     assert.match(notices, /all: true, channel: 'alerts'/);
+    assert.match(notices, /all: true, channel: 'messages'/);
+    assert.match(notices, /payload\.messages\.length > 0/);
+    assert.match(notices, /pr-11/);
     assert.match(notices, /\/api\/notifications\/dismiss/);
     assert.match(notices, /openAlert\(item\)/);
     assert.match(notices, /btn btn-primary btn-small block w-full/);
