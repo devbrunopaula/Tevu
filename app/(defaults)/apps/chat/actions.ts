@@ -417,5 +417,7 @@ export async function toggleChatReaction(input: { messageId: string; emoji: stri
     if (inserted.error) {
         return { ok: false, error: 'Could not update that reaction.' };
     }
+    // notify_chat_message_reaction (SECURITY DEFINER trigger on chat_message_reactions)
+    // inserts a type=system bell row for the message author when someone else reacts.
     return { ok: true, added: true };
 }
