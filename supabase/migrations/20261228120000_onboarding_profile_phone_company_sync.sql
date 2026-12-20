@@ -21,9 +21,9 @@ BEGIN
   IF v_raw_phone IS NOT NULL THEN
     IF v_raw_phone ~ '^[0-9]{10}$' THEN
       v_phone :=
-        '(' || pg_catalog.substring(v_raw_phone FROM 1 FOR 3) || ') '
-        || pg_catalog.substring(v_raw_phone FROM 4 FOR 3) || '-'
-        || pg_catalog.substring(v_raw_phone FROM 7 FOR 4);
+        '(' || pg_catalog.substr(v_raw_phone, 1, 3) || ') '
+        || pg_catalog.substr(v_raw_phone, 4, 3) || '-'
+        || pg_catalog.substr(v_raw_phone, 7, 4);
     ELSE
       v_phone := v_raw_phone;
     END IF;
@@ -105,9 +105,9 @@ BEGIN
   IF v_raw_meta_phone IS NOT NULL THEN
     IF v_raw_meta_phone ~ '^[0-9]{10}$' THEN
       v_meta_phone :=
-        '(' || pg_catalog.substring(v_raw_meta_phone FROM 1 FOR 3) || ') '
-        || pg_catalog.substring(v_raw_meta_phone FROM 4 FOR 3) || '-'
-        || pg_catalog.substring(v_raw_meta_phone FROM 7 FOR 4);
+        '(' || pg_catalog.substr(v_raw_meta_phone, 1, 3) || ') '
+        || pg_catalog.substr(v_raw_meta_phone, 4, 3) || '-'
+        || pg_catalog.substr(v_raw_meta_phone, 7, 4);
     ELSE
       v_meta_phone := v_raw_meta_phone;
     END IF;
