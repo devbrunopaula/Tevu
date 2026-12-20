@@ -100,24 +100,23 @@ test('the top bar keeps search, theme, language, envelope, bell, and avatar', ()
     assert.equal(canAccessPath('unassigned', '/apps/mailbox'), false);
 });
 
-test('chat keeps the Vristo hamburger and mailbox uses the carrier labels', async () => {
+test('chat uses list-first mobile navigation and mailbox uses the carrier labels', async () => {
     const chat = read('components/apps/chat/components-apps-chat.tsx');
     const mailbox = read('components/apps/mailbox/components-apps-mailbox.tsx');
-    assert.match(chat, /const \[isShowChatMenu, setIsShowChatMenu\] = useState\(false\)/);
-    assert.match(chat, /onClick=\{\(\) => setIsShowChatMenu\(!isShowChatMenu\)\}/);
-    assert.match(chat, /xl:hidden/);
-    assert.match(chat, /IconMenu/);
+    assert.doesNotMatch(chat, /isShowChatMenu/);
+    assert.doesNotMatch(chat, /IconMenu/);
+    assert.match(chat, /data-chat-back/);
+    assert.match(read('lib/chat/entry-navigation.ts'), /md:w-80/);
     const reactModule = createRequire(import.meta.url)('react') as { cache?: (fn: unknown) => unknown };
     if (typeof reactModule.cache !== 'function') {
         reactModule.cache = (fn) => fn;
     }
     const { default: ComponentsAppsChat } = await import('../components/apps/chat/components-apps-chat');
     const html = render(createElement(ComponentsAppsChat));
-    assert.match(html, /xl:hidden/);
+    assert.match(html, /data-chat-contact-sidebar/);
     assert.match(html, /data-chat-threads="loading"/);
     assert.match(html, /data-chat-pane="loading"/);
-    assert.match(chat, /Click User To Chat/);
-    assert.match(html, /<button[^>]*class="[^"]*xl:hidden/);
+    assert.doesNotMatch(chat, /Click User To Chat/);
 
     for (const label of ['Dispatch', 'Billing', 'Safety', 'Maintenance']) {
         assert.match(mailbox, new RegExp(`>\\s*${label}\\s*<`));
@@ -481,10 +480,10 @@ test('chat send is optimistic and realtime inserts do not reload avatars or dupl
     assert.match(chat, /applyIncomingChatMessage/);
     assert.match(chat, /confirmSentMessage/);
     assert.doesNotMatch(chat, /onChange:\s*\(\)\s*=>\s*\{[\s\S]*refreshChat\(\)/);
-    assert.match(chat, /xl:w-80/);
+    assert.match(read('lib/chat/entry-navigation.ts'), /md:w-80/);
+    assert.match(chat, /chatContactSidebarClass/);
     assert.match(chat, /min-w-0/);
     assert.match(chat, /selectUser\(person\)/);
-    assert.match(chat, /onClick=\{\(\) => setIsShowChatMenu\(!isShowChatMenu\)\}/);
     assert.match(chat, /markChatRead/);
     assert.match(chat, /person\.unreadCount/);
     assert.match(actions, /sortChatContacts/);

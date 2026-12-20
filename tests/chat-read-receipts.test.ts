@@ -356,10 +356,9 @@ test('chat wires receipts, the unread dot, and the peer realtime filter without 
     assert.match(chat, /data-chat-read-action="menu"/);
     assert.match(chat, /stopReadAction/);
     assert.match(chat, /attachChatReadReceipts/);
-    assert.match(chat, /chatMenuUnreadTotal/);
     assert.match(chat, /person\.unreadCount > 0/);
     assert.match(chat, /OnlineStatusDot/);
-    assert.match(chat, /IconMenu/);
+    assert.match(chat, /data-chat-back/);
     assert.match(chat, /placeholder="Searching\.\.\."/);
     assert.match(chat, /selectUser\(person\)/);
     assert.match(chat, /heldUnreadRef/);
