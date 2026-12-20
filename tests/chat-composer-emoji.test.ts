@@ -69,25 +69,40 @@ test('composer emoji categories include trucking and everyday glyphs', () => {
     }
 });
 
-test('chat composer bar redesign wires emoji picker and send control', () => {
+test('chat composer bar v2 wires emoji picker, inline mic/send, and iMessage bubbles', () => {
     const chat = read('components/apps/chat/components-apps-chat.tsx');
     const picker = read('components/apps/chat/chat-composer-emoji-picker.tsx');
 
     assert.match(chat, /data-chat-composer=""/);
     assert.match(chat, /h-14 min-h-\[56px\]/);
+    assert.match(chat, /rounded-\[18px\]/);
     assert.match(chat, /text-base/);
     assert.match(chat, /px-3 py-3 pb-\[max\(0\.75rem,env\(safe-area-inset-bottom\)\)\]/);
+    assert.match(chat, /composerHasText/);
+    assert.match(chat, /textMessage\.trim\(\)\.length/);
+    assert.match(chat, /data-chat-composer-mic=""/);
     assert.match(chat, /data-chat-composer-send=""/);
-    assert.match(chat, /h-12 w-12[\s\S]*bg-primary/);
-    assert.match(chat, /IconSend className="h-7 w-7"/);
+    assert.match(chat, /h-9 w-9[\s\S]*rounded-\[11px\][\s\S]*bg-primary/);
+    assert.match(chat, /strokeWidth="2\.25"/);
+    assert.match(chat, /ChatComposerSendArrowIcon/);
+    assert.match(chat, /ChatComposerMicIcon/);
+    assert.doesNotMatch(chat, /IconSend/);
+    assert.doesNotMatch(chat, /IconMicrophoneOff/);
+    assert.doesNotMatch(chat, /sm:flex[\s\S]*IconHorizontalDots/);
+    assert.doesNotMatch(chat, /flex h-12 w-12 shrink-0[\s\S]*data-chat-composer-send/);
     assert.match(chat, /data-chat-composer-emoji-toggle=""/);
     assert.match(chat, /setComposerEmojiOpen\(\(open\) => !open\)/);
     assert.match(chat, /setComposerEmojiOpen\(false\)/);
     assert.match(chat, /insertEmojiAtCursor/);
     assert.match(chat, /ChatComposerEmojiPicker/);
-    for (const icon of ['IconMicrophoneOff', 'IconDownload', 'IconCamera', 'IconHorizontalDots']) {
+    for (const icon of ['IconDownload', 'IconCamera']) {
         assert.match(chat, new RegExp(icon));
     }
+    assert.match(chat, /hidden shrink-0 items-center space-x-3[\s\S]*sm:flex/);
+    assert.match(chat, /rounded-\[20px\]/);
+    assert.match(chat, /data-chat-message-bubble-tail="outgoing"/);
+    assert.match(chat, /data-chat-message-bubble-tail="incoming"/);
+    assert.match(chat, /ChatMessageBubbleTail/);
 
     assert.match(picker, /data-chat-composer-emoji-picker=""/);
     assert.match(picker, /createPortal/);
