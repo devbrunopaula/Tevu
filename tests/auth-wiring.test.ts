@@ -125,14 +125,45 @@ test('post-login navigation uses a full page load so "/" does not reuse the sign
     assert.match(login, /navigateAfterSignIn\(redirectTo\)/);
 });
 
-test('sign-in layout reserves space above the copyright footer on phone and margin on tablet portrait', () => {
+test('sign-in layout locks to the viewport on tablet and reserves space above the copyright footer', () => {
     const cover = read('components/auth/auth-cover.tsx');
-    assert.match(cover, /md:px-10 md:py-8/);
-    assert.match(cover, /pb-28 pt-3 sm:px-6 sm:pb-32/);
+    assert.match(cover, /'sign-in' \| 'sign-up'/);
+    assert.match(cover, /compactViewport/);
+    assert.match(cover, /h-dvh max-h-dvh/);
+    assert.match(cover, /overflow-y-hidden/);
+    assert.match(cover, /md:px-8 md:py-3/);
+    assert.match(cover, /pb-20/);
+    assert.match(cover, /sm:pb-\[5\.25rem\]/);
 });
 
 test('the auth copyright line stays centered', () => {
     assert.match(read('components/auth/auth-cover.tsx'), /absolute bottom-6 z-10 w-full text-center/);
+});
+
+test('auth shells paint edge-to-edge viewport backdrops with safe-area padding', () => {
+    const cover = read('components/auth/auth-cover.tsx');
+    assert.match(cover, /fixed inset-0 -z-10 h-\[100lvh\]/);
+    assert.match(cover, /min-h-screen min-h-dvh/);
+    assert.match(cover, /pt-\[env\(safe-area-inset-top\)\]/);
+    assert.match(cover, /pb-\[env\(safe-area-inset-bottom\)\]/);
+
+    const shell = read('components/onboarding/tevu-brand-shell.tsx');
+    assert.match(shell, /fixed inset-0 -z-10 h-\[100lvh\]/);
+    assert.match(shell, /min-h-screen min-h-dvh/);
+    assert.match(shell, /pt-\[env\(safe-area-inset-top\)\]/);
+    assert.match(shell, /pb-\[env\(safe-area-inset-bottom\)\]/);
+    assert.match(shell, /document\.documentElement/);
+    assert.match(shell, /document\.body/);
+    assert.match(shell, /TevuLockupOnDark/);
+    assert.doesNotMatch(shell, /brightness-0 invert/);
+
+    const signupPage = read('app/(auth)/auth/signup/page.tsx');
+    assert.match(signupPage, /AuthCover/);
+    assert.match(signupPage, /variant="sign-up"/);
+    assert.match(signupPage, /copyrightKey="auth_independent_footer"/);
+    assert.doesNotMatch(signupPage, /TevuBrandShell/);
+
+    assert.match(read('app/(auth)/layout.tsx'), /min-h-screen min-h-dvh/);
 });
 
 test('network failures become a readable Supabase message', () => {

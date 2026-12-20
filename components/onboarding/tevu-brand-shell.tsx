@@ -1,9 +1,9 @@
 'use client';
 
-import { TevuLockup } from '@/components/brand/tevu-mark';
+import { TevuLockupOnDark } from '@/components/brand/tevu-mark';
 import { useTranslation } from '@/components/i18n/use-translation';
 import LanguageDropdown from '@/components/language-dropdown';
-import React, { ReactNode } from 'react';
+import React, { ReactNode, useEffect } from 'react';
 
 export const TEVU_BRAND_BLUE = '#3B82F6';
 
@@ -15,17 +15,31 @@ type TevuBrandShellProps = {
 };
 
 /**
- * Solid Tevu blue canvas with a centered white card — used by auth and onboarding.
+ * Solid Tevu blue canvas with a centered white card — post-signup onboarding and confirm-email.
  */
 const TevuBrandShell = ({ children, showLanguage = true, headerRight, compactHeader = false }: TevuBrandShellProps) => {
     const { t } = useTranslation();
     const year = new Date().getFullYear();
 
+    useEffect(() => {
+        const html = document.documentElement;
+        const body = document.body;
+        const prevHtmlBg = html.style.backgroundColor;
+        const prevBodyBg = body.style.backgroundColor;
+        html.style.backgroundColor = TEVU_BRAND_BLUE;
+        body.style.backgroundColor = TEVU_BRAND_BLUE;
+        return () => {
+            html.style.backgroundColor = prevHtmlBg;
+            body.style.backgroundColor = prevBodyBg;
+        };
+    }, []);
+
     return (
-        <div className="relative min-h-dvh" style={{ backgroundColor: TEVU_BRAND_BLUE }}>
-            <header className={`flex items-center justify-between px-4 sm:px-8 ${compactHeader ? 'py-3' : 'py-4'}`}>
+        <div className="relative min-h-screen min-h-dvh w-full max-w-full overflow-x-clip pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+            <div className="pointer-events-none fixed inset-0 -z-10 h-[100lvh] w-full" style={{ backgroundColor: TEVU_BRAND_BLUE }} aria-hidden />
+            <header className={`flex items-center justify-between px-4 sm:px-8 ${compactHeader ? 'py-2 md:py-3' : 'py-4'}`}>
                 <a href="/" className="block">
-                    <TevuLockup className="h-10 max-w-[10rem] brightness-0 invert" />
+                    <TevuLockupOnDark className="h-9 max-w-[9.5rem] md:h-10 md:max-w-[10rem]" />
                 </a>
                 <div className="flex items-center gap-3">
                     {headerRight}

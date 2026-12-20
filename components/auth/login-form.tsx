@@ -18,6 +18,7 @@ import { defaultAccountShell, type AccountShell } from '@/lib/theme/shell';
 type LoginFormProps = {
     nextPath: string | null;
     callbackError: string | null;
+    emailConfirmed?: boolean;
     signedOutElsewhere?: boolean;
     signInContext?: DevSignInContext;
 };
@@ -40,7 +41,7 @@ function navigateAfterSignIn(destination: string) {
     window.location.replace(destination);
 }
 
-const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signInContext = {} }: LoginFormProps) => {
+const LoginForm = ({ nextPath, callbackError, emailConfirmed = false, signedOutElsewhere = false, signInContext = {} }: LoginFormProps) => {
     const { t } = useTranslation();
     const aliasesEnabled = devSignInAliasesEnabled(signInContext);
     const [email, setEmail] = useState('');
@@ -51,9 +52,10 @@ const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signIn
     const [passkeyPending, setPasskeyPending] = useState(false);
     const [passkeyError, setPasskeyError] = useState<string | null>(null);
     const [dismissedNotice, setDismissedNotice] = useState(false);
+    const [dismissedEmailConfirmed, setDismissedEmailConfirmed] = useState(false);
     const submitting = useRef(false);
     const supabase = createBrowserSupabaseClient();
-    const callbackMessage = !dismissedCallback && callbackError === 'auth_callback' ? t('invalid_sign_in_link') : null;
+    const callbackMessage = !dismissedCallback && callbackError === 'auth_callback' && !emailConfirmed ? t('invalid_sign_in_link') : null;
     const visibleError = error ?? callbackMessage;
 
     const localize = (message: string) => {
@@ -186,8 +188,13 @@ const LoginForm = ({ nextPath, callbackError, signedOutElsewhere = false, signIn
     };
 
     return (
-        <form className="space-y-4 dark:text-white" onSubmit={submitForm} noValidate>
+        <form className="space-y-3.5 dark:text-white md:space-y-4" onSubmit={submitForm} noValidate>
             {!supabase ? <AuthAlert tone="error">{t('supabase_env_missing')}</AuthAlert> : null}
+            {emailConfirmed && !dismissedEmailConfirmed ? (
+                <AuthAlert tone="info" onDismiss={() => setDismissedEmailConfirmed(true)}>
+                    {t('sign_in_email_confirmed_info')}
+                </AuthAlert>
+            ) : null}
             {signedOutElsewhere && !dismissedNotice ? (
                 <AuthAlert tone="info" onDismiss={() => setDismissedNotice(true)}>
                     {t('signed_out_other_device')}

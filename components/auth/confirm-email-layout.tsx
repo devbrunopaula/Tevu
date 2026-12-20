@@ -5,14 +5,15 @@ import TevuBrandShell from '@/components/onboarding/tevu-brand-shell';
 
 type ConfirmEmailLayoutProps = {
     email: string;
+    confirmed?: boolean;
 };
 
-const ConfirmEmailLayout = ({ email }: ConfirmEmailLayoutProps) => {
+const ConfirmEmailLayout = ({ email, confirmed = false }: ConfirmEmailLayoutProps) => {
     const displayEmail = email.trim();
 
     return (
         <TevuBrandShell compactHeader headerRight={displayEmail ? <span className="text-sm font-semibold text-white">{displayEmail}</span> : undefined}>
-            <ConfirmEmailScreen initialEmail={email} />
+            <ConfirmEmailScreen initialEmail={email} initialConfirmed={confirmed} />
         </TevuBrandShell>
     );
 };

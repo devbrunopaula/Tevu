@@ -24,7 +24,11 @@ function signInContext(): DevSignInContext {
     };
 }
 
-const LoginPage = ({ searchParams }: { searchParams: { next?: string | string[]; error?: string | string[]; reason?: string | string[] } }) => {
+const LoginPage = ({
+    searchParams,
+}: {
+    searchParams: { next?: string | string[]; error?: string | string[]; reason?: string | string[]; confirmed?: string | string[] };
+}) => {
     return (
         <AuthCover
             titleKey="sign_in"
@@ -38,6 +42,7 @@ const LoginPage = ({ searchParams }: { searchParams: { next?: string | string[];
             <LoginForm
                 nextPath={singleParam(searchParams.next)}
                 callbackError={singleParam(searchParams.error)}
+                emailConfirmed={singleParam(searchParams.confirmed) === '1'}
                 signedOutElsewhere={singleParam(searchParams.reason) === 'signed_out_other_device'}
                 signInContext={signInContext()}
             />

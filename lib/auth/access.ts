@@ -288,14 +288,14 @@ export function decideAccess(input: {
         if (pathname === '/auth/callback' || pathname === '/auth/reset-password' || pathname === '/setup' || pathname.startsWith('/auth/callback/')) {
             return { allow: true };
         }
+        if (isConfirmEmailPath(pathname)) {
+            return { allow: true };
+        }
         if ((AUTH_ENTRY_PATHS as readonly string[]).includes(pathname) || AUTH_ENTRY_PATHS.some((entry) => pathname.startsWith(`${entry}/`))) {
             if (!emailVerified) {
                 return { allow: false, redirectTo: confirmEmailRedirect(input.userEmail) };
             }
             return { allow: false, redirectTo: homeForRole(role) };
-        }
-        if (isConfirmEmailPath(pathname)) {
-            return { allow: true };
         }
         return { allow: true };
     }

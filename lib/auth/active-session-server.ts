@@ -73,7 +73,9 @@ export function clearActiveSessionCookies(secure: boolean) {
     }
 }
 
-export async function stampSignInSession(supabase: SupabaseClient): Promise<void> {
+type SessionCookieWriter = (name: string, value: string, options: ReturnType<typeof activeSessionCookieOptions>) => void;
+
+export async function stampSignInSessionWithWriter(supabase: SupabaseClient, writeCookie: SessionCookieWriter, secure: boolean): Promise<void> {
     const verified = await supabase.auth.getUser();
     const user = verified.data.user;
     if (verified.error || !user) {
@@ -105,12 +107,16 @@ export async function stampSignInSession(supabase: SupabaseClient): Promise<void
         throw new SessionStampError(401);
     }
 
-    const secure = secureCookie(headers().get('x-forwarded-proto'));
-    cookies().set(ACTIVE_SESSION_COOKIE, stamp.active_nonce, activeSessionCookieOptions(secure));
+    writeCookie(ACTIVE_SESSION_COOKIE, stamp.active_nonce, activeSessionCookieOptions(secure));
 
     if (stamp.did_rotate) {
         // Revokes other refresh tokens. Access tokens already issued to the
         // previous device stay signed until expiry; the nonce check rejects them.
         await supabase.auth.signOut({ scope: 'others' });
     }
+}
+
+export async function stampSignInSession(supabase: SupabaseClient): Promise<void> {
+    const secure = secureCookie(headers().get('x-forwarded-proto'));
+    return stampSignInSessionWithWriter(supabase, (name, value, options) => cookies().set(name, value, options), secure);
 }

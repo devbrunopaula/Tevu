@@ -4,6 +4,7 @@ import { AuthAlert, AuthField, AuthPasswordField, AuthSubmit, formatAuthError } 
 import LegalDocumentModal, { type LegalDocument } from '@/components/auth/legal-document-modal';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { isValidEmailFormat } from '@/lib/auth/email-format';
+import { emailConfirmationCallbackUrl } from '@/lib/auth/confirm-email-auto-redirect';
 import { SIGNUP_EMAIL_SESSION_KEY } from '@/lib/auth/verified-email';
 import { formatUsPhoneInput, isCompleteUsPhone, usPhoneDigitsForStorage } from '@/lib/auth/us-phone';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
@@ -107,7 +108,7 @@ const SignupForm = () => {
                     full_name: fullName,
                     phone: phoneDigits,
                 },
-                emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent('/onboarding')}`,
+                emailRedirectTo: emailConfirmationCallbackUrl(origin),
             },
         });
         setPending(false);
@@ -133,7 +134,7 @@ const SignupForm = () => {
 
     return (
         <>
-            <form className="space-y-5 dark:text-white" onSubmit={submitForm} noValidate>
+            <form className="space-y-3 dark:text-white md:space-y-3.5" onSubmit={submitForm} noValidate>
                 {!supabase ? <AuthAlert tone="error">{t('supabase_env_missing')}</AuthAlert> : null}
                 {error ? <AuthAlert tone="error">{error}</AuthAlert> : null}
                 <div className="grid grid-cols-2 gap-3">
