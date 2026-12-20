@@ -1,25 +1,20 @@
 'use client';
 
 import IconBox from '@/components/icon/icon-box';
+import IconCaretDown from '@/components/icon/icon-caret-down';
 import Link from 'next/link';
 import type { FleetLatestLoadRow, FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
-import { FleetDotsMenu, LoadStatusBadge } from './fleet-shared';
-
-const STATUS_BORDER: Record<string, string> = {
-    booked: 'border-l-warning',
-    picked_up: 'border-l-info',
-    in_route: 'border-l-primary',
-    delivered: 'border-l-success',
-    settled: 'border-l-secondary',
-};
+import type { LoadStatus } from '@/lib/loads/dispatch';
+import type { ReactNode } from 'react';
+import { FleetDotsMenu, LoadStatusBadge, loadStatusBarClass } from './fleet-shared';
 
 export default function FleetLatestLoads({ metrics }: { metrics: FleetOverviewMetrics }) {
     return (
-        <div className="panel !p-0">
-            <div className="flex items-center justify-between border-b border-white-light px-5 py-4 dark:border-[#1b2e4b]">
+        <div className="panel border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
+            <div className="flex items-center justify-between px-5 py-4">
                 <div className="flex items-center gap-2">
                     <IconBox className="h-5 w-5 text-primary" />
-                    <h5 className="text-lg font-semibold text-black dark:text-white-light">Latest Loads</h5>
+                    <h5 className="text-[17px] font-bold text-black dark:text-white-light">Latest Loads</h5>
                 </div>
                 <div className="flex items-center gap-2">
                     <Link href="/loads" className="btn btn-outline-primary btn-sm">
@@ -33,10 +28,10 @@ export default function FleetLatestLoads({ metrics }: { metrics: FleetOverviewMe
                 <LatestLoadsEmpty />
             ) : (
                 <>
-                    <div className="hidden lg:block">
+                    <div className="hidden px-5 pb-4 lg:block">
                         <LatestLoadsDesktopTable rows={metrics.latestLoads} />
                     </div>
-                    <div className="lg:hidden">
+                    <div className="px-3 pb-3 lg:hidden">
                         <LatestLoadsMobileList rows={metrics.latestLoads} />
                     </div>
                 </>
@@ -57,40 +52,64 @@ function LatestLoadsEmpty() {
     );
 }
 
+function HeaderLabel({ children }: { children: ReactNode }) {
+    return (
+        <span className="inline-flex items-center gap-1 text-[13px] font-bold text-black dark:text-white-light">
+            {children}
+            <IconCaretDown className="h-2.5 w-2.5 text-[#888ea8]" />
+        </span>
+    );
+}
+
 function LatestLoadsDesktopTable({ rows }: { rows: FleetLatestLoadRow[] }) {
     return (
         <div className="table-responsive">
-            <table className="table-hover w-full text-sm">
+            <table className="table-hover w-full text-[13px] [&_td]:!px-2.5 [&_td]:!py-3 [&_th]:!px-2.5 [&_th]:!py-3">
                 <thead>
-                    <tr className="text-white-dark">
-                        <th className="!pl-5">Load #</th>
-                        <th>Route</th>
-                        <th className="text-center">Status</th>
-                        <th className="text-center">Agent</th>
-                        <th>Delivery</th>
-                        <th>Truck</th>
-                        <th className="!pr-5">Driver</th>
+                    <tr>
+                        <th className="!bg-[#f6f8fa] !pl-4 dark:!bg-[#1a2941]">
+                            <HeaderLabel>Load #</HeaderLabel>
+                        </th>
+                        <th className="!bg-[#f6f8fa] dark:!bg-[#1a2941]">
+                            <HeaderLabel>Route</HeaderLabel>
+                        </th>
+                        <th className="!bg-[#f6f8fa] dark:!bg-[#1a2941]">
+                            <HeaderLabel>Status</HeaderLabel>
+                        </th>
+                        <th className="!bg-[#f6f8fa] dark:!bg-[#1a2941]">
+                            <HeaderLabel>Agent</HeaderLabel>
+                        </th>
+                        <th className="!bg-[#f6f8fa] dark:!bg-[#1a2941]">
+                            <HeaderLabel>Delivery</HeaderLabel>
+                        </th>
+                        <th className="!bg-[#f6f8fa] dark:!bg-[#1a2941]">
+                            <HeaderLabel>Truck</HeaderLabel>
+                        </th>
+                        <th className="!bg-[#f6f8fa] !pr-4 dark:!bg-[#1a2941]">
+                            <HeaderLabel>Driver</HeaderLabel>
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
                     {rows.map((row) => (
                         <tr key={row.id} className="text-black dark:text-white-dark">
-                            <td className={`!pl-5 border-l-4 ${STATUS_BORDER[row.status] ?? 'border-l-white-light'}`}>
-                                <Link href={`/loads/${row.id}`} className="font-bold text-primary hover:underline">
+                            <td className="relative !pl-4">
+                                <StatusTick status={row.status} />
+                                <Link href={`/loads/${row.id}`} className="font-semibold text-black hover:text-primary hover:underline dark:text-white-light">
                                     {row.loadNumber}
                                 </Link>
                             </td>
-                            <td className="min-w-[220px] font-semibold">{row.route}</td>
-                            <td className="text-center">
+                            <td className="whitespace-nowrap font-semibold text-[#3b3f5c] dark:text-white-dark">{row.route}</td>
+                            <td>
                                 <LoadStatusBadge status={row.status} />
                             </td>
-                            <td className="text-center font-semibold">{row.agent}</td>
-                            <td className="whitespace-nowrap">{row.deliveryLabel}</td>
+                            <td className="font-semibold text-[#3b3f5c] dark:text-white-dark">{row.agent}</td>
+                            <td className="whitespace-nowrap font-normal text-[#888ea8]">{row.deliveryLabel}</td>
                             <td>
                                 <span className="font-semibold text-primary">{row.truckLabel}</span>
                             </td>
-                            <td className="!pr-5">
-                                <DriverChip row={row} />
+                            <td className="!pr-4">
+                                <DriverAvatar row={row} />
                             </td>
                         </tr>
                     ))}
@@ -102,53 +121,43 @@ function LatestLoadsDesktopTable({ rows }: { rows: FleetLatestLoadRow[] }) {
 
 function LatestLoadsMobileList({ rows }: { rows: FleetLatestLoadRow[] }) {
     return (
-        <ul className="divide-y divide-white-light dark:divide-[#1b2e4b]">
+        <ul className="space-y-2.5">
             {rows.map((row) => (
-                <li key={row.id} className="px-4 py-4">
-                    <div className="mb-2 flex items-start justify-between gap-3">
-                        <Link href={`/loads/${row.id}`} className="text-base font-bold text-primary">
+                <li key={row.id} className="relative overflow-hidden rounded-md bg-[#fbfcff] py-3 pl-4 pr-3 dark:bg-[#0e1726]/40">
+                    <span className={`absolute inset-y-0 left-0 w-1 ${loadStatusBarClass(row.status)}`} />
+                    <div className="flex items-center gap-2">
+                        <Link href={`/loads/${row.id}`} className="text-[15px] font-bold text-black dark:text-white-light">
                             {row.loadNumber}
                         </Link>
                         <LoadStatusBadge status={row.status} />
+                        <span className="ml-auto">
+                            <DriverAvatar row={row} />
+                        </span>
                     </div>
-                    <p className="text-sm font-semibold text-black dark:text-white-light">{row.route}</p>
-                    <LatestLoadMeta row={row} />
+                    <p className="mt-1.5 text-[13px] font-semibold text-[#3b3f5c] dark:text-white-dark">{row.route}</p>
+                    <p className="mt-1 text-xs text-[#888ea8]">
+                        Agent {row.agent} · {row.deliveryLabel} · {row.truckLabel}
+                    </p>
                 </li>
             ))}
         </ul>
     );
 }
 
-function LatestLoadMeta({ row }: { row: FleetLatestLoadRow }) {
-    return (
-        <div className="mt-3 flex items-center justify-between gap-3">
-            <div className="text-xs text-white-dark">
-                <div>
-                    Agent {row.agent} · {row.deliveryLabel}
-                </div>
-                <div className="mt-0.5 font-semibold text-primary">{row.truckLabel}</div>
-            </div>
-            <DriverChip row={row} />
-        </div>
-    );
+function StatusTick({ status }: { status: LoadStatus }) {
+    return <span className={`absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-sm ${loadStatusBarClass(status)}`} />;
 }
 
-function DriverChip({ row }: { row: FleetLatestLoadRow }) {
+function DriverAvatar({ row }: { row: FleetLatestLoadRow }) {
     const initials = row.driverName
         .split(/\s+/)
         .filter(Boolean)
         .slice(0, 2)
         .map((part) => part[0]?.toUpperCase() ?? '')
         .join('');
-    return (
-        <div className="flex items-center gap-2">
-            {row.driverAvatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={row.driverAvatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
-            ) : (
-                <span className="grid h-8 w-8 place-content-center rounded-full bg-white-light text-xs font-bold text-white-dark dark:bg-dark">{initials || '—'}</span>
-            )}
-            <span className="hidden text-sm font-semibold xl:inline">{row.driverName}</span>
-        </div>
-    );
+    if (row.driverAvatarUrl) {
+        // eslint-disable-next-line @next/next/no-img-element
+        return <img src={row.driverAvatarUrl} alt="" className="h-7 w-7 rounded-full object-cover" />;
+    }
+    return <span className="grid h-7 w-7 place-content-center rounded-full bg-[#e0e6ed] text-[10px] font-bold text-[#3b3f5c] dark:bg-dark dark:text-white-dark">{initials || '—'}</span>;
 }

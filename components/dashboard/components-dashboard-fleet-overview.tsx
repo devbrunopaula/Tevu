@@ -1,11 +1,11 @@
 'use client';
 
-import FleetComplianceAlerts from '@/components/dashboard/fleet-overview/fleet-compliance-alerts';
 import FleetKpiRow from '@/components/dashboard/fleet-overview/fleet-kpi-row';
 import FleetLatestLoads from '@/components/dashboard/fleet-overview/fleet-latest-loads';
-import FleetLiveTracking from '@/components/dashboard/fleet-overview/fleet-live-tracking';
+import FleetMiniProfitMap from '@/components/dashboard/fleet-overview/fleet-mini-profit-map';
 import FleetProfitability from '@/components/dashboard/fleet-overview/fleet-profitability';
 import FleetRecentDocuments from '@/components/dashboard/fleet-overview/fleet-recent-documents';
+import FleetStatistics from '@/components/dashboard/fleet-overview/fleet-statistics';
 import { useTranslation } from '@/components/i18n/use-translation';
 import type { FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
 import Link from 'next/link';
@@ -31,70 +31,37 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
                 </li>
             </ul>
 
-            <div className="grid grid-cols-1 gap-6 pt-5 xl:grid-cols-12">
-                <FleetKpiSection metrics={metrics} />
+            <div className="grid grid-cols-1 gap-5 pt-5 lg:grid-cols-12">
+                <div className="lg:col-span-8">
+                    <FleetKpiRow metrics={metrics} loadsSparkSource={metrics.totalLoads.sparkline} />
+                </div>
 
-                <FleetProfitabilitySection metrics={metrics} />
+                <div className="lg:col-span-4 lg:row-span-3">
+                    <FleetProfitability metrics={metrics} showDocuments />
+                </div>
 
-                <FleetTrackingSection metrics={metrics} />
+                <div className="lg:col-span-8">
+                    <div className="grid h-full grid-cols-1 gap-5 lg:grid-cols-12">
+                        <div className="lg:col-span-7">
+                            <FleetMiniProfitMap states={metrics.stateProfits} />
+                        </div>
+                        <div className="lg:col-span-5">
+                            <FleetStatistics metrics={metrics} />
+                        </div>
+                    </div>
+                </div>
 
-                <FleetAlertsSection metrics={metrics} />
+                <div className="lg:col-span-8">
+                    <FleetLatestLoads metrics={metrics} />
+                </div>
 
-                <FleetLatestLoadsSection metrics={metrics} />
-
-                <FleetMobileDocumentsSection metrics={metrics} />
+                <div className="panel order-last border border-[#e0e6ed] !p-5 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b] lg:hidden">
+                    <h6 className="mb-4 text-[15px] font-bold text-black dark:text-white-light">Recent Documents</h6>
+                    <FleetRecentDocuments items={metrics.recentDocuments} />
+                </div>
             </div>
         </div>
     );
 };
-
-function FleetKpiSection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="xl:col-span-12">
-            <FleetKpiRow metrics={metrics} loadsSparkSource={metrics.totalLoads.sparkline} />
-        </div>
-    );
-}
-
-function FleetProfitabilitySection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="order-2 xl:order-none xl:col-span-3 xl:row-span-2">
-            <FleetProfitability metrics={metrics} showDocuments />
-        </div>
-    );
-}
-
-function FleetTrackingSection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="order-3 xl:order-none xl:col-span-7">
-            <FleetLiveTracking metrics={metrics} />
-        </div>
-    );
-}
-
-function FleetAlertsSection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="order-4 xl:order-none xl:col-span-2">
-            <FleetComplianceAlerts metrics={metrics} />
-        </div>
-    );
-}
-
-function FleetLatestLoadsSection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="order-5 xl:order-none xl:col-span-9">
-            <FleetLatestLoads metrics={metrics} />
-        </div>
-    );
-}
-
-function FleetMobileDocumentsSection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="panel order-6 !p-5 xl:hidden">
-            <h6 className="mb-3 text-sm font-semibold text-black dark:text-white-light">Recent Documents</h6>
-            <FleetRecentDocuments items={metrics.recentDocuments} />
-        </div>
-    );
-}
 
 export default ComponentsDashboardFleetOverview;
