@@ -100,7 +100,8 @@ test('the header, profile editor, and chat all follow tevu:avatar-updated', () =
     assert.match(settings, /useSyncedAvatarUrl\(profile\.avatarUrl\)/);
     assert.match(settings, /router\.refresh\(\)/);
     assert.match(editor, /removeAccountAvatar/);
-    assert.match(editor, /OnlineStatusDot/);
+    assert.doesNotMatch(editor, /OnlineStatusDot/);
+    assert.match(editor, /AvatarUploadHalo/);
     assert.match(editor, /uploadAccountAvatar/);
     assert.match(client, /publishAvatarUpdated/);
     assert.match(client, /cacheControl: '0'/);
