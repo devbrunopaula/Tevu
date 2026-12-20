@@ -249,6 +249,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
 
     const openAlert = (item: TopbarNotification) => {
         void dismiss(item.id);
+        setOpen(null);
         if (item.href) {
             router.push(item.href);
         }
@@ -412,7 +413,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                         {payload.alerts.map((item) => (
                                             <li key={item.id} className={rowBackground(item)}>
                                                 <div
-                                                    className="flex w-full min-w-0 items-start gap-3 px-4 py-3.5 text-left"
+                                                    className="flex w-full min-w-0 items-start gap-3 px-4 py-3.5 text-left focus:outline-none"
                                                     onClick={() => openAlert(item)}
                                                     role="button"
                                                     tabIndex={0}

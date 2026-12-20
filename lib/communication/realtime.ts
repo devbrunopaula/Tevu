@@ -80,9 +80,10 @@ export function attachCommunicationRealtime(input: {
             const channelKey = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
             const next = supabase.channel(communicationChannelName(input.userId, channelKey));
             for (const table of COMMUNICATION_REALTIME_TABLES) {
-                for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
-                    next.on('postgres_changes', { event, schema: 'public', table, filter }, handleChange);
-                }
+                next.on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter }, handleChange);
+                next.on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter }, handleChange);
+                // Realtime drops DELETE events when a column filter is set; tenant is checked in handleChange.
+                next.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, handleChange);
             }
             next.subscribe((status) => input.onStatus?.(status));
             channel = next;
