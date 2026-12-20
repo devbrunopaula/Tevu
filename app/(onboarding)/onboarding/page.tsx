@@ -22,7 +22,7 @@ const OnboardingPage = async () => {
 
     return (
         <TevuBrandShell showLanguage={false}>
-            <TevuBrandCard className="max-w-[960px] max-sm:px-4">
+            <TevuBrandCard className="max-w-[960px] overflow-visible max-sm:px-4 md:max-w-[960px]">
                 <WorkspaceOnboardingForm />
             </TevuBrandCard>
         </TevuBrandShell>

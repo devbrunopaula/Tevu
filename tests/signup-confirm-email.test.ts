@@ -48,6 +48,8 @@ test('signup form wiring and fields', () => {
     assert.match(form, /formatUsPhoneInput/);
     assert.match(form, /termsAccepted/);
     assert.match(form, /signUp/);
+    assert.match(form, /identities\?\.length === 0/);
+    assert.match(form, /An account with this email already exists/);
     assert.match(form, /confirm-email/);
     assert.doesNotMatch(form, /passkey/i);
     assert.doesNotMatch(form, /or_divider/i);
