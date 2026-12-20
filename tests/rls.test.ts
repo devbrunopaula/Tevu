@@ -85,6 +85,7 @@ test('RLS isolates inbound email tables between tenants', async () => {
         assert.match(legacyToken.rows[0]?.token ?? '', /^[0-9a-f]{24}$/);
 
         await db.exec(readSql('supabase/migrations/20261231130000_tenant_inbound_slug_email.sql'));
+        await db.exec(readSql('supabase/migrations/20261231140000_inbound_email_dedupe_revisions.sql'));
 
         const migratedToken = await db.query<{ token: string }>(
             `SELECT token FROM public.tenant_inbound_addresses WHERE tenant_id = '${legacyTenantId}'`,
