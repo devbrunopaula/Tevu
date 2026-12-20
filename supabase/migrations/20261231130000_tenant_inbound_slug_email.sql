@@ -16,11 +16,6 @@ COMMENT ON TABLE public.tenant_inbound_addresses IS
 COMMENT ON COLUMN public.tenant_inbound_addresses.token IS
   'Local-part before @in.tevu.app: sanitized company slug plus a 4-character unambiguous suffix.';
 
-ALTER TABLE public.tenant_inbound_addresses
-  ADD CONSTRAINT tenant_inbound_addresses_token_check CHECK (
-    token ~ '^[a-z0-9](?:[a-z0-9-]{0,23})-[a-z0-9]{4}$'
-  );
-
 CREATE OR REPLACE FUNCTION public.generate_tenant_inbound_token(p_slug text)
 RETURNS text
 LANGUAGE plpgsql
@@ -52,7 +47,7 @@ BEGIN
     random_bytes := gen_random_bytes(4);
 
     FOR byte_index IN 0..3 LOOP
-      alphabet_index := (get_byte(random_bytes, byte_index) % 32) + 1;
+      alphabet_index := (get_byte(random_bytes, byte_index) % length(alphabet)) + 1;
       suffix := suffix || substr(alphabet, alphabet_index, 1);
     END LOOP;
 
@@ -117,3 +112,8 @@ SET token = public.generate_tenant_inbound_token(tenant.slug)
 FROM public.tenants AS tenant
 WHERE tenant.id = address.tenant_id
   AND address.token ~ '^[0-9a-f]{24}$';
+
+ALTER TABLE public.tenant_inbound_addresses
+  ADD CONSTRAINT tenant_inbound_addresses_token_check CHECK (
+    token ~ '^[a-z0-9](?:[a-z0-9-]{0,23})-[a-z0-9]{4}$'
+  );
