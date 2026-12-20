@@ -1,4 +1,4 @@
-import { DEFAULT_WEEK_DEFINITION, jsDayForWeekStart, parseCutoffTime, type WeekDefinition } from '@/lib/account/week-definition';
+import { DEFAULT_WEEK_DEFINITION, jsDayForWeekStart, WEEK_CUTOFF_HOUR, WEEK_CUTOFF_MINUTE, type WeekDefinition } from '@/lib/account/week-definition';
 import { buildLaneStops, roundRpm, type ParsedStop } from '@/lib/ratecon-parser';
 
 /** Stand-in until Settings (issue #22) stores a carrier target. */
@@ -220,11 +220,10 @@ function weekStartOnOrBefore(date: Date, weekStartDay: WeekDefinition['weekStart
     return cursor;
 }
 
-function weekEndInstant(weekStart: Date, weekDef: WeekDefinition): Date {
-    const cutoff = parseCutoffTime(weekDef.weekCutoffTime) ?? parseCutoffTime(DEFAULT_WEEK_DEFINITION.weekCutoffTime)!;
+function weekEndInstant(weekStart: Date): Date {
     const end = new Date(weekStart);
     end.setDate(end.getDate() + 6);
-    end.setHours(cutoff.hours, cutoff.minutes, 59, 999);
+    end.setHours(WEEK_CUTOFF_HOUR, WEEK_CUTOFF_MINUTE, 59, 999);
     return end;
 }
 
@@ -234,14 +233,14 @@ function addDays(date: Date, days: number): Date {
     return copy;
 }
 
-/** Week that contains `now`, honoring company week start day and cutoff time. */
+/** Week that contains `now`, honoring company week start day (ends 11:59 PM before the next start). */
 export function containingWorkWeek(now: Date, weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION): { start: Date; end: Date } {
     let start = weekStartOnOrBefore(now, weekDef.weekStartDay);
-    let end = weekEndInstant(start, weekDef);
+    let end = weekEndInstant(start);
     const time = now.getTime();
     if (time > end.getTime()) {
         start = addDays(start, 7);
-        end = weekEndInstant(start, weekDef);
+        end = weekEndInstant(start);
     }
     return { start, end };
 }
@@ -249,7 +248,7 @@ export function containingWorkWeek(now: Date, weekDef: WeekDefinition = DEFAULT_
 function shiftedWorkWeek(now: Date, weekOffset: number, weekDef: WeekDefinition): { start: Date; end: Date } {
     const current = containingWorkWeek(now, weekDef);
     const start = addDays(current.start, weekOffset * 7);
-    return { start, end: weekEndInstant(start, weekDef) };
+    return { start, end: weekEndInstant(start) };
 }
 
 function calendarMonthRange(year: number, monthIndex: number): { start: string; end: string } {
@@ -258,7 +257,7 @@ function calendarMonthRange(year: number, monthIndex: number): { start: string; 
 }
 
 /**
- * Period bounds in the local calendar. Weeks follow company week start day + cutoff time.
+ * Period bounds in the local calendar. Weeks follow company week start day (cutoff fixed at 11:59 PM).
  * Months remain calendar months. YTD is January 1 through today.
  */
 export function periodRange(

@@ -5,8 +5,8 @@ import { TevuLoader } from '@/components/elements/tevu-loader';
 import {
     DEFAULT_WEEK_DEFINITION,
     WEEK_START_DAYS,
+    describeWeekCutoffHelper,
     describeWeekPeriod,
-    normalizeWeekCutoffTimeInput,
     validateWeekDefinitionForm,
     type WeekDefinition,
     type WeekStartDay,
@@ -32,7 +32,6 @@ const DAY_LABEL: Record<WeekStartDay, string> = {
 
 export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelClassName = 'panel h-full' }: WeekPeriodDefinitionCardProps) {
     const [weekStartDay, setWeekStartDay] = useState<WeekStartDay>(initial.weekStartDay);
-    const [weekCutoffTime, setWeekCutoffTime] = useState(initial.weekCutoffTime);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
     const [touched, setTouched] = useState(false);
@@ -43,14 +42,14 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
             return;
         }
         setWeekStartDay(initial.weekStartDay);
-        setWeekCutoffTime(initial.weekCutoffTime);
         setSavedSnapshot(JSON.stringify(initial));
         setTouched(false);
         setSaveError('');
-    }, [hydrated, initial.weekStartDay, initial.weekCutoffTime]);
+    }, [hydrated, initial]);
 
-    const errors = useMemo(() => validateWeekDefinitionForm({ weekStartDay, weekCutoffTime }), [weekStartDay, weekCutoffTime]);
-    const helper = useMemo(() => describeWeekPeriod({ weekStartDay, weekCutoffTime }), [weekStartDay, weekCutoffTime]);
+    const errors = useMemo(() => validateWeekDefinitionForm({ weekStartDay }), [weekStartDay]);
+    const periodSummary = useMemo(() => describeWeekPeriod({ weekStartDay }), [weekStartDay]);
+    const cutoffHelper = describeWeekCutoffHelper();
 
     if (!hydrated) {
         return (
@@ -67,14 +66,12 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
         }
         setSaving(true);
         setSaveError('');
-        const normalizedTime = normalizeWeekCutoffTimeInput(weekCutoffTime);
         const response = await fetch('/api/onboarding/truck-setup', {
             method: 'PATCH',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
                 tenantId,
                 weekStartDay,
-                weekCutoffTime: normalizedTime,
             }),
         });
         setSaving(false);
@@ -83,18 +80,17 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
             setSaveError(body?.error ?? 'Could not save week period settings.');
             return;
         }
-        const next = { weekStartDay, weekCutoffTime: normalizedTime };
-        setWeekCutoffTime(normalizedTime);
+        const next = { weekStartDay };
         setSavedSnapshot(JSON.stringify(next));
         setTouched(false);
     };
 
-    const dirty = JSON.stringify({ weekStartDay, weekCutoffTime: normalizeWeekCutoffTimeInput(weekCutoffTime) }) !== savedSnapshot;
+    const dirty = JSON.stringify({ weekStartDay }) !== savedSnapshot;
 
     return (
         <div className={`${panelClassName} flex flex-col`} data-week-period-definition>
             <h5 className="mb-1 text-lg font-semibold text-black dark:text-white-light">Week Period Definition</h5>
-            <p className="mb-4 text-sm text-white-dark">Choose when your work week starts and ends. Loads period filters and summary cards use these dates.</p>
+            <p className="mb-4 text-sm text-white-dark">Choose when your work week starts. Loads period filters and summary cards use these dates.</p>
             <div className="grid flex-1 gap-5">
                 <AccountFormField id="week-start-day" label="Week Start Day" error={errors.weekStartDay} touched={touched} value={weekStartDay}>
                     <select id="week-start-day" className="form-select" value={weekStartDay} onChange={(e) => setWeekStartDay(e.target.value as WeekStartDay)}>
@@ -105,16 +101,8 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
                         ))}
                     </select>
                 </AccountFormField>
-                <AccountFormField id="week-cutoff-time" label="Week Cutoff Time" error={errors.weekCutoffTime} touched={touched} value={weekCutoffTime}>
-                    <input
-                        id="week-cutoff-time"
-                        type="time"
-                        className="form-input"
-                        value={weekCutoffTime}
-                        onChange={(e) => setWeekCutoffTime(normalizeWeekCutoffTimeInput(e.target.value))}
-                    />
-                </AccountFormField>
-                <p className="text-sm text-white-dark">{helper}</p>
+                <p className="text-sm text-white-dark">{cutoffHelper}</p>
+                <p className="text-sm text-white-dark">{periodSummary}</p>
             </div>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
                 <button
@@ -131,9 +119,8 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
     );
 }
 
-export function weekDefinitionFromSetup(setup: { weekStartDay?: WeekStartDay; weekCutoffTime?: string } | null | undefined): WeekDefinition {
+export function weekDefinitionFromSetup(setup: { weekStartDay?: WeekStartDay } | null | undefined): WeekDefinition {
     return {
         weekStartDay: setup?.weekStartDay ?? DEFAULT_WEEK_DEFINITION.weekStartDay,
-        weekCutoffTime: setup?.weekCutoffTime ?? DEFAULT_WEEK_DEFINITION.weekCutoffTime,
     };
 }

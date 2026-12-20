@@ -5,14 +5,14 @@ import { test } from 'node:test';
 import { buildTruckSetupPatch } from '../lib/onboarding/truck-setup-patch';
 import {
     DEFAULT_WEEK_DEFINITION,
+    describeWeekCutoffHelper,
     describeWeekPeriod,
-    normalizeWeekCutoffTimeInput,
-    validateWeekCutoffTime,
     validateWeekDefinitionForm,
     validateWeekStartDay,
     weekDefinitionFromRow,
+    weekEndDayLabel,
 } from '../lib/account/week-definition';
-import { loadsInPeriod, periodRange, type DispatchLoad } from '../lib/loads/dispatch';
+import { containingWorkWeek, loadsInPeriod, periodRange, type DispatchLoad } from '../lib/loads/dispatch';
 
 const NOW = new Date(2026, 11, 18, 9, 0, 0);
 
@@ -50,34 +50,39 @@ function load(id: string, deliveryDate: string, deliveryAt?: string | null): Dis
     };
 }
 
-test('week definition validation and migration columns', () => {
-    const migration = readFileSync(path.join(process.cwd(), 'supabase/migrations/20261231150000_tenant_week_definition.sql'), 'utf8');
-    assert.match(migration, /week_start_day/);
-    assert.match(migration, /week_cutoff_time/);
-    assert.match(migration, /tenant_truck_setup_week_start_day_check/);
+test('week definition validation and migrations', () => {
+    const addMigration = readFileSync(path.join(process.cwd(), 'supabase/migrations/20261231150000_tenant_week_definition.sql'), 'utf8');
+    const dropMigration = readFileSync(path.join(process.cwd(), 'supabase/migrations/20261231160000_drop_tenant_week_cutoff_time.sql'), 'utf8');
+    assert.match(addMigration, /week_start_day/);
+    assert.match(addMigration, /tenant_truck_setup_week_start_day_check/);
+    assert.match(dropMigration, /DROP COLUMN IF EXISTS week_cutoff_time/);
+    assert.match(dropMigration, /tenant_truck_setup_week_cutoff_time_check/);
     assert.equal(validateWeekStartDay('monday'), null);
-    assert.equal(validateWeekCutoffTime('23:59'), null);
-    assert.match(validateWeekCutoffTime('99:00') ?? '', /valid time/);
-    assert.equal(normalizeWeekCutoffTimeInput('23:59:00'), '23:59');
-    assert.deepEqual(weekDefinitionFromRow({ week_start_day: 'wednesday', week_cutoff_time: '17:30' }), {
+    assert.deepEqual(weekDefinitionFromRow({ week_start_day: 'wednesday' }), {
         weekStartDay: 'wednesday',
-        weekCutoffTime: '17:30',
     });
-    assert.match(describeWeekPeriod({ weekStartDay: 'wednesday', weekCutoffTime: '23:59' }), /Wednesday.*Tuesday/);
+    assert.match(describeWeekPeriod({ weekStartDay: 'wednesday' }), /Wednesday.*Tuesday.*11:59 p\.m\./);
+    assert.match(describeWeekCutoffHelper(), /11:59 PM.*night before your start day/);
 });
 
-test('buildTruckSetupPatch persists week settings', () => {
-    const patch = buildTruckSetupPatch({ weekStartDay: 'sunday', weekCutoffTime: '18:00' });
+test('week end day labels for fixed end-of-day cutoff', () => {
+    assert.equal(weekEndDayLabel('wednesday'), 'Tuesday');
+    assert.equal(weekEndDayLabel('monday'), 'Sunday');
+    assert.equal(weekEndDayLabel('sunday'), 'Saturday');
+});
+
+test('buildTruckSetupPatch persists week start day only', () => {
+    const patch = buildTruckSetupPatch({ weekStartDay: 'sunday' });
     assert.equal(patch.error, null);
     assert.equal(patch.patch.week_start_day, 'sunday');
-    assert.equal(patch.patch.week_cutoff_time, '18:00');
-    const bad = buildTruckSetupPatch({ weekStartDay: 'Funday', weekCutoffTime: '23:59' });
+    assert.equal('week_cutoff_time' in patch.patch, false);
+    const bad = buildTruckSetupPatch({ weekStartDay: 'Funday' });
     assert.ok(bad.error);
 });
 
 test('validateWeekDefinitionForm mirrors company settings validation', () => {
-    assert.deepEqual(validateWeekDefinitionForm({ weekStartDay: 'monday', weekCutoffTime: '23:59' }), {});
-    assert.ok(validateWeekDefinitionForm({ weekStartDay: '', weekCutoffTime: 'bad' }).weekStartDay);
+    assert.deepEqual(validateWeekDefinitionForm({ weekStartDay: 'monday' }), {});
+    assert.ok(validateWeekDefinitionForm({ weekStartDay: '' }).weekStartDay);
 });
 
 test('period ranges honor custom week start day and last week/month', () => {
@@ -92,19 +97,37 @@ test('period ranges honor custom week start day and last week/month', () => {
     assert.deepEqual(periodRange('last_month', NOW, mondayWeek), { start: '2026-11-01', end: '2026-11-30' });
 });
 
-test('loadsInPeriod respects week boundaries and cutoff time', () => {
+test('containingWorkWeek ends at 11:59:59.999 PM before the next week start', () => {
+    const wednesdayWeek = { weekStartDay: 'wednesday' as const };
+    const { end: wedEnd } = containingWorkWeek(NOW, wednesdayWeek);
+    assert.equal(wedEnd.getFullYear(), 2026);
+    assert.equal(wedEnd.getMonth(), 11);
+    assert.equal(wedEnd.getDate(), 22);
+    assert.equal(wedEnd.getHours(), 23);
+    assert.equal(wedEnd.getMinutes(), 59);
+    assert.equal(wedEnd.getSeconds(), 59);
+
+    const mondayWeek = { weekStartDay: 'monday' as const };
+    const { end: monEnd } = containingWorkWeek(NOW, mondayWeek);
+    assert.equal(monEnd.getDate(), 20);
+
+    const sundayWeek = { weekStartDay: 'sunday' as const };
+    const { end: sunEnd } = containingWorkWeek(NOW, sundayWeek);
+    assert.equal(sunEnd.getDate(), 19);
+});
+
+test('loadsInPeriod respects week boundaries with fixed end-of-day cutoff', () => {
     const mondayWeek = { ...DEFAULT_WEEK_DEFINITION, weekStartDay: 'monday' as const };
     const rows = [load('in', '2026-12-16'), load('out', '2026-12-10'), load('edge', '2026-12-20')];
     const weekIds = loadsInPeriod(rows, 'week', NOW, mondayWeek).map((item) => item.id);
     assert.deepEqual(weekIds, ['in', 'edge']);
 
-    const tightCutoff = { weekStartDay: 'monday' as const, weekCutoffTime: '08:00' };
     const timed = [
-        load('before', '2026-12-20', '2026-12-20T07:30:00'),
-        load('after', '2026-12-20', '2026-12-20T08:30:00'),
+        load('late', '2026-12-20', '2026-12-20T23:30:00'),
+        load('after', '2026-12-20', '2026-12-21T00:30:00'),
     ];
-    const included = loadsInPeriod(timed, 'week', NOW, tightCutoff).map((item) => item.id);
-    assert.deepEqual(included, ['before']);
+    const included = loadsInPeriod(timed, 'week', NOW, mondayWeek).map((item) => item.id);
+    assert.deepEqual(included, ['late']);
 });
 
 test('company tab uses two separate panel cards in a grid', () => {

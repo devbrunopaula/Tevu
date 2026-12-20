@@ -31,7 +31,6 @@ export type TruckShareSetup = {
     setupCompletedAt: string | null;
     dismissedNudgeAt: string | null;
     weekStartDay: WeekDefinition['weekStartDay'];
-    weekCutoffTime: string;
 };
 
 export const BANNED_ONBOARDING_UI_STRINGS = ['Landstar', 'BCO', 'tenant', 'multi-tenant', 'RLS', 'Postgres'] as const;
