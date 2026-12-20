@@ -60,7 +60,7 @@ export function RateConfirmationForwardingCard({ tenantId, role, embedded = fals
     }
     const shellClass = embedded
         ? 'border-t border-[#ebedf2] pt-5 dark:border-[#1b2e4b]'
-        : 'panel mt-5';
+        : 'panel';
 
     if (loading) {
         return (
