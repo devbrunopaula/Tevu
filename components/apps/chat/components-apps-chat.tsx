@@ -34,7 +34,16 @@ import {
 import { insertEmojiAtCursor } from '@/lib/chat/composer-emoji';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
 import { measureReactionPickerMinLeft } from '@/lib/chat/reaction-picker-position';
-import { applyReactionToggleLocal, CHAT_REACTION_LONG_PRESS_MS, reactionChangeFromRealtime, applyReactionRealtime } from '@/lib/chat/reactions';
+import {
+    applyReactionToggleLocal,
+    applyReactionRealtime,
+    CHAT_REACTION_LONG_PRESS_MS,
+    reactionChangeFromRealtime,
+    reactionDeleteIdFromRealtime,
+    removeReactionRowFromIndex,
+    resolveReactionRemoveFromId,
+    type ChatReactionRow,
+} from '@/lib/chat/reactions';
 import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealtime, confirmSentMessage, preserveChatAvatars, removePendingMessage } from '@/lib/chat/live';
 import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, chatMenuUnreadTotal, conversationPreviewCheck, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
 import OnlineStatusDot from '@/components/presence/online-dot';
@@ -201,6 +210,7 @@ const ComponentsAppsChat = () => {
     const scrollKeyRef = useRef<string | null>(null);
     const refreshChatRef = useRef<() => Promise<void>>(async () => undefined);
     const refreshGuardRef = useRef<{ lastAt: number; timer: ReturnType<typeof setTimeout> | null }>({ lastAt: 0, timer: null });
+    const reactionRowsByIdRef = useRef<Map<string, ChatReactionRow>>(new Map());
     const [focusMessageId, setFocusMessageId] = useState<string | null>(null);
     const [deepLinkMounted, setDeepLinkMounted] = useState(false);
     const [reactionPicker, setReactionPicker] = useState<ReactionPickerAnchor | null>(null);
@@ -233,6 +243,7 @@ const ComponentsAppsChat = () => {
             });
             setContacts((current) => preserveChatAvatars(current, next.contacts));
             setTenantId(next.tenantId);
+            reactionRowsByIdRef.current = new Map(Object.entries(next.reactionRowsById));
         } finally {
             setThreadsReady(true);
         }
@@ -293,8 +304,31 @@ const ComponentsAppsChat = () => {
                 }
             },
             onChange: (payload) => {
+                if (payload.table === 'chat_message_reactions' && payload.eventType === 'DELETE') {
+                    let reactionChange = reactionChangeFromRealtime(payload);
+                    if (!reactionChange) {
+                        const reactionId = reactionDeleteIdFromRealtime(payload);
+                        if (reactionId) {
+                            const resolved = resolveReactionRemoveFromId(reactionRowsByIdRef.current, reactionId);
+                            if (resolved) {
+                                reactionChange = resolved;
+                                reactionRowsByIdRef.current.delete(reactionId);
+                            }
+                        }
+                    } else if (reactionChange.kind === 'remove') {
+                        removeReactionRowFromIndex(reactionRowsByIdRef.current, reactionChange.row);
+                    }
+                    if (reactionChange) {
+                        setContacts((current) => applyReactionRealtime(current, viewer.id, reactionChange));
+                    }
+                    scheduleRefreshChat();
+                    return;
+                }
                 const reactionChange = reactionChangeFromRealtime(payload);
                 if (reactionChange) {
+                    if (reactionChange.kind === 'upsert' && reactionChange.id) {
+                        reactionRowsByIdRef.current.set(reactionChange.id, reactionChange.row);
+                    }
                     setContacts((current) => applyReactionRealtime(current, viewer.id, reactionChange));
                     return;
                 }
