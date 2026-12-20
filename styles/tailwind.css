@@ -3,6 +3,9 @@
 
 /* form element */
 @import './form-elements.css';
+
+@layer base, mantine, mantine-datatable, components, utilities;
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

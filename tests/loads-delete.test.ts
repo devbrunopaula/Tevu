@@ -32,6 +32,9 @@ test('delete confirmation modal uses Bruno copy and Confirm/Cancel', () => {
 test('dispatch board wires DataTable selection, hover status, actions, and toolbar trash', () => {
     const board = read('components/loads/dispatch-board.tsx');
     assert.match(board, /from 'mantine-datatable'/);
+    assert.match(board, /@mantine\/core\/styles\.layer\.css/);
+    assert.match(board, /mantine-datatable\/styles\.layer\.css/);
+    assert.doesNotMatch(board, /mantine-datatable\/styles\.css/);
     assert.match(board, /selectedRecords=\{selectedRecords\}/);
     assert.match(board, /onSelectedRecordsChange=\{setSelectedRecords\}/);
     assert.match(board, /StatusHoverSelect/);
