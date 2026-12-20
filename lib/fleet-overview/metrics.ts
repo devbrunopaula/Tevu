@@ -5,8 +5,8 @@ import {
     isLoadStatus,
     loadAnchorInstant,
     loadsInPeriod,
-    loadsInPriorKpiPeriod,
     periodInstantRange,
+    priorKpiPeriodBounds,
     rpmSparklineSeries,
     type DispatchLoad,
     type KpiPeriod,
@@ -14,9 +14,20 @@ import {
     type PeriodMetricComparison,
 } from '@/lib/loads/dispatch';
 
-export type FleetTrucksPeriod = 'week';
-export type FleetLoadsPeriod = '30_days';
-export type FleetDeliveredPeriod = 'ytd';
+export const FLEET_KPI_PERIODS = ['week', '30_days', 'ytd'] as const;
+export type FleetKpiPeriod = (typeof FLEET_KPI_PERIODS)[number];
+
+export const FLEET_KPI_PERIOD_LABELS: Record<FleetKpiPeriod, string> = {
+    week: 'This week',
+    '30_days': '30 days',
+    ytd: 'This year',
+};
+
+export const FLEET_KPI_DEFAULT_PERIOD: Record<'trucks' | 'loads' | 'delivered', FleetKpiPeriod> = {
+    trucks: 'week',
+    loads: '30_days',
+    delivered: 'ytd',
+};
 
 export type FleetProfitPeriod = 'month' | 'week';
 
@@ -67,10 +78,18 @@ export type FleetStateProfit = {
 
 export type FleetStateProfitTone = 'strong' | 'average' | 'weak' | 'empty';
 
-export type FleetOverviewMetrics = {
+export type FleetKpiWindow = {
     trucksInRoute: { active: number; fleetSize: number; comparison: PeriodMetricComparison };
     totalLoads: { count: number; comparison: PeriodMetricComparison; sparkline: number[] };
     deliveredLoads: { count: number; comparison: PeriodMetricComparison };
+};
+
+export type FleetOverviewMetrics = {
+    trucksInRoute: FleetKpiWindow['trucksInRoute'];
+    totalLoads: FleetKpiWindow['totalLoads'];
+    deliveredLoads: FleetKpiWindow['deliveredLoads'];
+    /** Precomputed This week / 30 days / This year windows so the KPI menus switch without another request. */
+    kpiByPeriod: Record<FleetKpiPeriod, FleetKpiWindow>;
     profitability: {
         netProfitCents: number | null;
         totalGrossCents: number | null;
@@ -128,16 +147,6 @@ function filterLoadsByInstantBounds(loads: readonly DispatchLoad[], bounds: { st
         const anchor = loadAnchorInstant(load);
         return anchor != null && anchor.getTime() >= startMs && anchor.getTime() <= endMs;
     });
-}
-
-function loadsInLast30Days(loads: readonly DispatchLoad[], now: Date): DispatchLoad[] {
-    const end = new Date(now);
-    end.setHours(23, 59, 59, 999);
-    return filterLoadsByInstantBounds(loads, { start: startOfLast30Days(now), end });
-}
-
-function loadsInPrior30Days(loads: readonly DispatchLoad[], now: Date): DispatchLoad[] {
-    return filterLoadsByInstantBounds(loads, priorLast30Days(now));
 }
 
 function countDeliveredOrSettled(loads: readonly DispatchLoad[]): number {
@@ -510,6 +519,61 @@ export function buildRecentDocuments(loads: readonly DispatchLoad[], limit = 3):
     return items.slice(0, limit).map((entry) => entry.row);
 }
 
+function fleetKpiBounds(period: FleetKpiPeriod, now: Date, weekDef: WeekDefinition): { start: Date; end: Date } {
+    if (period === '30_days') {
+        const end = new Date(now);
+        end.setHours(23, 59, 59, 999);
+        return { start: startOfLast30Days(now), end };
+    }
+    const bounds = periodInstantRange(period === 'week' ? 'week' : 'ytd', now, weekDef);
+    if (!bounds) {
+        const end = new Date(now);
+        end.setHours(23, 59, 59, 999);
+        return { start: startOfLast30Days(now), end };
+    }
+    return bounds;
+}
+
+function fleetKpiPriorBounds(period: FleetKpiPeriod, now: Date, weekDef: WeekDefinition): { start: Date; end: Date } {
+    if (period === 'week') {
+        return priorKpiPeriodBounds('week', now, weekDef);
+    }
+    if (period === '30_days') {
+        return priorLast30Days(now);
+    }
+    return priorYtdInstantRange(now);
+}
+
+/** Counts for one Fleet Overview KPI window. Trucks are in-route loads, delivered loads are delivered or settled, and total loads are every load anchored in the window. */
+export function fleetKpiSnapshot(
+    loads: readonly DispatchLoad[],
+    period: FleetKpiPeriod,
+    now: Date,
+    fleetTruckCount: number,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+): FleetKpiWindow {
+    const current = filterLoadsByInstantBounds(loads, fleetKpiBounds(period, now, weekDef));
+    const prior = filterLoadsByInstantBounds(loads, fleetKpiPriorBounds(period, now, weekDef));
+    const active = countInRoute(current);
+    const delivered = countDeliveredOrSettled(current);
+    return {
+        trucksInRoute: {
+            active,
+            fleetSize: fleetTruckCount,
+            comparison: compareNumericPeriods(active, countInRoute(prior)),
+        },
+        totalLoads: {
+            count: current.length,
+            comparison: compareNumericPeriods(current.length, prior.length),
+            sparkline: fleetSparklineFromLoads(current),
+        },
+        deliveredLoads: {
+            count: delivered,
+            comparison: compareNumericPeriods(delivered, countDeliveredOrSettled(prior)),
+        },
+    };
+}
+
 export function buildFleetOverviewMetrics(input: {
     loads: readonly DispatchLoad[];
     fleetTruckCount: number;
@@ -521,20 +585,11 @@ export function buildFleetOverviewMetrics(input: {
 }): FleetOverviewMetrics {
     const weekDef = input.weekDefinition ?? DEFAULT_WEEK_DEFINITION;
     const { loads, now, fleetTruckCount } = input;
-
-    const weekLoads = loadsInPeriod(loads, 'week', now, weekDef);
-    const priorWeekLoads = loadsInPriorKpiPeriod(loads, 'week', now, weekDef);
-    const inRoute = countInRoute(loads);
-    const priorInRoute = countInRoute(priorWeekLoads);
-
-    const last30 = loadsInLast30Days(loads, now);
-    const prior30 = loadsInPrior30Days(loads, now);
-
-    const ytdLoads = loadsInPeriod(loads, 'ytd', now, weekDef);
-    const priorYtdBounds = priorYtdInstantRange(now);
-    const priorYtdLoads = priorYtdBounds ? filterLoadsByInstantBounds(loads, priorYtdBounds) : [];
-    const deliveredYtd = countDeliveredOrSettled(ytdLoads);
-    const deliveredPrior = countDeliveredOrSettled(priorYtdLoads);
+    const kpiByPeriod = {
+        week: fleetKpiSnapshot(loads, 'week', now, fleetTruckCount, weekDef),
+        '30_days': fleetKpiSnapshot(loads, '30_days', now, fleetTruckCount, weekDef),
+        ytd: fleetKpiSnapshot(loads, 'ytd', now, fleetTruckCount, weekDef),
+    };
 
     const monthLoads = loadsInPeriod(loads, 'month', now, weekDef);
     const netProfitCents = sumNetProfitCents(monthLoads);
@@ -544,20 +599,10 @@ export function buildFleetOverviewMetrics(input: {
     const monthKpis = dispatchKpis(monthLoads);
 
     return {
-        trucksInRoute: {
-            active: inRoute,
-            fleetSize: fleetTruckCount,
-            comparison: compareNumericPeriods(inRoute, priorInRoute),
-        },
-        totalLoads: {
-            count: last30.length,
-            comparison: compareNumericPeriods(last30.length, prior30.length),
-            sparkline: fleetSparklineFromLoads(last30),
-        },
-        deliveredLoads: {
-            count: deliveredYtd,
-            comparison: compareNumericPeriods(deliveredYtd, deliveredPrior),
-        },
+        trucksInRoute: kpiByPeriod.week.trucksInRoute,
+        totalLoads: kpiByPeriod['30_days'].totalLoads,
+        deliveredLoads: kpiByPeriod.ytd.deliveredLoads,
+        kpiByPeriod,
         profitability: {
             netProfitCents,
             totalGrossCents,
@@ -582,7 +627,7 @@ export function buildFleetOverviewMetrics(input: {
 }
 
 export function fleetSparklineFromLoads(loads: readonly DispatchLoad[]): number[] {
-    const counts = new Array<number>(10).fill(0);
+    const counts = new Array<number>(4).fill(0);
     const sorted = [...loads].sort((left, right) => {
         const leftMs = loadAnchorInstant(left)?.getTime() ?? 0;
         const rightMs = loadAnchorInstant(right)?.getTime() ?? 0;
@@ -591,9 +636,8 @@ export function fleetSparklineFromLoads(loads: readonly DispatchLoad[]): number[
     if (sorted.length === 0) {
         return counts;
     }
-    const sliceSize = Math.max(1, Math.ceil(sorted.length / counts.length));
     sorted.forEach((load, index) => {
-        const bucket = Math.min(counts.length - 1, Math.floor(index / sliceSize));
+        const bucket = Math.min(counts.length - 1, Math.round((index * (counts.length - 1)) / Math.max(sorted.length - 1, 1)));
         counts[bucket] += 1;
     });
     return counts;

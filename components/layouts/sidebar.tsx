@@ -14,6 +14,7 @@ import IconSettings from '@/components/icon/icon-settings';
 import IconUser from '@/components/icon/icon-user';
 import IconWheel from '@/components/icon/icon-wheel';
 import IconMenuChat from '@/components/icon/menu/icon-menu-chat';
+import IconMenuContacts from '@/components/icon/menu/icon-menu-contacts';
 import IconMenuDashboard from '@/components/icon/menu/icon-menu-dashboard';
 import IconMenuMailbox from '@/components/icon/menu/icon-menu-mailbox';
 import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
@@ -289,6 +290,8 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                     </AnimateHeight>
                                 </li>
                             ) : null}
+
+                            {canSee('/contacts') ? <SidebarLink href="/contacts" label={t('contacts')} Icon={IconMenuContacts} active={isSidebarLinkActive(pathname, '/contacts')} /> : null}
 
                             {canSee('/docs') ? (
                                 <SidebarLink href="/docs" label={t('api_docs')} Icon={IconOpenBook} active={isSidebarLinkActive(pathname, '/docs')} external />

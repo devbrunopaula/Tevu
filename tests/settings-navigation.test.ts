@@ -98,15 +98,16 @@ test('the user section lists profile, settings pages, and API docs', () => {
     const integrationsAt = html.indexOf('>Integrations<');
     const apiAt = html.indexOf('>API<');
     const securityAt = html.indexOf('>Security<');
+    const contactsAt = html.indexOf('>Contacts<');
     const docsAt = html.indexOf('>API Docs<');
     assert.ok(userAt > -1 && profileAt > userAt && settingsAt > profileAt, 'Profile sits above Settings');
     assert.ok(accountAt > settingsAt && costsAt > accountAt && importAt > costsAt, 'settings pages stay in order');
-    assert.ok(integrationsAt > importAt && apiAt > integrationsAt && securityAt > apiAt && docsAt > securityAt, 'API Docs follows Settings');
+    assert.ok(integrationsAt > importAt && apiAt > integrationsAt && securityAt > apiAt && contactsAt > securityAt && docsAt > contactsAt, 'Contacts sits under User after Settings and before API Docs');
     assert.match(html, /href="\/docs"/);
+    assert.match(html, /href="\/contacts"/);
     const importAnchor = html.match(/<a[^>]*href="\/settings\/import"[^>]*>/)?.[0] ?? '';
     assert.match(importAnchor, /\bactive\b/);
     assert.equal(html.includes('href="/admin/api"'), false);
-    assert.equal(html.includes('>Contacts<'), false);
     assert.equal(html.includes('href="/profit-map"'), false);
 
     const driverHtml = renderAt('/settings/account', driver);
