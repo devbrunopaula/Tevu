@@ -215,7 +215,7 @@ test('signed-in navigation shows a progress bar and skeletons without touching s
     assert.match(read('app/(defaults)/apps/chat/actions.ts'), /avatarsPromise/);
     assert.match(read('components/apps/chat/components-apps-chat.tsx'), /ChatThreadRowsSkeleton/);
     assert.match(read('components/apps/chat/components-apps-chat.tsx'), /OnlineStatusDot/);
-    assert.match(read('components/apps/chat/components-apps-chat.tsx'), /IconMenu/);
+    assert.match(read('components/apps/chat/components-apps-chat.tsx'), /data-chat-back/);
     assert.doesNotMatch(read('components/auth/login-form.tsx'), /screen_loader|NavigationProgress/);
     assert.doesNotMatch(read('app/(auth)/layout.tsx'), /NavigationProgress|screen_loader/);
 });
