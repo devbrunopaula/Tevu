@@ -8,6 +8,9 @@ import {
 } from '@/lib/fleet-overview/metrics';
 import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
 import { getTenantWeekDefinition, listTenantLoads } from '@/lib/loads/queries';
+import { getNationalDieselBenchmark } from '@/lib/fuel/national-diesel';
+import { listTenantFuelPurchases } from '@/lib/fuel/queries';
+import { buildFuelMpgSnapshot } from '@/lib/fuel/snapshot';
 import { createClient } from '@/lib/supabase/server';
 
 type OperatorRow = {
@@ -113,15 +116,26 @@ export async function loadFleetOverview(tenantId: string, now = new Date()): Pro
         operators: operatorAlerts,
     };
 
-    const metrics = buildFleetOverviewMetrics({
-        loads: listed.loads,
-        fleetTruckCount,
-        truckUnitLabel,
-        members,
-        compliance,
-        now,
-        weekDefinition,
-    });
+    const [fuelPurchases, nationalBenchmark] = await Promise.all([listTenantFuelPurchases(tenantId), getNationalDieselBenchmark(now)]);
+
+    const metrics = {
+        ...buildFleetOverviewMetrics({
+            loads: listed.loads,
+            fleetTruckCount,
+            truckUnitLabel,
+            members,
+            compliance,
+            now,
+            weekDefinition,
+        }),
+        fuelMpgSnapshot: buildFuelMpgSnapshot({
+            loads: listed.loads,
+            purchases: fuelPurchases,
+            benchmark: nationalBenchmark,
+            now,
+            weekDefinition,
+        }),
+    };
 
     return {
         metrics,
