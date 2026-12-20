@@ -1,30 +1,22 @@
 'use client';
 
+import IconClock from '@/components/icon/icon-clock';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { getTranslation } from '@/i18n';
 import type { TrialBannerModel } from '@/lib/billing/trial-banner';
 import Link from 'next/link';
 import React from 'react';
 
-/** Visible banner copy. English stays identical to the billing labels, except the last day reads "Ends today". */
-export function trialBannerCopy(trial: TrialBannerModel, placement: 'pill' | 'bar'): string {
+/** Visible banner copy uses Free Trial · {status} on the slim under-header bar. */
+export function trialBannerCopy(trial: TrialBannerModel, _placement?: 'pill' | 'bar'): string {
     const { t } = getTranslation();
     const days = trial.daysLeft;
-    const mobileUrgent = placement === 'bar' && trial.urgent && days !== null;
 
     if (days === null) {
         return t('trial_banner_free');
     }
     if (days === 0) {
-        if (mobileUrgent) {
-            return t('trial_banner_free_ends_today');
-        }
-        const status = t('trial_ends_today');
-        return t('trial_banner_free_status', { status });
-    }
-    if (mobileUrgent) {
-        const time = days === 1 ? t('trial_day') : t('trial_days', { count: days });
-        return t('trial_banner_free_ends_in', { time });
+        return t('trial_banner_free_status', { status: t('trial_ends_today') });
     }
     const status = days === 1 ? t('trial_day_left') : t('trial_days_left', { count: days });
     return t('trial_banner_free_status', { status });
@@ -32,79 +24,50 @@ export function trialBannerCopy(trial: TrialBannerModel, placement: 'pill' | 'ba
 
 const TONE = {
     default: {
-        shell: 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] dark:border-[#7F1D1D] dark:bg-[#3A171B] dark:text-[#FECACA]',
-        button: 'bg-[#E7515A] hover:bg-[#d6454e] focus-visible:outline-[#E7515A]',
-        clock: '/assets/images/trial-status-clock.svg',
+        shell: 'border-b border-[#e7515a]/30 bg-[#f18e94] text-white',
+        button: 'bg-[#e7515a] hover:bg-[#d63e47] focus-visible:outline-[#e7515a]',
     },
     endingSoon: {
-        shell: 'border-[#DC2626] bg-[#FEE2E2] text-[#991B1B] dark:border-[#DC2626] dark:bg-[#451414] dark:text-[#FECACA]',
-        button: 'bg-[#DC2626] hover:bg-[#b91c1c] focus-visible:outline-[#DC2626]',
-        clock: '/assets/images/trial-status-clock-urgent.svg',
+        shell: 'bg-[#e7515a] text-white',
+        button: 'bg-[#b91c1c] hover:bg-[#991b1b] focus-visible:outline-[#b91c1c]',
     },
 } as const;
-
-function ClockIcon({ src, compact }: { src: string; compact?: boolean }) {
-    return <img src={src} alt="" width={16} height={16} className={`shrink-0 ${compact ? 'h-3.5 w-3.5 lg:h-4 lg:w-4' : ''}`} aria-hidden="true" />;
-}
-
-function UpgradeArrow() {
-    return <img src="/assets/images/trial-status-arrow.svg" alt="" width={14} height={14} className="shrink-0" aria-hidden="true" />;
-}
 
 function UpgradeLink({ trial, className }: { trial: TrialBannerModel; className: string }) {
     const { t } = getTranslation();
     return (
         <Link
             href={trial.upgradeHref}
-            className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${className}`}
+            className={`inline-flex shrink-0 items-center justify-center gap-1 rounded-md px-3 py-1 text-xs font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-sm ${className}`}
         >
             {t('upgrade')}
-            <UpgradeArrow />
+            <span aria-hidden="true">→</span>
         </Link>
     );
 }
 
-/**
- * From the md breakpoint up, the banner is a content-sized pill. The header centers it
- * in the top bar. Below md it is a compact bar under the top bar. The pill never grows
- * to the row width.
- */
-export function TrialStatusBanner({ trial, placement }: { trial: TrialBannerModel | null; placement: 'pill' | 'bar' }) {
+/** Full-width slim banner directly under the top navigation bar. */
+export function TrialStatusBanner({ trial, placement: _placement }: { trial: TrialBannerModel | null; placement?: 'pill' | 'bar' }) {
     useTranslation();
     if (!trial) {
         return null;
     }
     const tone = trial.urgent ? TONE.endingSoon : TONE.default;
     const state = trial.urgent ? 'ending-soon' : 'default';
-    const label = trialBannerCopy(trial, placement);
-
-    if (placement === 'pill') {
-        return (
-            <div
-                className={`hidden w-auto max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2 py-0.5 lg:gap-2.5 lg:px-3 lg:py-1 md:inline-flex ${tone.shell}`}
-                data-trial-banner="pill"
-                data-trial-state={state}
-                data-days-left={trial.daysLeft ?? ''}
-            >
-                <ClockIcon src={tone.clock} compact />
-                <span className="shrink-0 whitespace-nowrap text-[11px] font-bold lg:text-xs">{label}</span>
-                <UpgradeLink trial={trial} className={`h-6 gap-1 px-2 text-[11px] lg:h-[28px] lg:gap-1.5 lg:pl-3.5 lg:pr-3 lg:text-[13px] ${tone.button}`} />
-            </div>
-        );
-    }
+    const label = trialBannerCopy(trial);
 
     return (
         <div
-            className={`flex h-[60px] min-w-0 max-w-full items-center justify-between gap-3 overflow-hidden border-b pl-4 pr-3 md:hidden ${tone.shell}`}
+            className={`flex h-9 min-w-0 max-w-full items-center justify-between gap-3 overflow-hidden px-3 sm:h-10 sm:justify-center sm:gap-4 sm:px-4 ${tone.shell}`}
             data-trial-banner="bar"
             data-trial-state={state}
             data-days-left={trial.daysLeft ?? ''}
         >
-            <div className="flex min-w-0 items-center gap-2">
-                <ClockIcon src={tone.clock} />
-                <span className="min-w-0 truncate text-[13px] font-bold">{label}</span>
+            <div className="flex min-w-0 items-center gap-2 sm:contents">
+                <IconClock className="h-4 w-4 shrink-0 text-white" aria-hidden="true" />
+                <span className="min-w-0 truncate text-xs font-bold sm:text-sm">{label}</span>
             </div>
-            <UpgradeLink trial={trial} className={`h-[44px] pl-4 pr-3.5 text-sm ${tone.button}`} />
+            <UpgradeLink trial={trial} className={tone.button} />
         </div>
     );
 }

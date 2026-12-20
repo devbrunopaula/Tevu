@@ -501,6 +501,8 @@
     "trial_banner_free_ends_in": "Teste grátis termina em {time}",
     "trial_banner_plan": "Teste {plan}",
     "trial_banner_plain": "Teste",
+    "trial_banner_free_trial": "Teste gratuito",
+    "trial_banner_free_trial_status": "Teste gratuito · {status}",
     "trial_banner_plan_status": "Teste {plan} · {status}",
     "trial_banner_status": "Teste · {status}",
     "trial_days_left": "{count} dias restantes",

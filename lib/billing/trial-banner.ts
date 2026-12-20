@@ -31,7 +31,7 @@ export function canSeeTrialBanner(role: AppRole): boolean {
 /**
  * Whole days remaining until trial_ends_at.
  * A partial day still counts as a day left. A date already passed stays at 0
- * while the tenant is still trialing, so the last day reads "0 days left".
+ * while the tenant is still trialing, so the last day reads "Ends today".
  */
 export function trialDaysRemaining(trialEndsAt: string | null | undefined, now: Date = new Date()): number | null {
     if (!trialEndsAt) {
@@ -48,19 +48,23 @@ export function trialDaysRemaining(trialEndsAt: string | null | undefined, now: 
     return Math.ceil(remaining / DAY_MS);
 }
 
-function dayCount(days: number): string {
-    return `${days} ${days === 1 ? 'day' : 'days'}`;
-}
-
-export function trialBannerLabel(input: { daysLeft: number | null; urgent: boolean; surface: TrialBannerSurface }): string {
-    if (input.daysLeft === null) {
+function trialStatusEnglish(daysLeft: number | null): string {
+    if (daysLeft === null) {
         return TRIAL_BANNER_TRIAL_NAME;
     }
-    const count = dayCount(input.daysLeft);
-    if (input.surface === 'mobile' && input.urgent) {
-        return `Free trial ends in ${count}`;
+    if (daysLeft === 0) {
+        return `${TRIAL_BANNER_TRIAL_NAME} · Ends today`;
     }
-    return `${TRIAL_BANNER_TRIAL_NAME} · ${count} left`;
+    if (daysLeft === 1) {
+        return `${TRIAL_BANNER_TRIAL_NAME} · 1 day left`;
+    }
+    return `${TRIAL_BANNER_TRIAL_NAME} · ${daysLeft} days left`;
+}
+
+export function trialBannerLabel(input: { daysLeft: number | null; urgent?: boolean; surface?: TrialBannerSurface }): string {
+    void input.urgent;
+    void input.surface;
+    return trialStatusEnglish(input.daysLeft);
 }
 
 /**
@@ -74,12 +78,13 @@ export function trialBannerModel(input: { role: AppRole; status: SubscriptionSta
     const planName = input.planTier ? planByTier(input.planTier).name : null;
     const daysLeft = trialDaysRemaining(input.trialEndsAt, input.now);
     const urgent = daysLeft !== null && daysLeft <= TRIAL_ENDING_SOON_DAYS;
+    const label = trialStatusEnglish(daysLeft);
     return {
         planName,
         daysLeft,
         urgent,
-        desktopLabel: trialBannerLabel({ daysLeft, urgent, surface: 'desktop' }),
-        mobileLabel: trialBannerLabel({ daysLeft, urgent, surface: 'mobile' }),
+        desktopLabel: label,
+        mobileLabel: label,
         upgradeHref: TRIAL_BANNER_UPGRADE_HREF,
     };
 }

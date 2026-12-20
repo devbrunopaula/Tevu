@@ -72,9 +72,10 @@ test('the theme, flag, mail, bell, and avatar keep the Vristo icon spacing', () 
     assert.doesNotMatch(notices, /className="contents"/);
     const theme = header.indexOf('data-topbar-item="theme"');
     const language = header.indexOf('languageList');
+    const quickAdd = header.indexOf('<HeaderQuickAdd');
     const noticesTag = header.indexOf('<TopbarNotices');
     const avatar = header.indexOf('btnClassName="group relative block"');
-    assert.ok(theme > -1 && theme < language && language < noticesTag && noticesTag < avatar, 'utility icons stay in one row');
+    assert.ok(theme > -1 && theme < language && language < quickAdd && quickAdd < noticesTag && noticesTag < avatar, 'utility icons stay in one row');
     const messages = notices.indexOf('data-topbar-item="messages"');
     const alerts = notices.indexOf('data-topbar-item="alerts"');
     assert.ok(messages > -1 && messages < alerts, 'mail stays before the bell');
