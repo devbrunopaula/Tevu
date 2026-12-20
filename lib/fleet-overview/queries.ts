@@ -1,0 +1,200 @@
+import { communicationDisplayName } from '@/lib/communication/display-name';
+import { signedAvatarUrls } from '@/lib/communication/avatars';
+import {
+    buildFleetOverviewMetrics,
+    type ComplianceSource,
+    type FleetMemberLookup,
+    type FleetOverviewMetrics,
+} from '@/lib/fleet-overview/metrics';
+import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
+import { getTenantWeekDefinition, listTenantLoads } from '@/lib/loads/queries';
+import { createClient } from '@/lib/supabase/server';
+
+type OperatorRow = {
+    id: string;
+    user_id: string;
+    medical_card_expires_on: string | null;
+};
+
+type CertificationRow = {
+    id: string;
+    name: string;
+    expires_on: string | null;
+    operator_id: string;
+};
+
+type MemberRow = {
+    user_id: string;
+    full_name: string | null;
+    email: string | null;
+    avatar_path: string | null;
+};
+
+type TruckSetupRow = {
+    truck_unit_number: string | null;
+};
+
+const UNAVAILABLE = 'Saved loads are not available yet. Apply the latest migration to this dev database.';
+
+export type FleetOverviewPayload = {
+    metrics: FleetOverviewMetrics;
+    weekDefinition: WeekDefinition;
+    error: string | null;
+    hasTenant: boolean;
+};
+
+function memberLookup(members: MemberRow[], avatars: ReadonlyMap<string, string>): FleetMemberLookup {
+    const map: FleetMemberLookup = new Map();
+    for (const member of members) {
+        const email = member.email?.trim() ?? '';
+        const name = communicationDisplayName(null, member.full_name, email || null);
+        map.set(member.user_id, {
+            userId: member.user_id,
+            name,
+            avatarUrl: avatars.get(member.user_id) ?? null,
+        });
+    }
+    return map;
+}
+
+function pickDotInspectionDate(certifications: readonly CertificationRow[]): string | null {
+    const dot = certifications
+        .filter((row) => row.expires_on && /dot|annual|inspection/i.test(row.name))
+        .sort((left, right) => (left.expires_on ?? '').localeCompare(right.expires_on ?? ''))[0];
+    return dot?.expires_on ?? null;
+}
+
+export async function loadFleetOverview(tenantId: string, now = new Date()): Promise<FleetOverviewPayload> {
+    const [listed, weekDefinition, truckSetup, directory, operators, certifications] = await Promise.all([
+        listTenantLoads(tenantId),
+        getTenantWeekDefinition(tenantId),
+        readTruckSetup(tenantId),
+        readTenantMembers(tenantId),
+        readOperators(),
+        readOperatorCertifications(),
+    ]);
+
+    if (listed.error) {
+        return {
+            metrics: emptyMetrics(now, weekDefinition),
+            weekDefinition,
+            error: listed.error,
+            hasTenant: true,
+        };
+    }
+
+    const avatars = await signedAvatarUrls(
+        directory.map((member) => ({
+            userId: member.user_id,
+            avatarPath: member.avatar_path,
+        })),
+    );
+
+    const members = memberLookup(directory, avatars);
+    const memberIds = new Set(directory.map((member) => member.user_id));
+    const fleetOperators = operators.filter((operator) => memberIds.has(operator.user_id));
+
+    const operatorAlerts = fleetOperators.map((operator) => {
+        const profile = members.get(operator.user_id);
+        return {
+            id: operator.id,
+            userId: operator.user_id,
+            displayName: profile?.name ?? 'Driver',
+            medicalExpiresOn: operator.medical_card_expires_on,
+            avatarUrl: profile?.avatarUrl ?? null,
+        };
+    });
+
+    const truckUnitLabel = truckSetup?.truck_unit_number?.trim() || null;
+    const fleetTruckCount = truckUnitLabel ? 1 : 0;
+    const compliance: ComplianceSource = {
+        truckUnitLabel,
+        dotInspectionDueOn: pickDotInspectionDate(certifications.filter((row) => fleetOperators.some((operator) => operator.id === row.operator_id))),
+        operators: operatorAlerts,
+    };
+
+    const metrics = buildFleetOverviewMetrics({
+        loads: listed.loads,
+        fleetTruckCount,
+        truckUnitLabel,
+        members,
+        compliance,
+        now,
+        weekDefinition,
+    });
+
+    return {
+        metrics,
+        weekDefinition,
+        error: null,
+        hasTenant: true,
+    };
+}
+
+function emptyMetrics(now: Date, weekDefinition: WeekDefinition): FleetOverviewMetrics {
+    return buildFleetOverviewMetrics({
+        loads: [],
+        fleetTruckCount: 0,
+        truckUnitLabel: null,
+        members: new Map(),
+        compliance: { truckUnitLabel: null, dotInspectionDueOn: null, operators: [] },
+        now,
+        weekDefinition,
+    });
+}
+
+async function readTruckSetup(tenantId: string): Promise<TruckSetupRow | null> {
+    try {
+        const supabase = createClient();
+        const { data, error } = await supabase.from('tenant_truck_setup').select('truck_unit_number').eq('tenant_id', tenantId).maybeSingle();
+        if (error) {
+            return null;
+        }
+        return (data as TruckSetupRow | null) ?? null;
+    } catch {
+        return null;
+    }
+}
+
+async function readTenantMembers(tenantId: string): Promise<MemberRow[]> {
+    try {
+        const supabase = createClient();
+        const { data, error } = await supabase.rpc('list_tenant_members', { p_tenant_id: tenantId });
+        if (error) {
+            return [];
+        }
+        return ((data as MemberRow[] | null) ?? []).filter((row) => row.user_id);
+    } catch {
+        return [];
+    }
+}
+
+async function readOperators(): Promise<OperatorRow[]> {
+    try {
+        const supabase = createClient();
+        const { data, error } = await supabase.from('operators').select('id, user_id, medical_card_expires_on');
+        if (error) {
+            return [];
+        }
+        return (data as OperatorRow[] | null) ?? [];
+    } catch {
+        return [];
+    }
+}
+
+async function readOperatorCertifications(): Promise<CertificationRow[]> {
+    try {
+        const supabase = createClient();
+        const { data, error } = await supabase.from('operator_certifications').select('id, name, expires_on, operator_id');
+        if (error) {
+            return [];
+        }
+        return (data as CertificationRow[] | null) ?? [];
+    } catch {
+        return [];
+    }
+}
+
+export function fleetOverviewUnavailableMessage(): string {
+    return UNAVAILABLE;
+}
