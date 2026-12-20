@@ -52,6 +52,7 @@ import { mailboxEmailsForIds, mailboxIdsFromEmails, type MailTeammate } from '@/
 import { isForwardedMailSubject, mailLabelDotClass } from '@/lib/mailbox/content';
 import { MAIL_UNREAD_DOT_CLASS, applyMailboxReadState, inboxUnreadCount, mailRowClass, mailSenderClass, mailSubjectClass } from '@/lib/mailbox/rows';
 import { mailboxDeepLinkId, shouldOpenMailboxDeepLink } from '@/lib/notifications/envelope-link';
+import { isOpenedMailInTrash, openedMailHeaderAddresses, printOpenedMailboxMail } from '@/lib/mailbox/opened-message';
 import { formatMailboxListTime, formatMailboxOpenedStamp, formatMailboxRelativeTime } from '@/lib/mailbox/time';
 import MailRecipientPicker from '@/components/apps/mailbox/recipient-field';
 import OnlineStatusDot from '@/components/presence/online-dot';
@@ -287,6 +288,81 @@ const ComponentsAppsMailbox = () => {
         }
         openedMail.current = requestedMailId;
         router.replace('/apps/mailbox', { scroll: false });
+    };
+
+    const removeMailFromLists = (rowId: string) => {
+        const apply = (current: any[]) => current.filter((d) => d.id !== rowId);
+        setMailList(apply);
+        setFilteredMailList(apply);
+        setPagedMails(apply);
+    };
+
+    const trashOpenedMail = () => {
+        if (!selectedMail?.id) {
+            return;
+        }
+        const rowId = selectedMail.id;
+        void updateMailbox({ rowIds: [rowId], folder: 'trash' }).then((result) => {
+            if (!result.ok) {
+                showMessage(result.error || 'Could not update that message.', 'error');
+                return;
+            }
+            removeMailFromLists(rowId);
+            showMessage('1 Mail has been deleted.');
+            leaveOpenedMail();
+        });
+    };
+
+    const restoreOpenedMail = () => {
+        if (!selectedMail?.id) {
+            return;
+        }
+        const rowId = selectedMail.id;
+        void updateMailbox({ rowIds: [rowId], folder: 'inbox' }).then((result) => {
+            if (!result.ok) {
+                showMessage(result.error || 'Could not update that message.', 'error');
+                return;
+            }
+            removeMailFromLists(rowId);
+            showMessage('1 Mail Restored.');
+            leaveOpenedMail();
+        });
+    };
+
+    const permanentlyDeleteOpenedMail = () => {
+        if (!selectedMail?.id) {
+            return;
+        }
+        const rowId = selectedMail.id;
+        void deleteMailbox({ rowIds: [rowId] }).then((result) => {
+            if (!result.ok) {
+                showMessage(result.error || 'Could not update that message.', 'error');
+                return;
+            }
+            removeMailFromLists(rowId);
+            showMessage('1 Mail Permanently Deleted.');
+            leaveOpenedMail();
+        });
+    };
+
+    const printOpenedMail = () => {
+        if (!selectedMail) {
+            return;
+        }
+        const fromEmail = viewer.email || defaultParams.from;
+        const { from, to } = openedMailHeaderAddresses(fromEmail, selectedMail);
+        printOpenedMailboxMail(
+            {
+                title: selectedMail.title ?? '',
+                description: selectedMail.description ?? '',
+                attachments: selectedMail.attachments,
+            },
+            {
+                from,
+                to,
+                dateLabel: formatMailboxOpenedStamp(selectedMail.date),
+            },
+        );
     };
 
     const selectMail = (item: any) => {
@@ -1393,12 +1469,42 @@ const ComponentsAppsMailbox = () => {
                                     ) : null}
                                     <div className="badge bg-info hover:top-0">{selectedMail.type}</div>
                                 </div>
-                                <div>
+                                <div className="flex items-center gap-3">
                                     <Tippy content="Print">
-                                        <button type="button">
+                                        <button type="button" className="hover:text-primary" onClick={() => printOpenedMail()} aria-label="Print">
                                             <IconPrinter />
                                         </button>
                                     </Tippy>
+                                    {isOpenedMailInTrash(selectedTab, selectedMail.type) ? (
+                                        <>
+                                            <Tippy content="Restore">
+                                                <button
+                                                    type="button"
+                                                    className="hover:text-primary"
+                                                    onClick={() => restoreOpenedMail()}
+                                                    aria-label="Restore"
+                                                >
+                                                    <IconRestore />
+                                                </button>
+                                            </Tippy>
+                                            <Tippy content="Permanently Delete">
+                                                <button
+                                                    type="button"
+                                                    className="hover:text-primary"
+                                                    onClick={() => permanentlyDeleteOpenedMail()}
+                                                    aria-label="Permanently Delete"
+                                                >
+                                                    <IconTrash />
+                                                </button>
+                                            </Tippy>
+                                        </>
+                                    ) : (
+                                        <Tippy content="Delete">
+                                            <button type="button" className="hover:text-danger" onClick={() => trashOpenedMail()} aria-label="Delete">
+                                                <IconTrashLines />
+                                            </button>
+                                        </Tippy>
+                                    )}
                                 </div>
                             </div>
                             <div className="h-px border-b border-white-light dark:border-[#1b2e4b]"></div>
@@ -1437,7 +1543,7 @@ const ComponentsAppsMailbox = () => {
                                             <div className="dropdown">
                                                 <Dropdown
                                                     offset={[0, 5]}
-                                                    placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
+                                                    placement={`${isRtl ? 'bottom-end' : 'bottom-start'}`}
                                                     btnClassName="hover:text-primary flex items-center"
                                                     popperClassName={MAILBOX_DROPDOWN_POPPER_CLASS}
                                                     button={<IconCaretDown className="h-5 w-5" />}
@@ -1446,13 +1552,17 @@ const ComponentsAppsMailbox = () => {
                                                         <li>
                                                             <div className="flex items-center px-4 py-2">
                                                                 <div className="w-1/4 text-white-dark ltr:mr-2 rtl:ml-2">From:</div>
-                                                                <div className="flex-1 truncate">{selectedMail.type === 'sent_mail' ? 'vristo@gmail.com' : selectedMail.email}</div>
+                                                                <div className="flex-1 truncate">
+                                                                    {openedMailHeaderAddresses(viewer.email || defaultParams.from, selectedMail).from}
+                                                                </div>
                                                             </div>
                                                         </li>
                                                         <li>
                                                             <div className="flex items-center px-4 py-2">
                                                                 <div className="w-1/4 text-white-dark ltr:mr-2 rtl:ml-2">To:</div>
-                                                                <div className="flex-1 truncate">{selectedMail.type !== 'sent_mail' ? 'vristo@gmail.com' : selectedMail.email}</div>
+                                                                <div className="flex-1 truncate">
+                                                                    {openedMailHeaderAddresses(viewer.email || defaultParams.from, selectedMail).to}
+                                                                </div>
                                                             </div>
                                                         </li>
                                                         <li>
