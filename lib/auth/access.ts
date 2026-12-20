@@ -46,6 +46,8 @@ const PUBLIC_PATHS = [
     '/office',
     '/api/stripe/webhook',
     '/api/mailgun/inbound',
+    '/api/v1',
+    '/docs',
     '/api/auth/passkey/authenticate',
     '/api/auth/session',
     '/sw.js',
@@ -65,6 +67,8 @@ type RouteRule = {
  * and unassigned users are sent to onboarding.
  */
 const ROUTE_RULES: readonly RouteRule[] = [
+    { path: '/api/admin', roles: ['platform_super_admin'] },
+    { path: '/api/settings/api-keys', roles: ['platform_super_admin', 'tenant_owner'] },
     { path: '/api/onboarding/workspace', roles: ['unassigned'] },
     { path: '/api/onboarding/truck-setup', roles: ['tenant_owner'] },
     { path: '/api/onboarding/launch', roles: ['tenant_owner'] },

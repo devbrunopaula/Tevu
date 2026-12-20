@@ -102,6 +102,9 @@ test('fleet metrics derive tenant-scoped profitability and documents', () => {
     assert.equal(metrics.recentDocuments.length, 2);
     assert.equal(sumNetProfitCents(loads), 178000 + 178000);
     assert.equal(formatCompactMoney(metrics.profitability.netProfitCents), '$3.6K');
+    assert.equal(metrics.stateProfits.find((state) => state.code === 'AR')?.loadCount, 2);
+    assert.equal(metrics.pulse.fuelSparkline.length, 7);
+    assert.ok(metrics.pulse.rpmSparkline.length >= 2);
 });
 
 test('compliance alerts surface medical expiration without fabricated inspection dates', () => {
@@ -143,10 +146,13 @@ test('home page loads fleet overview from Supabase helpers', () => {
 test('fleet overview dashboard renders core sections and TevuLoader usage', () => {
     const component = read('components/dashboard/components-dashboard-fleet-overview.tsx');
     assert.match(component, /FleetKpiRow/);
-    assert.match(component, /FleetLiveTracking/);
-    assert.match(component, /FleetComplianceAlerts/);
+    assert.match(component, /FleetMiniProfitMap/);
+    assert.match(component, /FleetStatistics/);
     assert.match(component, /FleetLatestLoads/);
     assert.match(component, /FleetProfitability/);
+    assert.match(component, /lg:col-span-4/);
+    assert.match(read('components/dashboard/fleet-overview/fleet-kpi-row.tsx'), /rounded-xl/);
+    assert.match(read('components/dashboard/fleet-overview/fleet-latest-loads.tsx'), /table-hover/);
     assert.match(read('components/dashboard/fleet-overview/fleet-shared.tsx'), /TevuLoader/);
 });
 
@@ -168,10 +174,16 @@ test('fleet overview component renders tenant metrics snapshot', () => {
         ),
     );
     assert.match(html, /Trucks in Route/);
-    assert.match(html, /Live Tracking/);
+    assert.match(html, /Profit Map/);
+    assert.match(html, /\/profit-map\?state=FL/);
+    assert.match(html, /Avg RPM/);
+    assert.match(html, /Fuel Cost/);
     assert.match(html, /Latest Loads/);
     assert.match(html, /Profitability/);
+    assert.match(html, /BCO Net Profit/);
     assert.match(html, /7155562/);
+    assert.doesNotMatch(html, /Live Tracking/);
+    assert.doesNotMatch(html, /DOT Annual Inspection/);
     assert.doesNotMatch(html, /Landstar/);
     assert.doesNotMatch(html, /tenant_id/);
 });

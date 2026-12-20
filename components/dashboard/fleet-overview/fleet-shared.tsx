@@ -7,7 +7,6 @@ import IconHorizontalDots from '@/components/icon/icon-horizontal-dots';
 import { LOAD_STATUS_LABELS, type LoadStatus } from '@/lib/loads/dispatch';
 import type { ApexOptions } from 'apexcharts';
 import dynamic from 'next/dynamic';
-import type { ReactNode } from 'react';
 
 const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
@@ -18,7 +17,11 @@ export function FleetDotsMenu({ items }: { items: string[] }) {
                 offset={[0, 5]}
                 placement="bottom-end"
                 btnClassName="hover:text-primary"
-                button={<IconHorizontalDots className="h-5 w-5 text-black/70 hover:!text-primary dark:text-white/70" />}
+                button={
+                    <span className="grid h-7 w-[34px] place-content-center rounded-md bg-[#f6f8fa] text-black/70 hover:text-primary dark:bg-[#1b2e4b] dark:text-white/70">
+                        <IconHorizontalDots className="h-4 w-4" />
+                    </span>
+                }
             >
                 <ul>
                     {items.map((item) => (
@@ -34,19 +37,16 @@ export function FleetDotsMenu({ items }: { items: string[] }) {
 
 export function FleetPeriodButton({ label }: { label: string }) {
     return (
-        <button type="button" className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-white-dark hover:text-primary">
+        <button type="button" className="inline-flex items-center gap-1 rounded-md py-0.5 text-xs font-semibold text-[#888ea8] hover:text-primary">
             <span>{label}</span>
-            <IconCaretDown className="h-3.5 w-3.5 opacity-70" />
+            <IconCaretDown className="h-3 w-3 opacity-80" />
         </button>
     );
 }
 
 export function FleetDeltaBadge({ label, tone }: { label: string; tone: 'primary' | 'success' }) {
-    const className =
-        tone === 'primary'
-            ? 'bg-primary/10 text-primary dark:bg-primary/20'
-            : 'bg-success/10 text-success dark:bg-success/20';
-    return <span className={`rounded px-1.5 py-0.5 text-xs font-bold tabular-nums ${className}`}>{label}</span>;
+    const className = tone === 'primary' ? 'bg-primary-light text-primary' : 'bg-success-light text-success';
+    return <span className={`inline-flex h-5 items-center rounded px-2 text-[11px] font-semibold tabular-nums leading-none ${className}`}>{label}</span>;
 }
 
 export function FleetPanelLoader({ label }: { label: string }) {
@@ -94,32 +94,37 @@ export function FleetChartSlot({
 export function loadStatusBadgeClass(status: LoadStatus): string {
     switch (status) {
         case 'booked':
-            return 'bg-warning/15 text-warning';
+            return 'bg-warning-light text-warning';
         case 'picked_up':
-            return 'bg-info/15 text-info';
+            return 'bg-info-light text-info';
         case 'in_route':
-            return 'bg-primary/15 text-primary';
+            return 'bg-primary-light text-primary';
         case 'delivered':
-            return 'bg-success/15 text-success';
+            return 'bg-success-light text-success';
         case 'settled':
-            return 'bg-secondary/15 text-secondary';
+            return 'bg-[#e0f2f1] text-[#009688]';
         default:
             return 'bg-white-dark/10 text-white-dark';
     }
 }
 
-export function LoadStatusBadge({ status }: { status: LoadStatus }) {
-    return <span className={`badge border-0 font-semibold ${loadStatusBadgeClass(status)}`}>{LOAD_STATUS_LABELS[status]}</span>;
+export function loadStatusBarClass(status: LoadStatus): string {
+    switch (status) {
+        case 'booked':
+            return 'bg-warning';
+        case 'picked_up':
+            return 'bg-info';
+        case 'in_route':
+            return 'bg-primary';
+        case 'delivered':
+            return 'bg-success';
+        case 'settled':
+            return 'bg-[#009688]';
+        default:
+            return 'bg-white-dark';
+    }
 }
 
-export function FleetIconTile({ children, tone }: { children: ReactNode; tone: 'primary' | 'success' | 'danger' | 'warning' }) {
-    const toneClass =
-        tone === 'primary'
-            ? 'bg-primary/10 text-primary'
-            : tone === 'success'
-              ? 'bg-success/10 text-success'
-              : tone === 'danger'
-                ? 'bg-danger/10 text-danger'
-                : 'bg-warning/10 text-warning';
-    return <div className={`grid h-11 w-11 place-content-center rounded-full ${toneClass}`}>{children}</div>;
+export function LoadStatusBadge({ status }: { status: LoadStatus }) {
+    return <span className={`badge my-0 border-0 px-2 py-0.5 text-[11px] font-semibold ${loadStatusBadgeClass(status)}`}>{LOAD_STATUS_LABELS[status]}</span>;
 }

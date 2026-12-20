@@ -5,6 +5,7 @@ import SettingsTeamInviteLauncher from '@/components/settings/settings-team-invi
 import { requireAccess } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/server';
 import { Metadata } from 'next';
+import Link from 'next/link';
 import React from 'react';
 
 export const metadata: Metadata = {
@@ -43,6 +44,9 @@ const SettingsPage = async () => {
                 <p className="text-sm font-semibold uppercase tracking-wide text-primary">Workspace</p>
                 <h1 className="text-2xl font-bold text-black dark:text-white-light">Account & Team Settings</h1>
                 <p className="mt-1 text-white-dark">Manage your account, team invites, and company workspaces.</p>
+                <Link href="/settings/api" className="mt-3 inline-flex text-sm font-semibold text-primary">
+                    API Keys
+                </Link>
             </div>
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <div className="panel">
