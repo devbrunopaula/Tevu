@@ -46,7 +46,6 @@ import '@mantine/core/styles.layer.css';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import 'mantine-datatable/styles.layer.css';
 import { useRouter } from 'next/navigation';
-import Tippy from '@tippyjs/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const stopRowNav = (event: React.MouseEvent | React.KeyboardEvent) => {
@@ -416,17 +415,15 @@ const DispatchBoard = ({
                             </Dropdown>
                         </div>
                         {canDeleteLoads ? (
-                            <Tippy content="Delete load">
-                                <button
-                                    type="button"
-                                    className="flex items-center p-1 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
-                                    disabled={pendingId === load.id || deletePending}
-                                    aria-label="Delete load"
-                                    onClick={() => openSingleDelete(load)}
-                                >
-                                    <IconTrashLines />
-                                </button>
-                            </Tippy>
+                            <button
+                                type="button"
+                                className="flex items-center p-1 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+                                disabled={pendingId === load.id || deletePending}
+                                aria-label="Delete load"
+                                onClick={() => openSingleDelete(load)}
+                            >
+                                <IconTrashLines />
+                            </button>
                         ) : null}
                     </div>
                 ),
@@ -485,23 +482,21 @@ const DispatchBoard = ({
                         ))}
                     </select>
                     <div className="flex shrink-0 items-center">
-                        <Tippy content={bulkTrashLabel}>
-                            <button
-                                type="button"
-                                data-loads-toolbar-action="delete-selected"
-                                className="flex items-center p-1 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
-                                disabled={bulkTrashDisabled}
-                                aria-label={bulkTrashLabel}
-                                onClick={openBulkDelete}
-                            >
-                                <IconTrashLines className="shrink-0" />
-                                {selectedCount > 0 ? (
-                                    <span className="badge badge-outline-danger ml-1.5 text-xs tabular-nums" aria-hidden>
-                                        {selectedCount}
-                                    </span>
-                                ) : null}
-                            </button>
-                        </Tippy>
+                        <button
+                            type="button"
+                            data-loads-toolbar-action="delete-selected"
+                            className="flex items-center p-1 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+                            disabled={bulkTrashDisabled}
+                            aria-label={bulkTrashLabel}
+                            onClick={openBulkDelete}
+                        >
+                            <IconTrashLines className="shrink-0" />
+                            {selectedCount > 0 ? (
+                                <span className="badge badge-outline-danger ml-1.5 text-xs tabular-nums" aria-hidden>
+                                    {selectedCount}
+                                </span>
+                            ) : null}
+                        </button>
                     </div>
                 </div>
                 {error ? (
