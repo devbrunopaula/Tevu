@@ -129,7 +129,7 @@ test('reaction pills use Bruno overlap sizing and timestamp clearance', () => {
     assert.match(ui, /ml-\[3px\]/);
     assert.match(ui, /border-\[#E2E8F0\]/);
     assert.match(ui, /shadow-\[0px_2px_8px_0px_#0d142629\]/);
-    assert.match(chat, /mb-3 mt-3/);
+    assert.match(chat, /space-y-3/);
     assert.match(chat, /self-start/);
 });
 

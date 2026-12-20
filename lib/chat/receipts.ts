@@ -164,6 +164,10 @@ export function chatReadStateRow(input: ChatReadWrite): Record<string, unknown> 
 }
 
 /** One gray tick while the send is still local. Two blue ticks once the peer cursor reaches the message. */
+export function deliveryCheckLabel(state: DeliveryCheck): string {
+    return state === 'read' ? 'Read' : state === 'sending' ? 'Sending' : 'Delivered';
+}
+
 export function deliveryCheck(input: { pending?: boolean; createdAt: string; peerLastReadAt: string | null }): DeliveryCheck {
     if (input.pending) {
         return 'sending';
