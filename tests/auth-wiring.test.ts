@@ -135,6 +135,24 @@ test('the auth copyright line stays centered', () => {
     assert.match(read('components/auth/auth-cover.tsx'), /absolute bottom-6 z-10 w-full text-center/);
 });
 
+test('auth shells paint edge-to-edge viewport backdrops with safe-area padding', () => {
+    const cover = read('components/auth/auth-cover.tsx');
+    assert.match(cover, /fixed inset-0 -z-10 h-\[100lvh\]/);
+    assert.match(cover, /min-h-screen min-h-dvh/);
+    assert.match(cover, /pt-\[env\(safe-area-inset-top\)\]/);
+    assert.match(cover, /pb-\[env\(safe-area-inset-bottom\)\]/);
+
+    const shell = read('components/onboarding/tevu-brand-shell.tsx');
+    assert.match(shell, /fixed inset-0 -z-10 h-\[100lvh\]/);
+    assert.match(shell, /min-h-screen min-h-dvh/);
+    assert.match(shell, /pt-\[env\(safe-area-inset-top\)\]/);
+    assert.match(shell, /pb-\[env\(safe-area-inset-bottom\)\]/);
+    assert.match(shell, /document\.documentElement/);
+    assert.match(shell, /document\.body/);
+
+    assert.match(read('app/(auth)/layout.tsx'), /min-h-screen min-h-dvh/);
+});
+
 test('network failures become a readable Supabase message', () => {
     assert.equal(formatAuthError('Failed to fetch'), 'Could not reach Supabase. Check the project URL and try again.');
     assert.equal(formatAuthError('Invalid login credentials'), 'Invalid login credentials');

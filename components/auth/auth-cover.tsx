@@ -58,21 +58,21 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
     const watermarkOpacity = watermark === 'panel' ? 'opacity-[0.136] xl:opacity-[0.0952]' : 'opacity-20';
 
     return (
-        <div className="relative min-h-dvh w-full max-w-full overflow-x-clip">
-            <div className="absolute inset-0">
+        <div className="relative min-h-screen min-h-dvh w-full max-w-full overflow-x-clip pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+            <div className="pointer-events-none fixed inset-0 -z-10 h-[100lvh] w-full overflow-hidden" aria-hidden>
                 <img src="/assets/images/auth/bg-gradient.png" alt="" className="h-full w-full object-cover" />
-            </div>
-            <div
-                className={`relative flex min-h-dvh w-full max-w-full items-center justify-center bg-[url(/assets/images/auth/map.png)] bg-cover bg-center bg-no-repeat dark:bg-[#060818] ${
-                    signIn ? 'px-4 py-3 sm:px-6 sm:py-6 md:px-10 md:py-8 lg:px-6 lg:py-4' : 'px-6 py-10 sm:px-16 lg:py-4 xl:py-10'
-                }`}
-            >
-                <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                <div className="absolute inset-0 bg-[url(/assets/images/auth/map.png)] bg-cover bg-center bg-no-repeat dark:bg-[#060818]">
                     <img src="/assets/images/auth/coming-soon-object1.png" alt="" className="absolute left-0 top-1/2 h-full max-h-[893px] w-auto max-w-[40vw] -translate-y-1/2" />
                     <img src="/assets/images/auth/coming-soon-object2.png" alt="" className="absolute left-24 top-0 h-40 w-auto max-w-[30vw] md:left-[30%]" />
                     <img src="/assets/images/auth/coming-soon-object3.png" alt="" className="absolute right-0 top-0 h-[300px] w-auto max-w-[45vw]" />
                     <img src="/assets/images/auth/polygon-object.svg" alt="" className="absolute bottom-0 end-[28%] max-w-[40vw]" />
                 </div>
+            </div>
+            <div
+                className={`relative flex min-h-screen min-h-dvh w-full max-w-full items-center justify-center ${
+                    signIn ? 'px-4 py-3 sm:px-6 sm:py-6 md:px-10 md:py-8 lg:px-6 lg:py-4' : 'px-6 py-10 sm:px-16 lg:py-4 xl:py-10'
+                }`}
+            >
                 <div
                     className={`relative flex w-full min-w-0 max-w-[1502px] flex-col justify-between overflow-hidden rounded-md bg-white/60 backdrop-blur-lg dark:bg-black/50 lg:min-h-0 lg:flex-row lg:gap-10 xl:gap-0 ${
                         signIn
