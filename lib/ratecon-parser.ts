@@ -343,7 +343,7 @@ const LABELED_AGENCY_CODE = /(?:agency|agent)\s+code\s*[:#-]?\s*([A-Za-z]{3})\b/
 /**
  * Landstar agency codes are three letters (KCH, BDR, SBL). A labeled
  * "Agency Code" wins. Otherwise the agency name itself may be the code,
- * or an all-caps code followed by the agency name.
+ * an all-caps code before the agency name, or a three-letter suffix after a dash.
  */
 export function extractAgencyCode(documentText: string | null | undefined, agencyName: string | null | undefined): string | null {
     const labeled = `${documentText ?? ''}\n${agencyName ?? ''}`.match(LABELED_AGENCY_CODE);
@@ -361,6 +361,10 @@ export function extractAgencyCode(documentText: string | null | undefined, agenc
     const lead = trimmed.match(/^([A-Z]{3})(?:\s*[-–—/|]\s*|\s+)(?=\S)/);
     if (lead?.[1]) {
         return lead[1];
+    }
+    const trail = trimmed.match(/[-–—]\s*([A-Za-z]{3})\s*$/);
+    if (trail?.[1]) {
+        return trail[1].toUpperCase();
     }
     return null;
 }
