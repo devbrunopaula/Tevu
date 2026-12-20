@@ -10,6 +10,10 @@ import {
     validateWeekStartDay,
     weekDefinitionFromRow,
     weekEndDayLabel,
+    weekEndSliderIndex,
+    weekStartDayToSliderIndex,
+    sliderIndexToWeekStartDay,
+    WEEK_SLIDER_MARKS,
 } from '../lib/account/week-definition';
 import { containingWorkWeek, loadsInPeriod, periodRange, type DispatchLoad } from '../lib/loads/dispatch';
 
@@ -74,6 +78,24 @@ test('week end day labels for fixed noon cutoff', () => {
     assert.equal(weekEndDayLabel('sunday'), 'Saturday');
 });
 
+test('week slider index maps Monday-first stops and wraparound end marker', () => {
+    assert.equal(WEEK_SLIDER_MARKS.length, 7);
+    assert.deepEqual(
+        WEEK_SLIDER_MARKS.map((mark) => mark.label),
+        ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    );
+    assert.equal(weekStartDayToSliderIndex('monday'), 0);
+    assert.equal(weekStartDayToSliderIndex('sunday'), 6);
+    assert.equal(sliderIndexToWeekStartDay(0), 'monday');
+    assert.equal(sliderIndexToWeekStartDay(6), 'sunday');
+    assert.equal(sliderIndexToWeekStartDay(-1), null);
+    assert.equal(weekEndSliderIndex(0), 6);
+    assert.equal(weekEndSliderIndex(2), 1);
+    assert.equal(weekEndSliderIndex(6), 5);
+    assert.equal(weekEndDayLabel(sliderIndexToWeekStartDay(0)!), 'Sunday');
+    assert.equal(weekEndDayLabel(sliderIndexToWeekStartDay(2)!), 'Tuesday');
+});
+
 test('buildTruckSetupPatch persists week start day only', () => {
     const patch = buildTruckSetupPatch({ weekStartDay: 'sunday' });
     assert.equal(patch.error, null);
@@ -131,6 +153,26 @@ test('loadsInPeriod respects week boundaries with fixed 11:59 AM cutoff', () => 
     ];
     const included = loadsInPeriod(timed, 'week', NOW, mondayWeek).map((item) => item.id);
     assert.deepEqual(included, ['before-cutoff']);
+});
+
+test('week period definition card uses responsive slider and mobile dropdown', () => {
+    const card = readFileSync(path.join(process.cwd(), 'components/users/account-settings/week-period-definition-card.tsx'), 'utf8');
+    const slider = readFileSync(path.join(process.cwd(), 'components/users/account-settings/week-period-slider-desktop.tsx'), 'utf8');
+    assert.match(card, /hidden md:block/);
+    assert.match(card, /block md:hidden/);
+    assert.match(card, /week-period-slider-desktop/);
+    assert.match(card, /form-select/);
+    assert.match(card, /describeWeekPeriod/);
+    assert.match(card, /method: 'PATCH'/);
+    assert.match(card, /\/api\/onboarding\/truck-setup/);
+    assert.match(slider, /@mantine\/core\/styles\.layer\.css/);
+    assert.match(slider, /<MantineProvider/);
+    assert.match(slider, /<Slider/);
+    assert.match(slider, /restrictToMarks/);
+    assert.match(slider, /min=\{0\}/);
+    assert.match(slider, /max=\{6\}/);
+    assert.match(slider, /#4361ee/);
+    assert.match(slider, /#e2a03f/);
 });
 
 test('company tab uses two separate panel cards in a grid', () => {

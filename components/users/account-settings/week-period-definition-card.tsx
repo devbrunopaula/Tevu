@@ -10,7 +10,13 @@ import {
     type WeekDefinition,
     type WeekStartDay,
 } from '@/lib/account/week-definition';
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
+
+const WeekPeriodSliderDesktop = dynamic(
+    () => import('./week-period-slider-desktop').then((module) => module.WeekPeriodSliderDesktop),
+    { ssr: false },
+);
 
 type WeekPeriodDefinitionCardProps = {
     tenantId: string;
@@ -29,12 +35,16 @@ const DAY_LABEL: Record<WeekStartDay, string> = {
     saturday: 'Saturday',
 };
 
+/** Mobile week-start dropdown visibility (for responsive layout tests). */
+export const weekPeriodMobileOnlyClass = 'block md:hidden';
+
 export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelClassName = 'panel h-full' }: WeekPeriodDefinitionCardProps) {
     const [weekStartDay, setWeekStartDay] = useState<WeekStartDay>(initial.weekStartDay);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
     const [touched, setTouched] = useState(false);
     const [savedSnapshot, setSavedSnapshot] = useState(JSON.stringify(initial));
+    const [mantineScheme, setMantineScheme] = useState<'light' | 'dark'>('light');
 
     useEffect(() => {
         if (!hydrated) {
@@ -45,6 +55,15 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
         setTouched(false);
         setSaveError('');
     }, [hydrated, initial]);
+
+    useEffect(() => {
+        const root = document.documentElement;
+        const sync = () => setMantineScheme(root.classList.contains('dark') ? 'dark' : 'light');
+        sync();
+        const observer = new MutationObserver(sync);
+        observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+        return () => observer.disconnect();
+    }, []);
 
     const errors = useMemo(() => validateWeekDefinitionForm({ weekStartDay }), [weekStartDay]);
     const periodSummary = useMemo(() => describeWeekPeriod({ weekStartDay }), [weekStartDay]);
@@ -90,16 +109,24 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
             <h5 className="mb-1 text-lg font-semibold text-black dark:text-white-light">Week Period Definition</h5>
             <p className="mb-4 text-sm text-white-dark">Choose when your work week starts. Loads period filters and summary cards use these dates.</p>
             <div className="grid flex-1 gap-5">
-                <AccountFormField id="week-start-day" label="Week Start Day" error={errors.weekStartDay} touched={touched} value={weekStartDay}>
-                    <select id="week-start-day" className="form-select" value={weekStartDay} onChange={(e) => setWeekStartDay(e.target.value as WeekStartDay)}>
-                        {WEEK_START_DAYS.map((day) => (
-                            <option key={day} value={day}>
-                                {DAY_LABEL[day]}
-                            </option>
-                        ))}
-                    </select>
-                </AccountFormField>
-                <p className="text-sm text-white-dark">{periodSummary}</p>
+                <div className="hidden md:block">
+                    <p className="mb-1 text-sm font-semibold text-black dark:text-white-light">Week Start Day</p>
+                    <WeekPeriodSliderDesktop weekStartDay={weekStartDay} colorScheme={mantineScheme} onChange={setWeekStartDay} />
+                </div>
+                <div className={weekPeriodMobileOnlyClass}>
+                    <AccountFormField id="week-start-day" label="Week Start Day" error={errors.weekStartDay} touched={touched} value={weekStartDay}>
+                        <select id="week-start-day" className="form-select" value={weekStartDay} onChange={(e) => setWeekStartDay(e.target.value as WeekStartDay)}>
+                            {WEEK_START_DAYS.map((day) => (
+                                <option key={day} value={day}>
+                                    {DAY_LABEL[day]}
+                                </option>
+                            ))}
+                        </select>
+                    </AccountFormField>
+                </div>
+                <p className="mt-1 text-sm text-white-dark" data-week-period-preview>
+                    {periodSummary}
+                </p>
             </div>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
                 <button
