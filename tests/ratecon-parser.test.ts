@@ -388,3 +388,84 @@ test('parses Landstar Customer Rate Confirmation Agreement without double-counti
     assertCustomerAgreement(parseRateConfirmation(CUSTOMER_AGREEMENT_NEWLINE));
     assertCustomerAgreement(parseRateConfirmation(CUSTOMER_AGREEMENT_FLAT));
 });
+
+/** JQL load 6617891 — flat Total Miles without thousands comma must not truncate to three digits. */
+const JQL_6617891_SNIPPET = `Customer Rate Confirmation Agreement
+Load Number: 6617891
+Agency Information
+Name: Demo Agency
+Load Origin Load Destination
+City, State ZIP: Columbus, OH 43215 City, State ZIP: Los Angeles, CA 90001
+Pickup Date/Time: 01/10/2026 08:00 Dropoff Date/Time 01/12/2026 18:00
+Commodities
+Pcs Description Dimensions Cargo Value HighRisk Rate Line Haul Miles Weight Rate Type
+85 ELECTRONICS $100,000.00 No $6,318.00 $6,318.00 1942 187 Flat
+JIT: COD on Commodity: Total Miles: 1942
+Accessorials
+Rate Summary
+Invoice Line Haul Invoice Accessorial Total Revenue
+$6,318.00 $0.00 $6,318.00
+FREIGHT BILL NUMBER: 6617891
+`;
+
+test('JQL 6617891 pattern: four-digit Total Miles without comma (newline and flat text)', () => {
+    const parsedNewline = parseRateConfirmation(JQL_6617891_SNIPPET);
+    assert.equal(parsedNewline.loadNumber.value, '6617891');
+    assert.equal(parsedNewline.loadedMiles.value, 1942);
+    assert.equal(parsedNewline.loadedMiles.source, 'extracted');
+    assert.equal(parsedNewline.linehaulCents.value, 631800);
+
+    const parsedFlat = parseRateConfirmation(JQL_6617891_SNIPPET.replace(/\n/g, ' '));
+    assert.equal(parsedFlat.loadedMiles.value, 1942);
+});
+
+test('Landstar BCO Total Distance accepts four-plus digit miles without comma', () => {
+    const bco1942 = parseRateConfirmation(`
+BCO Load Detail
+Freight Bill # 6617891
+Agency Name: Demo Agency
+Stop # 1 Pickup
+City ST Zip Columbus, OH 43215
+Appointment Time 01/10/2026 08:00
+Stop # 1 Drop
+City ST Zip Los Angeles, CA 90001
+Appointment Time 01/12/2026 18:00
+Total Distance: 1942 Miles
+Capacity Line Haul
+Description Charge
+Total Line Haul $6,318.00
+`);
+    assert.equal(bco1942.loadedMiles.value, 1942);
+
+    const bcoFlat = parseRateConfirmation(bco1942.rawText.replace(/\n/g, ' '));
+    assert.equal(bcoFlat.loadedMiles.value, 1942);
+});
+
+test('comma-formatted and decimal loaded miles parse without truncation', () => {
+    const commaCustomer = parseRateConfirmation(CUSTOMER_AGREEMENT_NEWLINE.replace('Total Miles: 1,556', 'Total Miles: 1,942'));
+    assert.equal(commaCustomer.loadedMiles.value, 1942);
+
+    const commaFlat = parseRateConfirmation(
+        CUSTOMER_AGREEMENT_FLAT.replace('Total Miles: 1,556', 'Total Miles: 1,942'),
+    );
+    assert.equal(commaFlat.loadedMiles.value, 1942);
+
+    const genericLoaded = parseRateConfirmation(`
+Freight Bill: FB-MILES
+Origin: Dallas, TX
+Destination: Phoenix, AZ
+Loaded Miles: 2,345
+Linehaul: $1,000.00
+BCO Share: 65%
+`);
+    assert.equal(genericLoaded.loadedMiles.value, 2345);
+
+    const decimalMiles = parseRateConfirmation(`
+Freight Bill: FB-DEC
+Origin: Austin, TX
+Destination: Denver, CO
+Total Miles: 2,450.5
+Linehaul: $1,000.00
+`);
+    assert.equal(decimalMiles.loadedMiles.value, 2450.5);
+});
