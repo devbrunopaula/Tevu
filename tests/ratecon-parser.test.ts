@@ -334,6 +334,15 @@ test('reads a 3-letter Landstar agency code without treating an agency name as a
     assert.equal(extractAgencyCode('Agent: SBL', 'SBL'), 'SBL');
     assert.equal(extractAgencyCode('Broker / Agent: BDR - Harbor Test Agency', 'BDR - Harbor Test Agency'), 'BDR');
     assert.equal(extractAgencyCode('Broker / Agent: Northwind Logistics', 'Northwind Logistics'), null);
+    assert.equal(extractAgencyCode(null, 'B-Line Logistics LLC - LTL'), 'LTL');
+    assert.equal(extractAgencyCode(null, 'Taylor Shipping Solutions LLC - ALA'), 'ALA');
+    assert.equal(
+        extractAgencyCode(
+            'Posting Code: AUH\nAgency Name: Taylor Shipping Solutions LLC - ALA',
+            'Taylor Shipping Solutions LLC - ALA',
+        ),
+        'ALA',
+    );
 
     const parsed = parseRateConfirmation(`
 Freight Bill: FB-900100
@@ -353,6 +362,26 @@ BCO Share: 65%
     assert.equal(parsed.pickupAt.value, '2026-03-02T08:15:00');
     assert.equal(parsed.deliveryAt.value, '2026-03-04T15:45:00');
     assert.equal(parsed.stopCount, 2);
+
+    const bcoTrailingAgency = parseRateConfirmation(`
+BCO Load Detail
+Freight Bill # 8800999
+Posting Code: AUH
+Agency Name: Taylor Shipping Solutions LLC - ALA
+Stop # 1 Pickup
+City ST Zip Austin, TX 78701
+Appointment Time 06/10/2026 08:00
+Stop # 1 Drop
+City ST Zip Dallas, TX 75201
+Appointment Time 06/11/2026 17:00
+Total Distance: 200 Miles
+Capacity Line Haul
+Description Charge
+Total Line Haul $1,000.00
+`);
+    assert.equal(bcoTrailingAgency.brokerOrAgent.value, 'Taylor Shipping Solutions LLC - ALA');
+    assert.equal(bcoTrailingAgency.agentCode.value, 'ALA');
+    assert.equal(bcoTrailingAgency.agentCode.source, 'extracted');
 });
 
 test('parses Landstar Customer Rate Confirmation Agreement without double-counting fuel in accessorials', () => {
