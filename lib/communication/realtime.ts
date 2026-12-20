@@ -9,8 +9,10 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const COMMUNICATION_REALTIME_TABLES = ['chat_messages', 'chat_message_reactions', 'chat_conversations', 'mail_messages', 'mail_recipients'] as const;
 
-export function communicationChannelName(userId: string): string {
-    return `communication:${userId}`;
+export function communicationChannelName(userId: string, instanceSuffix?: string): string {
+    const base = `communication:${userId}`;
+    const suffix = instanceSuffix?.trim();
+    return suffix ? `${base}:${suffix}` : base;
 }
 
 export function communicationTenantFilter(tenantId: string): string {
@@ -38,6 +40,7 @@ export function attachCommunicationRealtime(input: {
     userId: string;
     tenantId: string | null;
     onChange: (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => void;
+    onStatus?: (status: string) => void;
 }): () => void {
     const supabase = input.supabase;
     if (!supabase || !ID.test(input.userId) || !input.tenantId || !ID.test(input.tenantId)) {
@@ -74,13 +77,14 @@ export function attachCommunicationRealtime(input: {
                 return;
             }
             const filter = communicationTenantFilter(tenantId);
-            const next = supabase.channel(communicationChannelName(input.userId));
+            const channelKey = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+            const next = supabase.channel(communicationChannelName(input.userId, channelKey));
             for (const table of COMMUNICATION_REALTIME_TABLES) {
                 for (const event of ['INSERT', 'UPDATE', 'DELETE'] as const) {
                     next.on('postgres_changes', { event, schema: 'public', table, filter }, handleChange);
                 }
             }
-            next.subscribe();
+            next.subscribe((status) => input.onStatus?.(status));
             channel = next;
             if (stopped) {
                 remove();

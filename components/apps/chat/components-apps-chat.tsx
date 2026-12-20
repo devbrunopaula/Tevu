@@ -34,7 +34,7 @@ import {
 } from '@/components/apps/chat/chat-reaction-ui';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
 import { measureReactionPickerMinLeft } from '@/lib/chat/reaction-picker-position';
-import { applyReactionToggleLocal, reactionChangeFromRealtime, applyReactionRealtime } from '@/lib/chat/reactions';
+import { applyReactionToggleLocal, CHAT_REACTION_LONG_PRESS_MS, reactionChangeFromRealtime, applyReactionRealtime } from '@/lib/chat/reactions';
 import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealtime, confirmSentMessage, preserveChatAvatars, removePendingMessage } from '@/lib/chat/live';
 import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, chatMenuUnreadTotal, conversationPreviewCheck, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
 import OnlineStatusDot from '@/components/presence/online-dot';
@@ -150,6 +150,8 @@ const ComponentsAppsChat = () => {
     const selectUserRef = useRef<(user: ChatContactView) => void>(() => undefined);
     const pinnedMessageRef = useRef<string | null>(null);
     const scrollKeyRef = useRef<string | null>(null);
+    const refreshChatRef = useRef<() => Promise<void>>(async () => undefined);
+    const refreshGuardRef = useRef<{ lastAt: number; timer: ReturnType<typeof setTimeout> | null }>({ lastAt: 0, timer: null });
     const [focusMessageId, setFocusMessageId] = useState<string | null>(null);
     const [deepLinkMounted, setDeepLinkMounted] = useState(false);
     const [reactionPicker, setReactionPicker] = useState<ReactionPickerAnchor | null>(null);
@@ -183,6 +185,7 @@ const ComponentsAppsChat = () => {
             setThreadsReady(true);
         }
     };
+    refreshChatRef.current = refreshChat;
 
     useEffect(() => {
         void refreshChat();
@@ -205,10 +208,38 @@ const ComponentsAppsChat = () => {
         if (!viewer.id || !tenantId) {
             return;
         }
-        return attachCommunicationRealtime({
+        const scheduleRefreshChat = () => {
+            const guard = refreshGuardRef.current;
+            const now = Date.now();
+            const minGapMs = 400;
+            if (now - guard.lastAt >= minGapMs) {
+                guard.lastAt = now;
+                void refreshChatRef.current();
+                return;
+            }
+            if (guard.timer) {
+                return;
+            }
+            guard.timer = setTimeout(() => {
+                guard.timer = null;
+                guard.lastAt = Date.now();
+                void refreshChatRef.current();
+            }, minGapMs);
+        };
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible') {
+                scheduleRefreshChat();
+            }
+        };
+        const detachRealtime = attachCommunicationRealtime({
             supabase: createBrowserSupabaseClient(),
             userId: viewer.id,
             tenantId,
+            onStatus: (status) => {
+                if (status === 'SUBSCRIBED') {
+                    scheduleRefreshChat();
+                }
+            },
             onChange: (payload) => {
                 const reactionChange = reactionChangeFromRealtime(payload);
                 if (reactionChange) {
@@ -237,6 +268,20 @@ const ComponentsAppsChat = () => {
                 }
             },
         });
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('focus', scheduleRefreshChat);
+        window.addEventListener('pageshow', scheduleRefreshChat);
+        return () => {
+            detachRealtime();
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('focus', scheduleRefreshChat);
+            window.removeEventListener('pageshow', scheduleRefreshChat);
+            const guard = refreshGuardRef.current;
+            if (guard.timer) {
+                clearTimeout(guard.timer);
+                guard.timer = null;
+            }
+        };
     }, [viewer.id, tenantId]);
 
     useEffect(() => {
@@ -994,9 +1039,41 @@ const ComponentsAppsChat = () => {
                                                                             />
                                                                         </div>
                                                                     ) : null}
-                                                                    <div className={`shrink-0 sm:hidden ${selectedUser.userId === message.fromUserId ? 'hidden' : ''}`}>
+                                                                    <button
+                                                                        type="button"
+                                                                        aria-label="Add reaction"
+                                                                        className={`shrink-0 sm:hidden ${selectedUser.userId === message.fromUserId ? 'hidden' : ''}`}
+                                                                        onClick={(event) => {
+                                                                            event.stopPropagation();
+                                                                            const bubble = document.querySelector(`[data-chat-message="${message.id}"] [data-chat-message-bubble]`);
+                                                                            if (bubble instanceof HTMLElement) {
+                                                                                openReactionPicker(message.id, bubble.getBoundingClientRect(), false);
+                                                                            }
+                                                                        }}
+                                                                        onTouchStart={(event) => {
+                                                                            const touch = event.touches[0];
+                                                                            if (!touch) {
+                                                                                return;
+                                                                            }
+                                                                            const target = event.currentTarget;
+                                                                            const holdTimer = window.setTimeout(() => {
+                                                                                const bubble = document.querySelector(`[data-chat-message="${message.id}"] [data-chat-message-bubble]`);
+                                                                                const rect = bubble instanceof HTMLElement ? bubble.getBoundingClientRect() : target.getBoundingClientRect();
+                                                                                openReactionPicker(message.id, rect, false);
+                                                                            }, CHAT_REACTION_LONG_PRESS_MS);
+                                                                            const clearHold = () => {
+                                                                                clearTimeout(holdTimer);
+                                                                                target.removeEventListener('touchend', clearHold);
+                                                                                target.removeEventListener('touchcancel', clearHold);
+                                                                                target.removeEventListener('touchmove', clearHold);
+                                                                            };
+                                                                            target.addEventListener('touchend', clearHold);
+                                                                            target.addEventListener('touchcancel', clearHold);
+                                                                            target.addEventListener('touchmove', clearHold);
+                                                                        }}
+                                                                    >
                                                                         <IconMoodSmile className="hover:text-primary" />
-                                                                    </div>
+                                                                    </button>
                                                                 </div>
                                                                 <div className={`mb-3 mt-3 flex items-center gap-1 text-xs text-white-dark ${outgoing ? 'justify-end' : ''}`}>
                                                                     <span>{formatChatClock(message.createdAt)}</span>

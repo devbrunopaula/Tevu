@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+
+import { applyReactionRealtime } from '../lib/chat/reactions';
+import type { ChatContactView } from '../lib/chat/view';
+import { attachCommunicationRealtime, communicationChannelName } from '../lib/communication/realtime';
+
+const root = process.cwd();
+
+function read(relativePath: string) {
+    return readFileSync(path.join(root, relativePath), 'utf8');
+}
+
+function contactWithReaction(reactions: ChatContactView['messages'][number]['reactions']): ChatContactView[] {
+    return [
+        {
+            userId: 'ada',
+            conversationId: 'c1',
+            name: 'Ada',
+            path: '',
+            lastMessageAt: '',
+            preview: '',
+            messages: [
+                {
+                    id: 'm1',
+                    fromUserId: 'me',
+                    toUserId: 'ada',
+                    text: 'On my way',
+                    createdAt: '',
+                    reactions,
+                },
+            ],
+            unreadCount: 0,
+            markedUnread: false,
+            peerLastReadAt: null,
+            active: false,
+            group: false,
+        },
+    ];
+}
+
+test('applyReactionRealtime removes a peer reaction from the recipient aggregate', () => {
+    const viewerId = 'me';
+    const peerId = 'peer-uuid';
+    const withHeart = contactWithReaction({
+        total: 1,
+        showCount: false,
+        badgeEmojis: ['❤️'],
+        items: [{ emoji: '❤️', count: 1, mine: false }],
+    });
+
+    const afterRemove = applyReactionRealtime(withHeart, viewerId, {
+        kind: 'remove',
+        row: { messageId: 'm1', userId: peerId, emoji: '❤️' },
+    });
+
+    assert.equal(afterRemove[0]?.messages[0]?.reactions, undefined);
+});
+
+test('applyReactionRealtime tracks peer add then remove and viewer toggle without double counting', () => {
+    const viewerId = 'me';
+    const peerId = 'peer-uuid';
+    const base = contactWithReaction(undefined);
+
+    const afterPeerAdd = applyReactionRealtime(base, viewerId, {
+        kind: 'upsert',
+        row: { messageId: 'm1', userId: peerId, emoji: '❤️' },
+    });
+    assert.equal(afterPeerAdd[0]?.messages[0]?.reactions?.total, 1);
+    assert.equal(afterPeerAdd[0]?.messages[0]?.reactions?.items[0]?.mine, false);
+
+    const afterViewerAdd = applyReactionRealtime(afterPeerAdd, viewerId, {
+        kind: 'upsert',
+        row: { messageId: 'm1', userId: viewerId, emoji: '❤️' },
+    });
+    assert.equal(afterViewerAdd[0]?.messages[0]?.reactions?.total, 2);
+    assert.equal(afterViewerAdd[0]?.messages[0]?.reactions?.items[0]?.mine, true);
+
+    const afterViewerEcho = applyReactionRealtime(afterViewerAdd, viewerId, {
+        kind: 'upsert',
+        row: { messageId: 'm1', userId: viewerId, emoji: '❤️' },
+    });
+    assert.equal(afterViewerEcho[0]?.messages[0]?.reactions?.total, 2, 'duplicate viewer upsert must not increment');
+
+    const afterViewerRemove = applyReactionRealtime(afterViewerEcho, viewerId, {
+        kind: 'remove',
+        row: { messageId: 'm1', userId: viewerId, emoji: '❤️' },
+    });
+    assert.equal(afterViewerRemove[0]?.messages[0]?.reactions?.total, 1);
+    assert.equal(afterViewerRemove[0]?.messages[0]?.reactions?.items[0]?.mine, false);
+
+    const afterPeerRemove = applyReactionRealtime(afterViewerRemove, viewerId, {
+        kind: 'remove',
+        row: { messageId: 'm1', userId: peerId, emoji: '❤️' },
+    });
+    assert.equal(afterPeerRemove[0]?.messages[0]?.reactions, undefined);
+});
+
+test('communication realtime exposes subscribe status and unique channel names per instance', async () => {
+    const source = read('lib/communication/realtime.ts');
+    assert.match(source, /onStatus\?: \(status: string\) => void/);
+    assert.match(source, /next\.subscribe\(\(status\) => input\.onStatus\?\.\(status\)\)/);
+    assert.match(source, /communicationChannelName\(input\.userId, channelKey\)/);
+
+    assert.equal(communicationChannelName('user-1'), 'communication:user-1');
+    assert.equal(communicationChannelName('user-1', 'mount-a'), 'communication:user-1:mount-a');
+
+    const subscriptions: Array<{ name: string; handler?: (status: string) => void }> = [];
+    const supabase = {
+        channel(name: string) {
+            const handlers: Record<string, () => void> = {};
+            const chain = {
+                on: (_event: string, _filter: unknown, cb: () => void) => {
+                    handlers.change = cb;
+                    return chain;
+                },
+                subscribe(handler?: (status: string) => void) {
+                    subscriptions.push({ name, handler });
+                },
+            };
+            return chain;
+        },
+        removeChannel: async () => undefined,
+        auth: { getSession: async () => ({ data: { session: { access_token: 't', user: { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' } } } }) },
+    };
+
+    const userId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+    const tenantId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+    const statuses: string[] = [];
+    attachCommunicationRealtime({
+        supabase: supabase as never,
+        userId,
+        tenantId,
+        onChange: () => undefined,
+        onStatus: (status) => statuses.push(status),
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    assert.equal(subscriptions.length, 1);
+    assert.match(subscriptions[0]?.name ?? '', /^communication:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa:/);
+    subscriptions[0]?.handler?.('SUBSCRIBED');
+    assert.deepEqual(statuses, ['SUBSCRIBED']);
+});
+
+test('chat refreshes on SUBSCRIBED, visibility, focus, and pageshow while realtime is mounted', () => {
+    const chat = read('components/apps/chat/components-apps-chat.tsx');
+    assert.match(chat, /onStatus: \(status\) =>/);
+    assert.match(chat, /status === 'SUBSCRIBED'/);
+    assert.match(chat, /scheduleRefreshChat/);
+    assert.match(chat, /visibilitychange/);
+    assert.match(chat, /addEventListener\('focus', scheduleRefreshChat\)/);
+    assert.match(chat, /addEventListener\('pageshow', scheduleRefreshChat\)/);
+});
+
+test('mobile smiley opens the same reaction picker as desktop', () => {
+    const chat = read('components/apps/chat/components-apps-chat.tsx');
+    assert.match(chat, /aria-label="Add reaction"/);
+    assert.match(chat, /shrink-0 sm:hidden/);
+    assert.match(chat, /data-chat-message="\$\{message\.id\}"\] \[data-chat-message-bubble\]/);
+    assert.match(chat, /openReactionPicker\(message\.id, .* false\)/);
+    assert.doesNotMatch(chat, /shrink-0 sm:hidden[\s\S]{0,120}<div className/);
+});
+
+test('adding a chat reaction notifies the author on the bell with a chat deep link', () => {
+    const migration = read('supabase/migrations/20261226120000_notify_chat_message_reactions.sql').replace(/--.*$/gm, '');
+    const actions = read('app/(defaults)/apps/chat/actions.ts');
+  const presentation = read('lib/notifications/presentation.ts');
+
+    assert.match(migration, /CREATE OR REPLACE FUNCTION public\.notify_chat_message_reaction\(\)/);
+    assert.match(migration, /SECURITY DEFINER/);
+    assert.match(migration, /'system'/);
+    assert.match(migration, /'Reacted ' \|\| NEW\.emoji \|\| ' to your message'/);
+    assert.match(migration, /message_sender_id/);
+    assert.match(migration, /NEW\.user_id IS NOT DISTINCT FROM message_sender_id/);
+    assert.match(migration, /\/apps\/chat\?contact=/);
+    assert.match(migration, /AFTER INSERT ON public\.chat_message_reactions/);
+    assert.match(migration, /REVOKE ALL ON FUNCTION public\.notify_chat_message_reaction\(\)/);
+    assert.doesNotMatch(migration, /AFTER DELETE/);
+
+    assert.match(actions, /notify_chat_message_reaction/);
+    assert.doesNotMatch(actions, /from\('notifications'\)/);
+    assert.match(presentation, /Billing and system alerts use the bell/);
+});

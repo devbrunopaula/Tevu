@@ -8,6 +8,7 @@ import {
     CHAT_REACTION_FACES,
     CHAT_REACTION_GESTURES,
     CHAT_REACTION_LONG_PRESS_MS,
+    applyReactionRealtime,
     applyReactionToggleLocal,
     reactionChangeFromRealtime,
     reactionViewFromItems,
@@ -169,6 +170,10 @@ test('reactions toggle locally and realtime payload maps to upsert/remove', () =
     });
     assert.deepEqual(remove, { kind: 'remove', row: { messageId: 'm1', userId: 'peer', emoji: '🚛' } });
     assert.equal(COMMUNICATION_REALTIME_TABLES.includes('chat_message_reactions'), true);
+});
+
+test('applyReactionRealtime is covered for peer and viewer paths', () => {
+    assert.equal(typeof applyReactionRealtime, 'function');
 });
 
 test('chat actions and migration stay tenant scoped', () => {

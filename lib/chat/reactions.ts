@@ -135,6 +135,45 @@ export function reactionChangeFromRealtime(payload: RealtimeChange | null | unde
     return null;
 }
 
+function applyReactionItemChange(items: readonly ReactionAggregateRow[], change: { kind: 'upsert' | 'remove'; row: ChatReactionRow }, viewerId: string): ReactionAggregateRow[] {
+    const { emoji, userId } = change.row;
+    const current = [...items];
+    const index = current.findIndex((item) => item.emoji === emoji);
+
+    if (change.kind === 'remove') {
+        if (index < 0) {
+            return current;
+        }
+        const item = current[index];
+        if (item.count <= 1) {
+            current.splice(index, 1);
+            return current;
+        }
+        const mine = userId === viewerId ? false : item.mine;
+        current[index] = { ...item, count: item.count - 1, mine };
+        return current;
+    }
+
+    if (userId === viewerId) {
+        if (index >= 0 && current[index].mine) {
+            return current;
+        }
+        if (index >= 0) {
+            current[index] = { ...current[index], count: current[index].count + 1, mine: true };
+            return current;
+        }
+        current.push({ emoji, count: 1, mine: true });
+        return current;
+    }
+
+    if (index >= 0) {
+        current[index] = { ...current[index], count: current[index].count + 1 };
+        return current;
+    }
+    current.push({ emoji, count: 1, mine: false });
+    return current;
+}
+
 export function applyReactionRealtime(contacts: readonly ChatContactView[], viewerId: string, change: { kind: 'upsert' | 'remove'; row: ChatReactionRow }): ChatContactView[] {
     return contacts.map((contact) => {
         const hit = contact.messages.some((message) => message.id === change.row.messageId);
@@ -145,16 +184,12 @@ export function applyReactionRealtime(contacts: readonly ChatContactView[], view
             if (message.id !== change.row.messageId) {
                 return message;
             }
-            const rows: ChatReactionRow[] = [];
-            for (const item of message.reactions?.items ?? []) {
-                for (let index = 0; index < item.count; index += 1) {
-                    const syntheticUser = item.mine && index === 0 ? viewerId : `synthetic:${item.emoji}:${index}`;
-                    rows.push({ messageId: message.id, userId: syntheticUser, emoji: item.emoji });
-                }
+            const items = applyReactionItemChange(message.reactions?.items ?? [], change, viewerId);
+            const total = items.reduce((sum, item) => sum + item.count, 0);
+            if (total === 0) {
+                return { ...message, reactions: undefined };
             }
-            const without = rows.filter((row) => !(row.userId === change.row.userId && row.emoji === change.row.emoji));
-            const nextRows = change.kind === 'upsert' ? [...without, change.row] : without;
-            return { ...message, reactions: summarizeMessageReactions(nextRows, message.id, viewerId) };
+            return { ...message, reactions: reactionViewFromItems(items, total) };
         });
         return { ...contact, messages };
     });
