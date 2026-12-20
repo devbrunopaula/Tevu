@@ -13,6 +13,7 @@ import { useTranslation } from '@/components/i18n/use-translation';
 import { setLocale } from '@/i18n';
 import { translateKnown } from '@/lib/i18n/known-copy';
 import { canSeeCompanySettings } from '@/lib/account/company-settings';
+import { fetchCompanyTruckSetup, shouldPreloadCompanySettings, type CompanySettingsPreloadState } from '@/lib/account/company-truck-setup-client';
 import { accountDataExport, canSeePaymentDetails, formatProfilePhone, languageLabel, PROFILE_COUNTRIES, PROFILE_LANGUAGES, type AccountProfile, type PreferenceSettings } from '@/lib/account/settings';
 import { saveAccountPreferences, saveAccountProfile } from '@/lib/account/client-settings';
 import { useSyncedAvatarUrl } from '@/lib/account/use-avatar-sync';
@@ -443,6 +444,29 @@ const ComponentsUsersAccountSettingsTabs = ({
     const [payments, setPayments] = useState<PaymentMethod[]>(INITIAL_PAYMENTS);
     const [addressModal, setAddressModal] = useState<{ open: boolean; editingId: string | null; draft: AddressDraft }>({ open: false, editingId: null, draft: emptyAddress() });
     const [paymentModal, setPaymentModal] = useState<{ open: boolean; editingId: string | null; draft: PaymentDraft }>({ open: false, editingId: null, draft: emptyPayment() });
+    const [companyPreload, setCompanyPreload] = useState<CompanySettingsPreloadState>({ status: 'idle' });
+
+    useEffect(() => {
+        if (!shouldPreloadCompanySettings(showCompanySettings, tenantId)) {
+            setCompanyPreload({ status: 'idle' });
+            return;
+        }
+        let cancelled = false;
+        setCompanyPreload({ status: 'loading' });
+        void fetchCompanyTruckSetup(tenantId).then((result) => {
+            if (cancelled) {
+                return;
+            }
+            if (!result.ok) {
+                setCompanyPreload({ status: 'error', error: result.error });
+                return;
+            }
+            setCompanyPreload({ status: 'ready', data: result.data });
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [showCompanySettings, tenantId]);
 
     useLayoutEffect(() => installExternalBillingReturnRepair(), []);
 
@@ -1149,7 +1173,7 @@ const ComponentsUsersAccountSettingsTabs = ({
             ) : (
                 ''
             )}
-            {showCompanySettings && tabs === 'company' && tenantId ? <CompanyTabPanel tenantId={tenantId} /> : null}
+            {showCompanySettings && tabs === 'company' && tenantId ? <CompanyTabPanel tenantId={tenantId} preload={companyPreload} /> : null}
             {tabs === 'security' ? <SecurityTabPanel email={profile.email} /> : ''}
         </div>
     );

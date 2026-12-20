@@ -7,6 +7,9 @@ export const TRIAL_BANNER_UPGRADE_HREF = '/users/profile?tab=subscription';
 /** Ending-soon treatment starts when this many days, or fewer, remain. */
 export const TRIAL_ENDING_SOON_DAYS = 3;
 
+/** Top-bar trial pill label — never names the subscribed plan tier while trialing. */
+export const TRIAL_BANNER_TRIAL_NAME = 'Free Trial';
+
 const DAY_MS = 86_400_000;
 
 export type TrialBannerSurface = 'desktop' | 'mobile';
@@ -28,7 +31,7 @@ export function canSeeTrialBanner(role: AppRole): boolean {
 /**
  * Whole days remaining until trial_ends_at.
  * A partial day still counts as a day left. A date already passed stays at 0
- * while the tenant is still trialing, so the last day reads "0 days left".
+ * while the tenant is still trialing, so the last day reads "Ends today".
  */
 export function trialDaysRemaining(trialEndsAt: string | null | undefined, now: Date = new Date()): number | null {
     if (!trialEndsAt) {
@@ -47,18 +50,19 @@ export function trialDaysRemaining(trialEndsAt: string | null | undefined, now: 
 
 function trialStatusEnglish(daysLeft: number | null): string {
     if (daysLeft === null) {
-        return 'Free Trial';
+        return TRIAL_BANNER_TRIAL_NAME;
     }
     if (daysLeft === 0) {
-        return 'Free Trial · Ends today';
+        return `${TRIAL_BANNER_TRIAL_NAME} · Ends today`;
     }
     if (daysLeft === 1) {
-        return 'Free Trial · 1 day left';
+        return `${TRIAL_BANNER_TRIAL_NAME} · 1 day left`;
     }
-    return `Free Trial · ${daysLeft} days left`;
+    return `${TRIAL_BANNER_TRIAL_NAME} · ${daysLeft} days left`;
 }
 
-export function trialBannerLabel(input: { daysLeft: number | null; surface?: TrialBannerSurface }): string {
+export function trialBannerLabel(input: { daysLeft: number | null; urgent?: boolean; surface?: TrialBannerSurface }): string {
+    void input.urgent;
     void input.surface;
     return trialStatusEnglish(input.daysLeft);
 }
@@ -74,7 +78,7 @@ export function trialBannerModel(input: { role: AppRole; status: SubscriptionSta
     const planName = input.planTier ? planByTier(input.planTier).name : null;
     const daysLeft = trialDaysRemaining(input.trialEndsAt, input.now);
     const urgent = daysLeft !== null && daysLeft <= TRIAL_ENDING_SOON_DAYS;
-    const label = trialBannerLabel({ daysLeft });
+    const label = trialStatusEnglish(daysLeft);
     return {
         planName,
         daysLeft,

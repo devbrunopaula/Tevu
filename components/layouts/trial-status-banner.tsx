@@ -7,19 +7,19 @@ import type { TrialBannerModel } from '@/lib/billing/trial-banner';
 import Link from 'next/link';
 import React from 'react';
 
-/** Visible banner copy. English reads "Free Trial · …" with singular and "Ends today" handled in i18n. */
+/** Visible banner copy uses Free Trial · {status} on the slim under-header bar. */
 export function trialBannerCopy(trial: TrialBannerModel, _placement?: 'pill' | 'bar'): string {
     const { t } = getTranslation();
     const days = trial.daysLeft;
 
     if (days === null) {
-        return t('trial_banner_free_trial');
+        return t('trial_banner_free');
     }
     if (days === 0) {
-        return t('trial_banner_free_trial_status', { status: t('trial_ends_today') });
+        return t('trial_banner_free_status', { status: t('trial_ends_today') });
     }
     const status = days === 1 ? t('trial_day_left') : t('trial_days_left', { count: days });
-    return t('trial_banner_free_trial_status', { status });
+    return t('trial_banner_free_status', { status });
 }
 
 const TONE = {

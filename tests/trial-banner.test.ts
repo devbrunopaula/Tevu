@@ -77,26 +77,64 @@ test('days remaining switches to the urgent state at 3 days left, including the 
     assert.equal(trialDaysRemaining(endsInDays(14), NOW), 14);
     assert.equal(trialDaysRemaining(endsInDays(4), NOW), 4);
     assert.equal(trialDaysRemaining(endsInDays(3), NOW), 3);
+    assert.equal(trialDaysRemaining(endsInDays(3, 1), NOW), 4);
     assert.equal(trialDaysRemaining(endsInDays(1), NOW), 1);
     assert.equal(trialDaysRemaining(endsInDays(0), NOW), 0);
+    assert.equal(trialDaysRemaining(endsInDays(-2), NOW), 0);
 
     const comfortable = model({ trialEndsAt: endsInDays(4) });
     assert.ok(comfortable);
     assert.equal(comfortable.urgent, false);
+    assert.equal(comfortable.daysLeft, 4);
     assert.equal(comfortable.desktopLabel, 'Free Trial · 4 days left');
+    assert.equal(comfortable.mobileLabel, 'Free Trial · 4 days left');
 
     const boundary = model({ trialEndsAt: endsInDays(3) });
     assert.ok(boundary);
     assert.equal(boundary.urgent, true);
+    assert.equal(boundary.daysLeft, 3);
     assert.equal(boundary.desktopLabel, 'Free Trial · 3 days left');
+    assert.equal(boundary.mobileLabel, 'Free Trial · 3 days left');
+
+    const ending = model({ trialEndsAt: endsInDays(2), planTier: 'fleet' });
+    assert.ok(ending);
+    assert.equal(ending.urgent, true);
+    assert.equal(ending.desktopLabel, 'Free Trial · 2 days left');
+    assert.equal(ending.mobileLabel, 'Free Trial · 2 days left');
 
     const tomorrow = model({ trialEndsAt: endsInDays(1) });
-    assert.equal(tomorrow?.desktopLabel, 'Free Trial · 1 day left');
+    assert.ok(tomorrow);
+    assert.equal(tomorrow.desktopLabel, 'Free Trial · 1 day left');
+    assert.equal(tomorrow.mobileLabel, 'Free Trial · 1 day left');
 
     const lastDay = model({ trialEndsAt: endsInDays(0) });
     assert.ok(lastDay);
     assert.equal(lastDay.urgent, true);
+    assert.equal(lastDay.daysLeft, 0);
     assert.equal(lastDay.desktopLabel, 'Free Trial · Ends today');
+    assert.equal(lastDay.mobileLabel, 'Free Trial · Ends today');
+
+    const stillTrialingAfterEnd = model({ trialEndsAt: endsInDays(-1) });
+    assert.ok(stillTrialingAfterEnd);
+    assert.equal(stillTrialingAfterEnd.daysLeft, 0);
+    assert.equal(stillTrialingAfterEnd.urgent, true);
+
+    const fromBilling = snapshotFromBillingRow(
+        {
+            stripe_customer_id: 'cus_secret',
+            stripe_price_id: 'price_fleet',
+            subscription_status: 'trialing',
+            trial_ends_at: endsInDays(2),
+        },
+        PRICES,
+    );
+    const billed = trialBannerFromSnapshot('tenant_owner', fromBilling, NOW);
+    assert.ok(billed);
+    assert.equal(billed.planName, 'Fleet');
+    assert.equal(billed.daysLeft, 2);
+    assert.equal(billed.urgent, true);
+    assert.equal(JSON.stringify(billed).includes('cus_secret'), false);
+    assert.equal(JSON.stringify(billed).includes('price_fleet'), false);
 });
 
 test('rendered banner links to the subscription tab and uses normal vs final-day colors', () => {
@@ -111,6 +149,7 @@ test('rendered banner links to the subscription tab and uses normal vs final-day
     assert.match(calmHtml, /bg-\[#e7515a\]/);
     assert.equal(calmHtml.includes('data-trial-banner="pill"'), false);
     assert.equal(/Fleet Trial|Solo Trial/.test(calmHtml), false);
+    assert.equal(/stripe/i.test(calmHtml), false);
 
     const urgent = model({ trialEndsAt: endsInDays(2) });
     const urgentHtml = markup(urgent);
@@ -140,15 +179,30 @@ test('the shell renders the slim bar under the top row and omits the header pill
 });
 
 test('trial banner copy is translated in en, pt, and es, including the last day and Upgrade', () => {
-    const keys = ['trial_banner_free_trial', 'trial_banner_free_trial_status', 'trial_days_left', 'trial_day_left', 'trial_ends_today', 'upgrade'];
+    const keys = [
+        'trial_banner_free',
+        'trial_banner_free_status',
+        'trial_banner_free_ends_today',
+        'trial_banner_free_ends_in',
+        'trial_days_left',
+        'trial_day_left',
+        'trial_ends_today',
+        'upgrade',
+        'plan_name_solo',
+        'plan_name_fleet',
+        'plan_name_enterprise',
+    ];
     for (const locale of ['en', 'pt', 'es'] as const) {
         const file = JSON.parse(readFileSync(path.join(process.cwd(), 'public/locales', `${locale}.json`), 'utf8')) as Record<string, string>;
         for (const key of keys) {
             assert.equal(typeof file[key], 'string', `${locale}.${key}`);
+            assert.equal(/stripe/i.test(file[key]), false, `${locale}.${key}`);
         }
     }
-    assert.equal(translate('en', 'trial_banner_free_trial_status', { status: translate('en', 'trial_days_left', { count: 14 }) }), 'Free Trial · 14 days left');
+    assert.equal(translate('en', 'trial_banner_free_status', { status: translate('en', 'trial_days_left', { count: 14 }) }), 'Free Trial · 14 days left');
+    assert.equal(translate('en', 'trial_day_left'), '1 day left');
     assert.equal(translate('en', 'trial_ends_today'), 'Ends today');
+    assert.equal(translate('en', 'upgrade'), 'Upgrade');
 
     const calm = model({ trialEndsAt: endsInDays(14) });
     const last = model({ trialEndsAt: endsInDays(0) });
@@ -161,10 +215,23 @@ test('trial banner copy is translated in en, pt, and es, including the last day 
         assert.match(markup(calm), />Upgrade</);
 
         setLocale('pt');
-        assert.equal(trialBannerCopy(calm), 'Teste gratuito · 14 dias restantes');
+        assert.equal(trialBannerCopy(calm), 'Teste grátis · 14 dias restantes');
+        assert.equal(trialBannerCopy(last), 'Teste grátis · Termina hoje');
+        const portuguese = markup(calm);
+        assert.match(portuguese, /Teste grátis · 14 dias restantes/);
+        assert.equal(portuguese.includes('Fleet Trial'), false);
+
         setLocale('es');
-        assert.equal(trialBannerCopy(last), 'Prueba gratuita · Termina hoy');
+        assert.equal(trialBannerCopy(last), 'Prueba gratis · Termina hoy');
+        const spanish = markup(last);
+        assert.match(spanish, /Termina hoy/);
+        assert.equal(spanish.includes('Fleet Trial'), false);
     } finally {
         setLocale('en');
     }
+});
+
+test('company tab preload and TevuLoader remain available after merge', () => {
+    const panel = readFileSync(path.join(process.cwd(), 'components/users/account-settings/company-tab-panel.tsx'), 'utf8');
+    assert.match(panel, /TevuLoader/);
 });
