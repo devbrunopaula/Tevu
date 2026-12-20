@@ -6,6 +6,7 @@ import { formatCents } from '@/lib/ratecon-parser';
 import { formatCompactMoney, type FleetOverviewMetrics, type FleetWeeklyProfitDay } from '@/lib/fleet-overview/metrics';
 import type { ApexOptions } from 'apexcharts';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import FleetFuelMpgSnapshot from './fleet-fuel-mpg-snapshot';
 import FleetRecentDocuments from './fleet-recent-documents';
 import { FleetChartSlot, FleetDotsMenu, FleetPeriodButton } from './fleet-shared';
 
@@ -168,6 +169,10 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
                 <StatTile label="Total Gross" value={formatCompactMoney(metrics.profitability.totalGrossCents)} tone="text-primary" />
                 <StatTile label="Fuel & Costs" value={formatCompactMoney(metrics.profitability.fuelAndCostCents)} tone="text-warning" />
                 <StatTile label="Net Profit" value={formatCompactMoney(metrics.profitability.netProfitCents)} tone="text-success" />
+            </div>
+
+            <div className="border-t border-white-light px-5 py-4 dark:border-[#1b2e4b]">
+                <FleetFuelMpgSnapshot snapshot={metrics.fuelMpgSnapshot} />
             </div>
 
             {showDocuments ? (

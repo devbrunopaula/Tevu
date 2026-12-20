@@ -407,7 +407,7 @@ export function loadAnchorInstant(load: Pick<DispatchLoad, 'deliveryAt' | 'deliv
     return null;
 }
 
-function filterLoadsInInstantRange(loads: readonly DispatchLoad[], bounds: { start: Date; end: Date }): DispatchLoad[] {
+export function filterLoadsInInstantRange(loads: readonly DispatchLoad[], bounds: { start: Date; end: Date }): DispatchLoad[] {
     const startMs = bounds.start.getTime();
     const endMs = bounds.end.getTime();
     return loads.filter((load) => {

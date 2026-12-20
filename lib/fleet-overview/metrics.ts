@@ -1,4 +1,7 @@
 import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
+import type { FuelMpgSnapshot } from '@/lib/fuel/types';
+import { emptyFuelMpgSnapshot } from '@/lib/fuel/snapshot';
+import { referenceSnapshotBenchmark } from '@/lib/fuel/national-diesel-snapshot';
 import {
     compareNumericPeriods,
     dispatchKpis,
@@ -109,6 +112,7 @@ export type FleetOverviewMetrics = {
     complianceAlerts: FleetComplianceAlert[];
     recentDocuments: FleetDocumentRow[];
     liveTracking: { inRouteCount: number; hasLivePositions: boolean };
+    fuelMpgSnapshot: FuelMpgSnapshot;
 };
 
 function startOfLast30Days(now: Date): Date {
@@ -623,6 +627,7 @@ export function buildFleetOverviewMetrics(input: {
             inRouteCount: countInRoute(loads),
             hasLivePositions: false,
         },
+        fuelMpgSnapshot: emptyFuelMpgSnapshot(referenceSnapshotBenchmark(), now, weekDef),
     };
 }
 
