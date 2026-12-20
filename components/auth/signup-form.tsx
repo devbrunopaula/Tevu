@@ -133,7 +133,7 @@ const SignupForm = () => {
 
     return (
         <>
-            <form className="space-y-3.5 dark:text-white md:space-y-4" onSubmit={submitForm} noValidate>
+            <form className="space-y-3 dark:text-white md:space-y-3.5" onSubmit={submitForm} noValidate>
                 {!supabase ? <AuthAlert tone="error">{t('supabase_env_missing')}</AuthAlert> : null}
                 {error ? <AuthAlert tone="error">{error}</AuthAlert> : null}
                 <div className="grid grid-cols-2 gap-3">

@@ -12,14 +12,12 @@ type TevuBrandShellProps = {
     showLanguage?: boolean;
     headerRight?: ReactNode;
     compactHeader?: boolean;
-    /** Lock shell to one viewport height (signup) — no vertical scroll on tablet. */
-    fitViewport?: boolean;
 };
 
 /**
- * Solid Tevu blue canvas with a centered white card — used by auth and onboarding.
+ * Solid Tevu blue canvas with a centered white card — post-signup onboarding and confirm-email.
  */
-const TevuBrandShell = ({ children, showLanguage = true, headerRight, compactHeader = false, fitViewport = false }: TevuBrandShellProps) => {
+const TevuBrandShell = ({ children, showLanguage = true, headerRight, compactHeader = false }: TevuBrandShellProps) => {
     const { t } = useTranslation();
     const year = new Date().getFullYear();
 
@@ -36,14 +34,10 @@ const TevuBrandShell = ({ children, showLanguage = true, headerRight, compactHea
         };
     }, []);
 
-    const shellClass = fitViewport
-        ? 'relative box-border flex h-dvh max-h-dvh w-full max-w-full flex-col overflow-x-clip overflow-y-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]'
-        : 'relative min-h-screen min-h-dvh w-full max-w-full overflow-x-clip pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]';
-
     return (
-        <div className={shellClass}>
+        <div className="relative min-h-screen min-h-dvh w-full max-w-full overflow-x-clip pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             <div className="pointer-events-none fixed inset-0 -z-10 h-[100lvh] w-full" style={{ backgroundColor: TEVU_BRAND_BLUE }} aria-hidden />
-            <header className={`flex shrink-0 items-center justify-between px-4 sm:px-8 ${compactHeader || fitViewport ? 'py-2 md:py-3' : 'py-4'}`}>
+            <header className={`flex items-center justify-between px-4 sm:px-8 ${compactHeader ? 'py-2 md:py-3' : 'py-4'}`}>
                 <a href="/" className="block">
                     <TevuLockupOnDark className="h-9 max-w-[9.5rem] md:h-10 md:max-w-[10rem]" />
                 </a>
@@ -52,16 +46,8 @@ const TevuBrandShell = ({ children, showLanguage = true, headerRight, compactHea
                     {showLanguage ? <LanguageDropdown className="static" variant="sign-in" /> : null}
                 </div>
             </header>
-            <main
-                className={
-                    fitViewport
-                        ? 'flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden px-4 py-1 md:px-6 md:py-2'
-                        : 'flex flex-col items-center px-4 pb-10 pt-2 sm:px-4 sm:pt-4'
-                }
-            >
-                {children}
-            </main>
-            <footer className={`shrink-0 text-center text-sm text-white/90 ${fitViewport ? 'pb-3 pt-1 md:pb-4' : 'pb-8'}`}>
+            <main className="flex flex-col items-center px-4 pb-10 pt-2 sm:px-4 sm:pt-4">{children}</main>
+            <footer className="pb-8 text-center text-sm text-white/90">
                 © {year} Tevu. {t('auth_independent_footer')}
             </footer>
         </div>

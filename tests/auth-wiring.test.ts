@@ -127,6 +127,8 @@ test('post-login navigation uses a full page load so "/" does not reuse the sign
 
 test('sign-in layout locks to the viewport on tablet and reserves space above the copyright footer', () => {
     const cover = read('components/auth/auth-cover.tsx');
+    assert.match(cover, /'sign-in' \| 'sign-up'/);
+    assert.match(cover, /compactViewport/);
     assert.match(cover, /h-dvh max-h-dvh/);
     assert.match(cover, /overflow-y-hidden/);
     assert.match(cover, /md:px-8 md:py-3/);
@@ -155,7 +157,11 @@ test('auth shells paint edge-to-edge viewport backdrops with safe-area padding',
     assert.match(shell, /TevuLockupOnDark/);
     assert.doesNotMatch(shell, /brightness-0 invert/);
 
-    assert.match(read('app/(auth)/auth/signup/page.tsx'), /fitViewport/);
+    const signupPage = read('app/(auth)/auth/signup/page.tsx');
+    assert.match(signupPage, /AuthCover/);
+    assert.match(signupPage, /variant="sign-up"/);
+    assert.match(signupPage, /copyrightKey="auth_independent_footer"/);
+    assert.doesNotMatch(signupPage, /TevuBrandShell/);
 
     assert.match(read('app/(auth)/layout.tsx'), /min-h-screen min-h-dvh/);
 });
