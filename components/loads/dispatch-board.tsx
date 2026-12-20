@@ -31,6 +31,8 @@ import {
     type SortDirection,
 } from '@/lib/loads/dispatch';
 import { formatCents, formatRpm } from '@/lib/ratecon-parser';
+import { attachLoadsListRealtime } from '@/lib/loads/realtime';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -46,7 +48,7 @@ const JUSTIFY_CLASS = {
     right: 'justify-end',
 } as const;
 
-const DispatchBoard = ({ loads }: { loads: DispatchLoad[] }) => {
+const DispatchBoard = ({ loads, tenantId, userId }: { loads: DispatchLoad[]; tenantId: string; userId: string }) => {
     const router = useRouter();
     const [rows, setRows] = useState(loads);
     const [query, setQuery] = useState('');
@@ -60,6 +62,20 @@ const DispatchBoard = ({ loads }: { loads: DispatchLoad[] }) => {
     useEffect(() => {
         setRows(loads);
     }, [loads]);
+
+    useEffect(() => {
+        if (!tenantId || !userId) {
+            return;
+        }
+        return attachLoadsListRealtime({
+            supabase: createBrowserSupabaseClient(),
+            userId,
+            tenantId,
+            onRefresh: () => {
+                router.refresh();
+            },
+        });
+    }, [router, tenantId, userId]);
 
     const periodLoads = useMemo(() => loadsInPeriod(rows, period, now), [rows, period, now]);
     const kpis = useMemo(() => dispatchKpis(periodLoads), [periodLoads]);

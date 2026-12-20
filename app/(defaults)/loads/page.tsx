@@ -11,6 +11,8 @@ export const metadata: Metadata = {
     title: 'Dispatch',
 };
 
+export const dynamic = 'force-dynamic';
+
 const LoadsPage = async () => {
     const { t } = getTranslation();
     const access = await requireAccess('/loads');
@@ -33,7 +35,7 @@ const LoadsPage = async () => {
                         <p className="text-sm text-white-dark">{listed.error}</p>
                     </div>
                 ) : (
-                    <DispatchBoard loads={listed.loads} />
+                    <DispatchBoard loads={listed.loads} tenantId={access.tenant.id} userId={access.user.id} />
                 )
             ) : (
                 <div className="panel">
