@@ -82,11 +82,16 @@ test('Dashboard renders as a direct home link with no submenu and no caret', () 
     assert.equal(item.includes('href="/finance"'), false);
     assert.equal(item.includes('href="/crypto"'), false);
 
+    const loadsLink = linkFor(item, 'Loads');
+    assert.match(loadsLink, /href="\/loads"/);
+
+    const dashboardAt = html.indexOf('>Dashboard<');
+    const loadsAt = html.indexOf('>Loads<');
     const appsAt = html.indexOf('>Apps<');
-    const dispatchAt = html.indexOf('>Dispatch<');
     const roleAt = html.indexOf('>Role Test View<');
-    assert.ok(dispatchAt > appsAt, 'Dispatch stays in the sidebar');
-    assert.ok(roleAt > dispatchAt, 'Role Test View stays last');
+    assert.ok(loadsAt > dashboardAt, 'Loads sits under Dashboard');
+    assert.ok(appsAt > loadsAt, 'Loads stays above the Apps heading');
+    assert.ok(roleAt > loadsAt, 'Role Test View stays after Loads');
     assert.match(html, /href="\/loads"/);
     assert.match(html, /href="\/bco-driver-test"/);
     assert.match(html.slice(appsAt), new RegExp(caretPath));
@@ -155,7 +160,9 @@ test('the horizontal menu keeps Dashboard as a direct home link without those su
     const source = readFileSync(path.join(process.cwd(), 'components/layouts/sidebar.tsx'), 'utf8');
     const dashboardSource = source.slice(source.indexOf('IconMenuDashboard'), source.indexOf("{t('apps')}"));
     assert.match(dashboardSource, /t\('dashboard'\)/);
+    assert.match(dashboardSource, /t\('loads'\)/);
     assert.match(dashboardSource, /href="\/"/);
+    assert.match(dashboardSource, /href="\/loads"/);
     assert.doesNotMatch(dashboardSource, /toggleMenu\('dashboard'\)/);
     assert.doesNotMatch(dashboardSource, /t\('sales'\)|t\('analytics'\)|t\('finance'\)|t\('crypto'\)/);
 });
