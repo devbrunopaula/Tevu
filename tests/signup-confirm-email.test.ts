@@ -94,6 +94,6 @@ test('confirm email route is public before sign-in', () => {
 });
 
 test('onboarding page checks email confirmation on the server', () => {
-    assert.match(read('app/(defaults)/onboarding/page.tsx'), /isEmailVerified/);
+    assert.match(read('app/(onboarding)/onboarding/page.tsx'), /isEmailVerified/);
     assert.match(read('middleware.ts'), /emailVerified/);
 });

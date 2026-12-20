@@ -20,6 +20,8 @@ import { getAccessContext } from '@/lib/auth/session';
 import { loadTenantSubscription } from '@/lib/billing/load-subscription';
 import { shellSubscriptionTenantId } from '@/lib/billing/shell-subscription';
 import { canSeeTrialBanner, trialBannerFromSnapshot } from '@/lib/billing/trial-banner';
+import { membershipLaunchCompleted, mustCompleteLaunchBeforeApp } from '@/lib/onboarding/launch-status';
+import { createClient } from '@/lib/supabase/server';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
@@ -37,6 +39,14 @@ export default async function DefaultLayout({ children }: { children: React.Reac
     }
     if (!access.user || !access.account) {
         redirect(loginRedirect(safeNextPath(headerList.get('x-dashve-pathname'))));
+    }
+    const pathname = safeNextPath(headerList.get('x-dashve-pathname') ?? '/');
+    if (access.role === 'tenant_owner' && access.tenant) {
+        const supabase = createClient();
+        const launchCompleted = await membershipLaunchCompleted(supabase, access.user.id, access.tenant.id);
+        if (mustCompleteLaunchBeforeApp(access.role, launchCompleted, pathname)) {
+            redirect('/onboarding/launch');
+        }
     }
     const subscription =
         earlySubscription && access.tenant?.id === earlyTenantId

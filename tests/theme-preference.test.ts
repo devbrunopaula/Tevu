@@ -48,5 +48,5 @@ test('theme is stored on the user profile and is not written to localStorage', (
     const signedInLayout = read('app/(defaults)/layout.tsx');
     assert.equal(signedInLayout.includes('<Setting'), false);
     assert.equal(signedInLayout.includes('layouts/setting'), false);
-    assert.match(read('lib/auth/account.ts'), /display_name, is_platform_super_admin, theme, avatar_path, hide_left_nav, language, navigation_position, layout_style, direction, navbar_type, router_transition/);
+    assert.match(read('lib/auth/account.ts'), /display_name, active_tenant_id, is_platform_super_admin, theme, avatar_path, hide_left_nav, language, navigation_position, layout_style, direction, navbar_type, router_transition/);
 });

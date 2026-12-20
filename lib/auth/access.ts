@@ -38,6 +38,7 @@ const PUBLIC_PATHS = [
     '/auth/boxed-signin',
     '/auth/signup',
     '/auth/signup/confirm-email',
+    '/api/onboarding/slug',
     '/auth/forgot-password',
     '/auth/reset-password',
     '/auth/callback',
@@ -65,6 +66,7 @@ type RouteRule = {
 const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/admin', roles: ['platform_super_admin'] },
     { path: '/bco-driver-test', roles: ['tenant_owner', 'driver'] },
+    { path: '/onboarding/launch', roles: ['tenant_owner'] },
     { path: '/onboarding', roles: ['unassigned'] },
     { path: '/settlements', roles: ['platform_super_admin', 'tenant_owner'] },
     { path: '/settings', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher'] },
