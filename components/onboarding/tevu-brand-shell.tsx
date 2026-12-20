@@ -1,11 +1,10 @@
 'use client';
 
-import { TevuLockupOnDark } from '@/components/brand/tevu-mark';
+import { AuthCoverBackdrop } from '@/components/auth/auth-cover-backdrop';
+import { TevuLockup } from '@/components/brand/tevu-mark';
 import { useTranslation } from '@/components/i18n/use-translation';
 import LanguageDropdown from '@/components/language-dropdown';
 import React, { ReactNode, useEffect } from 'react';
-
-export const TEVU_BRAND_BLUE = '#3B82F6';
 
 type TevuBrandShellProps = {
     children: ReactNode;
@@ -15,7 +14,7 @@ type TevuBrandShellProps = {
 };
 
 /**
- * Solid Tevu blue canvas with a centered white card — post-signup onboarding and confirm-email.
+ * Sign In cover canvas with a centered white card — confirm-email and onboarding steps.
  */
 const TevuBrandShell = ({ children, showLanguage = true, headerRight, compactHeader = false }: TevuBrandShellProps) => {
     const { t } = useTranslation();
@@ -24,30 +23,36 @@ const TevuBrandShell = ({ children, showLanguage = true, headerRight, compactHea
     useEffect(() => {
         const html = document.documentElement;
         const body = document.body;
-        const prevHtmlBg = html.style.backgroundColor;
-        const prevBodyBg = body.style.backgroundColor;
-        html.style.backgroundColor = TEVU_BRAND_BLUE;
-        body.style.backgroundColor = TEVU_BRAND_BLUE;
+        const prevHtmlOverflow = html.style.overflow;
+        const prevBodyOverflow = body.style.overflow;
+        const prevHtmlOverscroll = html.style.overscrollBehavior;
+        const prevBodyOverscroll = body.style.overscrollBehavior;
+        html.style.overflow = 'hidden';
+        body.style.overflow = 'hidden';
+        html.style.overscrollBehavior = 'none';
+        body.style.overscrollBehavior = 'none';
         return () => {
-            html.style.backgroundColor = prevHtmlBg;
-            body.style.backgroundColor = prevBodyBg;
+            html.style.overflow = prevHtmlOverflow;
+            body.style.overflow = prevBodyOverflow;
+            html.style.overscrollBehavior = prevHtmlOverscroll;
+            body.style.overscrollBehavior = prevBodyOverscroll;
         };
     }, []);
 
     return (
-        <div className="relative min-h-screen min-h-dvh w-full max-w-full overflow-x-clip pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-            <div className="pointer-events-none fixed inset-0 -z-10 h-[100lvh] w-full" style={{ backgroundColor: TEVU_BRAND_BLUE }} aria-hidden />
-            <header className={`flex items-center justify-between px-4 sm:px-8 ${compactHeader ? 'py-2 md:py-3' : 'py-4'}`}>
+        <div className="relative flex h-dvh max-h-dvh w-full max-w-full flex-col overflow-x-clip overflow-y-hidden pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+            <AuthCoverBackdrop />
+            <header className={`relative z-10 flex shrink-0 items-center justify-between px-4 sm:px-8 ${compactHeader ? 'py-2 md:py-3' : 'py-4'}`}>
                 <a href="/" className="block">
-                    <TevuLockupOnDark className="h-9 max-w-[9.5rem] md:h-10 md:max-w-[10rem]" />
+                    <TevuLockup className="h-9 max-w-[9.5rem] md:h-10 md:max-w-[10rem]" />
                 </a>
                 <div className="flex items-center gap-3">
                     {headerRight}
                     {showLanguage ? <LanguageDropdown className="static" variant="sign-in" /> : null}
                 </div>
             </header>
-            <main className="flex flex-col items-center px-4 pb-10 pt-2 sm:px-4 sm:pt-4">{children}</main>
-            <footer className="pb-8 text-center text-sm text-white/90">
+            <main className="relative z-10 flex min-h-0 flex-1 flex-col items-center overflow-x-clip overflow-y-auto px-4 pb-4 pt-2 sm:px-4 sm:pt-4">{children}</main>
+            <footer className="relative z-10 shrink-0 pb-6 text-center text-sm text-slate-600 sm:pb-8 dark:text-slate-400">
                 © {year} Tevu. {t('auth_independent_footer')}
             </footer>
         </div>

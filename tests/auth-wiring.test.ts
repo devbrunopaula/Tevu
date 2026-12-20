@@ -131,9 +131,13 @@ test('sign-in layout locks to the viewport on tablet and reserves space above th
     assert.match(cover, /compactViewport/);
     assert.match(cover, /h-dvh max-h-dvh/);
     assert.match(cover, /overflow-y-hidden/);
-    assert.match(cover, /md:px-8 md:py-3/);
-    assert.match(cover, /pb-20/);
-    assert.match(cover, /sm:pb-\[5\.25rem\]/);
+    assert.match(cover, /document\.documentElement/);
+    assert.match(cover, /html\.style\.overflow = 'hidden'/);
+    assert.match(cover, /md:px-10 md:py-8/);
+    assert.match(cover, /pb-28/);
+    assert.match(cover, /sm:pb-32/);
+    assert.match(cover, /h-20 md:h-32/);
+    assert.doesNotMatch(cover, /isSignIn[\s\S]*!h-\[8rem\]/);
 });
 
 test('the auth copyright line stays centered', () => {
@@ -142,20 +146,26 @@ test('the auth copyright line stays centered', () => {
 
 test('auth shells paint edge-to-edge viewport backdrops with safe-area padding', () => {
     const cover = read('components/auth/auth-cover.tsx');
-    assert.match(cover, /fixed inset-0 -z-10 h-\[100lvh\]/);
-    assert.match(cover, /min-h-screen min-h-dvh/);
+    assert.match(cover, /AuthCoverBackdrop/);
+    assert.match(cover, /min-h-dvh/);
+    assert.doesNotMatch(cover, /min-h-screen/);
+    assert.match(cover, /lg:self-stretch/);
     assert.match(cover, /pt-\[env\(safe-area-inset-top\)\]/);
     assert.match(cover, /pb-\[env\(safe-area-inset-bottom\)\]/);
 
     const shell = read('components/onboarding/tevu-brand-shell.tsx');
-    assert.match(shell, /fixed inset-0 -z-10 h-\[100lvh\]/);
-    assert.match(shell, /min-h-screen min-h-dvh/);
+    assert.match(shell, /AuthCoverBackdrop/);
+    assert.match(shell, /h-dvh max-h-dvh/);
+    assert.doesNotMatch(shell, /min-h-screen/);
+    assert.doesNotMatch(shell, /3B82F6/);
     assert.match(shell, /pt-\[env\(safe-area-inset-top\)\]/);
     assert.match(shell, /pb-\[env\(safe-area-inset-bottom\)\]/);
     assert.match(shell, /document\.documentElement/);
-    assert.match(shell, /document\.body/);
-    assert.match(shell, /TevuLockupOnDark/);
-    assert.doesNotMatch(shell, /brightness-0 invert/);
+    assert.match(shell, /html\.style\.overflow = 'hidden'/);
+    assert.match(shell, /text-slate-600/);
+    assert.match(shell, /TevuLockup/);
+    assert.doesNotMatch(shell, /TevuLockupOnDark/);
+    assert.match(read('components/auth/auth-cover-backdrop.tsx'), /bg-gradient\.png/);
 
     const signupPage = read('app/(auth)/auth/signup/page.tsx');
     assert.match(signupPage, /AuthCover/);
@@ -163,7 +173,8 @@ test('auth shells paint edge-to-edge viewport backdrops with safe-area padding',
     assert.match(signupPage, /copyrightKey="auth_independent_footer"/);
     assert.doesNotMatch(signupPage, /TevuBrandShell/);
 
-    assert.match(read('app/(auth)/layout.tsx'), /min-h-screen min-h-dvh/);
+    assert.match(read('app/(auth)/layout.tsx'), /min-h-dvh/);
+    assert.doesNotMatch(read('app/(auth)/layout.tsx'), /min-h-screen/);
 });
 
 test('network failures become a readable Supabase message', () => {
