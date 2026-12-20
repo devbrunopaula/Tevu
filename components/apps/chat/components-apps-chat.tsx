@@ -6,8 +6,8 @@ import IconCopy from '@/components/icon/icon-copy';
 import IconDownload from '@/components/icon/icon-download';
 import IconHelpCircle from '@/components/icon/icon-help-circle';
 import IconHorizontalDots from '@/components/icon/icon-horizontal-dots';
+import IconArrowLeft from '@/components/icon/icon-arrow-left';
 import IconLogin from '@/components/icon/icon-login';
-import IconMenu from '@/components/icon/icon-menu';
 import IconMessage from '@/components/icon/icon-message';
 import IconMessagesDot from '@/components/icon/icon-messages-dot';
 import IconMoodSmile from '@/components/icon/icon-mood-smile';
@@ -45,7 +45,16 @@ import {
     type ChatReactionRow,
 } from '@/lib/chat/reactions';
 import { appendOptimisticMessage, applyIncomingChatMessage, chatInsertFromRealtime, confirmSentMessage, preserveChatAvatars, removePendingMessage } from '@/lib/chat/live';
-import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, chatMenuUnreadTotal, conversationPreviewCheck, deliveryCheckLabel, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
+import {
+    CHAT_SPLIT_MIN_WIDTH_PX,
+    chatContactSidebarClass,
+    chatThreadPaneClass,
+    hasChatDeepLinkParams,
+    isChatWideLayout,
+    shouldAutoSelectFirstConversation,
+} from '@/lib/chat/entry-navigation';
+import { chatDeepLink } from '@/lib/chat/deep-link';
+import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, conversationPreviewCheck, deliveryCheckLabel, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
 import { isLatestOutgoingMessage, shouldEngageTimestampSwipe, swipeOffsetFromDelta } from '@/lib/chat/timestamp-swipe';
 import OnlineStatusDot from '@/components/presence/online-dot';
 import { useIsOnline } from '@/components/presence/online-provider';
@@ -190,7 +199,6 @@ const ComponentsAppsChat = () => {
     const isRtl = useSelector((state: IRootState) => state.themeConfig.rtlClass) === 'rtl';
     const isDark = useSelector((state: IRootState) => state.themeConfig.theme === 'dark' || state.themeConfig.isDarkMode);
 
-    const [isShowChatMenu, setIsShowChatMenu] = useState(false);
     const [searchUser, setSearchUser] = useState('');
     const [isShowUserChat, setIsShowUserChat] = useState(false);
     const [openUserId, setOpenUserId] = useState<string | null>(null);
@@ -214,6 +222,14 @@ const ComponentsAppsChat = () => {
     const reactionRowsByIdRef = useRef<Map<string, ChatReactionRow>>(new Map());
     const [focusMessageId, setFocusMessageId] = useState<string | null>(null);
     const [deepLinkMounted, setDeepLinkMounted] = useState(false);
+    const [isWideLayout, setIsWideLayout] = useState(false);
+    const [awaitingDeepLink, setAwaitingDeepLink] = useState(() => {
+        if (typeof window === 'undefined') {
+            return false;
+        }
+        const { contactId, messageId } = chatDeepLink(window.location.search);
+        return hasChatDeepLinkParams(contactId, messageId);
+    });
     const [reactionPicker, setReactionPicker] = useState<ReactionPickerAnchor | null>(null);
     const [hoverReactionFor, setHoverReactionFor] = useState<string | null>(null);
     const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
@@ -297,6 +313,11 @@ const ComponentsAppsChat = () => {
 
     useEffect(() => {
         setDeepLinkMounted(true);
+        const media = window.matchMedia(`(min-width: ${CHAT_SPLIT_MIN_WIDTH_PX}px)`);
+        const syncLayout = () => setIsWideLayout(isChatWideLayout(window.innerWidth));
+        syncLayout();
+        media.addEventListener('change', syncLayout);
+        window.addEventListener('resize', syncLayout);
         const onAvatarUpdated = (event: Event) => {
             const detail = readAvatarUpdatedDetail((event as CustomEvent<unknown>).detail);
             if (!detail) {
@@ -305,7 +326,11 @@ const ComponentsAppsChat = () => {
             setViewer((current) => ({ ...current, path: detail.url ?? '' }));
         };
         window.addEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated);
-        return () => window.removeEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated);
+        return () => {
+            window.removeEventListener(AVATAR_UPDATED_EVENT, onAvatarUpdated);
+            media.removeEventListener('change', syncLayout);
+            window.removeEventListener('resize', syncLayout);
+        };
     }, []);
 
     useEffect(() => {
@@ -458,7 +483,21 @@ const ComponentsAppsChat = () => {
     openUserIdRef.current = openUserId;
     openConversationRef.current = selectedUser?.conversationId ?? null;
     contactsRef.current = contacts;
-    const unreadTotal = chatMenuUnreadTotal(contacts);
+    useEffect(() => {
+        const firstContact = filteredItems[0] ?? null;
+        if (
+            !shouldAutoSelectFirstConversation({
+                threadsReady,
+                isWideLayout,
+                openUserId,
+                firstContactUserId: firstContact?.userId ?? null,
+                awaitingDeepLink,
+            })
+        ) {
+            return;
+        }
+        selectUserRef.current(firstContact!);
+    }, [threadsReady, isWideLayout, openUserId, filteredItems, awaitingDeepLink]);
 
     useEffect(() => {
         if (!isShowUserChat) {
@@ -510,7 +549,7 @@ const ComponentsAppsChat = () => {
         setReadMenuFor(null);
         setOpenUserId(user.userId);
         setIsShowUserChat(true);
-        setIsShowChatMenu(false);
+        setAwaitingDeepLink(false);
         openUserIdRef.current = user.userId;
         openConversationRef.current = user.conversationId;
         if (held && alreadyOpen) {
@@ -526,11 +565,19 @@ const ComponentsAppsChat = () => {
     const openDeepLinkedChat = (userId: string, messageId: string | null) => {
         const person = contactsRef.current.find((item) => item.userId === userId);
         if (!person) {
+            setAwaitingDeepLink(false);
             return;
         }
+        setAwaitingDeepLink(false);
         selectUserRef.current(person);
         pinnedMessageRef.current = messageId;
         setFocusMessageId(messageId);
+    };
+    const backToConversationList = () => {
+        setReadMenuFor(null);
+        setIsShowUserChat(false);
+        closeReactionPicker();
+        setComposerEmojiOpen(false);
     };
     const stopReadAction = (event: { preventDefault: () => void; stopPropagation: () => void }) => {
         event.preventDefault();
@@ -620,18 +667,7 @@ const ComponentsAppsChat = () => {
             );
         });
     };
-    const chatMenuButton = (className: string) => (
-        <button type="button" onClick={() => setIsShowChatMenu(!isShowChatMenu)} className={className}>
-            <span className="relative inline-flex">
-                <IconMenu />
-                {unreadTotal > 0 ? (
-                    <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white">
-                        {unreadTotal > 99 ? '99+' : unreadTotal}
-                    </span>
-                ) : null}
-            </span>
-        </button>
-    );
+    const showZeroConversationsEmpty = threadsReady && contacts.length === 0;
     const showChatError = (message: string) => {
         const toast: any = Swal.mixin({
             toast: true,
@@ -733,10 +769,7 @@ const ComponentsAppsChat = () => {
                 </Suspense>
             ) : null}
             <div className="relative flex h-[calc(100dvh-175px)] min-h-0 gap-5 overflow-hidden sm:h-[calc(100vh-150px)]">
-                <div
-                    data-chat-contact-sidebar=""
-                    className={`panel absolute z-30 hidden h-full w-full max-w-xs shrink-0 flex-col space-y-4 overflow-hidden p-4 xl:relative xl:z-auto xl:flex xl:w-80 ${isShowChatMenu ? '!flex' : ''}`}
-                >
+                <div data-chat-contact-sidebar="" className={chatContactSidebarClass(isShowUserChat)}>
                     <div className="flex items-center justify-between">
                         <div className="flex items-center">
                             <div className="relative flex-none">
@@ -915,14 +948,11 @@ const ComponentsAppsChat = () => {
                         </div>
                     </div>
                 </div>
-                <div className="relative z-0 min-w-0 flex-1">
-                <div className={`absolute inset-0 z-10 bg-black/60 xl:hidden ${isShowChatMenu ? '' : 'hidden'}`} onClick={() => setIsShowChatMenu(false)}></div>
+                <div className={chatThreadPaneClass(isShowUserChat)}>
                 <div className="panel flex h-full min-h-0 flex-col p-0">
                     {!isShowUserChat && (
-                        <div className="relative flex h-full items-center justify-center p-4">
-                            {chatMenuButton('absolute top-4 hover:text-primary ltr:left-4 rtl:right-4 xl:hidden')}
-
-                            <div className={`flex flex-col items-center justify-center py-8 ${threadsReady ? '' : 'hidden'}`}>
+                        <div className={`relative flex h-full items-center justify-center p-4 max-md:hidden ${showZeroConversationsEmpty ? '' : 'hidden'}`}>
+                            <div className="flex flex-col items-center justify-center py-8">
                                 <div className="mb-8 h-[calc(100vh_-_320px)] min-h-[120px] w-[280px] text-white dark:text-black md:w-[430px]">
                                     <svg xmlns="http://www.w3.org/2000/svg" data-name="Layer 1" className="h-full w-full" viewBox="0 0 891.29496 745.19434" xmlns-xlink="http://www.w3.org/1999/xlink">
                                         <ellipse cx="418.64354" cy="727.19434" rx="352" ry="18" fill={isDark ? '#888ea8' : '#e6e6e6'} />
@@ -1028,17 +1058,29 @@ const ComponentsAppsChat = () => {
                                 </div>
                                 <p className="mx-auto flex max-w-[190px] justify-center rounded-md bg-white-dark/20 p-2 font-semibold">
                                     <IconMessage className="ltr:mr-2 rtl:ml-2" />
-                                    Click User To Chat
+                                    No conversations yet
                                 </p>
                             </div>
-                            {threadsReady ? null : <ChatMessagePaneSkeleton />}
                         </div>
                     )}
+                    {!isShowUserChat && !showZeroConversationsEmpty ? (
+                        <div className="relative flex h-full items-center justify-center p-4 max-md:hidden">
+                            <ChatMessagePaneSkeleton />
+                        </div>
+                    ) : null}
                     {isShowUserChat && selectedUser ? (
                         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                             <div className="flex items-center justify-between p-4">
-                                <div className="flex items-center space-x-2 rtl:space-x-reverse">
-                                    {chatMenuButton('hover:text-primary xl:hidden')}
+                                <div className="flex items-center gap-1.5 sm:gap-2">
+                                    <button
+                                        type="button"
+                                        data-chat-back=""
+                                        aria-label="Back to conversations"
+                                        onClick={backToConversationList}
+                                        className="grid h-10 w-10 shrink-0 place-content-center rounded-full text-primary hover:bg-primary/10 md:hidden"
+                                    >
+                                        <IconArrowLeft className="h-5 w-5" />
+                                    </button>
                                     <div className="relative flex-none">
                                         <img src={chatAvatarSrc(selectedUser.path)} className="h-10 w-10 rounded-full object-cover sm:h-12 sm:w-12" alt="" />
                                         {selectedUser.group ? null : <OnlineStatusDot userId={selectedUser.userId} size="md" />}
