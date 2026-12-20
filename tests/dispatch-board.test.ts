@@ -21,3 +21,8 @@ test('dispatch board KPI cards use equal-height grid and flex layout', () => {
     assert.match(board, /<Kpi title=\{`Avg RPM · \$\{periodLabel\}`\}/);
     assert.match(board, /<Kpi title="Missing PODs"/);
 });
+
+test('loads page passes canDeleteLoads for carrier owners and platform admins', () => {
+    const page = read('app/(defaults)/loads/page.tsx');
+    assert.match(page, /canDeleteLoads=\{access\.role === 'tenant_owner' \|\| access\.role === 'platform_super_admin'\}/);
+});

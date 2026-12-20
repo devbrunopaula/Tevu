@@ -179,6 +179,40 @@ export async function createLoadDocumentUrl(documentId: string): Promise<SignedU
     return { ok: true, url: signed.data.signedUrl, expiresIn: SIGNED_URL_TTL_SECONDS };
 }
 
+export type DeleteLoadsResult = { ok: true; deleted: number; ids: string[] } | { ok: false; error: string };
+
+export async function deleteLoads(ids: string[]): Promise<DeleteLoadsResult> {
+    const access = await requireDeleteLoadsAccess();
+    if (!access.ok) {
+        return access;
+    }
+
+    const unique = Array.from(new Set(ids.filter((id) => isUuid(id))));
+    if (unique.length === 0) {
+        return { ok: false, error: 'No loads were selected to delete.' };
+    }
+
+    const supabase = createClient();
+    let query = supabase.from('loads').delete().in('id', unique);
+    if (access.role !== 'platform_super_admin') {
+        if (!access.tenantId) {
+            return { ok: false, error: 'Choose an active carrier before deleting loads.' };
+        }
+        query = query.eq('tenant_id', access.tenantId);
+    }
+
+    const { data, error } = await query.select('id');
+    if (error) {
+        return { ok: false, error: 'Could not delete those loads. Your access may have changed.' };
+    }
+    const deleted = Array.isArray(data) ? data.length : 0;
+    if (deleted === 0) {
+        return { ok: false, error: 'Those loads could not be found or you do not have permission to delete them.' };
+    }
+    const removed = (Array.isArray(data) ? data : []).map((row) => (typeof row === 'object' && row && 'id' in row ? String((row as { id: string }).id) : '')).filter((id) => id.length > 0);
+    return { ok: true, deleted, ids: removed };
+}
+
 export type WorkflowResult = { ok: true; status: LoadStatus; dispatchStatus: DispatchStatus } | { ok: false; error: string };
 
 export async function updateLoadWorkflow(loadId: string, patch: { status?: string; dispatchStatus?: string }): Promise<WorkflowResult> {
@@ -276,6 +310,26 @@ function timestampForDate(date: string | null, timestamp: string | null): string
         return null;
     }
     return timestamp;
+}
+
+async function requireDeleteLoadsAccess(): Promise<{ ok: true; tenantId: string | null; role: string; userId: string } | { ok: false; error: string }> {
+    const access = await getAccessContext();
+    if (!access.configured) {
+        return { ok: false, error: 'Supabase is not configured.' };
+    }
+    if (!access.user || !access.role) {
+        return { ok: false, error: 'Sign in to delete a load.' };
+    }
+    if (access.role === 'platform_super_admin') {
+        return { ok: true, tenantId: access.tenant?.id ?? null, role: access.role, userId: access.user.id };
+    }
+    if (access.role !== 'tenant_owner') {
+        return { ok: false, error: 'Only carrier owners can delete loads.' };
+    }
+    if (!canAccessPath(access.role, '/loads')) {
+        return { ok: false, error: 'Your role cannot delete loads.' };
+    }
+    return { ok: true, tenantId: access.tenant?.id ?? null, role: access.role, userId: access.user.id };
 }
 
 async function requireLoadAccess(): Promise<{ ok: true; tenantId: string | null; role: string; userId: string } | { ok: false; error: string }> {

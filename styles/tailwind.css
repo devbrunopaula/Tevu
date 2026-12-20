@@ -550,6 +550,28 @@
         @apply border-b-0;
     }
 
+    /* mantine-datatable (Vristo datatables skin) */
+    .datatables {
+        @apply text-black dark:text-white-dark;
+    }
+    .datatables .mantine-datatable {
+        @apply text-sm;
+        --mantine-datatable-striped-color: transparent;
+        --mantine-datatable-highlight-on-hover-color: rgb(67 97 238 / 0.06);
+    }
+    .dark .datatables .mantine-datatable {
+        --mantine-datatable-highlight-on-hover-color: rgb(26 41 65 / 0.5);
+    }
+    .datatables .mantine-datatable-table {
+        @apply !bg-transparent;
+    }
+    .datatables .mantine-datatable-header th {
+        @apply !border-white-light/40 !bg-[#f6f8fa] !px-3 !py-3 !text-xs !font-semibold dark:!border-[#191e3a] dark:!bg-[#1a2941];
+    }
+    .datatables .mantine-datatable-row td {
+        @apply !border-white-light/40 !px-3 !py-3 dark:!border-[#191e3a];
+    }
+
     /* code hightlight */
     pre {
         direction: ltr;
