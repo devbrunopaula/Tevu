@@ -9,8 +9,8 @@ export const DEFAULT_WEEK_DEFINITION: WeekDefinition = {
     weekStartDay: 'monday',
 };
 
-/** Fixed system-wide cutoff: end of day before the next week starts. */
-export const WEEK_CUTOFF_HOUR = 23;
+/** Fixed system-wide cutoff: 11:59 AM on the day before the next week starts. */
+export const WEEK_CUTOFF_HOUR = 11;
 export const WEEK_CUTOFF_MINUTE = 59;
 
 const DAY_LABEL: Record<WeekStartDay, string> = {
@@ -66,14 +66,10 @@ export function weekEndDayLabel(weekStartDay: WeekStartDay): string {
     return DAY_LABEL[WEEK_START_DAYS[endIdx]];
 }
 
-export function describeWeekCutoffHelper(): string {
-    return 'Weeks close automatically at 11:59 PM the night before your start day.';
-}
-
 export function describeWeekPeriod(def: WeekDefinition): string {
     const startLabel = DAY_LABEL[def.weekStartDay];
     const endLabel = weekEndDayLabel(def.weekStartDay);
-    return `Your work week runs from ${startLabel} at 12:00 a.m. through ${endLabel} at 11:59 p.m.`;
+    return `Week runs ${startLabel} 12 AM through ${endLabel} 11:59 AM`;
 }
 
 export function jsDayForWeekStart(day: WeekStartDay): number {

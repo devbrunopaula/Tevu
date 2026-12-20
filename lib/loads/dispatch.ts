@@ -233,7 +233,7 @@ function addDays(date: Date, days: number): Date {
     return copy;
 }
 
-/** Week that contains `now`, honoring company week start day (ends 11:59 PM before the next start). */
+/** Week that contains `now`, honoring company week start day (ends 11:59 AM before the next start). */
 export function containingWorkWeek(now: Date, weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION): { start: Date; end: Date } {
     let start = weekStartOnOrBefore(now, weekDef.weekStartDay);
     let end = weekEndInstant(start);
@@ -257,7 +257,7 @@ function calendarMonthRange(year: number, monthIndex: number): { start: string; 
 }
 
 /**
- * Period bounds in the local calendar. Weeks follow company week start day (cutoff fixed at 11:59 PM).
+ * Period bounds in the local calendar. Weeks follow company week start day (cutoff fixed at 11:59 AM).
  * Months remain calendar months. YTD is January 1 through today.
  */
 export function periodRange(

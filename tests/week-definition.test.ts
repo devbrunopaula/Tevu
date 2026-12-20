@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import { buildTruckSetupPatch } from '../lib/onboarding/truck-setup-patch';
 import {
     DEFAULT_WEEK_DEFINITION,
-    describeWeekCutoffHelper,
     describeWeekPeriod,
     validateWeekDefinitionForm,
     validateWeekStartDay,
@@ -61,11 +60,15 @@ test('week definition validation and migrations', () => {
     assert.deepEqual(weekDefinitionFromRow({ week_start_day: 'wednesday' }), {
         weekStartDay: 'wednesday',
     });
-    assert.match(describeWeekPeriod({ weekStartDay: 'wednesday' }), /Wednesday.*Tuesday.*11:59 p\.m\./);
-    assert.match(describeWeekCutoffHelper(), /11:59 PM.*night before your start day/);
+    assert.equal(
+        describeWeekPeriod({ weekStartDay: 'wednesday' }),
+        'Week runs Wednesday 12 AM through Tuesday 11:59 AM',
+    );
+    assert.equal(describeWeekPeriod({ weekStartDay: 'monday' }), 'Week runs Monday 12 AM through Sunday 11:59 AM');
+    assert.equal(describeWeekPeriod({ weekStartDay: 'sunday' }), 'Week runs Sunday 12 AM through Saturday 11:59 AM');
 });
 
-test('week end day labels for fixed end-of-day cutoff', () => {
+test('week end day labels for fixed noon cutoff', () => {
     assert.equal(weekEndDayLabel('wednesday'), 'Tuesday');
     assert.equal(weekEndDayLabel('monday'), 'Sunday');
     assert.equal(weekEndDayLabel('sunday'), 'Saturday');
@@ -97,13 +100,13 @@ test('period ranges honor custom week start day and last week/month', () => {
     assert.deepEqual(periodRange('last_month', NOW, mondayWeek), { start: '2026-11-01', end: '2026-11-30' });
 });
 
-test('containingWorkWeek ends at 11:59:59.999 PM before the next week start', () => {
+test('containingWorkWeek ends at 11:59:59.999 AM before the next week start', () => {
     const wednesdayWeek = { weekStartDay: 'wednesday' as const };
     const { end: wedEnd } = containingWorkWeek(NOW, wednesdayWeek);
     assert.equal(wedEnd.getFullYear(), 2026);
     assert.equal(wedEnd.getMonth(), 11);
     assert.equal(wedEnd.getDate(), 22);
-    assert.equal(wedEnd.getHours(), 23);
+    assert.equal(wedEnd.getHours(), 11);
     assert.equal(wedEnd.getMinutes(), 59);
     assert.equal(wedEnd.getSeconds(), 59);
 
@@ -116,18 +119,18 @@ test('containingWorkWeek ends at 11:59:59.999 PM before the next week start', ()
     assert.equal(sunEnd.getDate(), 19);
 });
 
-test('loadsInPeriod respects week boundaries with fixed end-of-day cutoff', () => {
+test('loadsInPeriod respects week boundaries with fixed 11:59 AM cutoff', () => {
     const mondayWeek = { ...DEFAULT_WEEK_DEFINITION, weekStartDay: 'monday' as const };
-    const rows = [load('in', '2026-12-16'), load('out', '2026-12-10'), load('edge', '2026-12-20')];
+    const rows = [load('in', '2026-12-16'), load('out', '2026-12-10'), load('edge', '2026-12-20', '2026-12-20T08:00:00')];
     const weekIds = loadsInPeriod(rows, 'week', NOW, mondayWeek).map((item) => item.id);
     assert.deepEqual(weekIds, ['in', 'edge']);
 
     const timed = [
-        load('late', '2026-12-20', '2026-12-20T23:30:00'),
-        load('after', '2026-12-20', '2026-12-21T00:30:00'),
+        load('before-cutoff', '2026-12-20', '2026-12-20T11:00:00'),
+        load('after-cutoff', '2026-12-20', '2026-12-20T12:00:00'),
     ];
     const included = loadsInPeriod(timed, 'week', NOW, mondayWeek).map((item) => item.id);
-    assert.deepEqual(included, ['late']);
+    assert.deepEqual(included, ['before-cutoff']);
 });
 
 test('company tab uses two separate panel cards in a grid', () => {

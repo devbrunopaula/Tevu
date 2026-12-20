@@ -1,4 +1,4 @@
--- Per-company week cutoff removed; weeks always end at 23:59 on the day before the next week start.
+-- Per-company week cutoff removed; weeks always end at 11:59 AM on the day before the next week start.
 
 ALTER TABLE public.tenant_truck_setup
   DROP CONSTRAINT IF EXISTS tenant_truck_setup_week_cutoff_time_check;

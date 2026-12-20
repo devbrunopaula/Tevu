@@ -5,7 +5,6 @@ import { TevuLoader } from '@/components/elements/tevu-loader';
 import {
     DEFAULT_WEEK_DEFINITION,
     WEEK_START_DAYS,
-    describeWeekCutoffHelper,
     describeWeekPeriod,
     validateWeekDefinitionForm,
     type WeekDefinition,
@@ -49,7 +48,6 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
 
     const errors = useMemo(() => validateWeekDefinitionForm({ weekStartDay }), [weekStartDay]);
     const periodSummary = useMemo(() => describeWeekPeriod({ weekStartDay }), [weekStartDay]);
-    const cutoffHelper = describeWeekCutoffHelper();
 
     if (!hydrated) {
         return (
@@ -101,7 +99,6 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
                         ))}
                     </select>
                 </AccountFormField>
-                <p className="text-sm text-white-dark">{cutoffHelper}</p>
                 <p className="text-sm text-white-dark">{periodSummary}</p>
             </div>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
