@@ -1173,7 +1173,7 @@ const ComponentsUsersAccountSettingsTabs = ({
             ) : (
                 ''
             )}
-            {showCompanySettings && tabs === 'company' && tenantId ? <CompanyTabPanel tenantId={tenantId} preload={companyPreload} /> : null}
+            {showCompanySettings && tabs === 'company' && tenantId ? <CompanyTabPanel tenantId={tenantId} role={account.role} preload={companyPreload} /> : null}
             {tabs === 'security' ? <SecurityTabPanel email={profile.email} /> : ''}
         </div>
     );
