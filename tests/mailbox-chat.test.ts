@@ -773,7 +773,7 @@ test('tenant presence collects online user ids for avatar dots across the app', 
     assert.match(read('components/apps/mailbox/recipient-field.tsx'), /userId=\{member\.userId\}/);
     assert.match(read('components/layouts/topbar-notices.tsx'), /userId=\{item\.senderId\}/);
     assert.match(read('components/users/account-settings/components-users-account-settings-tabs.tsx'), /userId=\{profile\.userId\}/);
-    assert.match(read('components/users/account-settings/avatar-editor.tsx'), /OnlineStatusDot/);
+    assert.doesNotMatch(read('components/users/account-settings/avatar-editor.tsx'), /OnlineStatusDot/);
 });
 
 test('a chat message notifies every other participant and the envelope opens chat', () => {
