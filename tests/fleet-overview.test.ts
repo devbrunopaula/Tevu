@@ -203,3 +203,14 @@ test('latest load rows stay stable for empty tenant data', () => {
     assert.deepEqual(docs, []);
     assert.deepEqual(compareNumericPeriods(0, 0).trend, 'flat');
 });
+
+test('fleet overview container queries keep two-column desktop layout with sidebar open on laptops', () => {
+    const css = read('styles/tailwind.css');
+    assert.match(css, /@container fleet \(min-width: 920px\)/);
+    assert.doesNotMatch(css, /@container fleet \(min-width: 1100px\)/);
+    assert.match(css, /\.fleet-span-side \{[^}]*grid-column: span 4/);
+    assert.match(css, /\.fleet-span-main \{[^}]*grid-column: span 8/);
+    assert.match(css, /@container kpi \(min-width: 620px\)/);
+    const kpi = read('components/dashboard/fleet-overview/fleet-kpi-row.tsx');
+    assert.match(kpi, /const WIDE_KPI_QUERY = 620;/);
+});

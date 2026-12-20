@@ -16,7 +16,7 @@ import { FleetChartSlot, FleetDeltaBadge, FleetPeriodButton } from './fleet-shar
 const fleetCardClass =
     'panel relative overflow-hidden border border-[#e0e6ed] !p-3 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b] lg:!p-4';
 
-const WIDE_KPI_QUERY = 680;
+const WIDE_KPI_QUERY = 620;
 
 function donutOptions(): ApexOptions {
     return {
