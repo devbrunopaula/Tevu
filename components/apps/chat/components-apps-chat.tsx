@@ -24,6 +24,7 @@ import IconVideo from '@/components/icon/icon-video';
 import PerfectScrollbar from 'react-perfect-scrollbar';
 import { IRootState } from '@/store';
 import { loadChat, markChatRead, markChatUnread, sendChatMessage, toggleChatReaction } from '@/app/(defaults)/apps/chat/actions';
+import { ChatComposerEmojiPicker } from '@/components/apps/chat/chat-composer-emoji-picker';
 import {
     ChatReactionBadge,
     ChatReactionPickerModal,
@@ -32,6 +33,7 @@ import {
     useMessageReactionTriggers,
     type ReactionPickerAnchor,
 } from '@/components/apps/chat/chat-reaction-ui';
+import { insertEmojiAtCursor } from '@/lib/chat/composer-emoji';
 import { attachCommunicationRealtime } from '@/lib/communication/realtime';
 import { measureReactionPickerMinLeft } from '@/lib/chat/reaction-picker-position';
 import { applyReactionToggleLocal, reactionChangeFromRealtime, applyReactionRealtime } from '@/lib/chat/reactions';
@@ -154,6 +156,9 @@ const ComponentsAppsChat = () => {
     const [deepLinkMounted, setDeepLinkMounted] = useState(false);
     const [reactionPicker, setReactionPicker] = useState<ReactionPickerAnchor | null>(null);
     const [hoverReactionFor, setHoverReactionFor] = useState<string | null>(null);
+    const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
+    const messageInputRef = useRef<HTMLInputElement>(null);
+    const composerEmojiToggleRef = useRef<HTMLButtonElement>(null);
 
     const openReactionPicker = (messageId: string, rect: DOMRect, expanded = false) => {
         const minLeft = typeof document !== 'undefined' ? measureReactionPickerMinLeft(document) : 8;
@@ -474,11 +479,28 @@ const ComponentsAppsChat = () => {
             padding: '10px 20px',
         });
     };
+    const insertComposerEmoji = (emoji: string) => {
+        const input = messageInputRef.current;
+        const start = input?.selectionStart ?? textMessage.length;
+        const end = input?.selectionEnd ?? textMessage.length;
+        const next = insertEmojiAtCursor(textMessage, emoji, start, end);
+        setTextMessage(next.value);
+        window.requestAnimationFrame(() => {
+            const el = messageInputRef.current;
+            if (!el) {
+                return;
+            }
+            el.focus();
+            el.setSelectionRange(next.selectionStart, next.selectionEnd);
+        });
+    };
+
     const sendMessage = () => {
         const text = textMessage.trim();
         if (!text || !selectedUser || !viewer.id) {
             return;
         }
+        setComposerEmojiOpen(false);
         pinnedMessageRef.current = null;
         scrollKeyRef.current = null;
         const contactUserId = selectedUser.userId;
@@ -912,7 +934,7 @@ const ComponentsAppsChat = () => {
                             <div className="h-px w-full border-b border-white-light dark:border-[#1b2e4b]"></div>
 
                             <PerfectScrollbar className="chat-conversation-box relative h-full sm:h-[calc(100vh_-_300px)]">
-                                <div className="min-h-[400px] space-y-5 p-4 pb-[68px] sm:min-h-[300px] sm:pb-0">
+                                <div className="min-h-[400px] space-y-5 p-4 pb-28 sm:min-h-[300px] sm:pb-24">
                                     <div className="m-6 mt-0 block">
                                         <h4 className="relative border-b border-[#f4f4f4] text-center text-xs dark:border-gray-800">
                                             <span className="relative top-2 bg-white px-3 dark:bg-black">{'Today, ' + formatChatClock(selectedUser.lastMessageAt)}</span>
@@ -1022,24 +1044,48 @@ const ComponentsAppsChat = () => {
                                     onPick={(emoji) => void handlePickReaction(emoji)}
                                 />
                             ) : null}
-                            <div className="absolute bottom-0 left-0 w-full p-4">
-                                <div className="w-full items-center space-x-3 rtl:space-x-reverse sm:flex">
-                                    <div className="relative flex-1">
+                            <div
+                                data-chat-composer=""
+                                className="absolute bottom-0 left-0 w-full px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
+                            >
+                                <div className="flex w-full items-center gap-2 sm:gap-3">
+                                    <div className="relative min-w-0 flex-1">
                                         <input
-                                            className="form-input rounded-full border-0 bg-[#f4f4f4] px-12 py-2 focus:outline-none"
+                                            ref={messageInputRef}
+                                            className="form-input h-14 min-h-[56px] w-full rounded-full border-0 bg-[#f4f4f4] py-0 text-base focus:outline-none dark:bg-[#1b2e4b] ltr:pl-12 ltr:pr-4 rtl:pl-4 rtl:pr-12"
                                             placeholder="Type a message"
                                             value={textMessage}
                                             onChange={(e: any) => setTextMessage(e.target.value)}
                                             onKeyUp={sendMessageHandle}
                                         />
-                                        <button type="button" className="absolute top-1/2 -translate-y-1/2 hover:text-primary ltr:left-4 rtl:right-4">
-                                            <IconMoodSmile />
+                                        <button
+                                            ref={composerEmojiToggleRef}
+                                            type="button"
+                                            aria-label="Add emoji"
+                                            aria-expanded={composerEmojiOpen}
+                                            data-chat-composer-emoji-toggle=""
+                                            className="absolute top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full hover:text-primary ltr:left-1 rtl:right-1"
+                                            onClick={() => setComposerEmojiOpen((open) => !open)}
+                                        >
+                                            <IconMoodSmile className="h-6 w-6" />
                                         </button>
-                                        <button type="button" className="absolute top-1/2 -translate-y-1/2 hover:text-primary ltr:right-4 rtl:left-4" onClick={() => sendMessage()}>
-                                            <IconSend />
-                                        </button>
+                                        <ChatComposerEmojiPicker
+                                            open={composerEmojiOpen}
+                                            anchorRef={composerEmojiToggleRef}
+                                            onClose={() => setComposerEmojiOpen(false)}
+                                            onPick={insertComposerEmoji}
+                                        />
                                     </div>
-                                    <div className="hidden items-center space-x-3 py-3 rtl:space-x-reverse sm:block sm:py-0">
+                                    <button
+                                        type="button"
+                                        aria-label="Send message"
+                                        data-chat-composer-send=""
+                                        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-colors hover:bg-primary/90"
+                                        onClick={() => sendMessage()}
+                                    >
+                                        <IconSend className="h-7 w-7" />
+                                    </button>
+                                    <div className="hidden items-center space-x-3 rtl:space-x-reverse sm:flex">
                                         <button type="button" className="rounded-md bg-[#f4f4f4] p-2 hover:bg-primary-light hover:text-primary dark:bg-[#1b2e4b]">
                                             <IconMicrophoneOff />
                                         </button>
