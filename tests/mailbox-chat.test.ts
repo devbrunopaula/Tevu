@@ -25,6 +25,7 @@ import { MAIL_UNREAD_DOT_CLASS, applyMailboxReadState, inboxUnreadCount, mailRow
 import { onlineUserIdsFromPresence, presenceChannelName } from '../lib/presence/online';
 import { NEUTRAL_AVATAR, chatAvatarSrc, chatMessageView, formatChatClock, type ChatContactView } from '../lib/chat/view';
 import { blankMailCompose, draftMailCompose, forwardMailAttribution, forwardMailBody, forwardMailCompose, mailboxSendInput, prefixedMailSubject, replyAllMailCompose, replyMailCompose } from '../lib/mailbox/compose';
+import { communicationDisplayName } from '../lib/communication/display-name';
 import { COMMUNICATION_REALTIME_TABLES, communicationChannelName, communicationTenantFilter } from '../lib/communication/realtime';
 import {
     MAIL_LABEL_NAMES,
@@ -547,21 +548,30 @@ test('typing dispatcher resolves to dispatcher@tevu.app and suggests that teamma
     assert.match(read('app/(defaults)/apps/mailbox/actions.ts'), /mailboxRpcRecipientIds/);
 });
 
-test('the recipient picker uses the legal name, filters teammates, and restores To and Cc', () => {
+test('communicationDisplayName prefers display_name and falls back to full_name then email', () => {
+    assert.equal(communicationDisplayName('Bruno', 'Demo BCO Owner', 'bruno@tevu.app'), 'Bruno');
+    assert.equal(communicationDisplayName('  ', 'Ada Owner', 'ada@tevu.app'), 'Ada Owner');
+    assert.equal(communicationDisplayName(null, '   ', 'sam@tevu.app'), 'sam@tevu.app');
+    assert.equal(mailLegalName('Demo Owner', 'owner@tevu.app', 'Bruno'), 'Bruno');
+});
+
+test('the recipient picker uses the preferred name, filters teammates, and restores To and Cc', () => {
     const withNickname = mailTeammatesFromMembers([
         { user_id: 'own', full_name: 'Ada Lovelace', email: 'Ada@Tevu.app', role: 'tenant_owner', display_name: 'Addy' },
         { user_id: 'blank', full_name: '   ', email: 'sam@tevu.app', role: 'driver', display_name: 'Sammy' },
     ]);
-    assert.equal(withNickname[0]?.name, 'Ada Lovelace');
+    assert.equal(withNickname[0]?.name, 'Addy');
     assert.equal(withNickname[0]?.email, 'ada@tevu.app');
     assert.equal(mailRoleLabel(withNickname[0]?.role), 'Owner');
-    assert.equal(withNickname.find((member) => member.userId === 'blank')?.name, 'sam@tevu.app');
+    assert.equal(withNickname.find((member) => member.userId === 'blank')?.name, 'Sammy');
     assert.equal(mailLegalName('  ', 'sam@tevu.app'), 'sam@tevu.app');
-    assert.equal(withNickname.some((member) => member.name === 'Addy' || member.name === 'Sammy'), false);
+    assert.equal(withNickname.some((member) => member.name === 'Ada Lovelace'), false);
 
-    const directorySql = read('supabase/migrations/20261221120000_list_tenant_members_role.sql');
+    const directorySql = read('supabase/migrations/20261226130000_prefer_display_name_in_communication.sql');
+    assert.match(directorySql, /profile\.display_name/);
     assert.match(directorySql, /profile\.full_name/);
-    assert.doesNotMatch(directorySql, /display_name/);
+    assert.match(directorySql, /list_tenant_members/);
+    assert.match(directorySql, /mail_counterparties/);
 
     const visible = filterMailboxPickerMembers('', teammates, ['own']);
     assert.deepEqual(
