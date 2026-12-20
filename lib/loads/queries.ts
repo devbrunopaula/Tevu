@@ -1,3 +1,4 @@
+import { DEFAULT_WEEK_DEFINITION, weekDefinitionFromRow, type WeekDefinition } from '@/lib/account/week-definition';
 import type { DispatchLoad, LoadDocumentSummary } from '@/lib/loads/dispatch';
 import type { ParsedStop } from '@/lib/ratecon-parser';
 import { createClient } from '@/lib/supabase/server';
@@ -63,6 +64,23 @@ type LoadRow = {
     updated_at: string | null;
     load_documents: DocumentRow[] | null;
 };
+
+export async function getTenantWeekDefinition(tenantId: string): Promise<WeekDefinition> {
+    try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+            .from('tenant_truck_setup')
+            .select('week_start_day, week_cutoff_time')
+            .eq('tenant_id', tenantId)
+            .maybeSingle();
+        if (error) {
+            return DEFAULT_WEEK_DEFINITION;
+        }
+        return weekDefinitionFromRow((data as Record<string, unknown> | null) ?? null);
+    } catch {
+        return DEFAULT_WEEK_DEFINITION;
+    }
+}
 
 export async function listTenantLoads(tenantId: string): Promise<{ loads: DispatchLoad[]; error: string | null }> {
     try {

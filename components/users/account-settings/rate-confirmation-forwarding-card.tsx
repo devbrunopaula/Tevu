@@ -18,9 +18,10 @@ type RateConfirmationForwardingCardProps = {
     role: AppRole;
     /** When true, renders as a section inside the company profile panel (no nested panel chrome). */
     embedded?: boolean;
+    panelClassName?: string;
 };
 
-export function RateConfirmationForwardingCard({ tenantId, role, embedded = false }: RateConfirmationForwardingCardProps) {
+export function RateConfirmationForwardingCard({ tenantId, role, embedded = false, panelClassName }: RateConfirmationForwardingCardProps) {
     const [loading, setLoading] = useState(canSeeRateConfirmationForwarding(role));
     const [forwardingEmail, setForwardingEmail] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
@@ -60,7 +61,7 @@ export function RateConfirmationForwardingCard({ tenantId, role, embedded = fals
     }
     const shellClass = embedded
         ? 'border-t border-[#ebedf2] pt-5 dark:border-[#1b2e4b]'
-        : 'panel';
+        : panelClassName ?? 'panel h-full';
 
     if (loading) {
         return (
@@ -81,7 +82,7 @@ export function RateConfirmationForwardingCard({ tenantId, role, embedded = fals
     };
 
     return (
-        <div className={shellClass} data-rate-confirmation-forwarding>
+        <div className={`${shellClass}${embedded ? '' : ' flex h-full flex-col'}`} data-rate-confirmation-forwarding>
             <h5 className="mb-1 text-lg font-semibold text-black dark:text-white-light">Rate Confirmation Forwarding</h5>
             <p className="mb-4 text-sm text-white-dark">Forward rate confirmation PDFs to this address to automatically create loads and attach the PDF.</p>
             <div className="flex min-w-0">

@@ -30,6 +30,7 @@ import {
     type LoadStatus,
     type SortDirection,
 } from '@/lib/loads/dispatch';
+import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
 import { formatCents, formatRpm } from '@/lib/ratecon-parser';
 import { attachLoadsListRealtime } from '@/lib/loads/realtime';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
@@ -48,7 +49,7 @@ const JUSTIFY_CLASS = {
     right: 'justify-end',
 } as const;
 
-const DispatchBoard = ({ loads, tenantId, userId }: { loads: DispatchLoad[]; tenantId: string; userId: string }) => {
+const DispatchBoard = ({ loads, tenantId, userId, weekDefinition = DEFAULT_WEEK_DEFINITION }: { loads: DispatchLoad[]; tenantId: string; userId: string; weekDefinition?: WeekDefinition }) => {
     const router = useRouter();
     const [rows, setRows] = useState(loads);
     const [query, setQuery] = useState('');
@@ -77,9 +78,12 @@ const DispatchBoard = ({ loads, tenantId, userId }: { loads: DispatchLoad[]; ten
         });
     }, [router, tenantId, userId]);
 
-    const periodLoads = useMemo(() => loadsInPeriod(rows, period, now), [rows, period, now]);
+    const periodLoads = useMemo(() => loadsInPeriod(rows, period, now, weekDefinition), [rows, period, now, weekDefinition]);
     const kpis = useMemo(() => dispatchKpis(periodLoads), [periodLoads]);
-    const visible = useMemo(() => sortDispatchLoads(filterDispatchTable(rows, { period, now, query, status }), sort.column, sort.direction), [rows, period, now, query, status, sort]);
+    const visible = useMemo(
+        () => sortDispatchLoads(filterDispatchTable(rows, { period, now, query, status, weekDef: weekDefinition }), sort.column, sort.direction),
+        [rows, period, now, query, status, sort, weekDefinition],
+    );
 
     const openLoad = (id: string) => {
         router.push(`/loads/${id}`);
