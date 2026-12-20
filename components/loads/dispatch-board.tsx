@@ -137,7 +137,7 @@ const DispatchBoard = ({ loads, tenantId, userId }: { loads: DispatchLoad[]; ten
 
     return (
         <div>
-            <div className="mb-6 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="mb-6 grid auto-rows-fr grid-cols-1 items-stretch gap-6 sm:grid-cols-2 xl:grid-cols-4">
                 <Kpi title="Active Loads" value={String(kpis.activeLoads)} />
                 <Kpi title={`BCO Gross · ${periodLabel}`} value={formatCents(kpis.bcoGrossCents)} />
                 <Kpi title={`Avg RPM · ${periodLabel}`} value={formatRpm(kpis.avgRpm)} />
@@ -307,7 +307,7 @@ const DispatchBoard = ({ loads, tenantId, userId }: { loads: DispatchLoad[]; ten
 
 function Kpi({ title, value, accent = false }: { title: string; value: string; accent?: boolean }) {
     return (
-        <div className="panel">
+        <div className="panel flex h-full min-h-[116px] flex-col justify-between">
             <h2 className="text-sm font-semibold text-white-dark">{title}</h2>
             <p className={`mt-3 text-3xl font-semibold tabular-nums ${accent ? 'text-warning' : 'text-black dark:text-white-light'}`}>{value}</p>
         </div>
