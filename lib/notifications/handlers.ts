@@ -93,7 +93,7 @@ function payloadFrom(rows: StoredNotification[]): NotificationsPayload {
         .slice(0, RECENT_LIMIT)
         .map(toView);
     const messages = rows
-        .filter((row) => row.type === 'message')
+        .filter((row) => row.type === 'message' && !row.read)
         .slice(0, RECENT_LIMIT)
         .map(toView);
     return {
@@ -207,7 +207,7 @@ export async function markNotificationsRead(actor: NotificationActor, input: Mar
 export type DismissNotificationInput = {
     id?: string;
     all?: boolean;
-    channel?: 'alerts';
+    channel?: 'alerts' | 'messages';
 };
 
 function alertTypesForRole(role: AppRole): readonly string[] {
@@ -222,7 +222,7 @@ export function readDismissInput(body: unknown): DismissNotificationInput {
     }
     const record = body as { id?: unknown; all?: unknown; channel?: unknown };
     const id = typeof record.id === 'string' ? record.id.trim() : '';
-    const channel = record.channel === 'alerts' ? record.channel : undefined;
+    const channel = record.channel === 'alerts' || record.channel === 'messages' ? record.channel : undefined;
     if (id) {
         if (!UUID.test(id)) {
             throw new NotificationHttpError(400, 'Notification id must be a UUID.');
@@ -230,8 +230,8 @@ export function readDismissInput(body: unknown): DismissNotificationInput {
         return { id };
     }
     if (record.all === true) {
-        if (channel !== 'alerts') {
-            throw new NotificationHttpError(400, 'channel must be alerts.');
+        if (channel !== 'alerts' && channel !== 'messages') {
+            throw new NotificationHttpError(400, 'channel must be alerts or messages.');
         }
         return { all: true, channel };
     }
@@ -266,6 +266,15 @@ export async function dismissNotification(actor: NotificationActor, input: Dismi
             tenantId: actor.tenantId,
             userId: actor.userId,
             types: alertTypesForRole(actor.role),
+        });
+        return Response.json({ ok: true });
+    }
+
+    if (input.all && input.channel === 'messages') {
+        await deps.notifications.dismiss({
+            tenantId: actor.tenantId,
+            userId: actor.userId,
+            types: ['message'],
         });
         return Response.json({ ok: true });
     }
