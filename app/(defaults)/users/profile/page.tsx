@@ -12,7 +12,7 @@ import React from 'react';
 
 export async function generateMetadata(): Promise<Metadata> {
     const { t } = getTranslation();
-    return { title: t('profile') };
+    return { title: t('settings') };
 }
 
 const Profile = async ({
@@ -41,6 +41,8 @@ const Profile = async ({
             <ComponentsUsersAccountSettingsTabs
                 account={access.account}
                 profile={profile}
+                titleKey="settings"
+                tenantId={access.tenant?.id ?? null}
                 initialTab={resolveAccountSettingsTab(tab, access.account.role)}
                 initialEditing={wantsGeneralEdit(searchParams?.edit)}
                 subscription={subscription}

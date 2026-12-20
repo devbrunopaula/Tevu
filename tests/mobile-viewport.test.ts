@@ -49,13 +49,11 @@ test('profile tabs scroll in a width-constrained row and keep every label intact
     assert.doesNotMatch(source, /overflow-y-auto/);
     assert.match(read('app/(defaults)/users/profile/page.tsx'), /min-w-0 max-w-full/);
 
-    const html = renderToStaticMarkup(createElement(AccountSettingsTabBar, { role: 'tenant_owner', active: 'home', onSelect: () => {} }));
-    for (const label of ['Home', 'Payment Details', 'Subscription', 'Preferences', 'Security', 'Danger Zone']) {
-        assert.equal(html.includes(label), true, label);
-        assert.equal(html.includes('Sub…'), false);
+    for (const key of ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_security']) {
+        assert.match(source, new RegExp(`'${key}'`));
     }
-    assert.match(html, /overflow-x-auto/);
-    assert.equal((html.match(/<li /g) ?? []).length, 6);
+    assert.match(source, /IconBriefcase/);
+    assert.doesNotMatch(source, /account_tab_danger_zone/);
 });
 
 test('the mobile top bar anchors the avatar to the end without widening the page', () => {

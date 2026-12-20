@@ -134,7 +134,7 @@ export function SubscriptionPanel({
                     {localizedBillingMessage(error, t)}
                 </p>
             ) : null}
-            <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3 lg:items-start lg:gap-6 lg:pt-4">
+            <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-3 md:items-start md:gap-4 md:pt-4 lg:gap-6">
                 {SUBSCRIPTION_PLANS.map((plan) => {
                     const state = planButtonState(subscription, plan.tier);
                     const key = `plan:${plan.tier}`;
@@ -144,14 +144,14 @@ export function SubscriptionPanel({
                             key={plan.tier}
                             className={`relative flex flex-col rounded-[14px] bg-white dark:bg-black ${
                                 plan.highlighted
-                                    ? 'border-2 border-primary px-7 pb-7 pt-11 shadow-[0px_10px_12px_rgba(67,97,238,0.14)] lg:-mt-4'
-                                    : 'border border-[#e0e6ed] p-7 shadow-[0px_2px_3px_rgba(0,0,0,0.04)] dark:border-[#191e3a]'
+                                    ? 'border-2 border-primary px-5 pb-5 pt-10 shadow-[0px_10px_12px_rgba(67,97,238,0.14)] md:-mt-4 lg:px-7 lg:pb-7 lg:pt-11'
+                                    : 'border border-[#e0e6ed] p-5 shadow-[0px_2px_3px_rgba(0,0,0,0.04)] dark:border-[#191e3a] lg:p-7'
                             }`}
                         >
                             {plan.highlighted ? <span className="absolute right-7 top-5 rounded-full bg-[#16a34a] px-3 py-[5px] text-[11px] font-extrabold text-white">{t('plan_most_popular')}</span> : null}
                             <h3 className="text-xl font-bold text-black dark:text-white-light">{t(`plan_name_${plan.tier}`)}</h3>
                             <p className="mt-2 flex items-baseline gap-1">
-                                <span className="text-[40px] font-extrabold leading-none text-black dark:text-white-light">{plan.priceLabel}</span>
+                                <span className="text-[32px] font-extrabold leading-none text-black dark:text-white-light lg:text-[40px]">{plan.priceLabel}</span>
                                 <span className="text-sm text-white-dark">{t('per_month')}</span>
                             </p>
                             <PlanButton

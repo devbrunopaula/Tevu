@@ -17,6 +17,9 @@ export type TruckShareSetup = {
     city: string | null;
     baseState: string | null;
     zipCode: string | null;
+    companyPhone: string | null;
+    companyEmail: string | null;
+    logoPath: string | null;
     mcNumber: string | null;
     usdotNumber: string | null;
     truckUnitNumber: string | null;
@@ -148,7 +151,7 @@ export function validateCompanyStep(input: {
         errors.city = 'Enter your city.';
     }
     if (!input.baseState.trim()) {
-        errors.baseState = 'Choose your base state.';
+        errors.baseState = 'Choose your state.';
     } else if (!isUsStateName(input.baseState.trim())) {
         errors.baseState = 'Choose a valid US state.';
     }
@@ -195,6 +198,9 @@ export function mapTruckSetupRow(row: Record<string, unknown> | null): TruckShar
         city: textOrNull(row?.city),
         baseState: textOrNull(row?.base_state),
         zipCode: textOrNull(row?.zip_code),
+        companyPhone: textOrNull(row?.company_phone),
+        companyEmail: textOrNull(row?.company_email),
+        logoPath: textOrNull(row?.logo_path),
         mcNumber: textOrNull(row?.mc_number),
         usdotNumber: textOrNull(row?.usdot_number),
         truckUnitNumber: textOrNull(row?.truck_unit_number),

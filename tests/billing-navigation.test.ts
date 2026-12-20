@@ -44,11 +44,11 @@ test('billing return hrefs stay on the profile and account settings pages', () =
 });
 
 test('tab changes push a history entry and do not repeat the active tab', () => {
-    assert.deepEqual(planAccountTabChange({ pathname: '/users/profile', search: '', activeTab: 'home' }, 'subscription'), {
+    assert.deepEqual(planAccountTabChange({ pathname: '/users/profile', search: '', activeTab: 'personal' }, 'subscription'), {
         method: 'push',
         href: '/users/profile?tab=subscription',
     });
-    assert.deepEqual(planAccountTabChange({ pathname: '/users/profile', search: '?tab=home', activeTab: 'home' }, 'preferences'), {
+    assert.deepEqual(planAccountTabChange({ pathname: '/users/profile', search: '?tab=personal', activeTab: 'personal' }, 'preferences'), {
         method: 'push',
         href: '/users/profile?tab=preferences',
     });
@@ -63,7 +63,7 @@ test('tab changes push a history entry and do not repeat the active tab', () => 
         push: (href: string, options?: { scroll?: boolean }) => calls.push({ method: 'push', href, scroll: options?.scroll }),
         replace: (href: string, options?: { scroll?: boolean }) => calls.push({ method: 'replace', href, scroll: options?.scroll }),
     };
-    commitAccountHistory(router, planAccountTabChange({ pathname: '/users/profile', search: '?tab=home', activeTab: 'home' }, 'subscription'));
+    commitAccountHistory(router, planAccountTabChange({ pathname: '/users/profile', search: '?tab=personal', activeTab: 'personal' }, 'subscription'));
     commitAccountHistory(router, null);
     assert.deepEqual(calls, [{ method: 'push', href: '/users/profile?tab=subscription', scroll: false }]);
 });

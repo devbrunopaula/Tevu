@@ -24,6 +24,9 @@ const emptySetup = {
     city: null,
     baseState: null,
     zipCode: null,
+    companyPhone: null,
+    companyEmail: null,
+    logoPath: null,
     mcNumber: null,
     usdotNumber: null,
     truckUnitNumber: null,
@@ -124,6 +127,9 @@ test('first-visit setup UI wiring and banned jargon', () => {
     assert.match(page, /DashboardFirstVisitSetup/);
     assert.match(migration, /company_address text/);
     assert.match(migration, /trailer_mode text DEFAULT 'company_pool'/);
+    assert.doesNotMatch(modal, /static=\{pending\}/);
+    assert.match(modal, /label="State"/);
+    assert.match(modal, /btn-outline-primary btn-sm sm:hidden/);
 
     const modalWithoutCodeIds = modal.replace(/tenantId/g, '');
     for (const banned of BANNED_ONBOARDING_UI_STRINGS) {

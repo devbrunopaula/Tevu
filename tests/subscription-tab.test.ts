@@ -41,20 +41,21 @@ function buttonAttrs(html: string, tier: string) {
 }
 
 test('subscription tab is visible to owners and platform admins and hidden from company drivers', () => {
-    const ownerTabs = ['home', 'payment-details', 'subscription', 'preferences', 'security', 'danger-zone'];
+    const ownerTabs = ['personal', 'company', 'payment-details', 'subscription', 'preferences', 'security'];
     assert.deepEqual(visibleAccountSettingsTabs('tenant_owner'), ownerTabs);
     assert.deepEqual(visibleAccountSettingsTabs('platform_super_admin'), ownerTabs);
     // d@tevu.app signs in as the company driver role.
-    assert.deepEqual(visibleAccountSettingsTabs('driver'), ['home', 'preferences', 'security', 'danger-zone']);
-    assert.deepEqual(visibleAccountSettingsTabs('dispatcher'), ['home', 'preferences', 'security', 'danger-zone']);
-    assert.equal(resolveAccountSettingsTab('subscription', 'driver'), 'home');
-    assert.equal(resolveAccountSettingsTab('payment-details', 'driver'), 'home');
+    assert.deepEqual(visibleAccountSettingsTabs('driver'), ['personal', 'preferences', 'security']);
+    assert.deepEqual(visibleAccountSettingsTabs('dispatcher'), ['personal', 'preferences', 'security']);
+    assert.equal(resolveAccountSettingsTab('subscription', 'driver'), 'personal');
+    assert.equal(resolveAccountSettingsTab('payment-details', 'driver'), 'personal');
     assert.equal(resolveAccountSettingsTab('subscription', 'tenant_owner'), 'subscription');
-    assert.equal(resolveAccountSettingsTab('billing', 'platform_super_admin'), 'home');
+    assert.equal(resolveAccountSettingsTab('billing', 'platform_super_admin'), 'personal');
+    assert.equal(resolveAccountSettingsTab('home', 'tenant_owner'), 'personal');
 
     const tabBar = readFileSync(path.join(process.cwd(), 'components/users/account-settings/account-settings-tab-bar.tsx'), 'utf8');
     assert.match(tabBar, /visibleAccountSettingsTabs\(role\)/);
-    const labels = ['account_tab_home', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_security', 'account_tab_danger_zone'];
+    const labels = ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_security'];
     let cursor = -1;
     for (const label of labels) {
         const index = tabBar.indexOf(`'${label}'`);

@@ -1,4 +1,5 @@
 import type { AppRole } from '@/lib/auth/access';
+import { canSeeCompanySettings } from '@/lib/account/company-settings';
 import { canSeePaymentDetails } from '@/lib/account/settings';
 
 /**
@@ -11,7 +12,7 @@ export const SUBSCRIPTION_PLAN_TIERS = ['solo', 'fleet', 'enterprise'] as const;
 
 export type SubscriptionPlanTier = (typeof SUBSCRIPTION_PLAN_TIERS)[number];
 
-export const ACCOUNT_SETTINGS_TABS = ['home', 'payment-details', 'subscription', 'preferences', 'security', 'danger-zone'] as const;
+export const ACCOUNT_SETTINGS_TABS = ['personal', 'company', 'payment-details', 'subscription', 'preferences', 'security'] as const;
 
 export type AccountSettingsTabId = (typeof ACCOUNT_SETTINGS_TABS)[number];
 
@@ -191,21 +192,26 @@ export function snapshotFromBillingRow(row: BillingRowInput | null, prices: Bill
 
 export function visibleAccountSettingsTabs(role: AppRole): AccountSettingsTabId[] {
     const billing = canSeePaymentDetails(role);
+    const company = canSeeCompanySettings(role);
     return ACCOUNT_SETTINGS_TABS.filter((tab) => {
         if (tab === 'payment-details' || tab === 'subscription') {
             return billing;
+        }
+        if (tab === 'company') {
+            return company;
         }
         return true;
     });
 }
 
 export function resolveAccountSettingsTab(value: string | null | undefined, role: AppRole): AccountSettingsTabId {
-    const requested = value?.trim() ?? '';
+    const raw = value?.trim() ?? '';
+    const requested = raw === 'home' ? 'personal' : raw;
     const visible = visibleAccountSettingsTabs(role);
     if (visible.includes(requested as AccountSettingsTabId)) {
         return requested as AccountSettingsTabId;
     }
-    return 'home';
+    return 'personal';
 }
 
 export function firstQueryValue(value: string | string[] | null | undefined): string | null {

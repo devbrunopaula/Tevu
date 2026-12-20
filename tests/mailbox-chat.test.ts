@@ -85,7 +85,7 @@ test('envelope links open the mailbox message and View All Activities opens the 
 test('the top bar keeps search, theme, language, envelope, bell, and avatar', () => {
     const header = read('components/layouts/header.tsx');
     const notices = read('components/layouts/topbar-notices.tsx');
-    for (const marker of ['IconSearch', 'IconSun', 'IconMoon', 'languageList', 'AccountAvatar', 'data-topbar-item="profile"', 'data-topbar-item="theme"', '<TopbarNotices']) {
+    for (const marker of ['IconSearch', 'IconSun', 'IconMoon', 'languageList', 'AccountAvatar', 'data-topbar-item="settings"', 'data-topbar-item="theme"', '<TopbarNotices']) {
         assert.match(header, new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), marker);
     }
     assert.match(notices, /data-topbar-item="messages"[\s\S]*IconMailDot/);
@@ -944,7 +944,7 @@ test('mailbox rows fit a phone width and the desktop table stays on xl', () => {
     assert.match(table, /whitespace-nowrap/);
     assert.match(table, /formatMailboxListTime\(mail\.date\)/);
 
-    assert.match(header, /data-topbar-item="profile"/);
+    assert.match(header, /data-topbar-item="settings"/);
     assert.match(header, /data-topbar-item="theme"/);
     assert.doesNotMatch(header, /formatMailbox|data-mailbox-rows/);
     for (const marker of ['IconSearch', 'IconSun', 'IconMoon', 'IconMailDot', 'IconBellBing']) {
