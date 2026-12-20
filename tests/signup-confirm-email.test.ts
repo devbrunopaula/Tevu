@@ -7,6 +7,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { decideAccess } from '../lib/auth/access';
 import { formatUsPhoneInput, isCompleteUsPhone, stripUsPhoneDigits } from '../lib/auth/us-phone';
 import { isValidEmailFormat } from '../lib/auth/email-format';
+import {
+    CONFIRM_EMAIL_REDIRECT_DELAY_MS,
+    CONFIRM_EMAIL_VERIFICATION_POLL_MS,
+    ONBOARDING_AFTER_EMAIL_CONFIRM_PATH,
+    emailConfirmationCallbackUrl,
+    isEmailConfirmRedirectParam,
+    postEmailConfirmationLandingPath,
+} from '../lib/auth/confirm-email-auto-redirect';
 import { confirmEmailRedirect, isEmailVerificationGatedPath, requireVerifiedEmailUser } from '../lib/auth/verified-email';
 import ConfirmEmailScreen from '../components/auth/confirm-email-screen';
 import { setLocale } from '../i18n';
@@ -57,6 +65,32 @@ test('confirm email screen copy and resend handler', () => {
     const source = read('components/auth/confirm-email-screen.tsx');
     assert.match(source, /auth\.resend/);
     assert.match(source, /type: 'signup'/);
+});
+
+test('email confirmation auto-redirect helpers and wiring', () => {
+    assert.equal(postEmailConfirmationLandingPath(), '/auth/signup/confirm-email?confirmed=1');
+    assert.equal(isEmailConfirmRedirectParam('1'), true);
+    assert.equal(isEmailConfirmRedirectParam('true'), true);
+    assert.equal(isEmailConfirmRedirectParam(''), false);
+    assert.match(emailConfirmationCallbackUrl('https://tevu.test'), /next=%2Fauth%2Fsignup%2Fconfirm-email%3Fconfirmed%3D1/);
+    assert.equal(CONFIRM_EMAIL_REDIRECT_DELAY_MS, 1500);
+    assert.equal(CONFIRM_EMAIL_VERIFICATION_POLL_MS, 3500);
+    assert.equal(ONBOARDING_AFTER_EMAIL_CONFIRM_PATH, '/onboarding');
+
+    const screen = read('components/auth/confirm-email-screen.tsx');
+    assert.match(screen, /onAuthStateChange/);
+    assert.match(screen, /visibilitychange/);
+    assert.match(screen, /CONFIRM_EMAIL_VERIFICATION_POLL_MS/);
+    assert.match(screen, /CONFIRM_EMAIL_REDIRECT_DELAY_MS/);
+    assert.match(screen, /confirm_email_redirecting/);
+    assert.match(screen, /window\.location\.assign\(ONBOARDING_AFTER_EMAIL_CONFIRM_PATH\)/);
+
+    const confirmedPage = read('app/(auth)/auth/signup/confirm-email/page.tsx');
+    assert.match(confirmedPage, /isEmailConfirmRedirectParam/);
+    assert.match(read('components/auth/signup-form.tsx'), /emailConfirmationCallbackUrl/);
+
+    const redirectingHtml = renderToStaticMarkup(createElement(ConfirmEmailScreen, { initialEmail: 'ada@example.com', initialConfirmed: true }));
+    assert.match(redirectingHtml, /Email confirmed, redirecting/);
 });
 
 test('email verification gate blocks onboarding for unverified users', () => {

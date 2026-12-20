@@ -75,6 +75,7 @@
     "auth_independent_footer": "Feito de forma independente para transportadoras independentes.",
     "confirm_email_title": "Confirme seu e-mail",
     "confirm_email_badge": "Verifique seu e-mail para continuar criando sua empresa.",
+    "confirm_email_redirecting": "E-mail confirmado, redirecionando...",
     "confirm_email_body_prefix": "Enviamos um link de confirmação para",
     "confirm_email_body_suffix": "Clique no link na sua caixa de entrada para verificar seu e-mail e continuar.",
     "confirm_email_expiry": "O link expira em 24 horas",

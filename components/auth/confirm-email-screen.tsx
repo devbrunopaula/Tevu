@@ -1,26 +1,37 @@
 'use client';
 
 import { AuthSubmit } from '@/components/auth/auth-field';
+import IconCircleCheck from '@/components/icon/icon-circle-check';
 import IconMail from '@/components/icon/icon-mail';
 import { useTranslation } from '@/components/i18n/use-translation';
-import { SIGNUP_EMAIL_SESSION_KEY } from '@/lib/auth/verified-email';
+import {
+    CONFIRM_EMAIL_REDIRECT_DELAY_MS,
+    CONFIRM_EMAIL_VERIFICATION_POLL_MS,
+    ONBOARDING_AFTER_EMAIL_CONFIRM_PATH,
+    emailConfirmationCallbackUrl,
+} from '@/lib/auth/confirm-email-auto-redirect';
+import { isEmailVerified, SIGNUP_EMAIL_SESSION_KEY } from '@/lib/auth/verified-email';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 const RESEND_COOLDOWN_SECONDS = 45;
 
 type ConfirmEmailScreenProps = {
     initialEmail: string;
+    /** Set when landing from `/auth/callback` with `?confirmed=1`. */
+    initialConfirmed?: boolean;
 };
 
-const ConfirmEmailScreen = ({ initialEmail }: ConfirmEmailScreenProps) => {
+const ConfirmEmailScreen = ({ initialEmail, initialConfirmed = false }: ConfirmEmailScreenProps) => {
     const { t } = useTranslation();
     const [email, setEmail] = useState(initialEmail);
+    const [phase, setPhase] = useState<'waiting' | 'redirecting'>(initialConfirmed ? 'redirecting' : 'waiting');
     const [pending, setPending] = useState(false);
     const [feedback, setFeedback] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [cooldown, setCooldown] = useState(0);
+    const redirectStarted = useRef(false);
     const supabase = createBrowserSupabaseClient();
 
     useEffect(() => {
@@ -47,6 +58,63 @@ const ConfirmEmailScreen = ({ initialEmail }: ConfirmEmailScreenProps) => {
         return () => window.clearInterval(timer);
     }, [cooldown]);
 
+    const beginRedirect = useCallback(() => {
+        if (redirectStarted.current) {
+            return;
+        }
+        redirectStarted.current = true;
+        setPhase('redirecting');
+        window.setTimeout(() => {
+            window.location.assign(ONBOARDING_AFTER_EMAIL_CONFIRM_PATH);
+        }, CONFIRM_EMAIL_REDIRECT_DELAY_MS);
+    }, []);
+
+    useEffect(() => {
+        if (initialConfirmed) {
+            beginRedirect();
+        }
+    }, [beginRedirect, initialConfirmed]);
+
+    useEffect(() => {
+        if (phase === 'redirecting' || !supabase) {
+            return;
+        }
+
+        const checkVerified = async () => {
+            const { data } = await supabase.auth.getUser();
+            if (data.user && isEmailVerified(data.user)) {
+                beginRedirect();
+            }
+        };
+
+        void checkVerified();
+
+        const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+            if (session?.user && isEmailVerified(session.user)) {
+                beginRedirect();
+            }
+        });
+
+        const recheckOnFocus = () => {
+            if (document.visibilityState === 'visible') {
+                void checkVerified();
+            }
+        };
+
+        document.addEventListener('visibilitychange', recheckOnFocus);
+        window.addEventListener('focus', recheckOnFocus);
+        const interval = window.setInterval(() => {
+            void checkVerified();
+        }, CONFIRM_EMAIL_VERIFICATION_POLL_MS);
+
+        return () => {
+            authListener.subscription.unsubscribe();
+            document.removeEventListener('visibilitychange', recheckOnFocus);
+            window.removeEventListener('focus', recheckOnFocus);
+            window.clearInterval(interval);
+        };
+    }, [beginRedirect, phase, supabase]);
+
     const resend = useCallback(async () => {
         if (!email.trim() || pending || cooldown > 0) {
             return;
@@ -58,12 +126,11 @@ const ConfirmEmailScreen = ({ initialEmail }: ConfirmEmailScreenProps) => {
         setPending(true);
         setError(null);
         setFeedback(null);
-        const origin = window.location.origin;
         const { error: resendError } = await supabase.auth.resend({
             type: 'signup',
             email: email.trim(),
             options: {
-                emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent('/onboarding')}`,
+                emailRedirectTo: emailConfirmationCallbackUrl(window.location.origin),
             },
         });
         setPending(false);
@@ -76,6 +143,21 @@ const ConfirmEmailScreen = ({ initialEmail }: ConfirmEmailScreenProps) => {
     }, [cooldown, email, pending, supabase, t]);
 
     const displayEmail = email.trim() || t('confirm_email_unknown');
+
+    if (phase === 'redirecting') {
+        return (
+            <div className="panel mx-auto w-full max-w-[540px] rounded-xl border border-[#e0e6ed] bg-white px-6 py-8 text-center shadow-[0_8px_40px_rgba(0,0,0,0.06)] dark:border-[#1b2e4b] dark:bg-[#0e1726]">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/10 text-success">
+                    <IconCircleCheck className="h-7 w-7" />
+                </div>
+                <p className="mx-auto mt-5 inline-flex items-center gap-2 rounded-full bg-success/10 px-4 py-1.5 text-sm font-semibold text-success">
+                    <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-success/30 border-t-success" aria-hidden />
+                    {t('confirm_email_redirecting')}
+                </p>
+                <h1 className="mt-4 text-2xl font-extrabold text-black dark:text-white-light">{t('confirm_email_title')}</h1>
+            </div>
+        );
+    }
 
     return (
         <div className="panel mx-auto w-full max-w-[540px] rounded-xl border border-[#e0e6ed] bg-white px-6 py-8 text-center shadow-[0_8px_40px_rgba(0,0,0,0.06)] dark:border-[#1b2e4b] dark:bg-[#0e1726]">
