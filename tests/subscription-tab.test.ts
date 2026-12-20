@@ -12,6 +12,7 @@ import {
     EMPTY_SUBSCRIPTION,
     openBillingSession,
     planButtonState,
+    planTierFromBillingRow,
     resolveAccountSettingsTab,
     snapshotFromBillingRow,
     subscriptionDetail,
@@ -96,6 +97,36 @@ test('trial status uses tenant billing and never names the payment provider', ()
     assert.equal(subscriptionStatusPill(none).label, 'Start Your 14-Day Free Trial');
     assert.equal(subscriptionStatusPill(billing({ status: 'past_due', planTier: 'solo', hasCustomer: true })).label, 'Past Due');
     assert.equal(subscriptionStatusPill(billing({ status: 'canceled' })).label, 'No Active Plan');
+});
+
+test('no-card trial resolves plan from plan_tier when stripe_price_id is empty', () => {
+    for (const tier of ['solo', 'fleet', 'enterprise'] as const) {
+        const row = {
+            plan_tier: tier,
+            stripe_price_id: null,
+            subscription_status: 'trialing',
+            trial_ends_at: '2027-01-01T00:00:00.000Z',
+        };
+        assert.equal(planTierFromBillingRow(row, PRICES), tier);
+        const snapshot = snapshotFromBillingRow(row, PRICES);
+        assert.equal(snapshot.planTier, tier);
+        assert.equal(snapshot.status, 'trialing');
+        assert.equal(snapshot.hasCustomer, false);
+        assert.equal(subscriptionHeading(snapshot), `${tier === 'solo' ? 'Solo' : tier === 'fleet' ? 'Fleet' : 'Enterprise'} Plan (${tier === 'solo' ? '$9.99' : tier === 'fleet' ? '$39.99' : '$99'}/mo)`);
+        assert.equal(subscriptionDetail(snapshot), 'Trial ends Jan 1, 2027');
+        assert.equal(subscriptionStatusPill(snapshot).label, '14-Day Free Trial · Active');
+    }
+
+    const fleetNoCard = snapshotFromBillingRow(
+        { plan_tier: 'fleet', stripe_price_id: '', subscription_status: 'trialing', trial_ends_at: '2027-01-01T00:00:00.000Z' },
+        PRICES,
+    );
+    assert.equal(planButtonState(fleetNoCard, 'fleet').label, 'Current Plan');
+    assert.equal(planButtonState(fleetNoCard, 'solo').label, 'Switch to Solo');
+    assert.equal(planButtonState(fleetNoCard, 'solo').action, 'portal');
+
+    const loadSubscription = readFileSync(path.join(process.cwd(), 'lib/billing/load-subscription.ts'), 'utf8');
+    assert.match(loadSubscription, /plan_tier/);
 });
 
 test('plan buttons follow the current subscription and do not start a second checkout', () => {

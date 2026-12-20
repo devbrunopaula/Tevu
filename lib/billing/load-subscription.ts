@@ -2,7 +2,8 @@ import { snapshotFromBillingRow, type BillingPriceIds, type BillingRowInput, typ
 import { createClient } from '@/lib/supabase/server';
 import { cache } from '@/lib/react-cache';
 
-const BILLING_COLUMNS = 'stripe_customer_id, stripe_price_id, subscription_status, trial_ends_at, current_period_end, cancel_at_period_end';
+const BILLING_COLUMNS =
+    'plan_tier, stripe_customer_id, stripe_price_id, subscription_status, trial_ends_at, current_period_end, cancel_at_period_end';
 
 function priceIds(): BillingPriceIds {
     return {

@@ -1,4 +1,6 @@
 import { ChatRouteSkeleton } from '@/components/layouts/route-skeletons';
+import { chatViewerFromSession } from '@/lib/chat/view';
+import { requireAccess } from '@/lib/auth/session';
 import type { Metadata } from 'next';
 import dynamic from 'next/dynamic';
 import { Suspense } from 'react';
@@ -12,10 +14,13 @@ const ComponentsAppsChat = dynamic(() => import('@/components/apps/chat/componen
     loading: () => <ChatRouteSkeleton />,
 });
 
-const ChatPage = () => {
+const ChatPage = async () => {
+    const access = await requireAccess('/apps/chat');
+    const initialViewer = chatViewerFromSession(access.user, access.account);
+
     return (
         <Suspense fallback={null}>
-            <ComponentsAppsChat />
+            <ComponentsAppsChat initialViewer={initialViewer} />
         </Suspense>
     );
 };

@@ -49,6 +49,22 @@ export type ChatViewer = {
     designation: string;
 };
 
+export function emptyChatViewer(): ChatViewer {
+    return { id: '', name: '', path: '', designation: '' };
+}
+
+export function chatViewerFromSession(
+    user: { id: string },
+    account: { name: string; roleLabel: string; avatarUrl: string | null },
+): ChatViewer {
+    return {
+        id: user.id,
+        name: account.name,
+        path: account.avatarUrl?.trim() ?? '',
+        designation: account.roleLabel,
+    };
+}
+
 /**
  * Vristo paints a bubble on the right when fromUserId equals the selected
  * contact id, and uses the signed-in avatar for that bubble. Messages the
