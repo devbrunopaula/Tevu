@@ -29,6 +29,18 @@ test('delete confirmation modal uses Bruno copy and Confirm/Cancel', () => {
     assert.match(modal, /@headlessui\/react/);
 });
 
+test('dispatch board delete trash buttons have no Tippy hover tooltips', () => {
+    const board = read('components/loads/dispatch-board.tsx');
+    assert.doesNotMatch(board, /@tippyjs\/react/);
+    assert.doesNotMatch(board, /<Tippy/);
+    const toolbarTrash = board.match(/data-loads-toolbar-action="delete-selected"[\s\S]{0,600}/);
+    assert.ok(toolbarTrash, 'toolbar delete-selected button');
+    assert.doesNotMatch(toolbarTrash![0], /<Tippy/);
+    const rowTrash = board.match(/aria-label="Delete load"[\s\S]{0,400}/);
+    assert.ok(rowTrash, 'per-row delete button');
+    assert.doesNotMatch(rowTrash![0], /<Tippy/);
+});
+
 test('dispatch board wires DataTable selection, hover status, actions, and toolbar trash', () => {
     const board = read('components/loads/dispatch-board.tsx');
     assert.match(board, /from 'mantine-datatable'/);
