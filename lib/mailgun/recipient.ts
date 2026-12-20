@@ -1,4 +1,4 @@
-const INBOUND_RECIPIENT_RE = /loads-([0-9a-f]{24})@in\.tevu\.app/i;
+const INBOUND_RECIPIENT_RE = /^loads-([0-9a-f]{24})@in\.tevu\.app$/i;
 
 export function normalizeInboundRecipient(value: string): string {
     const trimmed = value.trim();

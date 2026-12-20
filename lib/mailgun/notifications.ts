@@ -1,6 +1,19 @@
 import type { NotificationDraft } from '@/lib/notifications/billing-copy';
 import type { NotificationWriter } from '@/lib/stripe/events';
 
+/** Notification failures must not fail the webhook after the load and PDF are saved. */
+export function withInboundNotificationGuard(writer: NotificationWriter): NotificationWriter {
+    return {
+        async insert(draft: NotificationDraft) {
+            try {
+                await writer.insert(draft);
+            } catch (error) {
+                console.error('Inbound rate confirmation notification failed.', error);
+            }
+        },
+    };
+}
+
 type TenantMember = { userId: string; role: string };
 
 export async function notifyInboundRateConfirmation(input: {

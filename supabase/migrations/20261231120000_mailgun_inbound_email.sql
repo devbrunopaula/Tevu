@@ -82,7 +82,7 @@ CREATE POLICY tenant_inbound_addresses_select_member
   ON public.tenant_inbound_addresses
   FOR SELECT
   TO authenticated
-  USING (public.has_tenant_role(tenant_id, ARRAY['tenant_owner', 'dispatcher', 'driver']));
+  USING (public.has_tenant_role(tenant_id, ARRAY['tenant_owner', 'dispatcher']));
 
 CREATE POLICY tenant_inbound_addresses_select_platform_admin
   ON public.tenant_inbound_addresses
@@ -90,6 +90,7 @@ CREATE POLICY tenant_inbound_addresses_select_platform_admin
   TO authenticated
   USING (public.is_platform_super_admin());
 
+REVOKE ALL ON TABLE public.tenant_inbound_addresses FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.tenant_inbound_addresses TO authenticated;
 
 REVOKE ALL ON FUNCTION public.provision_tenant_inbound_address() FROM PUBLIC, anon, authenticated;
@@ -142,4 +143,5 @@ CREATE POLICY inbound_email_events_select_platform_admin
   TO authenticated
   USING (public.is_platform_super_admin());
 
+REVOKE ALL ON TABLE public.inbound_email_events FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.inbound_email_events TO authenticated;

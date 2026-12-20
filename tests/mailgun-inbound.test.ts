@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { decideAccess } from '../lib/auth/access';
 import { shouldEnforceActiveSession } from '../lib/auth/active-session';
 import { postInbound } from '../lib/mailgun/handlers';
+import { withInboundNotificationGuard } from '../lib/mailgun/notifications';
 import { extractInboundRecipientToken } from '../lib/mailgun/recipient';
 import { readMailgunSigningKey, signMailgunWebhook, verifyMailgunSignature } from '../lib/mailgun/signature';
 import type { InboundEmailEventRow, InboundMailgunStore, TenantInboundAddressRow } from '../lib/mailgun/store';
@@ -34,6 +35,7 @@ type MemoryState = {
     members: Array<{ tenantId: string; userId: string; role: string }>;
     notifications: Array<{ tenantId: string; userId: string | null; dedupeKey: string; href: string | null }>;
     storage: Map<string, Uint8Array>;
+    storageRemoveCalls: number;
     insertLoadCalls: number;
 };
 
@@ -73,6 +75,7 @@ function memoryService(state: MemoryState) {
                         return { data: { path: storagePath }, error: null };
                     },
                     async remove(paths: string[]) {
+                        state.storageRemoveCalls += 1;
                         for (const storagePath of paths) {
                             state.storage.delete(storagePath);
                         }
@@ -109,6 +112,7 @@ test('extractInboundRecipientToken handles display names and unknown recipients'
     assert.equal(extractInboundRecipientToken('loads-abcd1234abcd1234abcd1234@in.tevu.app'), 'abcd1234abcd1234abcd1234');
     assert.equal(extractInboundRecipientToken('Tevu <loads-abcd1234abcd1234abcd1234@in.tevu.app>'), 'abcd1234abcd1234abcd1234');
     assert.equal(extractInboundRecipientToken('broker@example.com'), null);
+    assert.equal(extractInboundRecipientToken(`xloads-${inboundToken}@in.tevu.app`), null);
 });
 
 test('postInbound is idempotent on replay tokens and drops unknown recipients with 200', async () => {
@@ -133,6 +137,7 @@ test('postInbound is idempotent on replay tokens and drops unknown recipients wi
         members: [],
         notifications: [],
         storage: new Map(),
+        storageRemoveCalls: 0,
         insertLoadCalls: 0,
     };
     const deps = {
@@ -170,6 +175,7 @@ test('postInbound records ignored_no_pdf when attachments are missing or invalid
         members: [],
         notifications: [],
         storage: new Map(),
+        storageRemoveCalls: 0,
         insertLoadCalls: 0,
     };
     const deps = {
@@ -203,6 +209,7 @@ test('postInbound creates load, event, storage, and owner/dispatcher notificatio
         ],
         notifications: [],
         storage: new Map(),
+        storageRemoveCalls: 0,
         insertLoadCalls: 0,
     };
     const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
@@ -249,6 +256,48 @@ test('postInbound creates load, event, storage, and owner/dispatcher notificatio
     assert.equal(state.storage.size, 1);
 });
 
+test('postInbound keeps the stored PDF when guarded notifications fail after the load is saved', async () => {
+    const state: MemoryState = {
+        events: [],
+        addresses: [{ tenant_id: tenantA, token: inboundToken, purpose: 'rate_confirmations', active: true }],
+        loads: [],
+        members: [{ tenantId: tenantA, userId: ownerA, role: 'tenant_owner' }],
+        notifications: [],
+        storage: new Map(),
+        storageRemoveCalls: 0,
+        insertLoadCalls: 0,
+    };
+    const pdfBytes = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
+    const response = await postInbound(
+        await buildRequest({
+            ...signedFields(),
+            recipient: `loads-${inboundToken}@in.tevu.app`,
+            'attachment-1': new File([pdfBytes], 'northwind-rate.pdf', { type: 'application/pdf' }),
+        }),
+        {
+            signingKey: signingKey(),
+            getStore: () => memoryStore(state),
+            getServiceClient: () => memoryService(state) as never,
+            getNotifications: () =>
+                withInboundNotificationGuard({
+                    async insert() {
+                        throw new Error('notification down');
+                    },
+                }),
+            extractText: async () => SAMPLE_RATE_CONFIRMATION_TEXT,
+        },
+    );
+
+    assert.equal(response.status, 200);
+    const body = (await response.json()) as { ok: boolean; status: string };
+    assert.equal(body.ok, true);
+    assert.equal(body.status, 'processed');
+    assert.equal(state.loads.length, 1);
+    assert.equal(state.events[0]?.status, 'processed');
+    assert.equal(state.storage.size, 1);
+    assert.equal(state.storageRemoveCalls, 0);
+});
+
 test('postInbound returns 401 for a bad signature and 500 when the signing key is missing', async () => {
     const emptyState: MemoryState = {
         events: [],
@@ -257,6 +306,7 @@ test('postInbound returns 401 for a bad signature and 500 when the signing key i
         members: [],
         notifications: [],
         storage: new Map(),
+        storageRemoveCalls: 0,
         insertLoadCalls: 0,
     };
     const deps = {
@@ -287,6 +337,7 @@ test('the inbound route is public and skips active-session enforcement', () => {
     assert.match(route, /runtime = 'nodejs'/);
     assert.match(route, /dynamic = 'force-dynamic'/);
     assert.match(route, /postInbound/);
+    assert.match(route, /withInboundNotificationGuard/);
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/api/mailgun/inbound' }).allow, true);
     assert.equal(shouldEnforceActiveSession('/api/mailgun/inbound'), false);
 });
