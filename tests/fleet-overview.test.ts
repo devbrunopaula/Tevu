@@ -192,6 +192,7 @@ test('fleet overview component renders tenant metrics snapshot', () => {
     assert.match(html, /Fuel Cost/);
     assert.match(html, /Latest Loads/);
     assert.match(html, /Profitability/);
+    assert.match(html, /Fuel &amp; MPG/);
     assert.match(html, /BCO Net Profit/);
     assert.match(html, /7155562/);
     assert.doesNotMatch(html, /Live Tracking/);
