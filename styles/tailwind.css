@@ -1124,6 +1124,9 @@ img.dark-img {
     .fleet-span-side .fleet-docs-inline li .pt-3 {
         padding-top: 0.5rem;
     }
+    .fleet-loads-optional {
+        display: none;
+    }
 }
 
 @container fleet (min-width: 920px) {
@@ -1270,8 +1273,36 @@ img.dark-img {
     container-type: inline-size;
     container-name: loads;
 }
+.fleet-loads-cards {
+    display: block;
+}
+.fleet-loads-table {
+    display: none;
+}
+@container loads (min-width: 380px) {
+    .fleet-loads-cards {
+        display: none;
+    }
+    .fleet-loads-table {
+        display: block;
+    }
+}
 @container loads (max-width: 560px) {
     .fleet-loads-optional {
         display: none;
     }
 }
+@container loads (max-width: 500px) {
+    .fleet-loads-route {
+        display: none;
+    }
+    .fleet-loads table {
+        min-width: 17.5rem;
+    }
+}
+@container loads (min-width: 501px) {
+    .fleet-loads table {
+        min-width: 26rem;
+    }
+}
+

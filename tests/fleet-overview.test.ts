@@ -162,7 +162,11 @@ test('fleet overview dashboard renders core sections and TevuLoader usage', () =
     const loads = read('components/dashboard/fleet-overview/fleet-latest-loads.tsx');
     assert.match(loads, /table-hover/);
     assert.match(loads, /table-fixed/);
-    assert.match(loads, /useRouter/);
+    assert.match(loads, /fleet-loads-table/);
+    assert.match(loads, /fleet-loads-route/);
+    assert.doesNotMatch(loads, /lg:block/);
+    assert.match(read('styles/tailwind.css'), /@container loads \(min-width: 380px\)/);
+    assert.match(read('styles/tailwind.css'), /@container loads \(max-width: 500px\)[\s\S]*\.fleet-loads-route/);
     assert.match(loads, /cursor-pointer/);
     assert.match(loads, /router\.push\(`\/loads\/\$\{id\}`\)/);
     assert.match(read('components/dashboard/fleet-overview/fleet-shared.tsx'), /TevuLoader/);
@@ -278,4 +282,5 @@ test('fleet overview tablet tier keeps profitability beside main content between
     assert.match(tabletBlock, /\.fleet-docs-inline \{[^}]*display:\s*block/);
     assert.match(tabletBlock, /\.fleet-docs-stack \{[^}]*display:\s*none/);
     assert.match(tabletBlock, /\.fleet-span-side \.fleet-profit-figure/);
+    assert.match(tabletBlock, /\.fleet-loads-optional/);
 });

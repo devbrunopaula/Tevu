@@ -41,10 +41,10 @@ export default function FleetLatestLoads({ metrics }: { metrics: FleetOverviewMe
                 <LatestLoadsEmpty />
             ) : (
                 <>
-                    <div className="hidden px-4 pb-4 lg:block">
+                    <div className="fleet-loads-table px-4 pb-4">
                         <LatestLoadsDesktopTable rows={metrics.latestLoads} />
                     </div>
-                    <div className="px-3 pb-3 lg:hidden">
+                    <div className="fleet-loads-cards px-3 pb-3">
                         <LatestLoadsMobileList rows={metrics.latestLoads} />
                     </div>
                 </>
@@ -77,17 +77,17 @@ function HeaderLabel({ children }: { children: ReactNode }) {
 function LatestLoadsDesktopTable({ rows }: { rows: FleetLatestLoadRow[] }) {
     const router = useRouter();
     return (
-        <div className="overflow-hidden">
-            <table className="table-hover w-full table-fixed text-[13px] [&_td]:!px-1.5 [&_td]:!py-3 [&_th]:!px-1.5 [&_th]:!py-3">
+        <div className="min-w-0 overflow-x-auto">
+            <table className="table-hover w-full min-w-[17.5rem] table-fixed text-[13px] [&_td]:!px-1.5 [&_td]:!py-3 [&_th]:!px-1.5 [&_th]:!py-3 [&_th]:whitespace-nowrap">
                 <thead>
                     <tr>
                         <th className="w-[5.5rem] !bg-[#f6f8fa] !pl-3 dark:!bg-[#1a2941]">
                             <HeaderLabel>Load #</HeaderLabel>
                         </th>
-                        <th className="!bg-[#f6f8fa] dark:!bg-[#1a2941]">
+                        <th className="fleet-loads-route w-[38%] min-w-[6.5rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
                             <HeaderLabel>Route</HeaderLabel>
                         </th>
-                        <th className="w-[6rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
+                        <th className="w-[6.75rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
                             <HeaderLabel>Status</HeaderLabel>
                         </th>
                         <th className="fleet-loads-optional w-[3.5rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
@@ -124,8 +124,8 @@ function LatestLoadsDesktopTable({ rows }: { rows: FleetLatestLoadRow[] }) {
                                     {row.loadNumber}
                                 </Link>
                             </td>
-                            <td className="truncate font-semibold text-[#3b3f5c] dark:text-white-dark">{row.route}</td>
-                            <td className="overflow-hidden">
+                            <td className="fleet-loads-route max-w-0 truncate font-semibold text-[#3b3f5c] dark:text-white-dark">{row.route}</td>
+                            <td className="overflow-hidden whitespace-nowrap">
                                 <LoadStatusBadge status={row.status} />
                             </td>
                             <td className="fleet-loads-optional truncate font-semibold text-[#3b3f5c] dark:text-white-dark">{row.agent}</td>
