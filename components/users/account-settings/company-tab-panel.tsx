@@ -14,10 +14,13 @@ import {
 } from '@/lib/onboarding/truck-share';
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import type { CompanySettingsPreloadState } from '@/lib/account/company-truck-setup-client';
+import { RateConfirmationForwardingCard } from '@/components/users/account-settings/rate-confirmation-forwarding-card';
+import type { AppRole } from '@/lib/auth/access';
 import { useEffect, useMemo, useState } from 'react';
 
 type CompanyTabPanelProps = {
     tenantId: string;
+    role: AppRole;
     preload: CompanySettingsPreloadState;
 };
 
@@ -25,7 +28,7 @@ function setupBody(tenantId: string, fields: Record<string, unknown>) {
     return JSON.stringify({ tenantId, ...fields });
 }
 
-export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
+export function CompanyTabPanel({ tenantId, role, preload }: CompanyTabPanelProps) {
     const [hydrated, setHydrated] = useState(false);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
@@ -318,6 +321,8 @@ export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
                             <input id="usdot-number" className="form-input" value={usdotNumber} onChange={(e) => setUsdotNumber(e.target.value)} />
                         </AccountFormField>
                     </div>
+
+                    <RateConfirmationForwardingCard role={role} embedded />
 
                     <hr className="border-[#ebedf2] dark:border-[#1b2e4b]" />
 
