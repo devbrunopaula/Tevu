@@ -39,7 +39,7 @@ function isDocumentFullscreen() {
 const controlsShellClass =
     'rounded-full border border-white/10 bg-black/45 shadow-lg backdrop-blur-md transition-opacity duration-300';
 
-const OfficeTvPreview = ({ initialTvMode = false, initialView = 'bots' }: OfficeTvPreviewProps) => {
+const OfficeTvPreview = ({ initialTvMode = false, initialView = 'hud' }: OfficeTvPreviewProps) => {
     const shellRef = useRef<HTMLDivElement>(null);
     const router = useRouter();
     const pathname = usePathname();
@@ -79,10 +79,10 @@ const OfficeTvPreview = ({ initialTvMode = false, initialView = 'bots' }: Office
         (next: OfficeView) => {
             setView(next);
             const params = new URLSearchParams(searchParams.toString());
-            if (next === 'bots') {
+            if (next === 'hud') {
                 params.delete('view');
             } else {
-                params.set('view', 'empty');
+                params.set('view', next);
             }
             const query = params.toString();
             router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
@@ -205,6 +205,16 @@ const OfficeTvPreview = ({ initialTvMode = false, initialView = 'bots' }: Office
                     role="group"
                     aria-label="Office backdrop view"
                 >
+                    <button
+                        type="button"
+                        onClick={() => setOfficeView('hud')}
+                        className={`rounded-full px-3 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ${
+                            view === 'hud' ? 'bg-white/15 text-white' : 'hover:text-white/90'
+                        }`}
+                        aria-pressed={view === 'hud'}
+                    >
+                        Full HUD
+                    </button>
                     <button
                         type="button"
                         onClick={() => setOfficeView('bots')}
