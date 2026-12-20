@@ -60,7 +60,7 @@ test('compact picker exposes six defaults plus expand segments', () => {
     assert.match(ui, /data-chat-reaction-segment="faces"/);
     assert.match(ui, /data-chat-reaction-segment="gestures"/);
     assert.match(ui, /data-chat-reaction-backdrop/);
-    assert.match(ui, /backdrop-blur-\[5px\]/);
+    assert.match(ui, /backdrop-blur-\[2px\]/);
     assert.match(chat, /toggleChatReaction/);
     assert.match(chat, /useMessageReactionTriggers/);
     assert.match(chat, /ChatReactionTriggerButton/);
