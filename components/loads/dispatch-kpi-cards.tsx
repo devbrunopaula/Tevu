@@ -1,9 +1,9 @@
 'use client';
 
 import Dropdown from '@/components/dropdown';
+import { TevuLoader } from '@/components/elements/tevu-loader';
 import IconHorizontalDots from '@/components/icon/icon-horizontal-dots';
 import IconInfoTriangle from '@/components/icon/icon-info-triangle';
-import IconSquareCheck from '@/components/icon/icon-square-check';
 import IconTrendingUp from '@/components/icon/icon-trending-up';
 import {
     compareAvgRpmPeriod,
@@ -16,7 +16,10 @@ import {
     LOAD_STATUS_LABELS,
     loadStatusTextClass,
     loadsInPeriod,
+    loadsInPriorKpiPeriod,
     kpiPeriodFromTable,
+    priorKpiPeriodLabel,
+    rpmSparklineSeries,
     rpmTone,
     type DispatchLoad,
     type DispatchPeriod,
@@ -25,7 +28,11 @@ import {
 } from '@/lib/loads/dispatch';
 import type { WeekDefinition } from '@/lib/account/week-definition';
 import { formatCents, formatRpm } from '@/lib/ratecon-parser';
+import type { ApexOptions } from 'apexcharts';
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+
+const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
 const STATUS_BAR_CLASS: Record<LoadStatus, string> = {
     booked: 'bg-gradient-to-r from-[#4361ee] to-[#805dca]',
@@ -42,6 +49,50 @@ const STATUS_ICON_CLASS: Record<LoadStatus, string> = {
     delivered: 'bg-success/10 text-success dark:bg-success dark:text-white-light',
     settled: 'bg-secondary/10 text-secondary dark:bg-secondary dark:text-white-light',
 };
+
+const CURRENT_RPM_SPARKLINE_COLOR = '#009688';
+const PRIOR_RPM_SPARKLINE_COLOR = '#e2a03f';
+
+function rpmSparklineChartOptions(color: string): ApexOptions {
+    return {
+        chart: {
+            type: 'line',
+            fontFamily: 'Nunito, sans-serif',
+            sparkline: { enabled: true },
+            toolbar: { show: false },
+            dropShadow: {
+                enabled: true,
+                top: 1,
+                left: 1,
+                blur: 3,
+                color,
+                opacity: 0.4,
+            },
+        },
+        stroke: {
+            curve: 'smooth',
+            width: 2,
+        },
+        colors: [color],
+        grid: {
+            padding: { top: 5, bottom: 5, left: 5, right: 5 },
+        },
+        tooltip: {
+            x: { show: false },
+            y: {
+                title: {
+                    formatter: () => '',
+                },
+                formatter: (value) => {
+                    if (typeof value !== 'number' || !Number.isFinite(value)) {
+                        return '—';
+                    }
+                    return `$${value.toFixed(2)}/mi`;
+                },
+            },
+        },
+    };
+}
 
 function KpiPeriodMenu({ value, onChange }: { value: KpiPeriod; onChange: (period: KpiPeriod) => void }) {
     return (
@@ -132,6 +183,46 @@ function StatusRow({ status, count, total }: { status: LoadStatus; count: number
     );
 }
 
+function RpmSparkline({
+    ready,
+    color,
+    data,
+    chartKey,
+}: {
+    ready: boolean;
+    color: string;
+    data: number[];
+    chartKey: string;
+}) {
+    if (!ready) {
+        return (
+            <div
+                className="grid place-content-center bg-white-light/30 dark:bg-dark dark:bg-opacity-[0.08]"
+                style={{ minHeight: 58 }}
+            >
+                <TevuLoader size="sm" centered={false} label="Loading chart" />
+            </div>
+        );
+    }
+    if (data.length === 0) {
+        return (
+            <div className="flex h-[58px] items-center justify-center text-xs font-normal text-white-dark" role="status">
+                No loads
+            </div>
+        );
+    }
+    return (
+        <ReactApexChart
+            key={chartKey}
+            type="line"
+            height={58}
+            width="100%"
+            series={[{ data }]}
+            options={rpmSparklineChartOptions(color)}
+        />
+    );
+}
+
 function SingleStatCard({
     title,
     period,
@@ -189,12 +280,17 @@ export default function DispatchKpiCards({
     const defaultKpiPeriod = useMemo(() => kpiPeriodFromTable(tablePeriod), [tablePeriod]);
     const [bcoPeriod, setBcoPeriod] = useState<KpiPeriod>(defaultKpiPeriod);
     const [rpmPeriod, setRpmPeriod] = useState<KpiPeriod>(defaultKpiPeriod);
+    const [chartsReady, setChartsReady] = useState(false);
 
     useEffect(() => {
         const next = kpiPeriodFromTable(tablePeriod);
         setBcoPeriod(next);
         setRpmPeriod(next);
     }, [tablePeriod]);
+
+    useEffect(() => {
+        setChartsReady(true);
+    }, []);
 
     const periodLoads = useMemo(() => loadsInPeriod(loads, tablePeriod, now, weekDefinition), [loads, tablePeriod, now, weekDefinition]);
     const missingPods = useMemo(() => dispatchKpis(periodLoads).missingPods, [periodLoads]);
@@ -211,6 +307,12 @@ export default function DispatchKpiCards({
     const rpmComparison = useMemo(() => compareAvgRpmPeriod(loads, rpmPeriod, now, weekDefinition), [loads, rpmPeriod, now, weekDefinition]);
     const rpmValue = rpmComparison.currentRpm;
     const rpmToneClass = rpmTone(rpmValue) === 'meet' ? 'text-success' : rpmTone(rpmValue) === 'short' ? 'text-warning' : 'dark:text-white-light';
+
+    const currentRpmLoads = useMemo(() => loadsInPeriod(loads, rpmPeriod, now, weekDefinition), [loads, rpmPeriod, now, weekDefinition]);
+    const priorRpmLoads = useMemo(() => loadsInPriorKpiPeriod(loads, rpmPeriod, now, weekDefinition), [loads, rpmPeriod, now, weekDefinition]);
+    const currentRpmSeries = useMemo(() => rpmSparklineSeries(currentRpmLoads), [currentRpmLoads]);
+    const priorRpmSeries = useMemo(() => rpmSparklineSeries(priorRpmLoads), [priorRpmLoads]);
+    const rpmChartKey = `${rpmPeriod}-${currentRpmSeries.join(',')}-${priorRpmSeries.join(',')}`;
 
     return (
         <div className="mb-6 grid auto-rows-fr grid-cols-1 items-stretch gap-6 sm:grid-cols-2 xl:grid-cols-4">
@@ -250,29 +352,42 @@ export default function DispatchKpiCards({
                 </div>
             </div>
 
-            <SingleStatCard
-                title="Avg Rate Per Mile"
-                period={rpmPeriod}
-                onPeriodChange={setRpmPeriod}
-                value={formatRpm(rpmValue)}
-                valueClassName={rpmToneClass}
-                caption={
-                    <span className="inline-flex flex-wrap items-center gap-1">
-                        <span className={`tabular-nums ${rpmComparison.trend === 'up' ? 'text-success' : rpmComparison.trend === 'down' ? 'text-danger' : 'text-white-dark'}`}>
-                            {rpmComparison.priorRpm != null ? formatRpm(rpmComparison.priorRpm) : '—'}
-                        </span>
-                        <span>{comparisonCaption(rpmPeriod)}</span>
-                        <TrendIcon trend={rpmComparison.trend} />
-                    </span>
-                }
-                icon={<IconSquareCheck className="h-5 w-5" />}
-                iconTone="bg-primary/10 text-primary dark:bg-primary dark:text-white-light"
-                trailing={
-                    <span className="shrink-0 text-right text-xs font-semibold tabular-nums text-white-dark">
-                        {formatChangePercent(rpmComparison.changePercent)}
-                    </span>
-                }
-            />
+            <div className="panel flex h-full flex-col justify-between">
+                <div className="mb-5 flex items-center justify-between dark:text-white-light">
+                    <h5 className="text-lg font-semibold">Avg Rate Per Mile</h5>
+                    <KpiPeriodMenu value={rpmPeriod} onChange={setRpmPeriod} />
+                </div>
+                <div className="grid grid-cols-2 gap-4 text-sm font-bold text-[#515365] dark:text-white-light">
+                    <div>
+                        <div>
+                            <div>{DISPATCH_PERIOD_LABELS[rpmPeriod]}</div>
+                            <div className={`text-lg tabular-nums ${rpmToneClass}`}>{formatRpm(rpmValue)}</div>
+                        </div>
+                        <div className="overflow-hidden">
+                            <RpmSparkline
+                                ready={chartsReady}
+                                color={CURRENT_RPM_SPARKLINE_COLOR}
+                                data={currentRpmSeries}
+                                chartKey={`rpm-current-${rpmChartKey}`}
+                            />
+                        </div>
+                    </div>
+                    <div>
+                        <div>
+                            <div>{priorKpiPeriodLabel(rpmPeriod)}</div>
+                            <div className="text-lg tabular-nums">{formatRpm(rpmComparison.priorRpm)}</div>
+                        </div>
+                        <div className="overflow-hidden">
+                            <RpmSparkline
+                                ready={chartsReady}
+                                color={PRIOR_RPM_SPARKLINE_COLOR}
+                                data={priorRpmSeries}
+                                chartKey={`rpm-prior-${rpmChartKey}`}
+                            />
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             <SingleStatCard
                 title="Missing PODs"
