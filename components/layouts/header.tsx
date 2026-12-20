@@ -144,16 +144,16 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                     </div>
 
                     <div className="flex min-w-0 flex-none items-center justify-end gap-1.5 dark:text-[#d0d2d6] ltr:ml-auto rtl:mr-auto sm:flex-1 sm:justify-start sm:gap-2 sm:ltr:ml-0 sm:rtl:mr-0">
-                        <div className="flex w-auto min-w-0 items-center ltr:mr-auto rtl:ml-auto md:max-w-56 md:ltr:mr-0 md:rtl:ml-0">
+                        <div className="flex w-auto min-w-0 items-center ltr:mr-auto rtl:ml-auto md:max-w-56">
                             <div className="min-w-0 md:w-full md:max-w-56">
                                 <form
-                                    className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-10 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:mx-0 sm:block sm:w-56 sm:min-w-0 sm:translate-y-0 md:w-full`}
+                                    className={`${search ? '!block' : ''} absolute inset-x-0 top-1/2 z-30 mx-4 hidden -translate-y-1/2 sm:relative sm:top-0 sm:z-auto sm:mx-0 sm:block sm:w-56 sm:min-w-0 sm:translate-y-0 md:w-full`}
                                     onSubmit={onSearch}
                                 >
                                     <div className="relative">
                                         <input
                                             type="text"
-                                            className="peer form-input w-full bg-gray-100 placeholder:tracking-widest ltr:pl-9 ltr:pr-9 rtl:pl-9 rtl:pr-9 sm:bg-transparent ltr:sm:pr-4 rtl:sm:pl-4"
+                                            className="peer form-input w-full bg-gray-100 placeholder:tracking-widest ltr:pl-9 ltr:pr-9 rtl:pl-9 rtl:pr-9 dark:bg-[#121e32] sm:bg-transparent dark:sm:bg-transparent ltr:sm:pr-4 rtl:sm:pl-4"
                                             placeholder={`${t('search')}...`}
                                             aria-label={t('search')}
                                             data-topbar-item="search"
@@ -181,6 +181,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                             </div>
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                            <HeaderQuickAdd />
                             <div className="shrink-0">
                                 {themeConfig.theme === 'light' ? (
                                     <button className={iconButtonClass} onClick={() => chooseTheme('dark')} aria-label="Use dark mode" data-topbar-item="theme">
@@ -229,7 +230,6 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                                     </ul>
                                 </Dropdown>
                             </div>
-                            <HeaderQuickAdd />
                             <TopbarNotices role={account?.role ?? null} />
                             <div className="dropdown flex shrink-0">
                                 <Dropdown

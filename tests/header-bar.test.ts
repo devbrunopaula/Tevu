@@ -5,6 +5,7 @@ import { test } from 'node:test';
 
 const header = readFileSync(path.join(process.cwd(), 'components/layouts/header.tsx'), 'utf8');
 const notices = readFileSync(path.join(process.cwd(), 'components/layouts/topbar-notices.tsx'), 'utf8');
+const quickAddSource = readFileSync(path.join(process.cwd(), 'components/layouts/header-quick-add.tsx'), 'utf8');
 const topbar = `${header}\n${notices}`;
 
 const missingDemoRoutes = ['/apps/calendar', '/apps/todolist', '/apps/chat', '/auth/boxed-lockscreen', '/auth/boxed-signin'];
@@ -38,6 +39,12 @@ test('mobile top nav keeps the logo and menu on the left and pins utility icons 
     assert.equal((utilities[1].match(/flex-1/g) || []).length, 1, 'flex-1 only returns at the sm breakpoint so mobile ml-auto can push the icons right');
     assert.match(header, /ltr:mr-auto rtl:ml-auto/);
     assert.doesNotMatch(header, /sm:ltr:mr-auto/);
+    assert.doesNotMatch(header, /md:ltr:mr-0/);
+    assert.doesNotMatch(header, /md:rtl:ml-0/);
+    assert.match(header, /absolute inset-x-0 top-1\/2 z-30/);
+    assert.match(header, /sm:z-auto/);
+    assert.doesNotMatch(header, /top-1\/2 z-10 mx-4/);
+    assert.match(header, /dark:bg-\[#121e32\]/);
 });
 
 test('the top bar keeps the Vristo shortcut, mail, bell, and photo-only profile trigger', () => {
@@ -70,12 +77,15 @@ test('the theme, flag, mail, bell, and avatar keep the Vristo icon spacing', () 
     assert.match(notices, /flex shrink-0 items-center gap-1\.5 sm:gap-2/);
     assert.match(notices, /rounded-full bg-white-light\/40 p-2/);
     assert.doesNotMatch(notices, /className="contents"/);
+    const quickAdd = header.indexOf('<HeaderQuickAdd');
     const theme = header.indexOf('data-topbar-item="theme"');
     const language = header.indexOf('languageList');
-    const quickAdd = header.indexOf('<HeaderQuickAdd');
     const noticesTag = header.indexOf('<TopbarNotices');
     const avatar = header.indexOf('btnClassName="group relative block"');
-    assert.ok(theme > -1 && theme < language && language < quickAdd && quickAdd < noticesTag && noticesTag < avatar, 'utility icons stay in one row');
+    assert.ok(quickAdd > -1 && quickAdd < theme && theme < language && language < noticesTag && noticesTag < avatar, 'Quick Add, theme, flag, mail, bell, then avatar');
+    assert.doesNotMatch(quickAddSource, /@tippyjs\/react|<Tippy/);
+    assert.match(quickAddSource, /!w-max !min-w-\[200px\]/);
+    assert.match(quickAddSource, /whitespace-nowrap/);
     const messages = notices.indexOf('data-topbar-item="messages"');
     const alerts = notices.indexOf('data-topbar-item="alerts"');
     assert.ok(messages > -1 && messages < alerts, 'mail stays before the bell');
