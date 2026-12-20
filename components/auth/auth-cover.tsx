@@ -22,6 +22,8 @@ type AuthCoverProps = {
     watermark?: 'default' | 'panel' | 'none';
     /** Sign-in tightens the card so the passkey button fits on one screen. */
     variant?: 'default' | 'sign-in';
+    /** Optional i18n key for the copyright line after “© {year} Tevu.” */
+    copyrightKey?: string;
 };
 
 const watermarkSrc = '/brand/tevu-logo/tevu-app-icon-dark-1024-transparent.png';
@@ -47,7 +49,7 @@ export function AuthFooterLink({ prefixKey, linkKey, href }: { prefixKey?: strin
     );
 }
 
-const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, children, footer, watermark = 'default', variant = 'default' }: AuthCoverProps) => {
+const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, children, footer, watermark = 'default', variant = 'default', copyrightKey = 'all_rights_reserved' }: AuthCoverProps) => {
     const { t } = useTranslation();
     const year = new Date().getFullYear();
     const signIn = variant === 'sign-in';
@@ -121,7 +123,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                             <div className={`${signIn ? 'mt-4' : 'mt-8'} text-center dark:text-white`}>{footer}</div>
                         </div>
                         <p className="absolute bottom-6 z-10 w-full text-center dark:text-white">
-                            © {year} Tevu. {t('all_rights_reserved')}
+                            © {year} Tevu. {t(copyrightKey)}
                         </p>
                     </div>
                 </div>

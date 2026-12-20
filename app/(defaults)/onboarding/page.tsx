@@ -1,6 +1,9 @@
 import RoleBadge from '@/components/auth/role-badge';
 import PlaceholderPage from '@/components/placeholder-page';
+import { confirmEmailRedirect, isEmailVerified } from '@/lib/auth/verified-email';
 import { requireAccess } from '@/lib/auth/session';
+import { createClient } from '@/lib/supabase/server';
+import { redirect } from 'next/navigation';
 import { Metadata } from 'next';
 import React from 'react';
 
@@ -9,6 +12,12 @@ export const metadata: Metadata = {
 };
 
 const OnboardingPage = async () => {
+    const supabase = createClient();
+    const { data: authData } = await supabase.auth.getUser();
+    if (authData.user && !isEmailVerified(authData.user)) {
+        redirect(confirmEmailRedirect(authData.user.email));
+    }
+
     const access = await requireAccess('/onboarding');
 
     return (

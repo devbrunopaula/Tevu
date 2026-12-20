@@ -3,6 +3,8 @@
  * No Next.js or Supabase imports, so tests and middleware can share them.
  */
 
+import { confirmEmailRedirect, isConfirmEmailPath, isEmailVerificationGatedPath } from '@/lib/auth/verified-email';
+
 export const APP_ROLES = ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver', 'unassigned'] as const;
 
 export type AppRole = (typeof APP_ROLES)[number];
@@ -31,7 +33,22 @@ export type AccessDecision = { allow: true } | { allow: false; redirectTo: strin
 // Checkout and the billing portal stay authenticated.
 // The service worker and web manifest must load before sign-in so a home-screen
 // install can register them.
-const PUBLIC_PATHS = ['/auth/login', '/auth/boxed-signin', '/auth/signup', '/auth/forgot-password', '/auth/reset-password', '/auth/callback', '/setup', '/office', '/api/stripe/webhook', '/api/auth/passkey/authenticate', '/api/auth/session', '/sw.js', '/manifest.webmanifest'] as const;
+const PUBLIC_PATHS = [
+    '/auth/login',
+    '/auth/boxed-signin',
+    '/auth/signup',
+    '/auth/signup/confirm-email',
+    '/auth/forgot-password',
+    '/auth/reset-password',
+    '/auth/callback',
+    '/setup',
+    '/office',
+    '/api/stripe/webhook',
+    '/api/auth/passkey/authenticate',
+    '/api/auth/session',
+    '/sw.js',
+    '/manifest.webmanifest',
+] as const;
 
 const AUTH_ENTRY_PATHS = ['/auth/login', '/auth/boxed-signin', '/auth/signup', '/auth/forgot-password'] as const;
 
@@ -236,8 +253,16 @@ export function visibleNavHrefs(role: AppRole): string[] {
     return NAV_HREFS.filter((href) => canAccessPath(role, href));
 }
 
-export function decideAccess(input: { authenticated: boolean; role: AppRole | null; pathname: string }): AccessDecision {
+export function decideAccess(input: {
+    authenticated: boolean;
+    role: AppRole | null;
+    pathname: string;
+    /** When omitted, treated as verified so existing callers stay unchanged. */
+    emailVerified?: boolean;
+    userEmail?: string | null;
+}): AccessDecision {
     const pathname = normalizePath(input.pathname);
+    const emailVerified = input.emailVerified !== false;
 
     if (!input.authenticated) {
         if (isPublicPath(pathname)) {
@@ -248,12 +273,27 @@ export function decideAccess(input: { authenticated: boolean; role: AppRole | nu
 
     const role = input.role ?? 'unassigned';
 
+    if (!emailVerified) {
+        if (isConfirmEmailPath(pathname) || pathname === '/auth/callback' || pathname.startsWith('/auth/callback/')) {
+            return { allow: true };
+        }
+        if (isEmailVerificationGatedPath(pathname)) {
+            return { allow: false, redirectTo: confirmEmailRedirect(input.userEmail) };
+        }
+    }
+
     if (isPublicPath(pathname)) {
         if (pathname === '/auth/callback' || pathname === '/auth/reset-password' || pathname === '/setup' || pathname.startsWith('/auth/callback/')) {
             return { allow: true };
         }
         if ((AUTH_ENTRY_PATHS as readonly string[]).includes(pathname) || AUTH_ENTRY_PATHS.some((entry) => pathname.startsWith(`${entry}/`))) {
+            if (!emailVerified) {
+                return { allow: false, redirectTo: confirmEmailRedirect(input.userEmail) };
+            }
             return { allow: false, redirectTo: homeForRole(role) };
+        }
+        if (isConfirmEmailPath(pathname)) {
+            return { allow: true };
         }
         return { allow: true };
     }

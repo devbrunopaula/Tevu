@@ -17,6 +17,7 @@ const SignupPage = () => {
             illustration="/assets/images/auth/register.svg"
             illustrationAlt=""
             watermark="panel"
+            copyrightKey="auth_independent_footer"
             footer={<AuthFooterLink prefixKey="have_account" linkKey="sign_in" href="/auth/login" />}
         >
             <SignupForm />

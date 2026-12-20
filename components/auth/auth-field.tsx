@@ -1,30 +1,35 @@
 'use client';
 
 import { useTranslation } from '@/components/i18n/use-translation';
+import IconEye from '@/components/icon/icon-eye';
 import IconLockDots from '@/components/icon/icon-lock-dots';
 import IconMail from '@/components/icon/icon-mail';
+import IconPhone from '@/components/icon/icon-phone';
 import IconUser from '@/components/icon/icon-user';
-import { ReactNode } from 'react';
+import { ReactNode, useState } from 'react';
 
 const icons = {
     mail: IconMail,
     lock: IconLockDots,
     user: IconUser,
+    phone: IconPhone,
 };
 
 type AuthFieldProps = {
     id: string;
     label: string;
-    type: 'email' | 'password' | 'text';
+    type: 'email' | 'password' | 'text' | 'tel';
     placeholder: string;
     autoComplete: string;
     icon: keyof typeof icons;
     value: string;
     onChange: (value: string) => void;
     disabled?: boolean;
+    error?: string | null;
+    onBlur?: () => void;
 };
 
-export function AuthField({ id, label, type, placeholder, autoComplete, icon, value, onChange, disabled }: AuthFieldProps) {
+export function AuthField({ id, label, type, placeholder, autoComplete, icon, value, onChange, disabled, error, onBlur }: AuthFieldProps) {
     const Icon = icons[icon];
     return (
         <div>
@@ -38,13 +43,77 @@ export function AuthField({ id, label, type, placeholder, autoComplete, icon, va
                     autoComplete={autoComplete}
                     value={value}
                     disabled={disabled}
+                    onBlur={onBlur}
                     onChange={(event) => onChange(event.target.value)}
-                    className="form-input ps-10 placeholder:text-white-dark disabled:cursor-not-allowed disabled:opacity-70"
+                    aria-invalid={error ? true : undefined}
+                    className={`form-input ps-10 placeholder:text-white-dark disabled:cursor-not-allowed disabled:opacity-70 ${error ? 'border-danger focus:border-danger' : ''}`}
                 />
                 <span className="absolute start-4 top-1/2 -translate-y-1/2">
                     <Icon fill={true} />
                 </span>
             </div>
+            {error ? (
+                <p role="alert" className="mt-1 text-sm font-semibold text-danger">
+                    {error}
+                </p>
+            ) : null}
+        </div>
+    );
+}
+
+export function AuthPasswordField({
+    id,
+    label,
+    placeholder,
+    autoComplete,
+    value,
+    onChange,
+    disabled,
+    error,
+}: {
+    id: string;
+    label: string;
+    placeholder: string;
+    autoComplete: string;
+    value: string;
+    onChange: (value: string) => void;
+    disabled?: boolean;
+    error?: string | null;
+}) {
+    const [visible, setVisible] = useState(false);
+    return (
+        <div>
+            <label htmlFor={id}>{label}</label>
+            <div className="relative text-white-dark">
+                <input
+                    id={id}
+                    name={id}
+                    type={visible ? 'text' : 'password'}
+                    placeholder={placeholder}
+                    autoComplete={autoComplete}
+                    value={value}
+                    disabled={disabled}
+                    onChange={(event) => onChange(event.target.value)}
+                    className={`form-input ps-10 pe-10 placeholder:text-white-dark disabled:cursor-not-allowed disabled:opacity-70 ${error ? 'border-danger focus:border-danger' : ''}`}
+                />
+                <span className="absolute start-4 top-1/2 -translate-y-1/2">
+                    <IconLockDots fill={true} />
+                </span>
+                <button
+                    type="button"
+                    className="absolute top-1/2 -translate-y-1/2 text-white-dark hover:text-primary ltr:right-3 rtl:left-3"
+                    onClick={() => setVisible((current) => !current)}
+                    aria-label={visible ? 'Hide password' : 'Show password'}
+                    tabIndex={-1}
+                >
+                    <IconEye className="h-5 w-5" />
+                </button>
+            </div>
+            {error ? (
+                <p role="alert" className="mt-1 text-sm font-semibold text-danger">
+                    {error}
+                </p>
+            ) : null}
         </div>
     );
 }
@@ -77,11 +146,28 @@ export function AuthAlert({ tone, children, onDismiss }: { tone: 'error' | 'succ
     );
 }
 
-export function AuthSubmit({ label, pendingLabel, pending, disabled = false }: { label: string; pendingLabel: string; pending: boolean; disabled?: boolean }) {
+export function AuthSubmit({
+    label,
+    pendingLabel,
+    pending,
+    disabled = false,
+    type = 'submit',
+    onClick,
+    className = '!mt-6',
+}: {
+    label: string;
+    pendingLabel: string;
+    pending: boolean;
+    disabled?: boolean;
+    type?: 'submit' | 'button';
+    onClick?: () => void;
+    className?: string;
+}) {
     return (
         <button
-            type="submit"
-            className="btn btn-gradient !mt-6 flex w-full items-center justify-center gap-2 border-0 uppercase shadow-[0_10px_20px_-10px_rgba(67,97,238,0.44)] disabled:cursor-not-allowed disabled:opacity-80"
+            type={type}
+            onClick={onClick}
+            className={`btn btn-gradient ${className} flex w-full items-center justify-center gap-2 border-0 uppercase shadow-[0_10px_20px_-10px_rgba(67,97,238,0.44)] disabled:cursor-not-allowed disabled:opacity-80`}
             disabled={pending || disabled}
             aria-busy={pending}
         >
