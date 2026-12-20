@@ -102,15 +102,49 @@ test('the top bar keeps search, theme, language, envelope, bell, and avatar', ()
 
 test('chat never seeds the signed-in viewer with a stock profile photo', () => {
     const chat = read('components/apps/chat/components-apps-chat.tsx');
+    const chatAvatar = read('components/apps/chat/chat-avatar.tsx');
     const chatPage = read('app/(defaults)/apps/chat/page.tsx');
     assert.doesNotMatch(chat, /useState<ChatViewer>\(\{[^}]*profile-34\.jpeg/);
     assert.doesNotMatch(chat, /path:\s*'profile-\d+\.jpeg'/);
     assert.match(chat, /emptyChatViewer\(\)/);
     assert.match(chat, /ChatViewerAvatar/);
-    assert.match(chat, /animate-pulse rounded-full bg-slate-200 dark:bg-slate-700/);
-    assert.match(chat, /initialsFromName/);
+    assert.match(chat, /ChatPersonAvatar/);
+    assert.match(chatAvatar, /animate-pulse rounded-full bg-slate-200 dark:bg-slate-700/);
+    assert.match(chatAvatar, /initialsFromName/);
     assert.match(chatPage, /chatViewerFromSession/);
     assert.match(chatPage, /initialViewer/);
+});
+
+test('chat avatar shows a pulsing skeleton until the profile photo finishes loading', async () => {
+    const chatAvatar = read('components/apps/chat/chat-avatar.tsx');
+    assert.match(chatAvatar, /imageLoaded/);
+    assert.match(chatAvatar, /imgRef/);
+    assert.match(chatAvatar, /naturalWidth > 0/);
+    assert.match(chatAvatar, /transition-opacity duration-150/);
+    assert.match(chatAvatar, /opacity-0/);
+    assert.match(chatAvatar, /opacity-100/);
+    assert.match(chatAvatar, /onLoad=\{\(\) => setImageLoaded\(true\)\}/);
+    assert.match(chatAvatar, /onError=\{\(\) => setImageFailed\(true\)\}/);
+    assert.match(chatAvatar, /data-chat-avatar="skeleton"/);
+
+    const reactModule = createRequire(import.meta.url)('react') as { cache?: (fn: unknown) => unknown };
+    if (typeof reactModule.cache !== 'function') {
+        reactModule.cache = (fn) => fn;
+    }
+    const { ChatPersonAvatar } = await import('../components/apps/chat/chat-avatar');
+    const loadingHtml = render(createElement(ChatPersonAvatar, { name: 'Demo', path: '', loading: true, className: 'h-10 w-10' }));
+    assert.match(loadingHtml, /data-chat-avatar="skeleton"/);
+    assert.match(loadingHtml, /animate-pulse/);
+
+    const initialsHtml = render(createElement(ChatPersonAvatar, { name: 'Ada Owner', path: '', className: 'h-10 w-10' }));
+    assert.match(initialsHtml, /data-chat-avatar="initials"/);
+    assert.doesNotMatch(initialsHtml, /NEUTRAL_AVATAR/);
+
+    const pendingPhotoHtml = render(
+        createElement(ChatPersonAvatar, { name: 'Ada Owner', path: 'https://cdn.example/photo.jpg', className: 'h-10 w-10' }),
+    );
+    assert.match(pendingPhotoHtml, /data-chat-avatar="skeleton"/);
+    assert.match(pendingPhotoHtml, /opacity-0/);
 });
 
 test('chat uses list-first mobile navigation and mailbox uses the carrier labels', async () => {

@@ -60,8 +60,8 @@ import OnlineStatusDot from '@/components/presence/online-dot';
 import { useIsOnline } from '@/components/presence/online-provider';
 import { ChatMessagePaneSkeleton, ChatThreadRowsSkeleton } from '@/components/layouts/route-skeletons';
 import { AVATAR_UPDATED_EVENT, chooseAvatarUrl, readAvatarUpdatedDetail, readStagedAvatar } from '@/lib/account/avatar-sync';
-import { initialsFromName } from '@/lib/account/settings';
-import { chatAvatarSrc, emptyChatViewer, formatChatClock, nextViewerPath, type ChatContactView, type ChatMessageView, type ChatViewer } from '@/lib/chat/view';
+import { ChatPersonAvatar, ChatViewerAvatar } from '@/components/apps/chat/chat-avatar';
+import { emptyChatViewer, formatChatClock, nextViewerPath, type ChatContactView, type ChatMessageView, type ChatViewer } from '@/lib/chat/view';
 import { resolveChatContact, shouldApplyChatDeepLink } from '@/lib/notifications/envelope-link';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -149,24 +149,6 @@ function ChatMessageBubbleTail({ outgoing }: { outgoing: boolean }) {
         >
             <path fill="currentColor" d="M11 0v14H0c2.6-1.2 5.4-4.2 7.2-8.2C8.7 2.5 9.9 0.8 11 0z" />
         </svg>
-    );
-}
-
-function ChatViewerAvatar({ viewer, loading, className }: { viewer: ChatViewer; loading: boolean; className: string }) {
-    if (loading) {
-        return <span className={`${className} animate-pulse rounded-full bg-slate-200 dark:bg-slate-700`} aria-hidden="true" />;
-    }
-    const path = viewer.path?.trim() ?? '';
-    if (path) {
-        return <img src={chatAvatarSrc(path)} className={`${className} rounded-full object-cover`} alt="" />;
-    }
-    return (
-        <span
-            aria-hidden="true"
-            className={`grid place-content-center rounded-full bg-white-light font-semibold text-primary dark:bg-dark/40 ${className}`}
-        >
-            {initialsFromName(viewer.name)}
-        </span>
     );
 }
 
@@ -905,7 +887,7 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
                                         <div className="flex min-w-0 flex-1 items-center gap-2 p-2">
                                             {manualUnread ? <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" data-chat-unread="dot" /> : null}
                                             <div className="relative shrink-0">
-                                                <img src={chatAvatarSrc(person.path)} className="h-12 w-12 rounded-full object-cover" alt="" />
+                                                <ChatPersonAvatar name={person.name} path={person.path} className="h-12 w-12" />
                                                 {person.group ? null : <OnlineStatusDot userId={person.userId} size="md" />}
                                             </div>
                                             <div className="min-w-0 flex-1 ltr:text-left rtl:text-right">
@@ -1106,7 +1088,7 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
                                         <IconArrowLeft className="h-5 w-5" />
                                     </button>
                                     <div className="relative flex-none">
-                                        <img src={chatAvatarSrc(selectedUser.path)} className="h-10 w-10 rounded-full object-cover sm:h-12 sm:w-12" alt="" />
+                                        <ChatPersonAvatar name={selectedUser.name} path={selectedUser.path} className="h-10 w-10 sm:h-12 sm:w-12" />
                                         {selectedUser.group ? null : <OnlineStatusDot userId={selectedUser.userId} size="md" />}
                                     </div>
                                     <div className="mx-3">
@@ -1232,7 +1214,7 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
                                                                 )}
                                                                 {selectedUser.userId !== message.fromUserId ? (
                                                                     <span className="relative inline-flex">
-                                                                        <img src={chatAvatarSrc(selectedUser.path)} className="h-10 w-10 rounded-full object-cover" alt="" />
+                                                                        <ChatPersonAvatar name={selectedUser.name} path={selectedUser.path} className="h-10 w-10" />
                                                                         {selectedUser.group ? null : <OnlineStatusDot userId={selectedUser.userId} />}
                                                                     </span>
                                                                 ) : (
