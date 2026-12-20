@@ -55,6 +55,7 @@ import {
     shouldAutoSelectFirstConversation,
 } from '@/lib/chat/entry-navigation';
 import { chatDeepLink } from '@/lib/chat/deep-link';
+import { filterChatSidebarList, type ChatSidebarPanel } from '@/lib/chat/sidebar-panel';
 import { applyChatReadMark, applyOwnChatRead, applyPeerReadReceipt, attachChatReadReceipts, attachOwnChatRead, conversationPreviewCheck, deliveryCheckLabel, isChatUnread, readReceiptForMessage, shouldAutoMarkRead, type DeliveryCheck } from '@/lib/chat/receipts';
 import { isLatestOutgoingMessage, shouldEngageTimestampSwipe, swipeOffsetFromDelta } from '@/lib/chat/timestamp-swipe';
 import OnlineStatusDot from '@/components/presence/online-dot';
@@ -217,6 +218,7 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
     const [readMenuFor, setReadMenuFor] = useState<string | null>(null);
     const [threadsReady, setThreadsReady] = useState(false);
     const [newMessageOpen, setNewMessageOpen] = useState(false);
+    const [sidebarPanel, setSidebarPanel] = useState<ChatSidebarPanel>('chats');
     const isOnline = useIsOnline();
     const openUserIdRef = useRef<string | null>(null);
     const openConversationRef = useRef<string | null>(null);
@@ -480,12 +482,8 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
     }, [viewer.id, tenantId]);
 
     useEffect(() => {
-        setFilteredItems(() => {
-            return contacts.filter((d) => {
-                return d.name.toLowerCase().includes(searchUser.toLowerCase());
-            });
-        });
-    }, [searchUser, contacts]);
+        setFilteredItems(filterChatSidebarList(contacts, sidebarPanel, searchUser));
+    }, [searchUser, contacts, sidebarPanel]);
 
     const selectedUser = contacts.find((person) => person.userId === openUserId) ?? null;
     openUserIdRef.current = openUserId;
@@ -494,6 +492,7 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
     useEffect(() => {
         const firstContact = filteredItems[0] ?? null;
         if (
+            sidebarPanel !== 'chats' ||
             !shouldAutoSelectFirstConversation({
                 threadsReady,
                 isWideLayout,
@@ -505,7 +504,7 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
             return;
         }
         selectUserRef.current(firstContact!);
-    }, [threadsReady, isWideLayout, openUserId, filteredItems, awaitingDeepLink]);
+    }, [threadsReady, isWideLayout, openUserId, filteredItems, awaitingDeepLink, sidebarPanel]);
 
     useEffect(() => {
         if (!isShowUserChat) {
@@ -793,7 +792,7 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
                 </Suspense>
             ) : null}
             <div className="relative flex h-[calc(100dvh-175px)] min-h-0 gap-5 overflow-hidden sm:h-[calc(100vh-150px)]">
-                <div data-chat-contact-sidebar="" className={chatContactSidebarClass(isShowUserChat)}>
+                <div data-chat-contact-sidebar="" data-chat-sidebar-panel={sidebarPanel} className={chatContactSidebarClass(isShowUserChat)}>
                     <div className="flex items-center justify-between">
                         <div className="flex items-center">
                             <div className="relative flex-none">
@@ -843,18 +842,27 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
                                 <IconSearch />
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#f4f4f4] text-white-dark hover:bg-primary-light hover:text-primary dark:bg-[#1b2e4b]"
-                            aria-label="New message"
-                            data-chat-new-message-trigger="compose"
-                            onClick={openNewMessageModal}
-                        >
-                            <IconPlus className="h-5 w-5" />
-                        </button>
+                        {sidebarPanel === 'chats' ? (
+                            <button
+                                type="button"
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#f4f4f4] text-white-dark hover:bg-primary-light hover:text-primary dark:bg-[#1b2e4b]"
+                                aria-label="New message"
+                                data-chat-new-message-trigger="chats"
+                                onClick={openNewMessageModal}
+                            >
+                                <IconPlus className="h-5 w-5" />
+                            </button>
+                        ) : null}
                     </div>
                     <div className="flex items-center justify-between text-xs">
-                        <button type="button" className="hover:text-primary">
+                        <button
+                            type="button"
+                            className={sidebarPanel === 'chats' ? 'text-primary' : 'hover:text-primary'}
+                            onClick={() => {
+                                setReadMenuFor(null);
+                                setSidebarPanel('chats');
+                            }}
+                        >
                             <IconMessagesDot className="mx-auto mb-1" />
                             Chats
                         </button>
@@ -864,7 +872,14 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
                             Calls
                         </button>
 
-                        <button type="button" className="hover:text-primary" data-chat-new-message-trigger="contacts" onClick={openNewMessageModal}>
+                        <button
+                            type="button"
+                            className={sidebarPanel === 'contacts' ? 'text-primary' : 'hover:text-primary'}
+                            onClick={() => {
+                                setReadMenuFor(null);
+                                setSidebarPanel('contacts');
+                            }}
+                        >
                             <IconUserPlus className="mx-auto mb-1" />
                             Contacts
                         </button>

@@ -81,8 +81,8 @@ test('new message modal UI wiring and layout guardrails', () => {
     assert.doesNotMatch(modal, /IconCaretRight|icon-caret-right/);
 
     assert.match(chat, /ChatNewMessageModal/);
-    assert.match(chat, /data-chat-new-message-trigger="contacts"/);
-    assert.match(chat, /data-chat-new-message-trigger="compose"/);
+    assert.match(chat, /data-chat-new-message-trigger="chats"/);
+    assert.doesNotMatch(chat, /data-chat-new-message-trigger="contacts"/);
     assert.match(chat, /startChatFromNewMessageModal/);
 });
 
