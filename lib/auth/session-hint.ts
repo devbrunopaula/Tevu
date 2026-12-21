@@ -99,7 +99,7 @@ function claimsFromAccessToken(token: string, now: number): { id: string; email:
 
 /**
  * Reads the user id from the Supabase auth cookie without verifying the signature.
- * Callers must still confirm the user with auth.getUser() before granting access.
+ * Callers must still verify the access token with auth.getClaims() before granting access.
  * Expired and near-expiry tokens return null so the Auth client can refresh them.
  */
 export function hintedUserFromAuthCookies(cookies: CookiePair[], supabaseUrl: string, now = Date.now()): SessionHint | null {
