@@ -11,19 +11,18 @@ import IconShare from '@/components/icon/icon-share';
 import IconTrashLines from '@/components/icon/icon-trash-lines';
 import DeleteLoadsConfirmModal, { type DeleteLoadsConfirmState } from '@/components/loads/delete-loads-confirm-modal';
 import DispatchKpiCards from '@/components/loads/dispatch-kpi-cards';
+import { LoadsToolbar } from '@/components/loads/loads-toolbar';
+import { DEFAULT_LOADS_APPLIED_FILTERS, sortDirectionForLoadsOrder, type LoadsAppliedFilters } from '@/lib/loads/filters';
+import { readImportDraftCount } from '@/lib/loads/import-drafts';
 import { DispatchToggle, StatusHoverSelect } from '@/components/loads/load-workflow';
 import ViewPdfButton from '@/components/loads/view-pdf-button';
 import {
     DISPATCH_COLUMN_ALIGN,
     DISPATCH_COLUMN_LABELS,
-    DISPATCH_PERIODS,
-    DISPATCH_PERIOD_LABELS,
-    LOAD_STATUSES,
-    LOAD_STATUS_LABELS,
     agentLabel,
     cityState,
     driverLabel,
-    filterDispatchTable,
+    filterDispatchTableWithFilters,
     formatAppointment,
     nextSort,
     podMark,
@@ -33,6 +32,7 @@ import {
     type DispatchColumn,
     type DispatchLoad,
     type DispatchPeriod,
+    kpiPeriodFromTable,
     type LoadStatus,
     type SortDirection,
 } from '@/lib/loads/dispatch';
@@ -75,9 +75,9 @@ const DispatchBoard = ({
     const router = useRouter();
     const [rows, setRows] = useState(loads);
     const [query, setQuery] = useState('');
-    const [period, setPeriod] = useState<DispatchPeriod>('all');
-    const [status, setStatus] = useState<LoadStatus | 'all'>('all');
+    const [filters, setFilters] = useState<LoadsAppliedFilters>(DEFAULT_LOADS_APPLIED_FILTERS);
     const [sort, setSort] = useState<{ column: DispatchColumn; direction: SortDirection }>({ column: 'delivery', direction: 'desc' });
+    const [draftCount, setDraftCount] = useState(0);
     const [pendingId, setPendingId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selectedRecords, setSelectedRecords] = useState<DispatchLoad[]>([]);
@@ -90,6 +90,17 @@ const DispatchBoard = ({
     useEffect(() => {
         setRows(loads);
     }, [loads]);
+
+    useEffect(() => {
+        const syncDrafts = () => setDraftCount(readImportDraftCount(tenantId));
+        syncDrafts();
+        window.addEventListener('storage', syncDrafts);
+        window.addEventListener('tevu:loads-draft', syncDrafts);
+        return () => {
+            window.removeEventListener('storage', syncDrafts);
+            window.removeEventListener('tevu:loads-draft', syncDrafts);
+        };
+    }, [tenantId]);
 
     useEffect(() => {
         setSelectedRecords((current) => current.filter((row) => rows.some((item) => item.id === row.id)));
@@ -118,10 +129,22 @@ const DispatchBoard = ({
         return () => observer.disconnect();
     }, []);
 
-    const visible = useMemo(
-        () => sortDispatchLoads(filterDispatchTable(rows, { period, now, query, status, weekDef: weekDefinition }), sort.column, sort.direction),
-        [rows, period, now, query, status, sort, weekDefinition],
-    );
+    const tablePeriod = useMemo((): DispatchPeriod => {
+        const preset = filters.datePreset;
+        if (preset === 'custom' || preset === 'this_quarter') {
+            return 'month';
+        }
+        return preset;
+    }, [filters.datePreset]);
+
+    const visible = useMemo(() => {
+        const filtered = filterDispatchTableWithFilters(rows, { filters, now, query, weekDef: weekDefinition });
+        const dateDirection = sortDirectionForLoadsOrder(filters.sortOrder);
+        if (sort.column === 'delivery') {
+            return sortDispatchLoads(filtered, 'delivery', dateDirection);
+        }
+        return sortDispatchLoads(filtered, sort.column, sort.direction);
+    }, [rows, filters, now, query, sort, weekDefinition]);
 
     const openLoad = (id: string) => {
         router.push(`/loads/${id}`);
@@ -434,61 +457,25 @@ const DispatchBoard = ({
 
     return (
         <div>
-            <DispatchKpiCards loads={rows} tablePeriod={period} weekDefinition={weekDefinition} now={now} />
+            <DispatchKpiCards loads={rows} tablePeriod={kpiPeriodFromTable(tablePeriod)} weekDefinition={weekDefinition} now={now} />
             <div className="panel">
-                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-                    <div className="relative w-56 shrink-0">
-                        <input
-                            type="text"
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                            placeholder="Search Freight Bill #"
-                            aria-label="Search Freight Bill #"
-                            className="form-input w-56 pe-8"
-                        />
-                        {query ? (
-                            <button type="button" className="absolute end-2 top-1/2 -translate-y-1/2 px-1 text-lg leading-none text-white-dark" aria-label="Clear search" onClick={() => setQuery('')}>
-                                ×
-                            </button>
-                        ) : null}
-                    </div>
-                    <select className="form-select w-40 shrink-0" aria-label="Period" value={period} onChange={(event) => setPeriod(event.target.value as DispatchPeriod)}>
-                        {DISPATCH_PERIODS.map((item) => (
-                            <option key={item} value={item}>
-                                {DISPATCH_PERIOD_LABELS[item]}
-                            </option>
-                        ))}
-                    </select>
-                    <select
-                        className="form-select w-44 shrink-0"
-                        aria-label="Status"
-                        value={status}
-                        onChange={(event) => setStatus(event.target.value === 'all' ? 'all' : (event.target.value as LoadStatus))}
+                <LoadsToolbar query={query} onQueryChange={setQuery} filters={filters} onFiltersChange={setFilters} draftCount={draftCount} />
+                <div className="mb-4 flex justify-end">
+                    <button
+                        type="button"
+                        data-loads-toolbar-action="delete-selected"
+                        className="flex items-center p-1 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+                        disabled={bulkTrashDisabled}
+                        aria-label={bulkTrashLabel}
+                        onClick={openBulkDelete}
                     >
-                        <option value="all">All Statuses</option>
-                        {LOAD_STATUSES.map((item) => (
-                            <option key={item} value={item}>
-                                {LOAD_STATUS_LABELS[item]}
-                            </option>
-                        ))}
-                    </select>
-                    <div className="flex shrink-0 items-center">
-                        <button
-                            type="button"
-                            data-loads-toolbar-action="delete-selected"
-                            className="flex items-center p-1 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
-                            disabled={bulkTrashDisabled}
-                            aria-label={bulkTrashLabel}
-                            onClick={openBulkDelete}
-                        >
-                            <IconTrashLines className="shrink-0" />
-                            {selectedCount > 0 ? (
-                                <span className="badge badge-outline-danger ml-1.5 text-xs tabular-nums" aria-hidden>
-                                    {selectedCount}
-                                </span>
-                            ) : null}
-                        </button>
-                    </div>
+                        <IconTrashLines className="shrink-0" />
+                        {selectedCount > 0 ? (
+                            <span className="badge badge-outline-danger ml-1.5 text-xs tabular-nums" aria-hidden>
+                                {selectedCount}
+                            </span>
+                        ) : null}
+                    </button>
                 </div>
                 {error ? (
                     <p className="mb-3 text-sm font-semibold text-danger" role="alert">

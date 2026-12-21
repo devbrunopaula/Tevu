@@ -28,6 +28,11 @@ function load(patch: Partial<DispatchLoad> & Pick<DispatchLoad, 'id'>): Dispatch
         bcoGrossCents: null,
         rpm: null,
         brokerOrAgent: null,
+        referenceNumber: null,
+        poNumber: null,
+        truckNumber: null,
+        trailerNumber: null,
+        customerName: null,
         stopCount: null,
         stops: [],
         hasPod: false,
@@ -48,7 +53,7 @@ test('period ranges use the local calendar and YTD stops today', () => {
     assert.deepEqual(periodRange('ytd', NOW), { start: '2026-01-01', end: '2026-12-18' });
 });
 
-test('KPIs follow the period and the table search only matches the freight bill', () => {
+test('KPIs follow the period and the table search matches expanded fields', () => {
     const rows = [
         load({
             id: 'a',
@@ -114,8 +119,8 @@ test('KPIs follow the period and the table search only matches the freight bill'
         searched.map((item) => item.id),
         ['a'],
     );
-    const cityMiss = filterDispatchTable(rows, { period: 'all', now: NOW, query: 'Austin', status: 'all' });
-    assert.equal(cityMiss.length, 0);
+    const cityHit = filterDispatchTable(rows, { period: 'all', now: NOW, query: 'Austin', status: 'all' });
+    assert.deepEqual(cityHit.map((item) => item.id), ['a']);
     const delivered = filterDispatchTable(rows, { period: 'month', now: NOW, query: '', status: 'delivered' });
     assert.deepEqual(delivered.map((item) => item.id).sort(), ['a', 'd']);
 });

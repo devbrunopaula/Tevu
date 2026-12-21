@@ -4,7 +4,7 @@ import { useTranslation } from '@/components/i18n/use-translation';
 import IconCaretsDown from '@/components/icon/icon-carets-down';
 import IconCaretDown from '@/components/icon/icon-caret-down';
 import IconMinus from '@/components/icon/icon-minus';
-import IconBox from '@/components/icon/icon-box';
+import IconTruck from '@/components/icon/icon-truck';
 import IconCashBanknotes from '@/components/icon/icon-cash-banknotes';
 import IconDroplet from '@/components/icon/icon-droplet';
 import IconNotes from '@/components/icon/icon-notes';
@@ -19,6 +19,7 @@ import IconMenuDashboard from '@/components/icon/menu/icon-menu-dashboard';
 import IconMenuMailbox from '@/components/icon/menu/icon-menu-mailbox';
 import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { shouldCloseMobileDrawer } from '@/lib/navigation/mobile-sidebar';
+import { LOADS_SECTION_PATHS, LOADS_SIDEBAR_ITEMS, canSeeLoadsBilling, initialLoadsSidebarMenu, isLoadsAreaPath } from '@/lib/loads/navigation';
 import { SETTINGS_NAV_ITEMS } from '@/lib/settings/navigation';
 import { IRootState } from '@/store';
 import { saveHideLeftNav } from '@/lib/account/client-settings';
@@ -37,7 +38,10 @@ export function isSidebarLinkActive(pathname: string, href: string): boolean {
 }
 
 export function initialSidebarMenu(pathname: string): string {
-    return pathname === '/settings' || pathname.startsWith('/settings/') ? 'settings' : '';
+    if (pathname === '/settings' || pathname.startsWith('/settings/')) {
+        return 'settings';
+    }
+    return initialLoadsSidebarMenu(pathname);
 }
 
 type SidebarIcon = ComponentType<{ className?: string }>;
@@ -145,6 +149,8 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
         activeLink?.classList.add('active');
         if (initialSidebarMenu(pathname) === 'settings') {
             setCurrentMenu('settings');
+        } else if (isLoadsAreaPath(pathname)) {
+            setCurrentMenu('loads');
         } else {
             expandMenuForActiveSubLink(activeLink);
         }
@@ -197,13 +203,31 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             <SectionHeading label={t('apps')} />
 
                             {canSee('/loads') ? (
-                                <li className="menu nav-item">
-                                    <Link href="/loads" prefetch className={isSidebarLinkActive(pathname, '/loads') ? 'active group' : 'group'}>
+                                <li className="menu nav-item" data-menu="loads">
+                                    <button
+                                        type="button"
+                                        className={`${currentMenu === 'loads' || isLoadsAreaPath(pathname) ? 'active' : ''} nav-link group w-full`}
+                                        onClick={() => toggleMenu('loads')}
+                                    >
                                         <div className="flex items-center">
-                                            <IconBox className="shrink-0 group-hover:!text-primary" />
+                                            <IconTruck className="shrink-0 group-hover:!text-primary" />
                                             <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('loads')}</span>
                                         </div>
-                                    </Link>
+                                        <div className={currentMenu !== 'loads' && !isLoadsAreaPath(pathname) ? '-rotate-90 rtl:rotate-90' : ''}>
+                                            <IconCaretDown />
+                                        </div>
+                                    </button>
+                                    <AnimateHeight duration={300} height={currentMenu === 'loads' || isLoadsAreaPath(pathname) ? 'auto' : 0}>
+                                        <ul className="sub-menu text-gray-500">
+                                            {LOADS_SIDEBAR_ITEMS.filter((item) => item.tab !== 'billing' || canSeeLoadsBilling(account?.role)).map((item) => (
+                                                <li key={item.tab}>
+                                                    <Link href={LOADS_SECTION_PATHS[item.tab]} className={isSidebarLinkActive(pathname, LOADS_SECTION_PATHS[item.tab]) ? 'active' : ''}>
+                                                        {item.label}
+                                                    </Link>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </AnimateHeight>
                                 </li>
                             ) : null}
 

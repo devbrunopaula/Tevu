@@ -1,5 +1,6 @@
 import { DEFAULT_WEEK_DEFINITION, weekDefinitionFromRow, type WeekDefinition } from '@/lib/account/week-definition';
 import type { DispatchLoad, LoadDocumentSummary } from '@/lib/loads/dispatch';
+import { searchExtrasFromPayload } from '@/lib/loads/search';
 import type { ParsedStop } from '@/lib/ratecon-parser';
 import { createClient } from '@/lib/supabase/server';
 
@@ -115,9 +116,11 @@ function mapLoad(row: LoadRow): DispatchLoad {
     const documents = (row.load_documents ?? []).map(mapDocument);
     const rateConfirmation = documents.find((document) => document.docType === 'rate_confirmation') ?? null;
     const parsedStops = readStops(row.parsed_payload);
+    const searchExtras = searchExtrasFromPayload(row.parsed_payload);
     return {
         id: row.id,
         loadNumber: row.load_number,
+        ...searchExtras,
         status: row.status,
         agentCode: row.agent_code,
         driverName: row.driver_name,

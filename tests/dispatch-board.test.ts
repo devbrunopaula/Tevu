@@ -12,7 +12,8 @@ function read(relativePath: string): string {
 test('dispatch board renders Vristo KPI cards from a dedicated component', () => {
     const board = read('components/loads/dispatch-board.tsx');
     const cards = read('components/loads/dispatch-kpi-cards.tsx');
-    assert.match(board, /<DispatchKpiCards loads=\{rows\} tablePeriod=\{period\}/);
+    assert.match(board, /<DispatchKpiCards loads=\{rows\} tablePeriod=/);
+    assert.match(board, /<LoadsToolbar/);
     assert.doesNotMatch(board, /function Kpi\(/);
     assert.match(
         cards,
@@ -45,7 +46,7 @@ test('dispatch board uses company week definition for period filters', () => {
     const page = read('app/(defaults)/loads/page.tsx');
     assert.match(page, /weekDefinition=\{weekDefinition \?\? DEFAULT_WEEK_DEFINITION\}/);
     assert.match(board, /weekDef: weekDefinition/);
-    assert.match(board, /DISPATCH_PERIODS\.map/);
+    assert.match(board, /DEFAULT_LOADS_APPLIED_FILTERS/);
     const dispatch = read('lib/loads/dispatch.ts');
     assert.match(dispatch, /last_week: 'Last Week'/);
 });

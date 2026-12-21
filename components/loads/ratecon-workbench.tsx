@@ -6,7 +6,8 @@ import { MAX_PDF_BYTES, pdfTypeAllowed } from '@/lib/loads/files';
 import { computeBcoPay, formatCents, formatRpm, parseRateConfirmation, type FieldSource, type ParsedRateConfirmation } from '@/lib/ratecon-parser';
 import { SAMPLE_RATE_CONFIRMATION_TEXT } from '@/lib/ratecon-sample';
 import Link from 'next/link';
-import { DragEvent, useMemo, useState } from 'react';
+import { clearImportDraft, persistImportDraft } from '@/lib/loads/import-drafts';
+import { DragEvent, useEffect, useMemo, useState } from 'react';
 
 type Draft = {
     loadNumber: string;
@@ -71,7 +72,13 @@ function fieldTally(parsed: ParsedRateConfirmation) {
     return { filled, review };
 }
 
-const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; canSave: boolean }) => {
+function notifyDraftListeners() {
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('tevu:loads-draft'));
+    }
+}
+
+const RateconWorkbench = ({ tenantId, tenantName, canSave }: { tenantId: string | null; tenantName: string | null; canSave: boolean }) => {
     const [file, setFile] = useState<File | null>(null);
     const [sample, setSample] = useState(false);
     const [parsed, setParsed] = useState<ParsedRateConfirmation | null>(null);
@@ -82,6 +89,14 @@ const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; 
     const [pending, setPending] = useState<'parse' | 'save' | null>(null);
     const [parseBanner, setParseBanner] = useState<{ fileName: string; filled: number; review: number } | null>(null);
     const [saved, setSaved] = useState<{ loadId: string; loadNumber: string } | null>(null);
+
+    useEffect(() => {
+        if (!tenantId) {
+            return;
+        }
+        persistImportDraft(tenantId, { loadNumber: draft.loadNumber, hasFile: Boolean(file) });
+        notifyDraftListeners();
+    }, [tenantId, draft.loadNumber, file]);
 
     const pay = useMemo(() => {
         const linehaul = parseDollars(draft.linehaulDollars);
@@ -203,6 +218,10 @@ const RateconWorkbench = ({ tenantName, canSave }: { tenantName: string | null; 
             if (!result.ok) {
                 setError(result.error);
                 return;
+            }
+            if (tenantId) {
+                clearImportDraft(tenantId);
+                notifyDraftListeners();
             }
             setSaved({ loadId: result.loadId, loadNumber: draft.loadNumber || 'Load' });
         } catch {

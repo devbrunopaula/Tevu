@@ -1,4 +1,6 @@
 import { DEFAULT_WEEK_DEFINITION, jsDayForWeekStart, WEEK_CUTOFF_HOUR, WEEK_CUTOFF_MINUTE, type WeekDefinition } from '@/lib/account/week-definition';
+import type { LoadsAppliedFilters, LoadsDatePreset } from '@/lib/loads/filter-types';
+import { loadMatchesExpandedSearch, type DispatchLoadSearchable, type LoadSearchExtras } from '@/lib/loads/search';
 import { buildLaneStops, roundRpm, type ParsedStop } from '@/lib/ratecon-parser';
 
 /** Stand-in until Settings (issue #22) stores a carrier target. */
@@ -82,7 +84,7 @@ export type LoadDocumentSummary = {
     fileName: string;
 };
 
-export type DispatchLoad = {
+export type DispatchLoad = LoadSearchExtras & {
     id: string;
     loadNumber: string | null;
     status: string;
@@ -663,19 +665,84 @@ export function dispatchKpis(loads: readonly DispatchLoad[]): DispatchKpis {
     };
 }
 
+function thisQuarterRange(now: Date): { start: string; end: string } {
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const quarterStartMonth = Math.floor(month / 3) * 3;
+    return {
+        start: isoDate(year, quarterStartMonth + 1, 1),
+        end: isoDate(year, month + 1, now.getDate()),
+    };
+}
+
+export function loadsInDatePreset(
+    loads: readonly DispatchLoad[],
+    preset: LoadsDatePreset,
+    now: Date,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+    custom?: { from: string | null; to: string | null },
+): DispatchLoad[] {
+    if (preset === 'custom') {
+        const from = custom?.from ?? null;
+        const to = custom?.to ?? null;
+        if (!from && !to) {
+            return [...loads];
+        }
+        return loads.filter((load) => {
+            const day = anchorDate(load);
+            if (!day) {
+                return false;
+            }
+            if (from && day < from) {
+                return false;
+            }
+            if (to && day > to) {
+                return false;
+            }
+            return true;
+        });
+    }
+    if (preset === 'this_quarter') {
+        const bounds = thisQuarterRange(now);
+        return loads.filter((load) => {
+            const day = anchorDate(load);
+            return day != null && day >= bounds.start && day <= bounds.end;
+        });
+    }
+    if (preset === 'week' || preset === 'last_week' || preset === 'month' || preset === 'last_month' || preset === 'ytd' || preset === 'all') {
+        return loadsInPeriod(loads, preset, now, weekDef);
+    }
+    return [...loads];
+}
+
 export function filterDispatchTable(
     loads: readonly DispatchLoad[],
     input: { period: DispatchPeriod; now: Date; query: string; status: LoadStatus | 'all'; weekDef?: WeekDefinition },
 ): DispatchLoad[] {
-    const needle = input.query.trim().toLowerCase();
-    return loadsInPeriod(loads, input.period, input.now, input.weekDef).filter((load) => {
-        if (input.status !== 'all' && load.status !== input.status) {
+    return filterDispatchTableWithFilters(loads as DispatchLoadSearchable[], {
+        filters: {
+            sortOrder: 'newest',
+            datePreset: input.period,
+            customFrom: null,
+            customTo: null,
+            status: input.status,
+        },
+        now: input.now,
+        query: input.query,
+        weekDef: input.weekDef,
+    });
+}
+
+export function filterDispatchTableWithFilters(
+    loads: readonly DispatchLoadSearchable[],
+    input: { filters: LoadsAppliedFilters; now: Date; query: string; weekDef?: WeekDefinition },
+): DispatchLoad[] {
+    const { customFrom, customTo, status, datePreset } = input.filters;
+    return loadsInDatePreset(loads, datePreset, input.now, input.weekDef, { from: customFrom, to: customTo }).filter((load) => {
+        if (status !== 'all' && load.status !== status) {
             return false;
         }
-        if (!needle) {
-            return true;
-        }
-        return (load.loadNumber ?? '').toLowerCase().includes(needle);
+        return loadMatchesExpandedSearch(load, input.query);
     });
 }
 
