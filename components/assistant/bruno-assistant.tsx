@@ -6,7 +6,7 @@ import { TevuLoader } from '@/components/elements/tevu-loader';
 import IconPlus from '@/components/icon/icon-plus';
 import IconSend from '@/components/icon/icon-send';
 import IconX from '@/components/icon/icon-x';
-import { BRUNO_GREETING, BRUNO_STARTER_CHIPS, BRUNO_TRY_AGAIN } from '@/lib/assistant/copy';
+import { BRUNO_GREETING, BRUNO_OPEN_EVENT, BRUNO_STARTER_CHIPS, BRUNO_TRY_AGAIN } from '@/lib/assistant/copy';
 import { brunoScreenLabel } from '@/lib/assistant/screen';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 type ChatMessage = {
     role: 'user' | 'assistant';
     content: string;
+    logId?: string;
 };
 
 const MAX_CHARS = 1000;
@@ -39,6 +40,9 @@ type BrunoAssistantFrameProps = {
     initialPending?: boolean;
     initialFocused?: boolean;
     fetchImpl?: typeof fetch;
+    enabled?: boolean;
+    greeting?: string;
+    chips?: readonly string[];
 };
 
 export function BrunoAssistantFrame({
@@ -48,6 +52,9 @@ export function BrunoAssistantFrame({
     initialPending = false,
     initialFocused = false,
     fetchImpl = fetch,
+    enabled = true,
+    greeting = BRUNO_GREETING,
+    chips = BRUNO_STARTER_CHIPS,
 }: BrunoAssistantFrameProps) {
     const [open, setOpen] = useState(defaultOpen);
     const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
@@ -57,10 +64,17 @@ export function BrunoAssistantFrame({
     const [helpful, setHelpful] = useState<'up' | 'down' | null>(null);
     const scroller = useRef<HTMLDivElement>(null);
     const requestId = useRef(0);
+    const lastLogId = useRef<string | null>(null);
 
     const screen = brunoScreenLabel(pathname);
     const hasAssistantReply = messages.some((message) => message.role === 'assistant');
     const stage = brunoStage({ pending, focused: focused && open, hasAssistantReply });
+
+    useEffect(() => {
+        const onOpen = () => setOpen(true);
+        window.addEventListener(BRUNO_OPEN_EVENT, onOpen);
+        return () => window.removeEventListener(BRUNO_OPEN_EVENT, onOpen);
+    }, []);
 
     useEffect(() => {
         if (!open) {
@@ -96,6 +110,24 @@ export function BrunoAssistantFrame({
         setDraft('');
         setPending(false);
         setHelpful(null);
+        lastLogId.current = null;
+    };
+
+    const sendFeedback = async (value: 'up' | 'down') => {
+        setHelpful(value);
+        const logId = lastLogId.current;
+        if (!logId) {
+            return;
+        }
+        try {
+            await fetchImpl('/api/assistant/feedback', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ logId, helpful: value === 'up' }),
+            });
+        } catch {
+            // Local selection still stands if the rating could not be stored.
+        }
     };
 
     const send = async (text: string) => {
@@ -118,12 +150,14 @@ export function BrunoAssistantFrame({
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ messages: next.slice(-10), currentPath: pathname }),
             });
-            const payload = (await response.json().catch(() => null)) as { error?: string; message?: { content?: string } } | null;
+            const payload = (await response.json().catch(() => null)) as { error?: string; message?: { content?: string }; logId?: string } | null;
             if (token !== requestId.current) {
                 return;
             }
             const reply = response.ok && payload?.message?.content ? payload.message.content : payload?.error || BRUNO_TRY_AGAIN;
-            setMessages((current) => [...current, { role: 'assistant', content: reply }]);
+            const logId = response.ok && typeof payload?.logId === 'string' ? payload.logId : undefined;
+            lastLogId.current = logId ?? null;
+            setMessages((current) => [...current, { role: 'assistant', content: reply, logId }]);
         } catch {
             if (token !== requestId.current) {
                 return;
@@ -163,7 +197,7 @@ export function BrunoAssistantFrame({
         <>
             {open ? (
                 <button type="button" className="bruno-overlay" aria-label="Close Bruno" onClick={() => setOpen(false)} />
-            ) : (
+            ) : enabled ? (
                 <button
                     type="button"
                     className="bruno-launcher"
@@ -179,7 +213,7 @@ export function BrunoAssistantFrame({
                         Bruno
                     </span>
                 </button>
-            )}
+            ) : null}
 
             {open ? (
                 <section className="bruno-panel" role="dialog" aria-modal="true" aria-labelledby="bruno-title" data-testid="bruno-panel" data-bruno-stage={stage}>
@@ -212,11 +246,11 @@ export function BrunoAssistantFrame({
                         {messages.length === 0 ? (
                             <>
                                 <div className="bruno-reply bruno-greeting">
-                                    <p>{BRUNO_GREETING}</p>
+                                    <p>{greeting}</p>
                                 </div>
                                 <p className="mt-4 text-xs font-semibold text-[#888ea8]">Quick help for this page</p>
                                 <div className="bruno-chips mt-2">
-                                    {BRUNO_STARTER_CHIPS.map((chip) => (
+                                    {chips.map((chip) => (
                                         <button key={chip} type="button" className="bruno-chip" onClick={() => void send(chip)} disabled={pending}>
                                             <span className="bruno-chip-spark" aria-hidden="true">
                                                 ✦
@@ -247,7 +281,7 @@ export function BrunoAssistantFrame({
                                                             className={`bruno-feedback-icon${helpful === 'up' ? ' is-active' : ''}`}
                                                             aria-label="Helpful"
                                                             aria-pressed={helpful === 'up'}
-                                                            onClick={() => setHelpful('up')}
+                                                            onClick={() => void sendFeedback('up')}
                                                         >
                                                             👍
                                                         </button>
@@ -256,7 +290,7 @@ export function BrunoAssistantFrame({
                                                             className={`bruno-feedback-icon${helpful === 'down' ? ' is-active' : ''}`}
                                                             aria-label="Not helpful"
                                                             aria-pressed={helpful === 'down'}
-                                                            onClick={() => setHelpful('down')}
+                                                            onClick={() => void sendFeedback('down')}
                                                         >
                                                             👎
                                                         </button>
@@ -316,9 +350,36 @@ export function BrunoAssistantFrame({
 export default function BrunoAssistant() {
     const pathname = usePathname() || '/';
     const [mounted, setMounted] = useState(false);
+    const [enabled, setEnabled] = useState(true);
+    const [greeting, setGreeting] = useState(BRUNO_GREETING);
+    const [chips, setChips] = useState<string[]>([...BRUNO_STARTER_CHIPS]);
 
     useEffect(() => {
         setMounted(true);
+    }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        void fetch('/api/assistant/status')
+            .then((response) => (response.ok ? response.json() : null))
+            .then((payload: { enabled?: boolean; greeting?: string; chips?: string[] } | null) => {
+                if (cancelled || !payload) {
+                    return;
+                }
+                if (typeof payload.enabled === 'boolean') {
+                    setEnabled(payload.enabled);
+                }
+                if (typeof payload.greeting === 'string' && payload.greeting.trim()) {
+                    setGreeting(payload.greeting);
+                }
+                if (Array.isArray(payload.chips) && payload.chips.length > 0) {
+                    setChips(payload.chips.filter((chip) => typeof chip === 'string' && chip.trim()));
+                }
+            })
+            .catch(() => undefined);
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     if (!mounted || typeof document === 'undefined') {
@@ -326,5 +387,8 @@ export default function BrunoAssistant() {
     }
 
     const target = document.querySelector('.main-section') ?? document.body;
-    return createPortal(<BrunoAssistantFrame pathname={pathname} />, target);
+    return createPortal(
+        <BrunoAssistantFrame pathname={pathname} enabled={enabled} greeting={greeting} chips={chips} />,
+        target,
+    );
 }

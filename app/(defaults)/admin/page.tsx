@@ -20,9 +20,14 @@ const AdminPage = async () => {
                     <RoleBadge label={access.account.roleLabel} />
                 </div>
                 <p className="mt-4 text-white-dark">Cross-tenant tools will live here. This screen does not list tenant business data.</p>
-                <Link href="/admin/api" className="mt-4 inline-flex text-sm font-semibold text-primary">
-                    API Controls
-                </Link>
+                <div className="mt-4 flex flex-col gap-2">
+                    <Link href="/admin/bruno-ai" className="inline-flex text-sm font-semibold text-primary">
+                        Bruno AI Control
+                    </Link>
+                    <Link href="/admin/api" className="inline-flex text-sm font-semibold text-primary">
+                        API Controls
+                    </Link>
+                </div>
             </div>
         </PlaceholderPage>
     );

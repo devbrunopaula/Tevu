@@ -2317,3 +2317,54 @@ html[dir='rtl'] .bruno-panel {
     }
 }
 
+.bruno-article-editor h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0e1726;
+}
+
+.bruno-article-editor strong {
+    font-weight: 700;
+    color: #0e1726;
+}
+
+.bruno-article-editor p {
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.bruno-article-editor ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: bruno-steps;
+}
+
+.bruno-article-editor ol li {
+    position: relative;
+    padding-left: 22px;
+    margin: 0 0 6px;
+    font-size: 14px;
+    counter-increment: bruno-steps;
+}
+
+.bruno-article-editor ol li::before {
+    content: counter(bruno-steps) '.';
+    position: absolute;
+    left: 0;
+    font-weight: 600;
+    color: #4361ee;
+}
+
+.bruno-article-editor ul {
+    margin: 0 0 10px;
+    padding-left: 18px;
+}
+
+.bruno-article-editor a {
+    color: #4361ee;
+    font-weight: 600;
+}
+
