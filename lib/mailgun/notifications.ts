@@ -8,7 +8,7 @@ export function withInboundNotificationGuard(writer: NotificationWriter): Notifi
             try {
                 await writer.insert(draft);
             } catch (error) {
-                console.error('Inbound rate confirmation notification failed.', error);
+                console.error('Inbound email notification failed.', error);
             }
         },
     };
@@ -70,6 +70,39 @@ export async function notifyInboundRateConfirmation(input: {
                 body,
                 href,
                 dedupeKey: `inbound-email:${input.loadId}:${member.userId}`,
+            } satisfies NotificationDraft),
+        ),
+    );
+}
+
+export async function notifyInboundFuelReceipt(input: {
+    tenantId: string;
+    receiptNumber: string | null;
+    vendor: string | null;
+    lineCount: number;
+    mailgunSignatureToken: string;
+    listMembers: (tenantId: string) => Promise<TenantMember[]>;
+    notifications: NotificationWriter;
+}): Promise<void> {
+    const members = await input.listMembers(input.tenantId);
+    const recipients = members.filter((member) => member.role === 'tenant_owner' || member.role === 'dispatcher');
+    const receiptLabel = input.receiptNumber ? `Receipt ${input.receiptNumber}` : 'A fuel receipt';
+    const vendorLabel = input.vendor ? ` from ${input.vendor}` : '';
+    const linesLabel = input.lineCount === 1 ? '1 fuel line' : `${input.lineCount} fuel lines`;
+    const title = 'Fuel receipt received by email';
+    const body = `${receiptLabel}${vendorLabel} was imported (${linesLabel}).`;
+    const href = '/fuel';
+
+    await Promise.all(
+        recipients.map((member) =>
+            input.notifications.insert({
+                tenantId: input.tenantId,
+                userId: member.userId,
+                type: 'system',
+                title,
+                body,
+                href,
+                dedupeKey: `inbound-fuel-receipt:${input.mailgunSignatureToken}:${member.userId}`,
             } satisfies NotificationDraft),
         ),
     );

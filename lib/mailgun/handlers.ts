@@ -1,7 +1,12 @@
-import { countAttachmentFields, firstValidPdfAttachment } from '@/lib/mailgun/attachments';
+import { countAttachmentFields, firstInboundDocumentAttachment } from '@/lib/mailgun/attachments';
+import { routeInboundDocument } from '@/lib/mailgun/classify';
 import { financialFieldsUnchanged, pdfSha256Hex, summarizeFinancialChanges } from '@/lib/mailgun/dedupe';
+import { extractInboundDocumentText, type InboundDocumentText } from '@/lib/mailgun/document-text';
 import { MailgunConfigError, MailgunHttpError } from '@/lib/mailgun/errors';
+import { ingestInboundFuelReceipt } from '@/lib/mailgun/fuel-ingest';
 import { notifyInboundRateConfirmation, notifyInboundRateRevision } from '@/lib/mailgun/notifications';
+import type { InboundOcrExtractor } from '@/lib/mailgun/ocr';
+import { fuelReceiptOcrConfigured } from '@/lib/mailgun/ocr';
 import { extractInboundRecipientToken } from '@/lib/mailgun/recipient';
 import { readMailgunSigningKey, verifyMailgunSignature } from '@/lib/mailgun/signature';
 import type { InboundMailgunStore } from '@/lib/mailgun/store';
@@ -76,6 +81,8 @@ export async function postInbound(
         getServiceClient: () => SupabaseClient;
         getNotifications: () => NotificationWriter;
         extractText?: (bytes: Uint8Array) => Promise<string>;
+        extractOcr?: InboundOcrExtractor;
+        ocrConfigured?: boolean;
     },
 ): Promise<Response> {
     try {
@@ -145,8 +152,8 @@ export async function postInbound(
             attachmentCount,
         };
 
-        const attachment = await firstValidPdfAttachment(formData);
-        if (!attachment) {
+        const document = await firstInboundDocumentAttachment(formData);
+        if (!document) {
             await store.insertEvent({
                 tenant_id: ctx.tenantId,
                 mailgun_signature_token: token,
@@ -163,33 +170,10 @@ export async function postInbound(
             return Response.json({ ok: true, status: 'ignored_no_pdf' });
         }
 
-        const pdfSha256 = pdfSha256Hex(attachment.bytes);
-        const duplicateLoadId = await store.findLoadIdByPdfHash(ctx.tenantId, pdfSha256);
-        if (duplicateLoadId) {
-            await store.insertEvent({
-                tenant_id: ctx.tenantId,
-                mailgun_signature_token: token,
-                message_id: messageId,
-                recipient: ctx.recipient,
-                sender,
-                subject,
-                attachment_count: attachmentCount,
-                status: 'ignored_duplicate',
-                load_id: duplicateLoadId,
-                error_message: null,
-                pdf_sha256: pdfSha256,
-            });
-            return Response.json({ ok: true, status: 'ignored_duplicate', load_id: duplicateLoadId });
-        }
-
-        const service = deps.getServiceClient();
-        let storagePath: string | null = null;
-        try {
-            const extractText = deps.extractText ?? extractPdfText;
-            let rawText = '';
-            try {
-                rawText = (await extractText(attachment.bytes)).slice(0, INBOUND_RAW_TEXT_LIMIT);
-            } catch {
+        const pdfSha256 = pdfSha256Hex(document.bytes);
+        if (document.kind === 'pdf') {
+            const duplicateLoadId = await store.findLoadIdByPdfHash(ctx.tenantId, pdfSha256);
+            if (duplicateLoadId) {
                 await store.insertEvent({
                     tenant_id: ctx.tenantId,
                     mailgun_signature_token: token,
@@ -198,12 +182,120 @@ export async function postInbound(
                     sender,
                     subject,
                     attachment_count: attachmentCount,
-                    status: 'failed',
-                    load_id: null,
-                    error_message: 'Could not read PDF text.',
+                    status: 'ignored_duplicate',
+                    load_id: duplicateLoadId,
+                    error_message: null,
                     pdf_sha256: pdfSha256,
                 });
-                return Response.json({ ok: true, status: 'failed' });
+                return Response.json({ ok: true, status: 'ignored_duplicate', load_id: duplicateLoadId });
+            }
+        }
+
+        const emailBody = stringField(formData, 'stripped-text') ?? stringField(formData, 'body-plain') ?? '';
+        let extracted: InboundDocumentText;
+        try {
+            extracted = await extractInboundDocumentText({
+                document,
+                emailBody,
+                extractPdfText: deps.extractText ?? extractPdfText,
+                extractOcr: deps.extractOcr,
+                ocrConfigured: deps.ocrConfigured ?? fuelReceiptOcrConfigured(),
+            });
+        } catch {
+            await store.insertEvent({
+                tenant_id: ctx.tenantId,
+                mailgun_signature_token: token,
+                message_id: messageId,
+                recipient: ctx.recipient,
+                sender,
+                subject,
+                attachment_count: attachmentCount,
+                status: 'failed',
+                load_id: null,
+                error_message: document.kind === 'pdf' ? 'Could not read PDF text.' : 'Could not read the attached image.',
+                pdf_sha256: pdfSha256,
+            });
+            return Response.json({ ok: true, status: 'failed' });
+        }
+
+        const decision = routeInboundDocument({
+            text: extracted.text,
+            subject,
+            sender,
+            fileName: document.fileName,
+            kind: document.kind,
+        });
+        if (decision.route === 'fuel_receipt') {
+            return ingestInboundFuelReceipt({
+                store,
+                service: deps.getServiceClient(),
+                notifications: deps.getNotifications(),
+                tenantId: ctx.tenantId,
+                token,
+                messageId,
+                recipient: ctx.recipient,
+                sender,
+                subject,
+                attachmentCount,
+                document,
+                extracted,
+                contentSha256: pdfSha256,
+            });
+        }
+
+        if (document.kind !== 'pdf') {
+            const errorMessage =
+                extracted.ocrStatus === 'unavailable'
+                    ? 'Fuel receipt OCR is not configured, and the image is not a fuel receipt.'
+                    : 'Image attachment is not a fuel receipt.';
+            await store.insertEvent({
+                tenant_id: ctx.tenantId,
+                mailgun_signature_token: token,
+                message_id: messageId,
+                recipient: ctx.recipient,
+                sender,
+                subject,
+                attachment_count: attachmentCount,
+                status: 'failed',
+                load_id: null,
+                error_message: errorMessage,
+                pdf_sha256: pdfSha256,
+            });
+            return Response.json({ ok: true, status: 'failed', ocr_status: extracted.ocrStatus });
+        }
+
+        const attachment = {
+            fieldName: document.fieldName,
+            fileName: document.fileName,
+            mimeType: document.mimeType,
+            bytes: document.bytes,
+        };
+
+        const service = deps.getServiceClient();
+        let storagePath: string | null = null;
+        try {
+            let rawText = '';
+            if (extracted.source === 'pdf') {
+                rawText = extracted.text.slice(0, INBOUND_RAW_TEXT_LIMIT);
+            } else {
+                try {
+                    rawText = (await (deps.extractText ?? extractPdfText)(attachment.bytes)).slice(0, INBOUND_RAW_TEXT_LIMIT);
+                } catch {
+                    await store.insertEvent({
+                        tenant_id: ctx.tenantId,
+                        mailgun_signature_token: token,
+                        message_id: messageId,
+                        recipient: ctx.recipient,
+                        sender,
+                        subject,
+                        attachment_count: attachmentCount,
+                        status: 'failed',
+                        load_id: null,
+                        error_message: 'Could not read PDF text.',
+                        pdf_sha256: pdfSha256,
+                    });
+                    return Response.json({ ok: true, status: 'failed' });
+                }
             }
 
             const parsed = parseRateConfirmation(rawText);
