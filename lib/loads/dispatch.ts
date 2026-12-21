@@ -158,6 +158,8 @@ export type DispatchLoad = LoadSearchExtras & {
     /** Instant recorded when a driver marks delivery. Distinct from the appointment in deliveryAt. */
     deliveredAt?: string | null;
     loadedMiles: number | null;
+    /** Empty miles from the saved payload when present. Missing values are treated as zero on Reports. */
+    deadheadMiles?: number | null;
     linehaulCents: number | null;
     fscCents: number | null;
     accessorialsCents: number | null;

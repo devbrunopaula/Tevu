@@ -2,6 +2,7 @@ import { DEFAULT_WEEK_DEFINITION, weekDefinitionFromRow, type WeekDefinition } f
 import type { AppRole } from '@/lib/auth/access';
 import type { DispatchLoad, LoadDocumentSummary } from '@/lib/loads/dispatch';
 import { canViewLoadFinancials } from '@/lib/loads/detail';
+import { deadheadMilesFromPayload } from '@/lib/loads/reports';
 import { searchExtrasFromPayload } from '@/lib/loads/search';
 import type { ParsedStop } from '@/lib/ratecon-parser';
 import { createClient } from '@/lib/supabase/server';
@@ -195,6 +196,7 @@ function mapLoad(row: LoadRow, includeFinancials = true): DispatchLoad {
         pickedUpAt: row.picked_up_at ?? null,
         deliveredAt: row.delivered_at ?? null,
         loadedMiles: asNumber(row.loaded_miles),
+        deadheadMiles: deadheadMilesFromPayload(row.parsed_payload, asNumber(row.loaded_miles)),
         linehaulCents: includeFinancials ? asNumber(row.linehaul_cents) : null,
         fscCents: includeFinancials ? asNumber(row.fsc_cents) : null,
         accessorialsCents: includeFinancials ? asNumber(row.accessorials_cents) : null,

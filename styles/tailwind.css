@@ -749,6 +749,9 @@
     .datatables .mantine-datatable-row td {
         @apply !border-white-light/40 !px-3 !py-3 dark:!border-[#191e3a];
     }
+    .datatables .mantine-datatable-footer td {
+        @apply !border-white-light/40 !bg-[#f6f8fa] !px-3 !py-3 !font-bold dark:!border-[#191e3a] dark:!bg-[#1a2941];
+    }
 
     .loads-dispatch-datatable .mantine-datatable-table,
     .loads-dispatch-datatable table.mantine-datatable-table {
@@ -757,26 +760,32 @@
         max-width: none;
     }
     .loads-dispatch-datatable .mantine-datatable-header th,
-    .loads-dispatch-datatable .mantine-datatable-row td {
+    .loads-dispatch-datatable .mantine-datatable-row td,
+    .loads-dispatch-datatable .mantine-datatable-footer td {
         @apply !px-2.5 !py-2.5;
     }
     .loads-dispatch-datatable table.mantine-datatable-table thead th,
-    .loads-dispatch-datatable table.mantine-datatable-table tbody td {
+    .loads-dispatch-datatable table.mantine-datatable-table tbody td,
+    .loads-dispatch-datatable table.mantine-datatable-table tfoot td {
         @apply !px-2.5 !py-2.5;
     }
     @media (max-width: 1199px) {
         .loads-dispatch-datatable .mantine-datatable-header th,
         .loads-dispatch-datatable .mantine-datatable-row td,
+        .loads-dispatch-datatable .mantine-datatable-footer td,
         .loads-dispatch-datatable table.mantine-datatable-table thead th,
-        .loads-dispatch-datatable table.mantine-datatable-table tbody td {
+        .loads-dispatch-datatable table.mantine-datatable-table tbody td,
+        .loads-dispatch-datatable table.mantine-datatable-table tfoot td {
             @apply !px-2 !py-2.5;
         }
     }
     @media (min-width: 1280px) {
         .loads-dispatch-datatable .mantine-datatable-header th,
         .loads-dispatch-datatable .mantine-datatable-row td,
+        .loads-dispatch-datatable .mantine-datatable-footer td,
         .loads-dispatch-datatable table.mantine-datatable-table thead th,
-        .loads-dispatch-datatable table.mantine-datatable-table tbody td {
+        .loads-dispatch-datatable table.mantine-datatable-table tbody td,
+        .loads-dispatch-datatable table.mantine-datatable-table tfoot td {
             @apply !px-4 !py-3;
         }
     }
@@ -789,6 +798,12 @@
         @apply absolute end-0 top-0 z-[2] h-full w-3 shrink-0 cursor-col-resize touch-none;
     }
 
+    @media (pointer: coarse) {
+        .loads-col-resize-handle {
+            @apply w-5;
+        }
+    }
+
     .loads-col-resize-handle::after {
         content: '';
         @apply absolute end-0 top-1 bottom-1 w-0.5 rounded-full bg-transparent transition-colors;
@@ -798,6 +813,44 @@
     .loads-col-resize-handle.loads-col-resize-handle--active::after,
     .loads-col-resize-handle:active::after {
         @apply bg-[#4361EE];
+    }
+
+    /* iPhone cards; iPad/desktop table. iPhone landscape (short height) stays on cards. */
+    .reports-profit-table {
+        display: none;
+    }
+    .reports-profit-cards {
+        display: block;
+    }
+    .reports-profit-table.loads-dispatch-datatable .mantine-datatable-table,
+    .reports-profit-table.loads-dispatch-datatable table.mantine-datatable-table {
+        width: 100%;
+        min-width: 100%;
+        table-layout: fixed;
+    }
+    .reports-profit-table .mantine-datatable-header th,
+    .reports-profit-table .mantine-datatable-row td,
+    .reports-profit-table .mantine-datatable-footer td,
+    .reports-profit-table table.mantine-datatable-table thead th,
+    .reports-profit-table table.mantine-datatable-table tbody td,
+    .reports-profit-table table.mantine-datatable-table tfoot td {
+        overflow: hidden;
+    }
+    @media (min-width: 768px) and (min-height: 520px) {
+        .reports-profit-table {
+            display: block;
+        }
+        .reports-profit-cards {
+            display: none;
+        }
+    }
+    @media (min-width: 1024px) {
+        .reports-profit-table {
+            display: block;
+        }
+        .reports-profit-cards {
+            display: none;
+        }
     }
 
     /* code hightlight */
