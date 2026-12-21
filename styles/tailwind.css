@@ -1029,6 +1029,14 @@ img.dark-img {
     .fleet-span-side {
         grid-column: 2;
         grid-row: 1 / span 3;
+        /* height 0 keeps this card out of the row sizing; min-height 100% then
+           stretches it to the left stack. */
+        height: 0;
+        min-height: 100%;
+    }
+    .fleet-span-side .fleet-profit {
+        height: auto;
+        min-height: 100%;
     }
     .fleet-docs-inline {
         display: block;
@@ -1139,6 +1147,14 @@ img.dark-img {
     .fleet-span-side {
         grid-column: span 4 / span 4;
         grid-row: span 3 / span 3;
+        /* height 0 keeps this card out of the row sizing; min-height 100% then
+           stretches it to the left stack. */
+        height: 0;
+        min-height: 100%;
+    }
+    .fleet-span-side .fleet-profit {
+        height: auto;
+        min-height: 100%;
     }
     .fleet-split {
         grid-template-columns: repeat(12, minmax(0, 1fr));

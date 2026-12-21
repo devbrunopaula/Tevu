@@ -10,6 +10,13 @@ import FleetFuelMpgSnapshot from './fleet-fuel-mpg-snapshot';
 import FleetRecentDocuments from './fleet-recent-documents';
 import { FleetChartSlot, FleetDotsMenu, FleetPeriodButton } from './fleet-shared';
 
+function netProfitLabel(cents: number | null): string {
+    if (cents == null || !Number.isFinite(cents)) {
+        return '$0.00';
+    }
+    return formatCents(cents);
+}
+
 function barLabel(dollars: number): string {
     if (!Number.isFinite(dollars) || dollars <= 0) {
         return '';
@@ -34,9 +41,9 @@ function weeklyChartOptions(days: FleetWeeklyProfitDay[]): ApexOptions {
             bar: {
                 horizontal: false,
                 columnWidth: '58%',
-                borderRadius: 6,
+                borderRadius: 8,
                 borderRadiusApplication: 'around',
-                borderRadiusWhenStacked: 'all',
+                borderRadiusWhenStacked: 'last',
                 dataLabels: {
                     position: 'center',
                 },
@@ -89,11 +96,11 @@ function weeklyChartOptions(days: FleetWeeklyProfitDay[]): ApexOptions {
 
 export default function FleetProfitability({ metrics, showDocuments = true }: { metrics: FleetOverviewMetrics; showDocuments?: boolean }) {
     const [ready, setReady] = useState(false);
-    const [chartHeight, setChartHeight] = useState(300);
+    const [chartHeight, setChartHeight] = useState(168);
 
     useEffect(() => {
         setReady(true);
-        const apply = () => setChartHeight(window.innerWidth < 1024 ? 168 : 300);
+        const apply = () => setChartHeight(window.innerWidth < 1024 ? 168 : 176);
         apply();
         window.addEventListener('resize', apply);
         return () => window.removeEventListener('resize', apply);
@@ -129,14 +136,14 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
             <div className="px-5">
                 <div className="flex items-end justify-between gap-3 rounded-lg bg-[#F4F5FF] px-4 py-4 dark:bg-primary/10">
                     <div>
-                        <div className="fleet-profit-figure font-extrabold leading-none tabular-nums text-black dark:text-white-light">{formatCents(metrics.profitability.netProfitCents)}</div>
+                        <div className="fleet-profit-figure font-extrabold leading-none tabular-nums text-black dark:text-white-light">{netProfitLabel(metrics.profitability.netProfitCents)}</div>
                         <p className="mt-2 text-[13px] font-semibold text-[#888ea8]">BCO Net Profit</p>
                     </div>
                     <FleetPeriodButton label="This month" />
                 </div>
             </div>
 
-            <div className="px-5 pb-1 pt-4">
+            <div className="fleet-profit-chart px-5 pb-1 pt-4">
                 <div className="mb-2 flex items-center justify-between">
                     <span className="text-sm font-bold text-black dark:text-white-light">Weekly Profit</span>
                     <FleetPeriodButton label="This week" />
@@ -187,7 +194,7 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
 
 function WeekBarLabels({ days, revenueDollars }: { days: FleetWeeklyProfitDay[]; revenueDollars: number[] }) {
     const layerRef = useRef<HTMLDivElement>(null);
-    const [marks, setMarks] = useState<Array<{ left: number; top: number }>>([]);
+    const [marks, setMarks] = useState<Array<{ left: number; top: number } | null>>([]);
 
     useEffect(() => {
         const layer = layerRef.current;
@@ -197,11 +204,14 @@ function WeekBarLabels({ days, revenueDollars }: { days: FleetWeeklyProfitDay[];
         }
         const place = () => {
             const rootBox = root.getBoundingClientRect();
-            const blues = Array.from(root.querySelectorAll('.apexcharts-bar-area')).filter((node) => (node.getAttribute('fill') || '').includes('67,97,238'));
+            const blues = Array.from(root.querySelectorAll('.apexcharts-bar-area')).filter((node) => (node.getAttribute('fill') || '').replace(/\s/g, '').includes('67,97,238'));
             setMarks(
                 blues.map((node) => {
                     const box = node.getBoundingClientRect();
-                    return { left: box.left - rootBox.left + box.width / 2, top: box.top - rootBox.top + 8 };
+                    if (box.height < 16) {
+                        return null;
+                    }
+                    return { left: box.left - rootBox.left + box.width / 2, top: box.top - rootBox.top + box.height / 2 - 6 };
                 }),
             );
         };
