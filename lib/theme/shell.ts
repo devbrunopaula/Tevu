@@ -27,7 +27,17 @@ export function defaultAccountShell(): AccountShell {
 
 export function serverShellKey(server: ServerShell): string {
     const layout = server.layout ?? DEFAULT_LAYOUT;
-    return [server.theme ?? '', server.hideLeftNav ? '1' : '0', server.language ?? '', layout.navigationPosition, layout.layoutStyle, layout.direction, layout.navbarType, layout.routerTransition].join('|');
+    return [
+        server.theme ?? '',
+        server.hideLeftNav ? '1' : '0',
+        server.language ?? '',
+        layout.navigationPosition,
+        layout.layoutStyle,
+        layout.direction,
+        layout.navbarType,
+        layout.routerTransition,
+        String(layout.sidebarIdleSeconds),
+    ].join('|');
 }
 
 /**

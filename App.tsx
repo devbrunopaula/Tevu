@@ -3,7 +3,9 @@ import { PropsWithChildren, useEffect, useLayoutEffect, useRef, useState } from 
 import { useDispatch, useSelector } from 'react-redux';
 import { usePathname } from 'next/navigation';
 import { IRootState } from '@/store';
-import { toggleRTL, toggleTheme, toggleMenu, toggleLayout, toggleAnimation, toggleNavbar, toggleSemidark, setHideLeftNav } from '@/store/themeConfigSlice';
+import { shellMenuClass } from '@/lib/navigation/sidebar-shell';
+import { writeSidebarIdleSecondsToStorage } from '@/lib/navigation/sidebar-idle';
+import { toggleRTL, toggleTheme, toggleMenu, toggleLayout, toggleAnimation, toggleNavbar, toggleSemidark, setHideLeftNav, setSidebarIdleSeconds } from '@/store/themeConfigSlice';
 import Loading from '@/components/layouts/loading';
 import { getTranslation } from '@/i18n';
 import { setLocale } from '@/i18n';
@@ -69,6 +71,8 @@ function App({
             dispatch(toggleRTL(decision.shell.layout.direction));
             dispatch(toggleAnimation(decision.shell.layout.routerTransition));
             dispatch(toggleNavbar(decision.shell.layout.navbarType));
+            dispatch(setSidebarIdleSeconds(decision.shell.layout.sidebarIdleSeconds));
+            writeSidebarIdleSecondsToStorage(decision.shell.layout.sidebarIdleSeconds);
             setLocale(decision.shell.language);
         }
         setNavReady(true);
@@ -86,9 +90,11 @@ function App({
         return () => media.removeEventListener('change', onChange);
     }, [deviceTheme, dispatch, themeConfig.theme]);
 
+    const shellMenu = shellMenuClass(navReady ? themeConfig.menu : initialLayout.navigationPosition);
+
     return (
         <div
-            className={`${(themeConfig.sidebar && 'toggle-sidebar') || ''} ${(navReady ? themeConfig.hideLeftNav : initialHideLeftNav) ? 'hide-left-nav' : ''} ${themeConfig.menu} ${themeConfig.layout} ${
+            className={`${(themeConfig.sidebar && 'toggle-sidebar') || ''} ${(navReady ? themeConfig.hideLeftNav : initialHideLeftNav) ? 'hide-left-nav' : ''} ${shellMenu} ${themeConfig.layout} ${
                 themeConfig.rtlClass
             } main-section relative w-full max-w-full overflow-x-clip font-nunito text-sm font-normal antialiased`}
         >

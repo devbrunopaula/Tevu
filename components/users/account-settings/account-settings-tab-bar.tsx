@@ -50,7 +50,7 @@ export function AccountSettingsTabBar({ role, active, onSelect }: { role: AppRol
                     <button
                         type="button"
                         onClick={() => onSelect(tab)}
-                        className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b border-transparent p-4 hover:border-primary hover:text-primary ${active === tab ? '!border-primary text-primary' : ''}`}
+                        className={`btn-touch-tab flex shrink-0 items-center gap-2 whitespace-nowrap border-b border-transparent p-4 ${active === tab ? '!border-primary text-primary' : ''}`}
                     >
                         <TabIcon tab={tab} />
                         {t(TAB_LABEL[tab])}
