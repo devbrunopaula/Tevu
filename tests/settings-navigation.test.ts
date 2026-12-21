@@ -108,6 +108,7 @@ test('the user section lists profile, settings pages, and API docs', () => {
     const importAnchor = html.match(/<a[^>]*href="\/settings\/import"[^>]*>/)?.[0] ?? '';
     assert.match(importAnchor, /\bactive\b/);
     assert.equal(html.includes('href="/admin/api"'), false);
+    assert.equal(html.includes('href="/admin/bruno-ai"'), false);
     assert.equal(html.includes('href="/profit-map"'), false);
 
     const driverHtml = renderAt('/settings/account', driver);
@@ -119,6 +120,7 @@ test('the user section lists profile, settings pages, and API docs', () => {
 
     const adminHtml = renderAt('/admin/api', admin);
     assert.match(adminHtml, /href="\/admin\/api"/);
+    assert.match(adminHtml, /href="\/admin\/bruno-ai"/);
     assert.equal(adminHtml.includes('href="/bco-driver-test"'), false);
 });
 

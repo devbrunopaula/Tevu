@@ -221,6 +221,12 @@ test('Bruno stage follows idle, listening, thinking, and ready', () => {
     assert.equal(brunoStage({ pending: false, focused: false, hasAssistantReply: true }), 'ready');
 });
 
+test('the launcher stays hidden when Bruno is turned off', () => {
+    const html = renderToStaticMarkup(createElement(BrunoAssistantFrame, { pathname: '/loads', enabled: false }));
+    assert.doesNotMatch(html, /data-testid="bruno-launcher"/);
+    assert.doesNotMatch(html, /data-testid="bruno-panel"/);
+});
+
 test('closed launcher is a solo cut-out with a ground shadow and no name pill', () => {
     const html = renderToStaticMarkup(createElement(BrunoAssistantFrame, { pathname: '/loads' }));
     assert.match(html, /aria-label="Open Bruno Help Assistant"/);
