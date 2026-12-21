@@ -46,6 +46,8 @@ const PUBLIC_PATHS = [
     '/office',
     '/api/stripe/webhook',
     '/api/mailgun/inbound',
+    // POST /api/fuel/ocr authenticates Bearer JWT and cookies in the route handler.
+    '/api/fuel/ocr',
     '/api/v1',
     '/docs',
     '/api/auth/passkey/authenticate',

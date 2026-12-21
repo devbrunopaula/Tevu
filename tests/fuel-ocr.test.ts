@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { decideAccess, isPublicPath } from '../lib/auth/access';
 import {
     buildFuelOcrPrompt,
     decodeFuelOcrImage,
@@ -17,6 +19,12 @@ import {
 } from '../lib/fuel-ocr';
 
 const tinyPngBase64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]).toString('base64');
+
+test('middleware allows unauthenticated access so the route can enforce Bearer JWT auth', () => {
+    assert.equal(isPublicPath('/api/fuel/ocr'), true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/api/fuel/ocr' }).allow, true);
+    assert.match(readFileSync('middleware.ts', 'utf8'), /decideAccess/);
+});
 
 test('strips whitespace and data URLs from base64 payloads', () => {
     assert.equal(stripBase64DataUrl(`  data:image/png;base64,${tinyPngBase64}  `), tinyPngBase64);
