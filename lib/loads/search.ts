@@ -1,7 +1,7 @@
 import { cityState, type DispatchLoad } from '@/lib/loads/dispatch';
 
 export const LOADS_SEARCH_PLACEHOLDER =
-    'Search Load #, Agency #, Truck #, Trailer #, City, Agent, Driver...';
+    'Search Load #, Agency #, Truck #, Trailer #, City, Agent, Driver';
 
 export type LoadSearchExtras = {
     referenceNumber: string | null;

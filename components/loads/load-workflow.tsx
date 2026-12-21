@@ -2,15 +2,32 @@
 
 import {
     DISPATCH_STATUS_LABELS,
+    LOAD_STATUS_BADGE,
     LOAD_STATUSES,
     LOAD_STATUS_LABELS,
     dispatchLabel,
     isDispatchStatus,
     isLoadStatus,
     loadStatusTextClass,
+    statusLabel,
     type DispatchStatus,
     type LoadStatus,
 } from '@/lib/loads/dispatch';
+
+export function LoadStatusBadge({ status }: { status: string }) {
+    const key = isLoadStatus(status) ? status : 'booked';
+    const tone = LOAD_STATUS_BADGE[key];
+    return (
+        <span className={`inline-flex h-[22px] items-center rounded-[4px] px-2 text-[11px] font-semibold leading-none ${tone.badge} ${tone.text}`}>
+            {statusLabel(status)}
+        </span>
+    );
+}
+
+export function LoadStatusBar({ status }: { status: string }) {
+    const key = isLoadStatus(status) ? status : 'booked';
+    return <span aria-hidden className={`inline-block h-6 w-[3px] shrink-0 rounded-[2px] ${LOAD_STATUS_BADGE[key].bar}`} />;
+}
 
 /** Colored hover-table status control (no badge pills). */
 export function StatusHoverSelect({ value, disabled, label, onChange }: { value: string; disabled?: boolean; label: string; onChange: (status: LoadStatus) => void }) {

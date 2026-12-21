@@ -38,6 +38,15 @@ const LOAD_COLUMNS = [...LOAD_BASE_COLUMNS, ...LOAD_MONEY_COLUMNS].join(', ');
 
 const LOAD_OPERATIONAL_COLUMNS = LOAD_BASE_COLUMNS.join(', ');
 
+const LOAD_BILLING_COLUMNS = ['payment_due', 'invoice_amount_cents', 'amount_received_cents'].join(', ');
+
+function missingBillingColumn(message: string | undefined): boolean {
+    if (!message) {
+        return false;
+    }
+    return /payment_due|invoice_amount_cents|amount_received_cents|schema cache/i.test(message);
+}
+
 const UNAVAILABLE = 'Saved loads are not available yet. Apply the latest migration to this dev database.';
 
 type DocumentRow = { id: string; doc_type: string; file_name: string; created_at?: string | null };
@@ -71,6 +80,9 @@ type LoadRow = {
     parsed_payload: unknown;
     created_at: string | null;
     updated_at: string | null;
+    payment_due?: string | null;
+    invoice_amount_cents?: number | string | null;
+    amount_received_cents?: number | string | null;
     load_documents: DocumentRow[] | null;
 };
 
@@ -91,10 +103,34 @@ export async function getTenantWeekDefinition(tenantId: string): Promise<WeekDef
     }
 }
 
+async function selectLoads(
+    filter: { column: 'tenant_id' | 'id'; value: string },
+    single: boolean,
+    options?: { columns?: string; tenantId?: string | null },
+) {
+    const columns = options?.columns ?? `${LOAD_COLUMNS}, ${LOAD_BILLING_COLUMNS}`;
+    const supabase = createClient();
+    const run = (select: string) => {
+        let query = supabase.from('loads').select(select).eq(filter.column, filter.value);
+        if (options?.tenantId) {
+            query = query.eq('tenant_id', options.tenantId);
+        }
+        if (filter.column === 'tenant_id') {
+            query = query.order('delivery_date', { ascending: false }).limit(500);
+        }
+        return single ? query.maybeSingle() : query;
+    };
+    const first = await run(columns);
+    if (!first.error || !columns.includes('payment_due') || !missingBillingColumn(first.error.message)) {
+        return first;
+    }
+    const fallback = columns.replace(`, ${LOAD_BILLING_COLUMNS}`, '');
+    return run(fallback);
+}
+
 export async function listTenantLoads(tenantId: string): Promise<{ loads: DispatchLoad[]; error: string | null }> {
     try {
-        const supabase = createClient();
-        const { data, error } = await supabase.from('loads').select(LOAD_COLUMNS).eq('tenant_id', tenantId).order('delivery_date', { ascending: false }).limit(500);
+        const { data, error } = await selectLoads({ column: 'tenant_id', value: tenantId }, false);
         if (error) {
             return { loads: [], error: UNAVAILABLE };
         }
@@ -114,12 +150,11 @@ export async function getTenantLoad(
             return empty;
         }
         const financials = canViewLoadFinancials(scope.role);
-        const supabase = createClient();
-        let query = supabase.from('loads').select(financials ? LOAD_COLUMNS : LOAD_OPERATIONAL_COLUMNS).eq('id', loadId);
-        if (scope.role !== 'platform_super_admin' && scope.tenantId) {
-            query = query.eq('tenant_id', scope.tenantId);
-        }
-        const { data, error } = await query.maybeSingle();
+        const columns = financials ? `${LOAD_COLUMNS}, ${LOAD_BILLING_COLUMNS}` : LOAD_OPERATIONAL_COLUMNS;
+        const { data, error } = await selectLoads({ column: 'id', value: loadId }, true, {
+            columns,
+            tenantId: scope.role === 'platform_super_admin' ? null : scope.tenantId,
+        });
         if (error) {
             return { load: null, tenantId: null, error: UNAVAILABLE };
         }
@@ -174,6 +209,9 @@ function mapLoad(row: LoadRow, includeFinancials = true): DispatchLoad {
         documents,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
+        paymentDue: includeFinancials ? (row.payment_due ?? null) : null,
+        invoiceAmountCents: includeFinancials ? asNumber(row.invoice_amount_cents ?? null) : null,
+        amountReceivedCents: includeFinancials ? asNumber(row.amount_received_cents ?? null) : null,
     };
 }
 

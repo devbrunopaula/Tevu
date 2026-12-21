@@ -116,6 +116,28 @@ export type LoadDocumentSummary = {
     createdAt?: string | null;
 };
 
+export const LOAD_STATUS_BADGE: Record<LoadStatus, { bar: string; badge: string; text: string }> = {
+    booked: { bar: 'bg-[#e2a03f]', badge: 'bg-[#fff9ed]', text: 'text-[#e2a03f]' },
+    picked_up: { bar: 'bg-[#2196f3]', badge: 'bg-[#e7f6ff]', text: 'text-[#2196f3]' },
+    in_route: { bar: 'bg-[#4361ee]', badge: 'bg-[#eaf1ff]', text: 'text-[#4361ee]' },
+    delivered: { bar: 'bg-[#00ab55]', badge: 'bg-[#ddf5f0]', text: 'text-[#00ab55]' },
+    settled: { bar: 'bg-[#009688]', badge: 'bg-[#e0f2f1]', text: 'text-[#009688]' },
+};
+
+/** Plain Dispatch column copy from the Loads table frame. */
+export function dispatchBoardLabel(load: { status: string; dispatchStatus: string }): string {
+    if (load.status === 'delivered') {
+        return 'Delivered';
+    }
+    if (load.status === 'settled') {
+        return 'Settled';
+    }
+    if (load.status === 'in_route' || load.dispatchStatus === 'confirmed') {
+        return 'Dispatched';
+    }
+    return 'Pending';
+}
+
 export type DispatchLoad = LoadSearchExtras & {
     id: string;
     loadNumber: string | null;
@@ -150,6 +172,9 @@ export type DispatchLoad = LoadSearchExtras & {
     documents: LoadDocumentSummary[];
     createdAt: string | null;
     updatedAt: string | null;
+    paymentDue?: string | null;
+    amountReceivedCents?: number | null;
+    invoiceAmountCents?: number | null;
 };
 
 export type DispatchKpis = {
@@ -660,6 +685,47 @@ export function compareAvgRpmPeriod(
         ...compareNumericPeriods(currentCentsPerMile, priorCentsPerMile),
         currentRpm,
         priorRpm,
+    };
+}
+
+export type LoadsBoardKpis = {
+    weekCount: number;
+    weekCents: number | null;
+    monthCount: number;
+    monthCents: number | null;
+    deliveredCount: number;
+    awaitingSettlementCount: number;
+    settledCount: number;
+    settledCents: number | null;
+};
+
+function sumGrossCents(loads: readonly DispatchLoad[]): number | null {
+    let total = 0;
+    let any = false;
+    for (const load of loads) {
+        if (load.bcoGrossCents != null && Number.isFinite(load.bcoGrossCents)) {
+            total += load.bcoGrossCents;
+            any = true;
+        }
+    }
+    return any ? total : null;
+}
+
+/** Four Loads-tab cards: This Week, This Month, Delivered, Settled. */
+export function loadsBoardKpis(loads: readonly DispatchLoad[], now: Date, weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION): LoadsBoardKpis {
+    const week = loadsInPeriod(loads, 'week', now, weekDef);
+    const month = loadsInPeriod(loads, 'month', now, weekDef);
+    const delivered = loads.filter((load) => load.status === 'delivered');
+    const settled = loads.filter((load) => load.status === 'settled');
+    return {
+        weekCount: week.length,
+        weekCents: sumGrossCents(week),
+        monthCount: month.length,
+        monthCents: sumGrossCents(month),
+        deliveredCount: delivered.length,
+        awaitingSettlementCount: delivered.length,
+        settledCount: settled.length,
+        settledCents: sumGrossCents(settled),
     };
 }
 

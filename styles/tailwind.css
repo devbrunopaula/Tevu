@@ -1392,6 +1392,10 @@ img.dark-img {
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
+    width: 100%;
+}
+.loads-toolbar-filter {
+    margin-left: auto;
 }
 
 /* 500–639px: search on row 1; compact selects + Drafts + Filter on row 2. */
@@ -1427,6 +1431,7 @@ img.dark-img {
         margin-left: auto;
         flex: 0 0 auto;
         flex-wrap: nowrap;
+        width: auto;
     }
     .loads-toolbar-drafts {
         padding-left: 0.75rem;
@@ -1481,8 +1486,9 @@ img.dark-img {
     }
     .loads-toolbar-actions {
         margin-left: 0;
-        flex: 0 0 auto;
+        flex: 1 1 auto;
         flex-wrap: nowrap;
+        width: auto;
     }
     .loads-toolbar-drafts {
         padding-left: 0.75rem;
