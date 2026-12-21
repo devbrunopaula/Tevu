@@ -168,7 +168,7 @@ function MobileStat({ label, value, valueClass = '' }: { label: string; value: s
 /** Playwright / SSR fixture: same chrome, cards, and truck rows as ReportsBoard. */
 export function LoadsVisualReportsPreview() {
     return (
-        <div data-reports-preview className="pb-24 md:pb-0">
+        <div data-reports-preview className="pb-24 lg:pb-0">
             <div className="mb-6 flex min-w-0 flex-col gap-4 lg:mb-8">
                 <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <h1 className={LOADS_PAGE_TITLE}>Reports</h1>
@@ -290,7 +290,7 @@ export function LoadsVisualReportsPreview() {
                         </tfoot>
                     </table>
                 </div>
-                <div className="mt-4 flex flex-col gap-1 pr-24 text-left text-[12px] text-[#888ea8] sm:flex-row sm:items-start sm:justify-between sm:pr-28 md:pr-0">
+                <div className="mt-4 flex flex-col gap-1 pr-24 text-left text-[12px] text-[#888ea8] sm:flex-row sm:items-start sm:justify-between sm:pr-28 lg:pr-0">
                     <p>Each row is one truck for the selected range. Miles = loaded + deadhead (14,920 + 1,840).</p>
                     <p className="text-left sm:text-right">Net Earnings = Revenue − Driver − Fuel − Truck Cost</p>
                 </div>

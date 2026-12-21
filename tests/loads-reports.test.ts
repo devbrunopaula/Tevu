@@ -221,7 +221,10 @@ test('Reports tab mounts an independent screen with TevuLoader and no leftover p
     assert.doesNotMatch(board, /this truck report/);
     assert.match(board, /pr-24/);
     assert.match(board, /sm:pr-28/);
-    assert.match(board, /pb-24 md:pb-0/);
+    assert.match(board, /pb-24 lg:pb-0/);
+    assert.match(board, /lg:pr-0/);
+    assert.doesNotMatch(board, /md:pr-0/);
+    assert.doesNotMatch(board, /md:pb-0/);
     assert.doesNotMatch(board, /h-\[7\.5rem\]/);
     assert.match(board, /noTruncate/);
     assert.match(reports, /Last 30 Days/);
