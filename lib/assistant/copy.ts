@@ -1,4 +1,4 @@
-export const BRUNO_GREETING = "Hi, I'm Bruno! Ask me anything about loads, billing, fuel, or settings.";
+export const BRUNO_GREETING = "Hi! I'm Bruno. Ask me anything about your loads, billing, fuel, or settings.";
 
 export const BRUNO_STARTER_CHIPS = [
     'How do I create a load?',

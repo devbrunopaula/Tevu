@@ -9,10 +9,10 @@ export type BrunoStage = keyof typeof BRUNO_STAGE_SRC;
 
 /** Iridescent halo hugging the cut-out. Idle is the softest; Ready is the fullest. */
 export const BRUNO_GLOW: Record<BrunoStage, string> = {
-    idle: 'drop-shadow(0 0 3px rgba(56,189,248,0.55)) drop-shadow(0 0 7px rgba(67,97,238,0.35))',
-    listening: 'drop-shadow(0 0 4px #38BDF8) drop-shadow(0 0 9px rgba(67,97,238,0.75)) drop-shadow(0 0 12px rgba(139,92,246,0.45))',
-    thinking: 'drop-shadow(0 0 5px #38BDF8) drop-shadow(0 0 10px #4361EE) drop-shadow(0 0 14px #8B5CF6) drop-shadow(0 0 18px rgba(236,72,153,0.55))',
-    ready: 'drop-shadow(0 0 6px #38BDF8) drop-shadow(0 0 11px #4361EE) drop-shadow(0 0 16px #8B5CF6) drop-shadow(0 0 20px #EC4899)',
+    idle: 'drop-shadow(0 0 2px rgba(56,189,248,0.28)) drop-shadow(0 0 5px rgba(67,97,238,0.16))',
+    listening: 'drop-shadow(0 0 3px rgba(56,189,248,0.45)) drop-shadow(0 0 7px rgba(67,97,238,0.35)) drop-shadow(0 0 10px rgba(139,92,246,0.22))',
+    thinking: 'drop-shadow(0 0 3px rgba(56,189,248,0.38)) drop-shadow(0 0 6px rgba(67,97,238,0.28)) drop-shadow(0 0 9px rgba(139,92,246,0.2))',
+    ready: 'drop-shadow(0 0 2px rgba(56,189,248,0.32)) drop-shadow(0 0 6px rgba(67,97,238,0.2)) drop-shadow(0 0 8px rgba(139,92,246,0.14))',
 };
 
 type BrunoMascotProps = {

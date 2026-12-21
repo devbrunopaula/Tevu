@@ -7,7 +7,6 @@ const REPLACEMENTS: Array<[RegExp, string]> = [
     [/\bgrok\b/gi, 'Bruno'],
     [/\blandstar\b/gi, 'rate confirmation'],
     [/\btenant\b/gi, 'company'],
-    [/\bapi\b/gi, 'keys'],
 ];
 
 /** Last-line cleanup so a model reply cannot surface internal names in the product. */

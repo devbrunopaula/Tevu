@@ -3,6 +3,7 @@
 import { BrunoMascot, type BrunoStage } from '@/components/assistant/bruno-mascot';
 import { renderBrunoMarkdown } from '@/components/assistant/bruno-markdown';
 import { TevuLoader } from '@/components/elements/tevu-loader';
+import IconPlus from '@/components/icon/icon-plus';
 import IconSend from '@/components/icon/icon-send';
 import IconX from '@/components/icon/icon-x';
 import { BRUNO_GREETING, BRUNO_STARTER_CHIPS, BRUNO_TRY_AGAIN } from '@/lib/assistant/copy';
@@ -187,25 +188,24 @@ export function BrunoAssistantFrame({
                     </div>
                     <header className="bruno-header">
                         <BrunoMascot stage={stage} size="header" alt="Bruno" />
-                        <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
+                        <div className="bruno-header-copy">
+                            <div className="bruno-header-title-row">
                                 <h2 id="bruno-title" className="text-lg font-extrabold leading-none text-black dark:text-white-light">
                                     Bruno
                                 </h2>
-                                <span className="h-2 w-2 rounded-full bg-[#00ab55]" aria-hidden="true" />
-                                <span className="bruno-ai-pill">AI</span>
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-[#00ab55]" aria-hidden="true" />
                             </div>
                             <p className="mt-1 text-[13px] font-semibold text-[#888ea8]">Tevu Help Assistant</p>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                            <button type="button" className="bruno-text-button" onClick={resetChat}>
-                                New chat
+                        <div className="bruno-header-actions">
+                            <p className="bruno-context">Viewing: {screen}</p>
+                            <button type="button" className="bruno-icon-button" aria-label="New chat" title="New chat" onClick={resetChat}>
+                                <IconPlus className="h-4 w-4" />
                             </button>
                             <button type="button" className="bruno-icon-button" aria-label="Close Bruno" onClick={() => setOpen(false)}>
                                 <IconX className="h-4 w-4" />
                             </button>
                         </div>
-                        <p className="bruno-context">Viewing: {screen}</p>
                     </header>
 
                     <div ref={scroller} className="bruno-scroll">
@@ -218,7 +218,10 @@ export function BrunoAssistantFrame({
                                 <div className="bruno-chips mt-2">
                                     {BRUNO_STARTER_CHIPS.map((chip) => (
                                         <button key={chip} type="button" className="bruno-chip" onClick={() => void send(chip)} disabled={pending}>
-                                            {chip}
+                                            <span className="bruno-chip-spark" aria-hidden="true">
+                                                ✦
+                                            </span>
+                                            <span>{chip}</span>
                                         </button>
                                     ))}
                                 </div>
@@ -237,13 +240,25 @@ export function BrunoAssistantFrame({
                                             <div className="min-w-0 flex-1">
                                                 <div className="bruno-reply">{renderBrunoMarkdown(message.content)}</div>
                                                 {index === messages.length - 1 && !pending ? (
-                                                    <div className="mt-2 flex items-center gap-2 text-xs text-[#888ea8]">
+                                                    <div className="bruno-feedback mt-2">
                                                         <span>Was this helpful?</span>
-                                                        <button type="button" className={helpful === 'up' ? 'font-bold text-primary' : ''} aria-label="Helpful" aria-pressed={helpful === 'up'} onClick={() => setHelpful('up')}>
-                                                            Yes
+                                                        <button
+                                                            type="button"
+                                                            className={`bruno-feedback-icon${helpful === 'up' ? ' is-active' : ''}`}
+                                                            aria-label="Helpful"
+                                                            aria-pressed={helpful === 'up'}
+                                                            onClick={() => setHelpful('up')}
+                                                        >
+                                                            👍
                                                         </button>
-                                                        <button type="button" className={helpful === 'down' ? 'font-bold text-primary' : ''} aria-label="Not helpful" aria-pressed={helpful === 'down'} onClick={() => setHelpful('down')}>
-                                                            No
+                                                        <button
+                                                            type="button"
+                                                            className={`bruno-feedback-icon${helpful === 'down' ? ' is-active' : ''}`}
+                                                            aria-label="Not helpful"
+                                                            aria-pressed={helpful === 'down'}
+                                                            onClick={() => setHelpful('down')}
+                                                        >
+                                                            👎
                                                         </button>
                                                     </div>
                                                 ) : null}

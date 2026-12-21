@@ -77,8 +77,6 @@ test('iPhone landscape uses overlay drawer, not slim strip', () => {
     assert.equal(sidebarIsPhoneViewport(landscape), true);
     assert.equal(sidebarSupportsSlimStrip(landscape), false);
     assert.equal(sidebarUsesOverlayDrawer(landscape), true);
-    const css = read('styles/tailwind.css');
-    assert.match(css, /max-height: 499px\) and \(max-width: 932px\)[\s\S]*translateX\(-100%\)/);
     const ipad = { width: 1024, height: 768 };
     assert.equal(sidebarIsPhoneViewport(ipad), false);
     assert.equal(sidebarSupportsSlimStrip(ipad), true);

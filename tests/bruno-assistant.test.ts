@@ -28,7 +28,7 @@ function chatRequest(body: unknown) {
     });
 }
 
-const BANNED = [/\btenant\b/i, /supabase/i, /\brls\b/i, /\bgrok\b/i, /\bxai\b/i, /x\.ai/i, /\bapi\b/i, /landstar/i];
+const BANNED = [/\btenant\b/i, /supabase/i, /\brls\b/i, /\bgrok\b/i, /\bxai\b/i, /x\.ai/i, /landstar/i];
 
 test('knowledge base matches the help doc and stays free of internal names', () => {
     const doc = read('docs/help/bruno-knowledge-base.md').trim();
@@ -175,6 +175,11 @@ test('replies that name internal systems are cleaned before they reach the scree
     assert.match(cleaned, /company/);
     assert.match(cleaned, /Bruno/);
     assert.match(cleaned, /rate confirmation/);
+    assert.match(cleaned, /API/);
+});
+
+test('sanitization keeps API Docs readable', () => {
+    assert.equal(sanitizeAssistantText('Open API Docs from the sidebar.'), 'Open API Docs from the sidebar.');
 });
 
 test('each person can ask twenty questions a minute', async () => {
@@ -227,14 +232,17 @@ test('closed launcher is a solo cut-out with a ground shadow and no name pill', 
 test('open drawer greets with starter chips and a cut-out header', () => {
     const html = renderToStaticMarkup(createElement(BrunoAssistantFrame, { pathname: '/loads', defaultOpen: true }));
     assert.match(html, /data-testid="bruno-panel"/);
-    assert.match(html, /Hi, I(?:&#x27;|')m Bruno! Ask me anything about loads, billing, fuel, or settings\./);
+    assert.match(html, /Hi! I(?:&#x27;|')m Bruno\. Ask me anything about your loads, billing, fuel, or settings\./);
     for (const chip of BRUNO_STARTER_CHIPS) {
         assert.match(html, new RegExp(chip.replace(/[?]/g, '\\?')));
     }
-    assert.equal(BRUNO_GREETING.includes('loads, billing, fuel, or settings'), true);
+    assert.match(html, /bruno-chip-spark/);
+    assert.match(html, /✦/);
+    assert.equal(BRUNO_GREETING.includes('your loads, billing, fuel, or settings'), true);
     assert.match(html, /Tevu Help Assistant/);
-    assert.match(html, />AI</);
-    assert.match(html, /New chat/);
+    assert.doesNotMatch(html, /bruno-ai-pill/);
+    assert.match(html, /aria-label="New chat"/);
+    assert.match(html, /bruno-header-actions/);
     assert.match(html, /aria-label="Close Bruno"/);
     assert.match(html, /Viewing: Loads/);
     assert.match(html, /Ask Bruno anything\.\.\./);
@@ -293,6 +301,9 @@ test('thinking, listening, and ready states use the matching cut-out', () => {
     assert.match(ready, /<ol/);
     assert.match(ready, /<ul/);
     assert.match(ready, /Viewing: Billing/);
+    assert.match(ready, /bruno-feedback-icon/);
+    assert.match(ready, /👍/);
+    assert.doesNotMatch(ready, />\s*Yes\s*</);
 });
 
 test('markdown stays as elements instead of raw html', () => {
