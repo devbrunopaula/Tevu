@@ -12,30 +12,22 @@ function read(relativePath: string): string {
 test('dispatch board renders Vristo KPI cards from a dedicated component', () => {
     const board = read('components/loads/dispatch-board.tsx');
     const cards = read('components/loads/dispatch-kpi-cards.tsx');
-    assert.match(board, /<DispatchKpiCards loads=\{rows\} tablePeriod=/);
+    assert.match(board, /<DispatchKpiCards loads=\{rows\} weekDefinition=\{weekDefinition\}/);
     assert.match(board, /<LoadsToolbar/);
     const tabs = read('components/loads/loads-line-tabs.tsx');
     assert.match(tabs, /border-primary text-primary/);
     assert.doesNotMatch(board, /function Kpi\(/);
-    assert.match(
-        cards,
-        /mb-4 grid auto-rows-fr grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4/,
-    );
-    assert.match(cards, /panel flex h-full flex-col justify-between !p-4/);
-    assert.match(cards, />Active Loads</);
-    assert.match(cards, />BCO Gross</);
-    assert.match(cards, />Avg Rate Per Mile</);
-    assert.match(cards, /rpmSparklineSeries/);
-    assert.match(cards, /grid grid-cols-2 gap-4/);
-    assert.match(cards, /react-apexcharts/);
-    assert.match(cards, /TevuLoader/);
-    assert.match(cards, /priorKpiPeriodLabel/);
-    assert.match(cards, />Fuel Surcharge</);
-    assert.match(cards, /compareFuelSurchargePeriod/);
-    assert.match(cards, /from-\[#00ab55\] to-\[#1abc9c\]/);
-    assert.match(cards, /text-\[#009688\]/);
-    assert.match(cards, /sumKpiBcoLinehaulShareCents/);
-    assert.match(cards, /from '@\/components\/dropdown'/);
+    assert.match(cards, /grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4/);
+    assert.match(cards, /label="This Week"/);
+    assert.match(cards, /label="This Month"/);
+    assert.match(cards, /label="Delivered"/);
+    assert.match(cards, /Awaiting settlement/);
+    assert.match(cards, /label="Settled"/);
+    assert.match(cards, /loadsBoardKpis/);
+    assert.doesNotMatch(cards, />Active Loads</);
+    assert.doesNotMatch(cards, />BCO Gross</);
+    assert.doesNotMatch(cards, />Fuel Surcharge</);
+    assert.doesNotMatch(cards, /react-apexcharts/);
 });
 
 test('loads page passes canDeleteLoads for carrier owners and platform admins', () => {
@@ -49,10 +41,10 @@ test('loads table keeps city and state on one nowrap segment', () => {
     const fixture = read('lib/loads/visual-fixture-loads.ts');
     assert.match(route, /data-loads-city-state/);
     assert.match(route, /whitespace-nowrap/);
-    assert.match(board, /LoadsPlaceLine/);
+    assert.match(board, /CityStateNowrap/);
     assert.match(board, /LoadRouteNowrap/);
     assert.match(board, /loads-dispatch-datatable datatables hidden min-w-0 w-full overflow-x-auto md:block/);
-    assert.match(board, /panel !p-3 sm:!p-5/);
+    assert.match(board, /panel !p-3 md:!p-4 xl:!p-5/);
     const contentAnimation = read('components/layouts/content-animation.tsx');
     assert.match(contentAnimation, /pathname\?\.startsWith\('\/loads'\)/);
     assert.match(contentAnimation, /px-3 pb-5 pt-5 sm:px-4 sm:pb-6 sm:pt-6 xl:p-6/);

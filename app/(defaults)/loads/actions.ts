@@ -1,7 +1,9 @@
 'use server';
 
-import { canAccessPath } from '@/lib/auth/access';
+import { canAccessPath, type AppRole } from '@/lib/auth/access';
 import { getAccessContext } from '@/lib/auth/session';
+import { validateIsoDate, validateLoadNumber } from '@/lib/loads/billing';
+import { canSeeLoadsBilling } from '@/lib/loads/navigation';
 import { isDispatchStatus, isLoadStatus, type DispatchStatus, type LoadStatus } from '@/lib/loads/dispatch';
 import { LOAD_DOCUMENTS_BUCKET, SIGNED_URL_TTL_SECONDS, buildLoadDocumentPath, buildRateConfirmationPath, isTenantStoragePath, isUuid, validatePdfUpload } from '@/lib/loads/files';
 import { parserPayload, parseReviewedFields } from '@/lib/loads/fields';
@@ -255,6 +257,105 @@ export async function updateLoadWorkflow(loadId: string, patch: { status?: strin
     return { ok: true, status: row.status, dispatchStatus: row.dispatch_status };
 }
 
+export type BillingSaveResult = { ok: true } | { ok: false; error: string };
+
+function billingColumnMissing(message: string | undefined): boolean {
+    return Boolean(message && /payment_due|invoice_amount_cents|amount_received_cents|schema cache/i.test(message));
+}
+
+export async function saveLoadInvoice(input: { loadId: string; paymentDue: string; invoiceAmountCents: number }): Promise<BillingSaveResult> {
+    const access = await requireBillingAccess();
+    if (!access.ok) {
+        return access;
+    }
+    if (!isUuid(input.loadId)) {
+        return { ok: false, error: 'Choose a load.' };
+    }
+    const dueError = validateIsoDate(input.paymentDue, 'payment due');
+    if (dueError) {
+        return { ok: false, error: dueError };
+    }
+    if (!Number.isInteger(input.invoiceAmountCents) || input.invoiceAmountCents < 0 || input.invoiceAmountCents > 1_000_000_000_000) {
+        return { ok: false, error: 'Enter an invoice amount of zero or more.' };
+    }
+
+    const supabase = createClient();
+    let query = supabase.from('loads').update({
+        payment_due: input.paymentDue,
+        invoice_amount_cents: input.invoiceAmountCents,
+    }).eq('id', input.loadId);
+    if (access.role !== 'platform_super_admin') {
+        if (!access.tenantId) {
+            return { ok: false, error: 'Choose an active carrier before creating an invoice.' };
+        }
+        query = query.eq('tenant_id', access.tenantId);
+    }
+    const { data, error } = await query.select('id').maybeSingle();
+    if (billingColumnMissing(error?.message)) {
+        return { ok: false, error: 'Billing amounts are not available yet. Apply the latest database update.' };
+    }
+    if (error || !data) {
+        return { ok: false, error: 'Could not save that invoice. Check the load and try again.' };
+    }
+    return { ok: true };
+}
+
+export async function importLoadSettlement(input: { loadNumber: string; amountReceivedCents: number; receivedOn: string | null }): Promise<BillingSaveResult> {
+    const access = await requireBillingAccess();
+    if (!access.ok) {
+        return access;
+    }
+    const numberError = validateLoadNumber(input.loadNumber);
+    if (numberError) {
+        return { ok: false, error: numberError };
+    }
+    if (input.receivedOn) {
+        const dateError = validateIsoDate(input.receivedOn, 'received');
+        if (dateError) {
+            return { ok: false, error: dateError };
+        }
+    }
+    if (!Number.isInteger(input.amountReceivedCents) || input.amountReceivedCents < 0 || input.amountReceivedCents > 1_000_000_000_000) {
+        return { ok: false, error: 'Enter an amount received of zero or more.' };
+    }
+    if (!access.tenantId && access.role !== 'platform_super_admin') {
+        return { ok: false, error: 'Choose an active carrier before importing a settlement.' };
+    }
+
+    const supabase = createClient();
+    let lookup = supabase.from('loads').select('id, bco_gross_cents, invoice_amount_cents').eq('load_number', input.loadNumber.trim());
+    if (access.role !== 'platform_super_admin' && access.tenantId) {
+        lookup = lookup.eq('tenant_id', access.tenantId);
+    }
+    const found = await lookup.limit(2);
+    if (billingColumnMissing(found.error?.message)) {
+        return { ok: false, error: 'Billing amounts are not available yet. Apply the latest database update.' };
+    }
+    if (found.error) {
+        return { ok: false, error: 'Could not find that load.' };
+    }
+    const matches = (found.data ?? []) as Array<{ id: string; bco_gross_cents: number | null; invoice_amount_cents: number | null }>;
+    if (matches.length === 0) {
+        return { ok: false, error: 'No load uses that load number.' };
+    }
+    if (matches.length > 1) {
+        return { ok: false, error: 'More than one load uses that number. Open the load and create the invoice there.' };
+    }
+    const row = matches[0];
+    const billed = row.invoice_amount_cents ?? row.bco_gross_cents ?? 0;
+    const update: { amount_received_cents: number; status?: LoadStatus; payment_due?: string } = {
+        amount_received_cents: input.amountReceivedCents,
+    };
+    if (input.receivedOn && billed > 0 && input.amountReceivedCents >= billed) {
+        update.status = 'settled';
+    }
+    const saved = await supabase.from('loads').update(update).eq('id', row.id).select('id').maybeSingle();
+    if (saved.error || !saved.data) {
+        return { ok: false, error: 'Could not save that settlement.' };
+    }
+    return { ok: true };
+}
+
 export async function uploadLoadPod(loadId: string, formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
     const access = await requireLoadAccess();
     if (!access.ok) {
@@ -330,6 +431,17 @@ async function requireDeleteLoadsAccess(): Promise<{ ok: true; tenantId: string 
         return { ok: false, error: 'Your role cannot delete loads.' };
     }
     return { ok: true, tenantId: access.tenant?.id ?? null, role: access.role, userId: access.user.id };
+}
+
+async function requireBillingAccess(): Promise<{ ok: true; tenantId: string | null; role: string; userId: string } | { ok: false; error: string }> {
+    const access = await requireLoadAccess();
+    if (!access.ok) {
+        return access;
+    }
+    if (!canSeeLoadsBilling(access.role as AppRole)) {
+        return { ok: false, error: 'Billing is not available for this role.' };
+    }
+    return access;
 }
 
 async function requireLoadAccess(): Promise<{ ok: true; tenantId: string | null; role: string; userId: string } | { ok: false; error: string }> {

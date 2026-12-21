@@ -1,7 +1,7 @@
 'use client';
 
 import { LoadsFilterCalendar, formatFilterDisplayDate } from '@/components/loads/loads-filter-calendar';
-import IconArrowDown from '@/components/icon/icon-arrow-backward';
+import IconCalendar from '@/components/icon/icon-calendar';
 import IconX from '@/components/icon/icon-x';
 import {
     DEFAULT_LOADS_APPLIED_FILTERS,
@@ -12,7 +12,6 @@ import {
     type LoadsDatePreset,
     type LoadsSortOrder,
 } from '@/lib/loads/filters';
-import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
 import type { AppRole } from '@/lib/auth/access';
 import {
     LOADS_FILTER_COLUMN_ROWS,
@@ -22,44 +21,29 @@ import {
     type LoadsToggleableColumnId,
 } from '@/lib/loads/column-visibility';
 import { isLoadsToggleableColumn, LOADS_ANCHOR_COLUMN } from '@/lib/loads/column-visibility';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
-function BodyPortal({ children, enabled }: { children: ReactNode; enabled: boolean }) {
-    const [target, setTarget] = useState<HTMLElement | null>(null);
-    useEffect(() => {
-        if (enabled) {
-            setTarget(document.body);
-        }
-    }, [enabled]);
-    if (!enabled || !target) {
-        return <>{children}</>;
-    }
-    return createPortal(children, target);
-}
-
-function SortToggle({ value, onChange }: { value: LoadsSortOrder; onChange: (next: LoadsSortOrder) => void }) {
-    const item = (id: LoadsSortOrder, label: string, icon: 'down' | 'up') => {
+function SortControl({ value, onChange }: { value: LoadsSortOrder; onChange: (next: LoadsSortOrder) => void }) {
+    const item = (id: LoadsSortOrder, label: string, arrow: string) => {
         const active = value === id;
         return (
             <button
                 type="button"
-                className={`flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-md border px-3 text-sm font-semibold ${
-                    active ? 'border-primary bg-primary text-white' : 'border-white-light bg-white text-black dark:border-[#17263c] dark:bg-black dark:text-white-light'
+                className={`flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[5px] text-sm font-semibold ${
+                    active ? 'bg-[#4361ee] text-white' : 'text-[#3b3f5c]'
                 }`}
                 onClick={() => onChange(id)}
             >
-                <span className={icon === 'up' ? 'rotate-90' : '-rotate-90'} aria-hidden>
-                    <IconArrowDown className="h-4 w-4" />
-                </span>
+                <span aria-hidden>{arrow}</span>
                 {label}
             </button>
         );
     };
     return (
-        <div className="grid grid-cols-2 gap-2">
-            {item('newest', 'Newest', 'down')}
-            {item('oldest', 'Oldest', 'up')}
+        <div className="inline-flex h-[38px] w-[220px] items-center rounded-[6px] border border-[#e0e6ed] bg-[#f6f8fa] p-[3px]">
+            {item('newest', 'Newest', '↓')}
+            {item('oldest', 'Oldest', '↑')}
         </div>
     );
 }
@@ -114,11 +98,14 @@ function SelectedRangeSummary({ draft }: { draft: LoadsAppliedFilters }) {
     const typeLabel = draft.datePreset === 'custom' ? 'Custom range' : LOADS_FILTER_DATE_LABELS[draft.datePreset];
 
     return (
-        <div className="flex flex-col justify-center rounded-md border border-white-light bg-[#fafafa] p-4 dark:border-[#17263c] dark:bg-[#060818]">
-            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-white-dark">Selected range</p>
-            <p className="text-base font-bold text-black dark:text-white-light">{headline}</p>
-            {days ? <p className="mt-1 text-sm font-semibold text-primary">{days} days</p> : null}
-            <p className="mt-2 text-xs text-white-dark">{typeLabel}</p>
+        <div className="rounded-[6px] bg-[#f6f8fa] p-4 dark:bg-[#1a2941]">
+            <p className="text-xs font-semibold text-[#888ea8]">Selected range</p>
+            <p className="mt-1 text-sm font-bold text-[#0e1726] dark:text-white-light">{headline}</p>
+            <p className="mt-1 text-xs text-[#3b3f5c] dark:text-white-dark">
+                {days ? `${days} days · ` : ''}
+                {typeLabel}
+            </p>
+            <p className="mt-2 text-xs text-[#888ea8]">Tap a start date, then an end date.</p>
         </div>
     );
 }
@@ -157,25 +144,27 @@ function ColumnVisibilityRow({
 
 export function LoadsFilterModal({
     open,
+    anchorRef,
     applied,
     onClose,
     onApply,
-    forceVisible = false,
     role = null,
     columnVisibility,
     onColumnVisibilityChange,
     onResetTableColumns,
+    forceVisible = false,
 }: {
     open: boolean;
+    anchorRef?: RefObject<HTMLButtonElement | null>;
     applied: LoadsAppliedFilters;
+    /** Static markup for screenshot fixtures. The live panel stays anchored to the Filter button. */
     onClose: () => void;
     onApply: (next: LoadsAppliedFilters) => void;
-    /** SSR/visual fixtures: skip enter transitions so the open panel paints in screenshots. */
-    forceVisible?: boolean;
     role?: AppRole | null;
     columnVisibility?: LoadsColumnVisibility;
     onColumnVisibilityChange?: (columnId: LoadsToggleableColumnId, visible: boolean) => void;
     onResetTableColumns?: () => void;
+    forceVisible?: boolean;
 }) {
     const [draft, setDraft] = useState<LoadsAppliedFilters>(applied);
     const [calendarMonth, setCalendarMonth] = useState(() => {
@@ -188,6 +177,8 @@ export function LoadsFilterModal({
     });
     const [rangeError, setRangeError] = useState<string | null>(null);
     const [touchedRange, setTouchedRange] = useState(false);
+    const [activeField, setActiveField] = useState<'from' | 'to'>('from');
+    const [position, setPosition] = useState<{ top: number; right: number; maxHeight: number } | null>(null);
 
     useEffect(() => {
         if (open) {
@@ -204,6 +195,57 @@ export function LoadsFilterModal({
         }
     }, [open, applied]);
 
+    useLayoutEffect(() => {
+        if (!open) {
+            return;
+        }
+        const place = () => {
+            const rect = anchorRef?.current?.getBoundingClientRect();
+            const top = rect ? rect.bottom + 8 : 72;
+            const right = rect ? Math.max(12, window.innerWidth - rect.right) : 12;
+            const available = window.innerHeight - top - 12;
+            setPosition({ top, right, maxHeight: Math.max(280, Math.min(670, available)) });
+        };
+        place();
+        window.addEventListener('resize', place);
+        window.addEventListener('scroll', place, true);
+        return () => {
+            window.removeEventListener('resize', place);
+            window.removeEventListener('scroll', place, true);
+        };
+    }, [anchorRef, open]);
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                onClose();
+            }
+        };
+        const onPointer = (event: MouseEvent) => {
+            const target = event.target as Node | null;
+            if (!target) {
+                return;
+            }
+            if (anchorRef?.current?.contains(target)) {
+                return;
+            }
+            const panel = document.getElementById('loads-filter-panel');
+            if (panel?.contains(target)) {
+                return;
+            }
+            onClose();
+        };
+        document.addEventListener('keydown', onKey);
+        document.addEventListener('mousedown', onPointer);
+        return () => {
+            document.removeEventListener('keydown', onKey);
+            document.removeEventListener('mousedown', onPointer);
+        };
+    }, [anchorRef, onClose, open]);
+
     const setPreset = (preset: LoadsDatePreset) => {
         setDraft((current) => ({ ...current, datePreset: preset }));
         if (preset !== 'custom') {
@@ -214,18 +256,27 @@ export function LoadsFilterModal({
     const selectDay = (iso: string) => {
         setDraft((current) => {
             const { customFrom, customTo, datePreset } = current;
-            if (datePreset !== 'custom') {
-                return { ...current, datePreset: 'custom', customFrom: iso, customTo: iso };
+            if (datePreset !== 'custom' || activeField === 'from') {
+                if (datePreset !== 'custom' || !customFrom || (customFrom && customTo && activeField === 'from')) {
+                    return { ...current, datePreset: 'custom', customFrom: iso, customTo: activeField === 'to' ? current.customTo : null };
+                }
+            }
+            if (activeField === 'to') {
+                if (customFrom && iso < customFrom) {
+                    return { ...current, datePreset: 'custom', customFrom: iso, customTo: customFrom };
+                }
+                return { ...current, datePreset: 'custom', customTo: iso };
             }
             if (!customFrom || (customFrom && customTo)) {
-                return { ...current, customFrom: iso, customTo: null };
+                return { ...current, datePreset: 'custom', customFrom: iso, customTo: null };
             }
             if (iso < customFrom) {
-                return { ...current, customFrom: iso, customTo: customFrom };
+                return { ...current, datePreset: 'custom', customFrom: iso, customTo: customFrom };
             }
-            return { ...current, customTo: iso };
+            return { ...current, datePreset: 'custom', customTo: iso };
         });
         setTouchedRange(true);
+        setActiveField((current) => (current === 'from' ? 'to' : 'from'));
     };
 
     const apply = () => {
@@ -245,209 +296,178 @@ export function LoadsFilterModal({
         setTouchedRange(false);
     };
 
-    const panelScroll = (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
-            <div className="space-y-5">
-                <div>
-                    <p className="mb-2 text-sm font-bold text-black dark:text-white-light">Sort by Date</p>
-                    <SortToggle value={draft.sortOrder} onChange={(sortOrder) => setDraft((current) => ({ ...current, sortOrder }))} />
-                </div>
-                <div>
-                    <p className="mb-2 text-sm font-bold text-black dark:text-white-light">Date Range</p>
-                    <div className="flex flex-wrap gap-2 md:gap-1.5">
-                        {LOADS_FILTER_MODAL_DATE_PRESETS.map((preset) => {
-                            const active = draft.datePreset === preset;
-                            return (
-                                <button
-                                    key={preset}
-                                    type="button"
-                                    className={`min-h-[36px] shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold md:px-2.5 ${
-                                        active ? 'bg-primary text-white' : 'border border-white-light bg-white text-black dark:border-[#17263c] dark:bg-black dark:text-white-light'
-                                    }`}
-                                    onClick={() => setPreset(preset)}
-                                >
-                                    {LOADS_FILTER_DATE_LABELS[preset]}
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-                <div>
-                    <p className="mb-2 text-sm font-bold text-black dark:text-white-light">Custom Date Range</p>
-                    <div className="grid grid-cols-2 gap-2.5">
-                        <DateField
-                            label="From"
-                            value={draft.customFrom}
-                            display={formatFilterDisplayDate(draft.customFrom)}
-                            error={touchedRange ? rangeError : null}
-                            onChange={(customFrom) => {
-                                setDraft((current) => ({ ...current, datePreset: 'custom', customFrom }));
-                                setTouchedRange(true);
-                            }}
-                        />
-                        <DateField
-                            label="To"
-                            value={draft.customTo}
-                            display={formatFilterDisplayDate(draft.customTo)}
-                            error={touchedRange ? rangeError : null}
-                            onChange={(customTo) => {
-                                setDraft((current) => ({ ...current, datePreset: 'custom', customTo }));
-                                setTouchedRange(true);
-                            }}
-                        />
-                    </div>
-                </div>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
-                    <LoadsFilterCalendar month={calendarMonth} onMonthChange={setCalendarMonth} rangeFrom={draft.customFrom} rangeTo={draft.customTo} onSelectDay={selectDay} />
-                    <div className="hidden md:block">
-                        <SelectedRangeSummary draft={draft} />
-                    </div>
-                </div>
-                {columnVisibility && onColumnVisibilityChange ? (
+    if (!open || (!forceVisible && (typeof document === 'undefined' || !position))) {
+        return null;
+    }
+
+    const placed = position ?? { top: 72, right: 12, maxHeight: 640 };
+    const panel = (
+        <div
+            id="loads-filter-panel"
+            role="dialog"
+            aria-label="Filters"
+            className="fixed z-[80] w-[min(620px,calc(100vw-24px))] overflow-hidden rounded-[8px] border border-[#e0e6ed] bg-white text-[#0e1726] shadow-[0px_10px_12px_rgba(14,23,38,0.16)] dark:border-[#17263c] dark:bg-[#0e1726] dark:text-white-light"
+            style={{
+                top: placed.top,
+                right: placed.right,
+                height: draft.datePreset === 'custom' ? placed.maxHeight : undefined,
+                maxHeight: placed.maxHeight,
+                display: 'grid',
+                gridTemplateRows: 'auto minmax(0, 1fr) auto',
+                overflow: 'hidden',
+            }}
+        >
+            <div className="flex shrink-0 items-center justify-between border-b border-[#ebedf2] px-5 py-3 dark:border-[#17263c]">
+                <h2 className="text-base font-bold">Filters</h2>
+                <button type="button" className="text-[#888ea8] hover:text-[#0e1726] dark:hover:text-white-light" aria-label="Close filters" onClick={onClose}>
+                    <IconX className="h-4 w-4" />
+                </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4" style={{ minHeight: 0, overflowY: 'auto' }}>
+                <div className="space-y-4">
                     <div>
-                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-sm font-bold text-black dark:text-white-light">Columns</p>
-                            {onResetTableColumns ? (
-                                <button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={onResetTableColumns}>
-                                    Reset columns
-                                </button>
-                            ) : null}
-                        </div>
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            {LOADS_FILTER_COLUMN_ROWS.filter((columnId) => isLoadsColumnOfferedInPicker(columnId, role)).map((columnId) => {
-                                const locked = columnId === LOADS_ANCHOR_COLUMN;
-                                const checked = locked ? true : columnVisibility[columnId];
+                        <p className="mb-2 text-[13px] font-semibold">Sort by Date</p>
+                        <SortControl value={draft.sortOrder} onChange={(sortOrder) => setDraft((current) => ({ ...current, sortOrder }))} />
+                    </div>
+                    <div>
+                        <p className="mb-2 text-[13px] font-semibold">Date Range</p>
+                        <div className="flex flex-wrap gap-1.5">
+                            {LOADS_FILTER_MODAL_DATE_PRESETS.map((preset) => {
+                                const active = draft.datePreset === preset;
                                 return (
-                                    <ColumnVisibilityRow
-                                        key={columnId}
-                                        label={loadsColumnPickerLabel(columnId)}
-                                        checked={checked}
-                                        locked={locked}
-                                        onChange={
-                                            locked || !isLoadsToggleableColumn(columnId)
-                                                ? undefined
-                                                : (visible) => onColumnVisibilityChange(columnId, visible)
-                                        }
-                                    />
+                                    <button
+                                        key={preset}
+                                        type="button"
+                                        className={`h-8 shrink-0 rounded-full px-2.5 text-[13px] font-semibold ${
+                                            active ? 'border border-[#4361ee] bg-[#4361ee] text-white' : 'border border-[#e0e6ed] bg-white text-[#3b3f5c] dark:border-[#17263c] dark:bg-black dark:text-white-light'
+                                        }`}
+                                        onClick={() => setPreset(preset)}
+                                    >
+                                        {LOADS_FILTER_DATE_LABELS[preset]}
+                                    </button>
                                 );
                             })}
                         </div>
                     </div>
-                ) : null}
-            </div>
-        </div>
-    );
-
-    const panelContent = (
-        <>
-            <FilterModalHeader title="Filters" onClose={onClose} staticTitle={forceVisible} />
-            {panelScroll}
-            <FilterModalFooter onReset={reset} onApply={apply} />
-        </>
-    );
-
-    const panelClass =
-        'panel flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-lg border-0 p-0 text-black dark:text-white-dark md:max-w-[650px]';
-
-    if (!open) {
-        return null;
-    }
-
-    const staticModal = (
-        <div className="fixed inset-0 z-[999]" role="dialog" aria-modal="true" aria-label="Filters">
-            <div className="absolute inset-0 bg-[black]/60" />
-            <div className="absolute inset-0 flex items-center justify-center overflow-y-auto p-4">
-                <div className={panelClass}>{panelContent}</div>
-            </div>
-        </div>
-    );
-
-    if (forceVisible) {
-        return staticModal;
-    }
-
-    const panel = <DialogPanel className={panelClass}>{panelContent}</DialogPanel>;
-
-    const dialogModal = (
-        <Transition appear show={open} as={Fragment}>
-            <Dialog as="div" open={open} onClose={onClose} className="relative z-[999]">
-                <TransitionChild as={Fragment} enter="ease-out duration-200" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-150" leaveFrom="opacity-100" leaveTo="opacity-0">
-                    <div className="fixed inset-0 bg-[black]/60" />
-                </TransitionChild>
-                <div className="fixed inset-0 flex items-center justify-center overflow-y-auto p-4">
-                    <TransitionChild
-                        as={Fragment}
-                        enter="ease-out duration-200"
-                        enterFrom="opacity-0 scale-95"
-                        enterTo="opacity-100 scale-100"
-                        leave="ease-in duration-150"
-                        leaveFrom="opacity-100 scale-100"
-                        leaveTo="opacity-0 scale-95"
-                    >
-                        {panel}
-                    </TransitionChild>
+                    <div>
+                        <p className="mb-2 text-[13px] font-semibold">Custom Date Range</p>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <DateField
+                                label="From"
+                                display={formatFilterDisplayDate(draft.customFrom) || 'Select a date'}
+                                active={activeField === 'from'}
+                                error={touchedRange ? rangeError : null}
+                                onOpen={() => {
+                                    setActiveField('from');
+                                    setPreset('custom');
+                                }}
+                            />
+                            <DateField
+                                label="To"
+                                display={formatFilterDisplayDate(draft.customTo) || 'Select a date'}
+                                active={activeField === 'to'}
+                                error={touchedRange ? rangeError : null}
+                                onOpen={() => {
+                                    setActiveField('to');
+                                    setPreset('custom');
+                                }}
+                            />
+                        </div>
+                    </div>
+                    {draft.datePreset === 'custom' ? (
+                        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[308px_minmax(0,1fr)]">
+                            <LoadsFilterCalendar
+                                month={calendarMonth}
+                                onMonthChange={setCalendarMonth}
+                                rangeFrom={draft.customFrom}
+                                rangeTo={draft.customTo}
+                                onSelectDay={selectDay}
+                            />
+                            <SelectedRangeSummary draft={draft} />
+                        </div>
+                    ) : null}
+                    {columnVisibility && onColumnVisibilityChange ? (
+                        <div>
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-[13px] font-semibold">Columns</p>
+                                {onResetTableColumns ? (
+                                    <button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={onResetTableColumns}>
+                                        Reset Defaults
+                                    </button>
+                                ) : null}
+                            </div>
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                {LOADS_FILTER_COLUMN_ROWS.filter((columnId) => isLoadsColumnOfferedInPicker(columnId, role)).map((columnId) => {
+                                    const locked = columnId === LOADS_ANCHOR_COLUMN;
+                                    const checked = locked ? true : columnVisibility[columnId];
+                                    return (
+                                        <ColumnVisibilityRow
+                                            key={columnId}
+                                            label={loadsColumnPickerLabel(columnId)}
+                                            checked={checked}
+                                            locked={locked}
+                                            onChange={
+                                                locked || !isLoadsToggleableColumn(columnId)
+                                                    ? undefined
+                                                    : (visible) => onColumnVisibilityChange(columnId, visible)
+                                            }
+                                        />
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ) : null}
                 </div>
-            </Dialog>
-        </Transition>
-    );
-
-    return <BodyPortal enabled>{dialogModal}</BodyPortal>;
-}
-
-function FilterModalHeader({ title, onClose, staticTitle = false }: { title: string; onClose: () => void; staticTitle?: boolean }) {
-    return (
-        <div className="flex shrink-0 items-center justify-between border-b border-white-light bg-[#fbfbfb] py-3 ltr:pl-5 ltr:pr-3 rtl:pl-3 rtl:pr-5 dark:border-[#17263c] dark:bg-[#121c2c]">
-            {staticTitle ? <h2 className="text-lg font-medium">{title}</h2> : <DialogTitle className="text-lg font-medium">{title}</DialogTitle>}
-            <button type="button" className="text-white-dark hover:text-dark dark:hover:text-white-light" aria-label="Close filters" onClick={onClose}>
-                <IconX />
-            </button>
+            </div>
+            <div className="flex shrink-0 items-center justify-end gap-3 border-t border-[#ebedf2] px-5 py-3 dark:border-[#17263c]">
+                <button type="button" className="btn btn-outline-primary h-9 min-h-9 px-4" onClick={reset}>
+                    Reset
+                </button>
+                <button type="button" className="btn btn-primary h-9 min-h-9 px-4" onClick={apply}>
+                    Apply Filters
+                </button>
+            </div>
         </div>
     );
+
+    if (forceVisible || typeof document === 'undefined') {
+        return panel;
+    }
+    return createPortal(panel, document.body);
 }
 
 function DateField({
     label,
-    value,
     display,
+    active,
     error,
-    onChange,
+    onOpen,
 }: {
     label: string;
-    value: string | null;
     display: string;
+    active: boolean;
     error: string | null;
-    onChange: (iso: string) => void;
+    onOpen: () => void;
 }) {
     const showError = Boolean(error);
     return (
         <div className={`min-w-0 ${showError ? 'has-error' : ''}`}>
-            <label className="mb-1 block text-sm font-semibold text-black dark:text-white-light">{label}</label>
-            <input
-                type="date"
-                className="form-input w-full min-w-0"
-                value={value ?? ''}
-                onChange={(event) => onChange(event.target.value)}
-                aria-invalid={showError}
-            />
-            {display ? <p className="mt-1 text-xs text-white-dark">{display}</p> : null}
+            <p className="mb-1 text-[13px] font-semibold">{label}</p>
+            <button
+                type="button"
+                className={`flex h-[38px] w-full items-center justify-between rounded-[6px] border bg-white px-3 text-left text-sm dark:bg-black ${
+                    active ? 'border-[#4361ee]' : 'border-[#e0e6ed] dark:border-[#17263c]'
+                }`}
+                onClick={onOpen}
+            >
+                <span className={display === 'Select a date' ? 'text-[#888ea8]' : 'text-[#3b3f5c] dark:text-white-light'}>{display}</span>
+                <IconCalendar className={`h-4 w-4 ${active ? 'text-[#4361ee]' : 'text-[#888ea8]'}`} />
+            </button>
             {showError ? (
                 <p className="mt-1 text-xs text-danger" role="alert">
                     {error}
                 </p>
             ) : null}
-        </div>
-    );
-}
-
-function FilterModalFooter({ onReset, onApply }: { onReset: () => void; onApply: () => void }) {
-    return (
-        <div className="flex shrink-0 items-center justify-between border-t border-white-light bg-[#fbfbfb] px-5 py-4 dark:border-[#17263c] dark:bg-[#121c2c]">
-            <button type="button" className="btn btn-outline-primary min-h-[44px]" onClick={onReset}>
-                Reset
-            </button>
-            <button type="button" className="btn btn-primary min-h-[44px]" onClick={onApply}>
-                Apply Filters
-            </button>
         </div>
     );
 }

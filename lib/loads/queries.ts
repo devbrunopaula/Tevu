@@ -33,6 +33,15 @@ const LOAD_COLUMNS = [
     'load_documents(id, doc_type, file_name)',
 ].join(', ');
 
+const LOAD_BILLING_COLUMNS = ['payment_due', 'invoice_amount_cents', 'amount_received_cents'].join(', ');
+
+function missingBillingColumn(message: string | undefined): boolean {
+    if (!message) {
+        return false;
+    }
+    return /payment_due|invoice_amount_cents|amount_received_cents|schema cache/i.test(message);
+}
+
 const UNAVAILABLE = 'Saved loads are not available yet. Apply the latest migration to this dev database.';
 
 type DocumentRow = { id: string; doc_type: string; file_name: string };
@@ -63,6 +72,9 @@ type LoadRow = {
     parsed_payload: unknown;
     created_at: string | null;
     updated_at: string | null;
+    payment_due?: string | null;
+    invoice_amount_cents?: number | string | null;
+    amount_received_cents?: number | string | null;
     load_documents: DocumentRow[] | null;
 };
 
@@ -83,10 +95,24 @@ export async function getTenantWeekDefinition(tenantId: string): Promise<WeekDef
     }
 }
 
+async function selectLoads(filter: { column: 'tenant_id' | 'id'; value: string }, single: boolean) {
+    const supabase = createClient();
+    const withBilling = supabase.from('loads').select(`${LOAD_COLUMNS}, ${LOAD_BILLING_COLUMNS}`);
+    const scoped = filter.column === 'tenant_id' ? withBilling.eq('tenant_id', filter.value) : withBilling.eq('id', filter.value);
+    const ordered = filter.column === 'tenant_id' ? scoped.order('delivery_date', { ascending: false }).limit(500) : scoped;
+    const first = single ? await ordered.maybeSingle() : await ordered;
+    if (!first.error || !missingBillingColumn(first.error.message)) {
+        return first;
+    }
+    const plain = supabase.from('loads').select(LOAD_COLUMNS);
+    const retryScoped = filter.column === 'tenant_id' ? plain.eq('tenant_id', filter.value) : plain.eq('id', filter.value);
+    const retryOrdered = filter.column === 'tenant_id' ? retryScoped.order('delivery_date', { ascending: false }).limit(500) : retryScoped;
+    return single ? retryOrdered.maybeSingle() : retryOrdered;
+}
+
 export async function listTenantLoads(tenantId: string): Promise<{ loads: DispatchLoad[]; error: string | null }> {
     try {
-        const supabase = createClient();
-        const { data, error } = await supabase.from('loads').select(LOAD_COLUMNS).eq('tenant_id', tenantId).order('delivery_date', { ascending: false }).limit(500);
+        const { data, error } = await selectLoads({ column: 'tenant_id', value: tenantId }, false);
         if (error) {
             return { loads: [], error: UNAVAILABLE };
         }
@@ -98,8 +124,7 @@ export async function listTenantLoads(tenantId: string): Promise<{ loads: Dispat
 
 export async function getTenantLoad(loadId: string): Promise<{ load: DispatchLoad | null; error: string | null }> {
     try {
-        const supabase = createClient();
-        const { data, error } = await supabase.from('loads').select(LOAD_COLUMNS).eq('id', loadId).maybeSingle();
+        const { data, error } = await selectLoads({ column: 'id', value: loadId }, true);
         if (error) {
             return { load: null, error: UNAVAILABLE };
         }
@@ -148,6 +173,9 @@ function mapLoad(row: LoadRow): DispatchLoad {
         documents,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
+        paymentDue: row.payment_due ?? null,
+        invoiceAmountCents: asNumber(row.invoice_amount_cents ?? null),
+        amountReceivedCents: asNumber(row.amount_received_cents ?? null),
     };
 }
 
