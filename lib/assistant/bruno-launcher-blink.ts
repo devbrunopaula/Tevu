@@ -29,7 +29,7 @@ export const BRUNO_LAUNCHER_BLINK: Record<BrunoLauncherIdlePose, BrunoPoseBlinkS
         height: 363,
         skin: '#d1bcab',
         left: { cx: 112.5, cy: 143.7, rx: 14.5, ry: 18.1 },
-        right: { cx: 169.5, cy: 131.5, rx: 10, ry: 16.4 },
+        right: { cx: 171, cy: 131.5, rx: 13, ry: 16.4 },
     },
     ready: {
         width: 275,
