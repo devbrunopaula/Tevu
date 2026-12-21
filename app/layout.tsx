@@ -1,14 +1,16 @@
-import ProviderComponent from '@/components/layouts/provider-component';
+import { LaunchLoader } from '@/components/layouts/launch-loader';
+import { RootAccessProviders } from '@/components/layouts/root-access-providers';
 import { supportedLocales, type Locale } from '@/i18n';
-import { isProfileLanguage, type ProfileLanguage } from '@/lib/account/settings';
-import { getAccessContext } from '@/lib/auth/session';
-import { DEFAULT_LAYOUT, type LayoutPreferences } from '@/lib/theme/layout';
-import { COLOR_SCHEME_BOOT, usesDeviceTheme, type ThemePreference } from '@/lib/theme/preference';
+import { documentShellFromAccess } from '@/lib/auth/document-shell';
+import { peekShellAccess } from '@/lib/auth/session';
+import { IPAD_STARTUP_IMAGES } from '@/lib/pwa/ipad-startup-images';
+import { COLOR_SCHEME_BOOT } from '@/lib/theme/preference';
 import 'react-perfect-scrollbar/dist/css/styles.css';
 import '../styles/tailwind.css';
 import { Metadata, Viewport } from 'next';
 import { Nunito } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
+import { Suspense } from 'react';
 
 export const metadata: Metadata = {
     title: {
@@ -20,6 +22,7 @@ export const metadata: Metadata = {
         capable: true,
         title: 'Tevu',
         statusBarStyle: 'default',
+        startupImage: IPAD_STARTUP_IMAGES.map((image) => ({ url: image.url, media: image.media })),
     },
     icons: {
         icon: [
@@ -53,34 +56,17 @@ const nunito = Nunito({
     variable: '--font-nunito',
 });
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
     const locale = documentLocale();
     const pathname = headers().get('x-dashve-pathname') ?? '';
-    let colorScheme: 'device' | ThemePreference = 'light';
-    let hideLeftNav = false;
-    let language: ProfileLanguage | null = null;
-    let layout: LayoutPreferences = DEFAULT_LAYOUT;
-    try {
-        const access = await getAccessContext();
-        hideLeftNav = access.user ? access.hideLeftNav : false;
-        language = access.user && isProfileLanguage(access.language) ? access.language : null;
-        layout = access.layout ?? DEFAULT_LAYOUT;
-        if (usesDeviceTheme(pathname) || !access.user) {
-            colorScheme = 'device';
-        } else {
-            colorScheme = access.theme ?? 'light';
-        }
-    } catch {
-        colorScheme = usesDeviceTheme(pathname) ? 'device' : 'light';
-    }
-    const initialProfileTheme = colorScheme === 'device' ? null : colorScheme;
+    const boot = documentShellFromAccess(pathname, peekShellAccess());
     return (
         <html lang={locale}>
-            <body className={`${nunito.variable}${colorScheme === 'dark' ? ' dark' : ''}`} data-color-scheme={colorScheme} suppressHydrationWarning>
+            <body className={`${nunito.variable}${boot.colorScheme === 'dark' ? ' dark' : ''}`} data-color-scheme={boot.colorScheme} suppressHydrationWarning>
                 <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_BOOT }} />
-                <ProviderComponent initialProfileTheme={initialProfileTheme} initialHideLeftNav={hideLeftNav} initialLanguage={language} initialLayout={layout}>
-                    {children}
-                </ProviderComponent>
+                <Suspense fallback={<LaunchLoader />}>
+                    <RootAccessProviders>{children}</RootAccessProviders>
+                </Suspense>
             </body>
         </html>
     );

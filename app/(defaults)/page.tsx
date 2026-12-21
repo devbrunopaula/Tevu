@@ -1,11 +1,12 @@
 import ComponentsDashboardFleetOverview from '@/components/dashboard/components-dashboard-fleet-overview';
 import { DashboardFirstVisitSetup } from '@/components/dashboard/dashboard-first-visit-setup';
-import { requireAccess } from '@/lib/auth/session';
+import { TevuLoader } from '@/components/elements/tevu-loader';
+import { getShellAccess, requireAccess, type ResolvedAccess } from '@/lib/auth/session';
 import { loadFleetOverview } from '@/lib/fleet-overview/queries';
 import { getTranslation } from '@/i18n';
 import { Metadata } from 'next';
 import Link from 'next/link';
-import React from 'react';
+import React, { Suspense } from 'react';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,13 +15,38 @@ export async function generateMetadata(): Promise<Metadata> {
     return { title: `${t('dashboard')} — Fleet Overview` };
 }
 
-const Dashboard = async () => {
-    const access = await requireAccess('/');
-    const overview = access.tenant ? await loadFleetOverview(access.tenant.id) : null;
+export default function Dashboard() {
+    return (
+        <Suspense fallback={<TevuLoader label="Loading fleet overview" />}>
+            <FleetOverviewDashboard />
+        </Suspense>
+    );
+}
+
+async function FleetOverviewDashboard() {
+    const shell = await getShellAccess();
+    const overviewPromise = shell.user && shell.tenant ? loadFleetOverview(shell.tenant.id) : null;
+    let access: ResolvedAccess;
+    try {
+        access = await requireAccess('/');
+    } catch (error) {
+        if (overviewPromise) {
+            void overviewPromise.then(
+                () => undefined,
+                () => undefined,
+            );
+        }
+        throw error;
+    }
+    const overview = access.tenant && overviewPromise ? await overviewPromise : null;
 
     return (
         <>
-            {access.tenant && access.role === 'tenant_owner' ? <DashboardFirstVisitSetup tenantId={access.tenant.id} userId={access.user.id} /> : null}
+            {access.tenant && access.role === 'tenant_owner' ? (
+                <Suspense fallback={null}>
+                    <DashboardFirstVisitSetup tenantId={access.tenant.id} userId={access.user.id} />
+                </Suspense>
+            ) : null}
             {access.tenant ? (
                 overview?.error ? (
                     <FleetOverviewShell>
@@ -36,7 +62,7 @@ const Dashboard = async () => {
             )}
         </>
     );
-};
+}
 
 function FleetOverviewShell({ children }: { children: React.ReactNode }) {
     return (
@@ -64,5 +90,3 @@ function FleetOverviewMessagePanel({ title = 'Saved data unavailable', message }
         </div>
     );
 }
-
-export default Dashboard;

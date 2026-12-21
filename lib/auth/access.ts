@@ -56,7 +56,16 @@ const PUBLIC_PATHS = [
     '/api/auth/session',
     '/sw.js',
     '/manifest.webmanifest',
+    '/splash',
 ] as const;
+
+const UNGATED_ASSET_PATHS = ['/sw.js', '/manifest.webmanifest', '/splash'] as const;
+
+/** Files the home-screen install must fetch with no session and no redirect. */
+export function isUngatedAssetPath(pathname: string): boolean {
+    const path = normalizePath(pathname);
+    return UNGATED_ASSET_PATHS.some((entry) => path === entry || path.startsWith(`${entry}/`));
+}
 
 const AUTH_ENTRY_PATHS = ['/auth/login', '/auth/boxed-signin', '/auth/signup', '/auth/forgot-password'] as const;
 
