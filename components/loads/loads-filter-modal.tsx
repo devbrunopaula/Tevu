@@ -6,7 +6,7 @@ import IconX from '@/components/icon/icon-x';
 import {
     DEFAULT_LOADS_APPLIED_FILTERS,
     LOADS_FILTER_DATE_LABELS,
-    LOADS_FILTER_DATE_PRESETS,
+    LOADS_FILTER_MODAL_DATE_PRESETS,
     validateCustomDateRange,
     type LoadsAppliedFilters,
     type LoadsDatePreset,
@@ -51,6 +51,65 @@ function SortToggle({ value, onChange }: { value: LoadsSortOrder; onChange: (nex
         <div className="grid grid-cols-2 gap-2">
             {item('newest', 'Newest', 'down')}
             {item('oldest', 'Oldest', 'up')}
+        </div>
+    );
+}
+
+function parseIso(value: string | null): { year: number; month: number; day: number } | null {
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return null;
+    }
+    const [y, m, d] = value.split('-').map(Number);
+    return { year: y, month: m - 1, day: d };
+}
+
+function formatSelectedRangeHeadline(from: string | null, to: string | null): string {
+    if (!from && !to) {
+        return 'Select a date range';
+    }
+    if (from && (!to || from === to)) {
+        return formatFilterDisplayDate(from);
+    }
+    if (!from && to) {
+        return formatFilterDisplayDate(to);
+    }
+    const fromParts = parseIso(from);
+    const toParts = parseIso(to);
+    if (fromParts && toParts && fromParts.year === toParts.year) {
+        const fromShort = new Date(fromParts.year, fromParts.month, fromParts.day).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+        });
+        return `${fromShort} – ${formatFilterDisplayDate(to)}`;
+    }
+    return `${formatFilterDisplayDate(from)} – ${formatFilterDisplayDate(to)}`;
+}
+
+function selectedRangeDayCount(from: string | null, to: string | null): number | null {
+    const a = parseIso(from);
+    const b = parseIso(to);
+    if (!a || !b) {
+        return null;
+    }
+    const start = new Date(a.year, a.month, a.day).getTime();
+    const end = new Date(b.year, b.month, b.day).getTime();
+    if (end < start) {
+        return null;
+    }
+    return Math.round((end - start) / 86_400_000) + 1;
+}
+
+function SelectedRangeSummary({ draft }: { draft: LoadsAppliedFilters }) {
+    const headline = formatSelectedRangeHeadline(draft.customFrom, draft.customTo);
+    const days = selectedRangeDayCount(draft.customFrom, draft.customTo);
+    const typeLabel = draft.datePreset === 'custom' ? 'Custom range' : LOADS_FILTER_DATE_LABELS[draft.datePreset];
+
+    return (
+        <div className="flex flex-col justify-center rounded-md border border-white-light bg-[#fafafa] p-4 dark:border-[#17263c] dark:bg-[#060818]">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-white-dark">Selected range</p>
+            <p className="text-base font-bold text-black dark:text-white-light">{headline}</p>
+            {days ? <p className="mt-1 text-sm font-semibold text-primary">{days} days</p> : null}
+            <p className="mt-2 text-xs text-white-dark">{typeLabel}</p>
         </div>
     );
 }
@@ -137,24 +196,23 @@ export function LoadsFilterModal({
         setTouchedRange(false);
     };
 
-    const panelBody = (
-        <>
-            <FilterModalHeader title="Filters" onClose={onClose} staticTitle={forceVisible} />
-            <div className="space-y-5 p-5">
+    const panelScroll = (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+            <div className="space-y-5">
                 <div>
                     <p className="mb-2 text-sm font-bold text-black dark:text-white-light">Sort by Date</p>
                     <SortToggle value={draft.sortOrder} onChange={(sortOrder) => setDraft((current) => ({ ...current, sortOrder }))} />
                 </div>
                 <div>
                     <p className="mb-2 text-sm font-bold text-black dark:text-white-light">Date Range</p>
-                    <div className="flex flex-wrap gap-2">
-                        {LOADS_FILTER_DATE_PRESETS.map((preset) => {
+                    <div className="flex flex-wrap gap-2 md:flex-nowrap">
+                        {LOADS_FILTER_MODAL_DATE_PRESETS.map((preset) => {
                             const active = draft.datePreset === preset;
                             return (
                                 <button
                                     key={preset}
                                     type="button"
-                                    className={`min-h-[36px] rounded-full px-3 text-xs font-semibold ${
+                                    className={`min-h-[36px] shrink-0 rounded-full px-3 text-xs font-semibold ${
                                         active ? 'bg-primary text-white' : 'border border-white-light bg-white text-black dark:border-[#17263c] dark:bg-black dark:text-white-light'
                                     }`}
                                     onClick={() => setPreset(preset)}
@@ -165,35 +223,51 @@ export function LoadsFilterModal({
                         })}
                     </div>
                 </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <DateField
-                        label="From"
-                        value={draft.customFrom}
-                        display={formatFilterDisplayDate(draft.customFrom)}
-                        error={touchedRange ? rangeError : null}
-                        onChange={(customFrom) => {
-                            setDraft((current) => ({ ...current, datePreset: 'custom', customFrom }));
-                            setTouchedRange(true);
-                        }}
-                    />
-                    <DateField
-                        label="To"
-                        value={draft.customTo}
-                        display={formatFilterDisplayDate(draft.customTo)}
-                        error={touchedRange ? rangeError : null}
-                        onChange={(customTo) => {
-                            setDraft((current) => ({ ...current, datePreset: 'custom', customTo }));
-                            setTouchedRange(true);
-                        }}
-                    />
+                <div>
+                    <p className="mb-2 text-sm font-bold text-black dark:text-white-light">Custom Date Range</p>
+                    <div className="grid grid-cols-2 gap-2.5">
+                        <DateField
+                            label="From"
+                            value={draft.customFrom}
+                            display={formatFilterDisplayDate(draft.customFrom)}
+                            error={touchedRange ? rangeError : null}
+                            onChange={(customFrom) => {
+                                setDraft((current) => ({ ...current, datePreset: 'custom', customFrom }));
+                                setTouchedRange(true);
+                            }}
+                        />
+                        <DateField
+                            label="To"
+                            value={draft.customTo}
+                            display={formatFilterDisplayDate(draft.customTo)}
+                            error={touchedRange ? rangeError : null}
+                            onChange={(customTo) => {
+                                setDraft((current) => ({ ...current, datePreset: 'custom', customTo }));
+                                setTouchedRange(true);
+                            }}
+                        />
+                    </div>
                 </div>
-                <LoadsFilterCalendar month={calendarMonth} onMonthChange={setCalendarMonth} rangeFrom={draft.customFrom} rangeTo={draft.customTo} onSelectDay={selectDay} />
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
+                    <LoadsFilterCalendar month={calendarMonth} onMonthChange={setCalendarMonth} rangeFrom={draft.customFrom} rangeTo={draft.customTo} onSelectDay={selectDay} />
+                    <div className="hidden md:block">
+                        <SelectedRangeSummary draft={draft} />
+                    </div>
+                </div>
             </div>
+        </div>
+    );
+
+    const panelContent = (
+        <>
+            <FilterModalHeader title="Filters" onClose={onClose} staticTitle={forceVisible} />
+            {panelScroll}
             <FilterModalFooter onReset={reset} onApply={apply} />
         </>
     );
 
-    const panelClass = 'panel w-full max-w-md overflow-hidden rounded-lg border-0 p-0 text-black dark:text-white-dark sm:max-w-lg';
+    const panelClass =
+        'panel flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-lg border-0 p-0 text-black dark:text-white-dark md:max-w-[620px]';
 
     if (!open) {
         return null;
@@ -202,10 +276,8 @@ export function LoadsFilterModal({
     const staticModal = (
         <div className="fixed inset-0 z-[999]" role="dialog" aria-modal="true" aria-label="Filters">
             <div className="absolute inset-0 bg-[black]/60" />
-            <div className="absolute inset-0 overflow-y-auto">
-                <div className="flex min-h-full items-center justify-center p-4">
-                    <div className={panelClass}>{panelBody}</div>
-                </div>
+            <div className="absolute inset-0 flex items-center justify-center overflow-y-auto p-4">
+                <div className={panelClass}>{panelContent}</div>
             </div>
         </div>
     );
@@ -214,7 +286,7 @@ export function LoadsFilterModal({
         return staticModal;
     }
 
-    const panel = <DialogPanel className={panelClass}>{panelBody}</DialogPanel>;
+    const panel = <DialogPanel className={panelClass}>{panelContent}</DialogPanel>;
 
     const dialogModal = (
         <Transition appear show={open} as={Fragment}>
@@ -222,20 +294,18 @@ export function LoadsFilterModal({
                 <TransitionChild as={Fragment} enter="ease-out duration-200" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-150" leaveFrom="opacity-100" leaveTo="opacity-0">
                     <div className="fixed inset-0 bg-[black]/60" />
                 </TransitionChild>
-                <div className="fixed inset-0 overflow-y-auto">
-                    <div className="flex min-h-full items-center justify-center p-4">
-                        <TransitionChild
-                            as={Fragment}
-                            enter="ease-out duration-200"
-                            enterFrom="opacity-0 scale-95"
-                            enterTo="opacity-100 scale-100"
-                            leave="ease-in duration-150"
-                            leaveFrom="opacity-100 scale-100"
-                            leaveTo="opacity-0 scale-95"
-                        >
-                            {panel}
-                        </TransitionChild>
-                    </div>
+                <div className="fixed inset-0 flex items-center justify-center overflow-y-auto p-4">
+                    <TransitionChild
+                        as={Fragment}
+                        enter="ease-out duration-200"
+                        enterFrom="opacity-0 scale-95"
+                        enterTo="opacity-100 scale-100"
+                        leave="ease-in duration-150"
+                        leaveFrom="opacity-100 scale-100"
+                        leaveTo="opacity-0 scale-95"
+                    >
+                        {panel}
+                    </TransitionChild>
                 </div>
             </Dialog>
         </Transition>
@@ -246,7 +316,7 @@ export function LoadsFilterModal({
 
 function FilterModalHeader({ title, onClose, staticTitle = false }: { title: string; onClose: () => void; staticTitle?: boolean }) {
     return (
-        <div className="flex items-center justify-between bg-[#fbfbfb] py-3 ltr:pl-5 ltr:pr-3 rtl:pl-3 rtl:pr-5 dark:bg-[#121c2c]">
+        <div className="flex shrink-0 items-center justify-between border-b border-white-light bg-[#fbfbfb] py-3 ltr:pl-5 ltr:pr-3 rtl:pl-3 rtl:pr-5 dark:border-[#17263c] dark:bg-[#121c2c]">
             {staticTitle ? <h2 className="text-lg font-medium">{title}</h2> : <DialogTitle className="text-lg font-medium">{title}</DialogTitle>}
             <button type="button" className="text-white-dark hover:text-dark dark:hover:text-white-light" aria-label="Close filters" onClick={onClose}>
                 <IconX />
@@ -270,11 +340,11 @@ function DateField({
 }) {
     const showError = Boolean(error);
     return (
-        <div className={showError ? 'has-error' : ''}>
+        <div className={`min-w-0 ${showError ? 'has-error' : ''}`}>
             <label className="mb-1 block text-sm font-semibold text-black dark:text-white-light">{label}</label>
             <input
                 type="date"
-                className="form-input"
+                className="form-input w-full min-w-0"
                 value={value ?? ''}
                 onChange={(event) => onChange(event.target.value)}
                 aria-invalid={showError}
@@ -291,7 +361,7 @@ function DateField({
 
 function FilterModalFooter({ onReset, onApply }: { onReset: () => void; onApply: () => void }) {
     return (
-        <div className="flex items-center justify-between border-t border-white-light bg-[#fbfbfb] px-5 py-4 dark:border-[#17263c] dark:bg-[#121c2c]">
+        <div className="flex shrink-0 items-center justify-between border-t border-white-light bg-[#fbfbfb] px-5 py-4 dark:border-[#17263c] dark:bg-[#121c2c]">
             <button type="button" className="btn btn-outline-primary min-h-[44px]" onClick={onReset}>
                 Reset
             </button>

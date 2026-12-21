@@ -1,4 +1,4 @@
-import { writeFileSync, mkdirSync, readdirSync, readFileSync, existsSync } from 'node:fs';
+import { writeFileSync, mkdirSync, readdirSync, readFileSync, existsSync, copyFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import React, { createElement } from 'react';
@@ -36,7 +36,19 @@ const filterApplied = { ...DEFAULT_LOADS_APPLIED_FILTERS, datePreset: 'custom', 
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = '/opt/cursor/artifacts/loads-slice1-screens';
+const storeDir = '/cursor/stores/self/artifacts/loads-slice1-screens';
 mkdirSync(outDir, { recursive: true });
+mkdirSync(storeDir, { recursive: true });
+
+const prSnapshotNames = [
+    'loads-desktop-1440-sidebar-open',
+    'loads-filter-desktop-1440-sidebar-open',
+    'loads-ipad-landscape-1024-sidebar-open',
+    'loads-ipad-portrait-768-sidebar-closed',
+    'loads-iphone-portrait-390-sidebar-closed',
+    'loads-filter-iphone-portrait-390-sidebar-closed',
+    'loads-filter-iphone-landscape-844-sidebar-closed',
+];
 
 const cssDir = path.join(root, '.next/static/css');
 const cssFiles = readdirSync(cssDir).filter((name) => name.endsWith('.css'));
@@ -239,4 +251,11 @@ if (failures.length > 0) {
     process.exit(1);
 }
 
+for (const name of prSnapshotNames) {
+    const src = path.join(outDir, `${name}.png`);
+    const dest = path.join(storeDir, `${name}.png`);
+    copyFileSync(src, dest);
+}
+
 console.log(`Wrote ${fixtures.length} screenshots to ${outDir}`);
+console.log(`Copied ${prSnapshotNames.length} PR snapshots to ${storeDir}`);

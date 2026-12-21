@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_LOADS_APPLIED_FILTERS, activeLoadsFilterCount, validateCustomDateRange } from '../lib/loads/filters';
+import {
+    DEFAULT_LOADS_APPLIED_FILTERS,
+    LOADS_FILTER_MODAL_DATE_PRESETS,
+    activeLoadsFilterCount,
+    validateCustomDateRange,
+} from '../lib/loads/filters';
 import { loadsInDatePreset, type DispatchLoad } from '../lib/loads/dispatch';
 
 const NOW = new Date(2026, 11, 18, 9, 0, 0);
@@ -43,6 +48,11 @@ function load(patch: Partial<DispatchLoad> & Pick<DispatchLoad, 'id'>): Dispatch
         ...patch,
     };
 }
+
+test('filter modal date presets match Figma (no This Quarter pill)', () => {
+    assert.equal(LOADS_FILTER_MODAL_DATE_PRESETS.includes('this_quarter'), false);
+    assert.deepEqual(LOADS_FILTER_MODAL_DATE_PRESETS, ['all', 'week', 'last_week', 'month', 'last_month', 'ytd', 'custom']);
+});
 
 test('validateCustomDateRange rejects From after To', () => {
     assert.equal(validateCustomDateRange('2026-12-18', '2026-12-07'), 'From date cannot be after To date.');

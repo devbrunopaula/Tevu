@@ -36,8 +36,8 @@ export function LoadsToolbar({
 
     return (
         <>
-            <div className="mb-4 flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2 xl:flex-nowrap">
-                <div className="relative w-full lg:min-w-0 lg:flex-1">
+            <div className="mb-4 flex min-w-0 max-w-full flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-2 xl:flex-nowrap">
+                <div className="relative w-full min-w-0 basis-full lg:min-w-[260px] lg:flex-[1_1_100%] xl:min-w-[260px] xl:flex-[1_1_0%] xl:basis-auto">
                     <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-white-dark">
                         <IconSearch className="h-4.5 w-4.5" />
                     </span>
@@ -47,7 +47,7 @@ export function LoadsToolbar({
                         onChange={(event) => onQueryChange(event.target.value)}
                         placeholder={LOADS_SEARCH_PLACEHOLDER}
                         aria-label="Search loads"
-                        className="form-input w-full ps-10 pe-8"
+                        className="form-input w-full min-w-0 ps-10 pe-8 lg:min-w-[260px] xl:min-w-0"
                     />
                     {query ? (
                         <button type="button" className="absolute end-2 top-1/2 -translate-y-1/2 px-1 text-lg leading-none text-white-dark" aria-label="Clear search" onClick={() => onQueryChange('')}>
@@ -55,44 +55,44 @@ export function LoadsToolbar({
                         </button>
                     ) : null}
                 </div>
-                <div className="flex flex-col gap-2 lg:contents">
-                    <div className="grid grid-cols-2 gap-2 lg:contents">
-                    <label className="sr-only" htmlFor="loads-toolbar-date">
-                        Date
-                    </label>
-                    <select
-                        id="loads-toolbar-date"
-                        className="form-select min-h-[44px] w-full min-w-0 shrink-0 lg:max-w-[10.5rem] lg:flex-1 lg:basis-[9.5rem]"
-                        value={filters.datePreset}
-                        onChange={(event) => setToolbarDate(event.target.value as LoadsDatePreset)}
-                    >
-                        {LOADS_TOOLBAR_DATE_PRESETS.map((preset) => (
-                            <option key={preset} value={preset}>
-                                {LOADS_FILTER_DATE_LABELS[preset]}
-                            </option>
-                        ))}
-                        {filters.datePreset === 'this_quarter' || filters.datePreset === 'custom' ? (
-                            <option value={filters.datePreset}>{toolbarDateLabel(filters.datePreset)}</option>
-                        ) : null}
-                    </select>
-                    <label className="sr-only" htmlFor="loads-toolbar-status">
-                        Status
-                    </label>
-                    <select
-                        id="loads-toolbar-status"
-                        className="form-select min-h-[44px] w-full min-w-0 shrink-0 lg:max-w-44 lg:flex-1 lg:basis-[9rem]"
-                        value={filters.status}
-                        onChange={(event) => setStatus(event.target.value === 'all' ? 'all' : (event.target.value as LoadStatus))}
-                    >
-                        <option value="all">All Statuses</option>
-                        {LOAD_STATUSES.map((item) => (
-                            <option key={item} value={item}>
-                                {LOAD_STATUS_LABELS[item]}
-                            </option>
-                        ))}
-                    </select>
+                <div className="flex w-full min-w-0 max-w-full flex-col gap-2 lg:basis-full xl:w-auto xl:max-w-none xl:flex-none xl:flex-row xl:flex-nowrap xl:items-center xl:gap-2">
+                    <div className="grid grid-cols-2 gap-2 xl:contents">
+                        <label className="sr-only" htmlFor="loads-toolbar-date">
+                            Date
+                        </label>
+                        <select
+                            id="loads-toolbar-date"
+                            className="form-select min-h-[44px] w-full shrink-0 xl:w-[10.5rem]"
+                            value={filters.datePreset}
+                            onChange={(event) => setToolbarDate(event.target.value as LoadsDatePreset)}
+                        >
+                            {LOADS_TOOLBAR_DATE_PRESETS.map((preset) => (
+                                <option key={preset} value={preset}>
+                                    {LOADS_FILTER_DATE_LABELS[preset]}
+                                </option>
+                            ))}
+                            {filters.datePreset === 'this_quarter' || filters.datePreset === 'custom' ? (
+                                <option value={filters.datePreset}>{toolbarDateLabel(filters.datePreset)}</option>
+                            ) : null}
+                        </select>
+                        <label className="sr-only" htmlFor="loads-toolbar-status">
+                            Status
+                        </label>
+                        <select
+                            id="loads-toolbar-status"
+                            className="form-select min-h-[44px] w-full shrink-0 xl:w-44"
+                            value={filters.status}
+                            onChange={(event) => setStatus(event.target.value === 'all' ? 'all' : (event.target.value as LoadStatus))}
+                        >
+                            <option value="all">All Statuses</option>
+                            {LOAD_STATUSES.map((item) => (
+                                <option key={item} value={item}>
+                                    {LOAD_STATUS_LABELS[item]}
+                                </option>
+                            ))}
+                        </select>
                     </div>
-                    <div className="flex items-center gap-2 lg:contents">
+                    <div className="flex items-center gap-2 xl:contents">
                         {draftCount > 0 ? (
                             <Link
                                 href="/loads/import"

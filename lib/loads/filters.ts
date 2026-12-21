@@ -2,6 +2,7 @@ import {
     DEFAULT_LOADS_APPLIED_FILTERS,
     LOADS_FILTER_DATE_LABELS,
     LOADS_FILTER_DATE_PRESETS,
+    LOADS_FILTER_MODAL_DATE_PRESETS,
     LOADS_TOOLBAR_DATE_PRESETS,
     type LoadsAppliedFilters,
     type LoadsDatePreset,
@@ -11,7 +12,14 @@ import { loadsInDatePreset } from '@/lib/loads/dispatch';
 import type { SortDirection } from '@/lib/loads/dispatch';
 
 export type { LoadsAppliedFilters, LoadsDatePreset, LoadsSortOrder } from '@/lib/loads/filter-types';
-export { DEFAULT_LOADS_APPLIED_FILTERS, LOADS_FILTER_DATE_LABELS, LOADS_FILTER_DATE_PRESETS, LOADS_TOOLBAR_DATE_PRESETS, loadsInDatePreset };
+export {
+    DEFAULT_LOADS_APPLIED_FILTERS,
+    LOADS_FILTER_DATE_LABELS,
+    LOADS_FILTER_DATE_PRESETS,
+    LOADS_FILTER_MODAL_DATE_PRESETS,
+    LOADS_TOOLBAR_DATE_PRESETS,
+    loadsInDatePreset,
+};
 
 export function sortDirectionForLoadsOrder(order: LoadsSortOrder): SortDirection {
     return order === 'newest' ? 'desc' : 'asc';

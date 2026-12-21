@@ -42,6 +42,17 @@ export const LOADS_FILTER_DATE_PRESETS: LoadsDatePreset[] = [
     'custom',
 ];
 
+/** Filter modal pills per Figma 4480:21748 (no This Quarter). */
+export const LOADS_FILTER_MODAL_DATE_PRESETS: LoadsDatePreset[] = [
+    'all',
+    'week',
+    'last_week',
+    'month',
+    'last_month',
+    'ytd',
+    'custom',
+];
+
 export const LOADS_FILTER_DATE_LABELS: Record<LoadsDatePreset, string> = {
     all: 'All',
     week: 'This Week',
