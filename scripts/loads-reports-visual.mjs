@@ -158,7 +158,7 @@ const brunoHtml = `<button type="button" class="bruno-launcher" data-testid="bru
   <span class="bruno-launcher-float"><span class="bruno-launcher-body" style="width:56px;height:76px;border-radius:16px;background:#4361ee"></span></span>
 </button>`;
 
-const footerHtml = `<div data-app-footer class="mt-auto px-6 pb-[7.5rem] pt-0 text-center dark:text-white-dark ltr:sm:text-left rtl:sm:text-right md:pb-6">© 2026 Tevu. All rights reserved.</div>`;
+const footerHtml = `<div class="mt-auto p-6 pt-0 text-center dark:text-white-dark ltr:sm:text-left rtl:sm:text-right">© 2026 Tevu. All rights reserved.</div>`;
 
 function page({ width, sidebarOpen, reportsHtml }) {
     const shell = shellClass(width, sidebarOpen);
@@ -283,32 +283,24 @@ async function assertBrunoClearsFootnote(pageRef, fixtureName) {
     await pageRef.waitForTimeout(200);
     const problems = await pageRef.evaluate(() => {
         const out = [];
-        const footnote = Array.from(document.querySelectorAll('p')).find((el) => el.textContent?.includes('Miles = loaded + deadhead'));
-        const footer = document.querySelector('[data-app-footer]');
+        const notes = Array.from(document.querySelectorAll('p')).filter(
+            (el) => el.textContent?.includes('Miles = loaded + deadhead') || el.textContent?.includes('Net Earnings = Revenue'),
+        );
         const launcher = document.querySelector('[data-testid="bruno-launcher"]');
-        if (!footnote) {
+        if (notes.length === 0) {
             out.push('missing-footnote');
-        }
-        if (!footer) {
-            out.push('missing-footer');
         }
         if (!launcher) {
             out.push('missing-bruno');
         }
-        if (footnote && launcher) {
-            const note = footnote.getBoundingClientRect();
+        if (launcher) {
             const bruno = launcher.getBoundingClientRect();
-            if (note.bottom > bruno.top + 1) {
-                out.push(`footnote-covered:${Math.round(note.bottom)}>${Math.round(bruno.top)}`);
-            }
-        }
-        if (footer && launcher) {
-            const range = document.createRange();
-            range.selectNodeContents(footer);
-            const copy = range.getBoundingClientRect();
-            const bruno = launcher.getBoundingClientRect();
-            if (copy.bottom > bruno.top + 1) {
-                out.push(`footer-covered:${Math.round(copy.bottom)}>${Math.round(bruno.top)}`);
+            for (const el of notes) {
+                const box = el.getBoundingClientRect();
+                const overlaps = box.right > bruno.left + 1 && box.left < bruno.right - 1 && box.bottom > bruno.top + 1 && box.top < bruno.bottom - 1;
+                if (overlaps) {
+                    out.push(`footnote-covered:${el.textContent?.slice(0, 40)}`);
+                }
             }
         }
         return out;
@@ -345,7 +337,9 @@ for (const fixture of fixtures) {
         if (fixture.name === 'reports-iphone-portrait-390') {
             await assertBrunoClearsFootnote(pageRef, fixture.name);
             await pageRef.evaluate(() => {
-                document.querySelector('[data-app-footer]')?.scrollIntoView({ block: 'end' });
+                Array.from(document.querySelectorAll('p'))
+                    .find((el) => el.textContent?.includes('Miles = loaded + deadhead'))
+                    ?.scrollIntoView({ block: 'end' });
             });
             await pageRef.waitForTimeout(250);
             const bottomPath = path.join(outDir, 'reports-iphone-portrait-390-bottom.png');

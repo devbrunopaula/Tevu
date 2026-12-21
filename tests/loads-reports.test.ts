@@ -219,7 +219,10 @@ test('Reports tab mounts an independent screen with TevuLoader and no leftover p
     assert.match(board, /exportLoadsReportsCsv/);
     assert.match(board, /Changing the date range updates the 4 cards above and this table\./);
     assert.doesNotMatch(board, /this truck report/);
-    assert.match(board, /h-\[7\.5rem\] md:hidden/);
+    assert.match(board, /pr-24/);
+    assert.match(board, /sm:pr-28/);
+    assert.match(board, /pb-24 md:pb-0/);
+    assert.doesNotMatch(board, /h-\[7\.5rem\]/);
     assert.match(board, /noTruncate/);
     assert.match(reports, /Last 30 Days/);
     assert.match(board, /REPORTS_DATE_PRESET_LABELS/);
@@ -248,11 +251,11 @@ test('Reports tab mounts an independent screen with TevuLoader and no leftover p
     assert.match(preview, /reports-profit-cards/);
     assert.match(preview, /reports-profit-table/);
     assert.match(preview, /Changing the date range updates the 4 cards above and this table\./);
-    assert.match(preview, /h-\[7\.5rem\] md:hidden/);
+    assert.match(preview, /pr-24/);
     assert.match(css, /min-width:\s*720px/);
     assert.match(css, /overflow:\s*visible/);
-    assert.match(read('components/layouts/footer.tsx'), /pb-\[7\.5rem\]/);
-    assert.match(read('components/layouts/footer.tsx'), /data-app-footer/);
+    assert.doesNotMatch(read('components/layouts/footer.tsx'), /pb-\[7\.5rem\]/);
+    assert.doesNotMatch(read('components/layouts/footer.tsx'), /data-app-footer/);
 });
 
 test('drivers cannot open Reports or export the CSV', () => {
