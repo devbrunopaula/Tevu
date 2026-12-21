@@ -1,5 +1,6 @@
 'use client';
 
+import { BrunoLauncherMascot } from '@/components/assistant/bruno-launcher-mascot';
 import { BrunoMascot, type BrunoStage } from '@/components/assistant/bruno-mascot';
 import { renderBrunoMarkdown } from '@/components/assistant/bruno-markdown';
 import { TevuLoader } from '@/components/elements/tevu-loader';
@@ -9,7 +10,7 @@ import IconX from '@/components/icon/icon-x';
 import { BRUNO_GREETING, BRUNO_STARTER_CHIPS, BRUNO_TRY_AGAIN } from '@/lib/assistant/copy';
 import { brunoScreenLabel } from '@/lib/assistant/screen';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import React, { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 type ChatMessage = {
@@ -173,7 +174,7 @@ export function BrunoAssistantFrame({
                 >
                     <span className="bruno-ground-shadow" aria-hidden="true" />
                     <span className="bruno-launcher-float">
-                        <BrunoMascot stage={stage} size="launcher" />
+                        <BrunoLauncherMascot />
                     </span>
                     <span className="bruno-tooltip" role="tooltip">
                         Bruno

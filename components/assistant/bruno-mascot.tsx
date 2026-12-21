@@ -1,3 +1,5 @@
+import React from 'react';
+
 export const BRUNO_STAGE_SRC = {
     idle: '/assets/images/bruno/bruno-stage1.png',
     listening: '/assets/images/bruno/bruno-stage2.png',

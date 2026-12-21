@@ -3,7 +3,15 @@
 import { canAccessPath, type AppRole } from '@/lib/auth/access';
 import { getAccessContext } from '@/lib/auth/session';
 import { validateIsoDate, validateLoadNumber } from '@/lib/loads/billing';
-import { applyMarkDelivered, applyMarkPickedUp, canSignLoadDocument } from '@/lib/loads/detail';
+import {
+    applyMarkDelivered,
+    applyMarkPickedUp,
+    assertLoadStatusMutationAllowed,
+    canMarkLoadProgress,
+    canSignLoadDocument,
+    canUpdateLoadStatus,
+    mergeWorkflowUpdate,
+} from '@/lib/loads/detail';
 import { canSeeLoadsBilling } from '@/lib/loads/navigation';
 import { isDispatchStatus, isLoadStatus, type DispatchStatus, type LoadStatus } from '@/lib/loads/dispatch';
 import {
@@ -260,6 +268,9 @@ export async function updateLoadWorkflow(loadId: string, patch: { status?: strin
     if (access.role === 'driver' && nextStatus != null) {
         return { ok: false, error: 'Use the load actions to update this load.' };
     }
+    if (nextStatus != null && !canUpdateLoadStatus(access.role)) {
+        return { ok: false, error: 'Your role cannot change load status here.' };
+    }
     if (nextStatus != null && !isLoadStatus(nextStatus)) {
         return { ok: false, error: 'That load status is not part of the dispatch workflow.' };
     }
@@ -267,24 +278,54 @@ export async function updateLoadWorkflow(loadId: string, patch: { status?: strin
         return { ok: false, error: 'Dispatch is either Not Sent or Confirmed.' };
     }
 
-    const update: { status?: LoadStatus; dispatch_status?: DispatchStatus } = {};
+    const supabase = createClient();
+    const existing = await supabase
+        .from('loads')
+        .select('id, tenant_id, status, dispatch_status, picked_up_at, delivered_at')
+        .eq('id', loadId)
+        .maybeSingle();
+    if (existing.error || !existing.data) {
+        return { ok: false, error: 'That load is not available.' };
+    }
+    const row = existing.data as {
+        id: string;
+        tenant_id: string;
+        status: string;
+        dispatch_status: string;
+        picked_up_at: string | null;
+        delivered_at: string | null;
+    };
+    if (
+        !assertLoadStatusMutationAllowed(
+            { role: access.role as AppRole, tenantId: access.tenantId },
+            row.tenant_id,
+            'workflow',
+        )
+    ) {
+        return { ok: false, error: 'That load is not available.' };
+    }
+
+    const update: { status?: LoadStatus; dispatch_status?: DispatchStatus; picked_up_at?: string; delivered_at?: string } = {};
     if (nextStatus && isLoadStatus(nextStatus)) {
-        update.status = nextStatus;
+        Object.assign(update, mergeWorkflowUpdate(row, nextStatus, new Date().toISOString()));
     }
     if (nextDispatch && isDispatchStatus(nextDispatch)) {
         update.dispatch_status = nextDispatch;
     }
 
-    const supabase = createClient();
-    const { data, error } = await supabase.from('loads').update(update).eq('id', loadId).select('status, dispatch_status').maybeSingle();
+    let query = supabase.from('loads').update(update).eq('id', loadId);
+    if (access.role !== 'platform_super_admin') {
+        query = query.eq('tenant_id', row.tenant_id);
+    }
+    const { data, error } = await query.select('status, dispatch_status').maybeSingle();
     if (error || !data) {
         return { ok: false, error: 'Could not update that load. Your carrier access may have changed.' };
     }
-    const row = data as { status: string; dispatch_status: string };
-    if (!isLoadStatus(row.status) || !isDispatchStatus(row.dispatch_status)) {
+    const saved = data as { status: string; dispatch_status: string };
+    if (!isLoadStatus(saved.status) || !isDispatchStatus(saved.dispatch_status)) {
         return { ok: false, error: 'Could not update that load. Your carrier access may have changed.' };
     }
-    return { ok: true, status: row.status, dispatchStatus: row.dispatch_status };
+    return { ok: true, status: saved.status, dispatchStatus: saved.dispatch_status };
 }
 
 export type BillingSaveResult = { ok: true } | { ok: false; error: string };
@@ -419,8 +460,8 @@ async function markDriverProgress(loadId: string, kind: 'pickup' | 'delivery'): 
     if (!access.ok) {
         return access;
     }
-    if (access.role !== 'driver') {
-        return { ok: false, error: kind === 'pickup' ? 'Only a driver can mark this load picked up.' : 'Only a driver can mark this load delivered.' };
+    if (!canMarkLoadProgress(access.role)) {
+        return { ok: false, error: kind === 'pickup' ? 'You cannot mark this load picked up.' : 'You cannot mark this load delivered.' };
     }
     if (!isUuid(loadId)) {
         return { ok: false, error: 'That load is not available.' };
@@ -432,7 +473,13 @@ async function markDriverProgress(loadId: string, kind: 'pickup' | 'delivery'): 
         return { ok: false, error: 'That load is not available.' };
     }
     const row = data as { id: string; tenant_id: string; status: string; dispatch_status: string; picked_up_at: string | null; delivered_at: string | null };
-    if (access.tenantId !== row.tenant_id) {
+    if (
+        !assertLoadStatusMutationAllowed(
+            { role: access.role as AppRole, tenantId: access.tenantId },
+            row.tenant_id,
+            'progress',
+        )
+    ) {
         return { ok: false, error: 'That load is not available.' };
     }
 
@@ -446,7 +493,11 @@ async function markDriverProgress(loadId: string, kind: 'pickup' | 'delivery'): 
         kind === 'pickup'
             ? { status: transition.status, picked_up_at: row.picked_up_at ?? now }
             : { status: transition.status, delivered_at: row.delivered_at ?? now };
-    const saved = await supabase.from('loads').update(update).eq('id', loadId).eq('tenant_id', row.tenant_id).select('status, dispatch_status').maybeSingle();
+    let saveQuery = supabase.from('loads').update(update).eq('id', loadId);
+    if (access.role !== 'platform_super_admin') {
+        saveQuery = saveQuery.eq('tenant_id', row.tenant_id);
+    }
+    const saved = await saveQuery.select('status, dispatch_status').maybeSingle();
     if (saved.error || !saved.data) {
         return { ok: false, error: 'Could not update that load. Your carrier access may have changed.' };
     }
