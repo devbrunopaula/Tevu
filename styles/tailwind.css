@@ -243,7 +243,15 @@
         @apply hidden md:flex;
     }
 
+    .collapsible-vertical .sidebar-strip-toggle {
+        @apply md:opacity-100;
+    }
+
     @media (hover: hover) and (pointer: fine) {
+        .sidebar-strip-toggle:hover,
+        .collapsible-vertical .collapse-icon:hover {
+            @apply bg-gray-500/10 dark:bg-dark-light/10;
+        }
         .collapsible-vertical .sidebar {
             @apply hover:w-[260px];
         }
@@ -397,6 +405,38 @@
     .form-select-sm,
     .form-multiselect-sm {
         @apply py-1.5 text-base md:text-xs;
+    }
+
+    .touchspin-input {
+        @apply [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none;
+    }
+
+    @keyframes fadeSaved {
+        0%,
+        20% {
+            opacity: 1;
+        }
+        100% {
+            opacity: 0;
+        }
+    }
+
+    .btn-touch-choice {
+        @apply active:border-primary active:bg-primary active:text-white dark:active:bg-primary dark:active:text-white;
+    }
+
+  @media (hover: hover) and (pointer: fine) {
+        .btn-touch-choice.btn-outline-primary:not(:disabled) {
+            @apply hover:bg-primary hover:text-white;
+        }
+
+        .btn-touch-tab {
+            @apply hover:border-primary hover:text-primary;
+        }
+    }
+
+    .btn-touch-tab {
+        @apply active:border-primary active:text-primary;
     }
     label {
         @apply mb-1.5 block font-semibold;

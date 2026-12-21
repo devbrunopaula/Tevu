@@ -26,6 +26,7 @@ import { resetToggleSidebar, toggleSidebar } from '@/store/themeConfigSlice';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSidebarIdleCollapse } from '@/hooks/use-sidebar-idle-collapse';
+import { isCollapsibleVerticalShell } from '@/lib/navigation/sidebar-shell';
 import { readSidebarViewport, sidebarSupportsSlimStrip } from '@/lib/navigation/sidebar-viewport';
 import { useEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react';
 import AnimateHeight from 'react-animate-height';
@@ -84,6 +85,10 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
     const semidark = useSelector((state: IRootState) => state.themeConfig.semidark);
     const navRef = useRef<HTMLElement | null>(null);
     const { expandFromStrip, collapseNow, autoCloseEnabled } = useSidebarIdleCollapse(navRef);
+    const viewport = readSidebarViewport();
+    const collapsibleShell = isCollapsibleVerticalShell(themeConfig.menu);
+    const slimStripActive = collapsibleShell && sidebarSupportsSlimStrip(viewport);
+    const slimStripCollapsed = slimStripActive && !themeConfig.sidebar;
     const sidebarOpenRef = useRef(themeConfig.sidebar);
     sidebarOpenRef.current = themeConfig.sidebar;
     const closeMobileDrawer = () => {
@@ -107,11 +112,29 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
         });
     };
     const onSidebarShellClick = (event: MouseEvent<HTMLElement>) => {
-        const viewport = readSidebarViewport();
-        if (sidebarSupportsSlimStrip(viewport) && !themeConfig.sidebar) {
+        const target = event.target;
+        if (target instanceof Element && target.closest('[data-sidebar-strip-control]')) {
+            onSidebarNavigate(event);
+            return;
+        }
+        const vp = readSidebarViewport();
+        if (sidebarSupportsSlimStrip(vp) && !themeConfig.sidebar) {
             expandFromStrip();
         }
         onSidebarNavigate(event);
+    };
+
+    const onStripControlClick = (event: MouseEvent<HTMLButtonElement>) => {
+        event.stopPropagation();
+        if (autoCloseEnabled || slimStripActive) {
+            if (themeConfig.sidebar) {
+                collapseNow();
+            } else {
+                expandFromStrip();
+            }
+            return;
+        }
+        dispatch(toggleSidebar());
     };
     const toggleMenu = (value: string) => {
         setCurrentMenu((oldValue) => {
@@ -177,33 +200,48 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                 onClick={onSidebarShellClick}
             >
                 <div className="h-full bg-white dark:bg-black">
-                    <div className="flex items-center justify-between px-4 py-3">
-                        <Link href="/" prefetch className="main-logo flex shrink-0 items-center">
-                            <TevuIcon className="ml-[5px] w-8 flex-none" />
-                            <span className="align-middle ltr:ml-1.5 rtl:mr-1.5 lg:inline">
-                                <TevuWordmark className="h-9" />
-                            </span>
-                        </Link>
+                    {slimStripCollapsed ? (
+                        <div className="sidebar-strip-header flex flex-col items-center gap-2 border-b border-[#ebedf2] px-2 py-3 dark:border-[#1b2e4b]">
+                            <button
+                                type="button"
+                                data-sidebar-strip-control
+                                data-testid="sidebar-strip-expand"
+                                className="sidebar-strip-toggle btn-touch-choice flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-primary shadow-sm dark:border-primary/50 dark:bg-primary/20"
+                                aria-label={t('sidebar_expand')}
+                                aria-expanded={false}
+                                onClick={onStripControlClick}
+                            >
+                                <IconCaretsDown className="h-5 w-5 ltr:rotate-90 rtl:-rotate-90" aria-hidden />
+                            </button>
+                            <Link href="/" prefetch className="main-logo flex shrink-0 items-center justify-center" title={t('dashboard')}>
+                                <TevuIcon className="w-8 flex-none" />
+                            </Link>
+                        </div>
+                    ) : (
+                        <div className="flex items-center justify-between px-4 py-3">
+                            <Link href="/" prefetch className="main-logo flex shrink-0 items-center">
+                                <TevuIcon className="ml-[5px] w-8 flex-none" />
+                                <span className="align-middle ltr:ml-1.5 rtl:mr-1.5 lg:inline">
+                                    <TevuWordmark className="h-9" />
+                                </span>
+                            </Link>
 
-                        <button
-                            type="button"
-                            data-testid="sidebar-collapse-toggle"
-                            className="collapse-icon flex h-8 w-8 items-center rounded-full transition duration-300 hover:bg-gray-500/10 rtl:rotate-180 dark:text-white-light dark:hover:bg-dark-light/10"
-                            onClick={() => {
-                                if (autoCloseEnabled || sidebarSupportsSlimStrip(readSidebarViewport())) {
-                                    if (themeConfig.sidebar) {
-                                        collapseNow();
-                                    } else {
-                                        expandFromStrip();
-                                    }
-                                    return;
-                                }
-                                dispatch(toggleSidebar());
-                            }}
-                        >
-                            <IconCaretsDown className="m-auto rotate-90" />
-                        </button>
-                    </div>
+                            <button
+                                type="button"
+                                data-sidebar-strip-control
+                                data-testid="sidebar-collapse-toggle"
+                                className="collapse-icon btn-touch-choice flex h-10 w-10 items-center rounded-full transition duration-300 dark:text-white-light"
+                                aria-label={themeConfig.sidebar ? t('sidebar_collapse') : t('sidebar_expand')}
+                                aria-expanded={themeConfig.sidebar}
+                                onClick={onStripControlClick}
+                            >
+                                <IconCaretsDown
+                                    className={`m-auto ${collapsibleShell ? 'ltr:-rotate-90 rtl:rotate-90' : 'rotate-90'}`}
+                                    aria-hidden
+                                />
+                            </button>
+                        </div>
+                    )}
                     <div className="relative h-[calc(100vh-80px)] overflow-y-auto overscroll-contain touch-pan-y">
                         <ul className="relative space-y-0.5 p-4 py-0 font-semibold">
                             <li className="menu nav-item">

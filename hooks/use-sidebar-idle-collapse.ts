@@ -3,9 +3,12 @@
 import { isAutoCloseNavigation } from '@/lib/navigation/sidebar-shell';
 import {
     SIDEBAR_IDLE_ACTIVITY_EVENTS,
+    SIDEBAR_PAGE_ACTIVITY_EVENTS,
+    SIDEBAR_PAGE_ACTIVITY_THROTTLE_MS,
     initialSidebarIdleState,
     reduceSidebarIdle,
     resolveSidebarIdleTimeoutMs,
+    shouldThrottleSidebarPageActivity,
     sidebarIdleDelay,
     type SidebarIdleState,
 } from '@/lib/navigation/sidebar-idle';
@@ -45,6 +48,7 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const bootstrapped = useRef(false);
     const prevSidebarOpen = useRef(sidebarOpen);
+    const lastPageActivityRef = useRef(0);
     const autoCloseEnabled = isAutoCloseNavigation(menu);
 
     const timeoutMs = useCallback(() => resolveSidebarIdleTimeoutMs(undefined, sidebarIdleSeconds), [sidebarIdleSeconds]);
@@ -161,12 +165,55 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
     }, [armTimer, autoCloseEnabled, sidebarIdleSeconds, sidebarOpen]);
 
     useEffect(() => {
+        if (!autoCloseEnabled || hideLeftNav || menu === 'horizontal') {
+            return;
+        }
+
+        const onPageActivity = () => {
+            if (idleState.current.phase !== 'expanded') {
+                return;
+            }
+            const at = Date.now();
+            if (shouldThrottleSidebarPageActivity(at, lastPageActivityRef.current)) {
+                return;
+            }
+            lastPageActivityRef.current = at;
+            applyIdleEvent({ type: 'activity', at });
+        };
+
+        for (const eventName of SIDEBAR_PAGE_ACTIVITY_EVENTS) {
+            if (eventName === 'scroll') {
+                window.addEventListener(eventName, onPageActivity, { capture: true, passive: true });
+                document.addEventListener(eventName, onPageActivity, { capture: true, passive: true });
+            } else {
+                window.addEventListener(eventName, onPageActivity, { capture: true, passive: true });
+            }
+        }
+
+        return () => {
+            for (const eventName of SIDEBAR_PAGE_ACTIVITY_EVENTS) {
+                if (eventName === 'scroll') {
+                    window.removeEventListener(eventName, onPageActivity, { capture: true });
+                    document.removeEventListener(eventName, onPageActivity, { capture: true });
+                } else {
+                    window.removeEventListener(eventName, onPageActivity, { capture: true });
+                }
+            }
+        };
+    }, [applyIdleEvent, autoCloseEnabled, hideLeftNav, menu]);
+
+    useEffect(() => {
         const node = sidebarRef.current;
         if (!node || !autoCloseEnabled || hideLeftNav || menu === 'horizontal') {
             return;
         }
 
-        const onActivity = () => applyIdleEvent({ type: 'activity', at: Date.now() });
+        const onActivity = () => {
+            if (idleState.current.phase !== 'expanded') {
+                return;
+            }
+            applyIdleEvent({ type: 'activity', at: Date.now() });
+        };
         const onEnter = () => {
             const at = Date.now();
             applyIdleEvent({ type: 'pointer-enter', at });

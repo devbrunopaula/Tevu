@@ -8,8 +8,30 @@ export const SIDEBAR_IDLE_SECONDS_STORAGE_KEY = 'sidebarIdleSeconds';
 export const MIN_SIDEBAR_IDLE_SECONDS = 5;
 export const MAX_SIDEBAR_IDLE_SECONDS = 600;
 export const DEFAULT_SIDEBAR_IDLE_SECONDS = 60;
+export const SIDEBAR_IDLE_STEP_SECONDS = 5;
 
 export const SIDEBAR_IDLE_ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'click'] as const;
+
+/** Page-level signals that should refresh the idle countdown while the sidebar is expanded. */
+export const SIDEBAR_PAGE_ACTIVITY_EVENTS = ['scroll', 'wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown', 'click'] as const;
+
+export const SIDEBAR_PAGE_ACTIVITY_THROTTLE_MS = 300;
+
+/** Returns true when a throttled page-activity sample should refresh the idle timer. */
+export function shouldThrottleSidebarPageActivity(now: number, lastRecordedAt: number, throttleMs = SIDEBAR_PAGE_ACTIVITY_THROTTLE_MS): boolean {
+    return now - lastRecordedAt < throttleMs;
+}
+
+/** Record page activity only while expanded; never auto-expand from page interaction alone. */
+export function recordSidebarPageActivity(state: SidebarIdleState, at: number): SidebarIdleStep {
+    if (state.phase !== 'expanded') {
+        return { state, armTimer: false };
+    }
+    return {
+        state: { ...state, lastActivityAt: at },
+        armTimer: true,
+    };
+}
 
 export type SidebarIdlePhase = 'expanded' | 'collapsed';
 
@@ -112,12 +134,7 @@ export function sidebarIdleDelay(state: SidebarIdleState, now: number, idleTimeo
 export function reduceSidebarIdle(state: SidebarIdleState, event: SidebarIdleEvent, idleTimeoutMs = SIDEBAR_IDLE_TIMEOUT_MS): SidebarIdleStep {
     switch (event.type) {
         case 'activity': {
-            const next: SidebarIdleState = {
-                ...state,
-                phase: 'expanded',
-                lastActivityAt: event.at,
-            };
-            return { state: next, armTimer: true };
+            return recordSidebarPageActivity(state, event.at);
         }
         case 'pointer-enter': {
             const entered: SidebarIdleState = {
@@ -163,6 +180,10 @@ export function reduceSidebarIdle(state: SidebarIdleState, event: SidebarIdleEve
             return _exhaustive;
         }
     }
+}
+
+export function stepSidebarIdleSeconds(current: number, direction: -1 | 1): number {
+    return clampSidebarIdleSeconds(current + direction * SIDEBAR_IDLE_STEP_SECONDS);
 }
 
 export function validateSidebarIdleSecondsInput(raw: string): { ok: true; value: number } | { ok: false; error: string } {

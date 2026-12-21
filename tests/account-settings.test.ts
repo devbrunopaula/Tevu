@@ -406,6 +406,8 @@ test('system theme and layout controls save on the signed-in profile', () => {
     assert.match(settings, /t\('navigation_position_description'\)/);
     assert.match(settings, /nav_auto_close/);
     assert.match(settings, /liveMenu === 'auto-close'/);
+    assert.match(settings, /SidebarIdleSecondsStepper/);
+    assert.match(settings, /sidebar_idle_seconds_unit/);
     assert.match(settings, /t\('color_scheme'\)/);
     assert.equal(settings.includes('Choose Theme'), false);
     assert.equal(settings.includes('Landstar'), false);

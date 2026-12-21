@@ -34,11 +34,12 @@ import {
 } from '@/lib/theme/layout';
 import type { ThemePreference } from '@/lib/theme/preference';
 import { IRootState } from '@/store';
-import { validateSidebarIdleSecondsInput, writeSidebarIdleSecondsToStorage } from '@/lib/navigation/sidebar-idle';
+import { validateSidebarIdleSecondsInput } from '@/lib/navigation/sidebar-idle';
+import { SidebarIdleSecondsStepper, type SidebarIdleSaveStatus } from '@/components/users/account-settings/sidebar-idle-seconds-stepper';
 import { setHideLeftNav, setSidebarIdleSeconds, toggleAnimation, toggleLayout, toggleMenu, toggleNavbar, toggleRTL, toggleTheme } from '@/store/themeConfigSlice';
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
 import { useRouter } from 'next/navigation';
-import React, { Fragment, useEffect, useLayoutEffect, useState } from 'react';
+import React, { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 type BillingAddress = {
@@ -244,7 +245,7 @@ function ChoiceGroup<T extends string>({ label, value, options, onChange }: { la
             {options.map((option) => {
                 const selected = option.value === value;
                 return (
-                    <button key={option.value} type="button" className={`btn btn-sm ${selected ? 'btn-primary' : 'btn-outline-primary'}`} aria-pressed={selected} onClick={() => onChange(option.value)}>
+                    <button key={option.value} type="button" className={`btn btn-sm btn-touch-choice ${selected ? 'btn-primary' : 'btn-outline-primary'}`} aria-pressed={selected} onClick={() => onChange(option.value)}>
                         {option.label}
                     </button>
                 );
@@ -394,6 +395,9 @@ const ComponentsUsersAccountSettingsTabs = ({
     });
     const [sidebarIdleSecondsInput, setSidebarIdleSecondsInput] = useState(String(profile.sidebarIdleSeconds));
     const [sidebarIdleSecondsError, setSidebarIdleSecondsError] = useState('');
+    const [idleSaveStatus, setIdleSaveStatus] = useState<SidebarIdleSaveStatus>('idle');
+    const idlePersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const idleSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [preferenceError, setPreferenceError] = useState('');
     const [preferenceSaved, setPreferenceSaved] = useState(false);
     const [avatarPath, setAvatarPath] = useState(profile.avatarPath);
@@ -444,6 +448,54 @@ const ComponentsUsersAccountSettingsTabs = ({
         profile.routerTransition,
         profile.sidebarIdleSeconds,
     ]);
+
+    useEffect(() => {
+        return () => {
+            if (idlePersistTimerRef.current) {
+                clearTimeout(idlePersistTimerRef.current);
+            }
+            if (idleSavedTimerRef.current) {
+                clearTimeout(idleSavedTimerRef.current);
+            }
+        };
+    }, []);
+
+    const queueSidebarIdleSecondsPersist = useCallback(
+        (seconds: number) => {
+            if (idlePersistTimerRef.current) {
+                clearTimeout(idlePersistTimerRef.current);
+            }
+            if (idleSavedTimerRef.current) {
+                clearTimeout(idleSavedTimerRef.current);
+            }
+            setIdleSaveStatus('saving');
+            idlePersistTimerRef.current = setTimeout(() => {
+                void (async () => {
+                    const result = await saveAccountPreferences({ sidebarIdleSeconds: seconds });
+                    if (!result.ok) {
+                        setSidebarIdleSecondsError(translateKnown(t, result.error));
+                        setIdleSaveStatus('idle');
+                        return;
+                    }
+                    setPreferences((current) => ({ ...current, sidebarIdleSeconds: seconds }));
+                    setIdleSaveStatus('saved');
+                    idleSavedTimerRef.current = setTimeout(() => setIdleSaveStatus('idle'), 2000);
+                })();
+            }, 400);
+        },
+        [t],
+    );
+
+    const applySidebarIdleSecondsLive = useCallback(
+        (seconds: number) => {
+            setSidebarIdleSecondsError('');
+            dispatch(setSidebarIdleSeconds(seconds));
+            setSidebarIdleSecondsInput(String(seconds));
+            setPreferences((current) => ({ ...current, sidebarIdleSeconds: seconds }));
+            queueSidebarIdleSecondsPersist(seconds);
+        },
+        [dispatch, queueSidebarIdleSecondsPersist],
+    );
 
     useEffect(() => {
         setPreferences((current) => (current.hideLeftNav === liveHideLeftNav ? current : { ...current, hideLeftNav: liveHideLeftNav }));
@@ -624,23 +676,14 @@ const ComponentsUsersAccountSettingsTabs = ({
         }
     };
 
-    const commitSidebarIdleSeconds = async (raw: string) => {
+    const commitSidebarIdleSeconds = (raw: string) => {
         const parsed = validateSidebarIdleSecondsInput(raw);
         if (!parsed.ok) {
             setSidebarIdleSecondsError(parsed.error);
+            setSidebarIdleSecondsInput(String(liveSidebarIdleSeconds));
             return;
         }
-        setSidebarIdleSecondsError('');
-        const previous = preferences.sidebarIdleSeconds;
-        dispatch(setSidebarIdleSeconds(parsed.value));
-        writeSidebarIdleSecondsToStorage(parsed.value);
-        setSidebarIdleSecondsInput(String(parsed.value));
-        const saved = await persistPreferences({ sidebarIdleSeconds: parsed.value });
-        if (!saved) {
-            dispatch(setSidebarIdleSeconds(previous));
-            writeSidebarIdleSecondsToStorage(previous);
-            setSidebarIdleSecondsInput(String(previous));
-        }
+        applySidebarIdleSecondsLive(parsed.value);
     };
 
     const togglePreference = async (key: 'emailNotifications' | 'settlementAlerts' | 'complianceReminders' | 'maintenanceReminders', value: boolean) => {
@@ -1128,18 +1171,21 @@ const ComponentsUsersAccountSettingsTabs = ({
                         </SettingRow>
                         {liveMenu === 'auto-close' ? (
                             <SettingRow title={t('sidebar_idle_seconds')} description={t('sidebar_idle_seconds_description')}>
-                                <input
-                                    type="number"
-                                    min={5}
-                                    max={600}
-                                    step={1}
-                                    className={`form-input w-full sm:w-52 ${sidebarIdleSecondsError ? 'border-danger' : ''}`}
-                                    aria-label={t('sidebar_idle_seconds')}
-                                    value={sidebarIdleSecondsInput}
-                                    onChange={(event) => setSidebarIdleSecondsInput(event.target.value)}
-                                    onBlur={() => void commitSidebarIdleSeconds(sidebarIdleSecondsInput)}
+                                <SidebarIdleSecondsStepper
+                                    ariaLabel={t('sidebar_idle_seconds')}
+                                    secondsLabel={t('sidebar_idle_seconds_unit')}
+                                    savingLabel={t('saving')}
+                                    savedLabel={t('auto_saved')}
+                                    decrementLabel={t('sidebar_idle_decrease')}
+                                    incrementLabel={t('sidebar_idle_increase')}
+                                    inputValue={sidebarIdleSecondsInput}
+                                    committedSeconds={liveSidebarIdleSeconds}
+                                    saveStatus={idleSaveStatus}
+                                    error={sidebarIdleSecondsError}
+                                    onInputChange={setSidebarIdleSecondsInput}
+                                    onCommitInput={commitSidebarIdleSeconds}
+                                    onStep={applySidebarIdleSecondsLive}
                                 />
-                                {sidebarIdleSecondsError ? <p className="mt-1 text-sm text-danger">{sidebarIdleSecondsError}</p> : null}
                             </SettingRow>
                         ) : null}
                         <SettingRow title={t('layout_style')} description={t('layout_style_description')}>
