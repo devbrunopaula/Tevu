@@ -1,11 +1,12 @@
 import { createSlice } from '@reduxjs/toolkit';
 import themeConfig from '@/theme.config';
+import { clampSidebarIdleSeconds, writeSidebarIdleSecondsToStorage } from '@/lib/navigation/sidebar-idle';
 import { effectiveTheme, isDarkAppearance, isThemePreference } from '@/lib/theme/preference';
 
 const initialState = {
     isDarkMode: false,
     sidebar: false,
-    sidebarPinned: false,
+    sidebarIdleSeconds: 60,
     hideLeftNav: false,
     theme: themeConfig.theme,
     menu: themeConfig.menu,
@@ -74,15 +75,17 @@ const themeConfigSlice = createSlice({
         resetToggleSidebar(state) {
             state.sidebar = false;
         },
-        setSidebarPinned(state, { payload }) {
-            state.sidebarPinned = payload === true;
-        },
         openSidebar(state) {
             state.sidebar = true;
+        },
+        setSidebarIdleSeconds(state, { payload }) {
+            const next = clampSidebarIdleSeconds(payload);
+            state.sidebarIdleSeconds = next;
+            writeSidebarIdleSecondsToStorage(next);
         },
     },
 });
 
-export const { toggleTheme, toggleMenu, toggleLayout, toggleRTL, toggleAnimation, toggleNavbar, toggleSemidark, toggleSidebar, setHideLeftNav, resetToggleSidebar, setSidebarPinned, openSidebar } = themeConfigSlice.actions;
+export const { toggleTheme, toggleMenu, toggleLayout, toggleRTL, toggleAnimation, toggleNavbar, toggleSemidark, toggleSidebar, setHideLeftNav, resetToggleSidebar, openSidebar, setSidebarIdleSeconds } = themeConfigSlice.actions;
 
 export default themeConfigSlice.reducer;

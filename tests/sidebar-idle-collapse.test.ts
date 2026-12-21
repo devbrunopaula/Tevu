@@ -3,14 +3,22 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
-    SIDEBAR_IDLE_TIMEOUT_MS,
+    DEFAULT_SIDEBAR_IDLE_SECONDS,
+    clampSidebarIdleSeconds,
     initialSidebarIdleState,
     reduceSidebarIdle,
     resolveSidebarIdleTimeoutMs,
     sidebarIdleDelay,
-    sidebarIdleDue,
+    validateSidebarIdleSecondsInput,
 } from '../lib/navigation/sidebar-idle';
-import { sidebarSupportsSlimStrip, sidebarUsesOverlayDrawer } from '../lib/navigation/sidebar-viewport';
+import { isAutoCloseNavigation, shellMenuClass } from '../lib/navigation/sidebar-shell';
+import {
+    readSidebarViewport,
+    sidebarIsDesktopViewport,
+    sidebarIsPhoneViewport,
+    sidebarSupportsSlimStrip,
+    sidebarUsesOverlayDrawer,
+} from '../lib/navigation/sidebar-viewport';
 
 const root = process.cwd();
 
@@ -18,52 +26,47 @@ function read(rel: string) {
     return readFileSync(path.join(root, rel), 'utf8');
 }
 
-test('sidebar idle timeout defaults to 60s and accepts query override', () => {
-    assert.equal(SIDEBAR_IDLE_TIMEOUT_MS, 60_000);
-    assert.equal(resolveSidebarIdleTimeoutMs('?sidebarIdleMs=250'), 250);
-    assert.equal(resolveSidebarIdleTimeoutMs('?sidebarIdleMs=0'), 1);
+test('idle timeout uses configured seconds and query override', () => {
+    assert.equal(resolveSidebarIdleTimeoutMs('', 30), 30_000);
+    assert.equal(resolveSidebarIdleTimeoutMs('?sidebarIdleMs=250', 60), 250);
+    assert.equal(clampSidebarIdleSeconds(4), 5);
+    assert.equal(clampSidebarIdleSeconds(900), 600);
+    assert.equal(validateSidebarIdleSecondsInput('60').ok && validateSidebarIdleSecondsInput('60').value, 60);
+    assert.equal(validateSidebarIdleSecondsInput('2').ok, false);
 });
 
-test('sidebar collapses after idle timeout and expands on activity', () => {
-    let state = initialSidebarIdleState(0);
-    assert.equal(sidebarIdleDelay(state, 0), SIDEBAR_IDLE_TIMEOUT_MS);
-    const tick = reduceSidebarIdle(state, { type: 'tick', at: SIDEBAR_IDLE_TIMEOUT_MS });
+test('sidebar collapses after idle timeout when expanded', () => {
+    let state = initialSidebarIdleState(0, 'expanded');
+    const ms = 1000;
+    assert.equal(sidebarIdleDelay(state, 0, ms), ms);
+    const tick = reduceSidebarIdle(state, { type: 'tick', at: ms }, ms);
     assert.equal(tick.state.phase, 'collapsed');
-    assert.equal(tick.armTimer, false);
-    state = tick.state;
-    const active = reduceSidebarIdle(state, { type: 'activity', at: SIDEBAR_IDLE_TIMEOUT_MS + 10 });
-    assert.equal(active.state.phase, 'expanded');
-    assert.equal(active.armTimer, true);
 });
 
-test('pinned sidebar does not idle-collapse', () => {
-    const pinned = reduceSidebarIdle(initialSidebarIdleState(0), { type: 'set-pinned', pinned: true, at: 0 }).state;
-    assert.equal(sidebarIdleDue(pinned, SIDEBAR_IDLE_TIMEOUT_MS * 2), false);
-    assert.equal(sidebarIdleDelay(pinned, 0), null);
+test('iPhone landscape uses overlay drawer, not slim strip', () => {
+    const landscape = { width: 844, height: 390 };
+    assert.equal(sidebarIsPhoneViewport(landscape), true);
+    assert.equal(sidebarSupportsSlimStrip(landscape), false);
+    assert.equal(sidebarUsesOverlayDrawer(landscape), true);
+    const ipad = { width: 1024, height: 768 };
+    assert.equal(sidebarIsPhoneViewport(ipad), false);
+    assert.equal(sidebarSupportsSlimStrip(ipad), true);
+    const desktop = { width: 1440, height: 900 };
+    assert.equal(sidebarIsDesktopViewport(desktop), true);
 });
 
-test('viewport helpers distinguish phone overlay from iPad slim strip', () => {
-    assert.equal(sidebarUsesOverlayDrawer(390), true);
-    assert.equal(sidebarSupportsSlimStrip(390), false);
-    assert.equal(sidebarSupportsSlimStrip(768), true);
-    assert.equal(sidebarUsesOverlayDrawer(768), false);
-    assert.equal(sidebarSupportsSlimStrip(1440), true);
-});
-
-test('layout shell wires idle hook, pin toggle, and collapsible menu class', () => {
+test('auto-close navigation maps to collapsible shell and idle hook', () => {
+    assert.equal(isAutoCloseNavigation('auto-close'), true);
+    assert.equal(shellMenuClass('auto-close'), 'collapsible-vertical');
     const sidebar = read('components/layouts/sidebar.tsx');
-    assert.match(sidebar, /useSidebarIdleCollapse/);
-    assert.match(sidebar, /data-testid="sidebar-pin-toggle"/);
-    assert.match(sidebar, /data-testid="sidebar-collapse-toggle"/);
-    assert.match(sidebar, /data-sidebar-tooltip=/);
-    assert.match(read('App.tsx'), /collapsible-vertical/);
-    assert.match(read('styles/tailwind.css'), /md:w-\[70px\]/);
-    assert.match(read('styles/tailwind.css'), /max-md:ltr:-translate-x-full/);
-    assert.match(read('store/themeConfigSlice.tsx'), /sidebarPinned/);
-    assert.match(read('hooks/use-sidebar-idle-collapse.ts'), /resolveSidebarIdleTimeoutMs/);
+    assert.doesNotMatch(sidebar, /sidebar-pin-toggle/);
+    assert.doesNotMatch(sidebar, /IconBookmark/);
+    assert.match(read('hooks/use-sidebar-idle-collapse.ts'), /themeConfig\.sidebar/);
+    assert.match(read('components/layouts/header.tsx'), /dispatch\(toggleSidebar\(\)\)/);
+    assert.match(read('lib/theme/layout.ts'), /'auto-close'/);
 });
 
-test('playwright: idle collapse, reopen, and phone backdrop close', async () => {
+test('playwright: slim strip toggle and iPhone landscape hidden sidebar', async () => {
     const { chromium } = await import('playwright');
     const cssDir = path.join(root, '.next/static/css');
     let cssInline = '';
@@ -75,97 +78,61 @@ test('playwright: idle collapse, reopen, and phone backdrop close', async () => 
             }
         }
     } catch {
-        // build may not have run yet; slim/expanded checks still validate class toggles when CSS is present
+        // optional built CSS
     }
 
-    const idleMs = 200;
-    const outDir = path.join(root, '.tmp/sidebar-idle-playwright');
-    mkdirSync(outDir, { recursive: true });
-
     const slimShellCss = `
-.collapsible-vertical .sidebar { width: 70px !important; }
+body { margin: 0; }
+.collapsible-vertical .sidebar { width: 70px !important; transform: translateX(0) !important; }
 .collapsible-vertical.toggle-sidebar .sidebar { width: 260px !important; }
-.collapsible-vertical .main-container .main-content { margin-left: 70px; width: calc(100% - 70px); }
-.collapsible-vertical.toggle-sidebar .main-container .main-content { margin-left: 260px; width: calc(100% - 260px); }
-@media (max-width: 767px) {
-  .collapsible-vertical .sidebar { transform: translateX(-100%); width: 260px !important; }
-  .collapsible-vertical.toggle-sidebar .sidebar { transform: translateX(0); }
-  .collapsible-vertical .main-container .main-content { margin-left: 0; width: 100%; }
-}`;
+@media (max-width: 767px), (max-height: 499px) {
+  .collapsible-vertical .sidebar { transform: translateX(-100%) !important; width: 260px !important; }
+  .collapsible-vertical.toggle-sidebar .sidebar { transform: translateX(0) !important; }
+}
+`;
 
     const pageHtml = (shellClass: string, body: string) => `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <style>${cssInline}\n${slimShellCss}</style></head>
-<body class="bg-[#fafafa]">
+<body>
 <div class="main-section ${shellClass} relative w-full">
   <div class="main-container">
-    <nav data-testid="app-sidebar" class="sidebar fixed bottom-0 top-0 z-50 h-full min-h-screen bg-white shadow"><div class="h-20"></div></nav>
-    <div class="main-content flex min-h-screen flex-col"><header class="h-14 border-b bg-white"></header><main class="p-6" data-testid="main-pane">${body}</main></div>
+    <nav data-testid="app-sidebar" class="sidebar fixed left-0 top-0 bottom-0 z-50 h-full bg-white shadow"></nav>
+    <div class="main-content flex min-h-screen flex-col"><main class="p-6">${body}</main></div>
   </div>
 </div>
-<script>
-  window.__idleMs = ${idleMs};
-</script>
 </body></html>`;
 
+    const outDir = path.join(root, '.tmp/sidebar-idle-playwright');
+    mkdirSync(outDir, { recursive: true });
     const htmlPath = path.join(outDir, 'desktop.html');
-    writeFileSync(htmlPath, pageHtml('collapsible-vertical toggle-sidebar', '<button data-testid="simulate-idle">idle</button>'));
+    writeFileSync(htmlPath, pageHtml('collapsible-vertical', ''));
 
     const browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
-  try {
-        await page.goto(`file://${htmlPath}?sidebarIdleMs=${idleMs}`);
-        const expandedWidth = await page.$eval('[data-testid="app-sidebar"]', (el) => el.getBoundingClientRect().width);
-        assert.ok(expandedWidth > 200, `expected expanded sidebar, got ${expandedWidth}`);
-
-        await page.evaluate(() => {
-            document.querySelector('.main-section')?.classList.remove('toggle-sidebar');
-        });
+    try {
+        await page.goto(`file://${htmlPath}`);
         const slimWidth = await page.$eval('[data-testid="app-sidebar"]', (el) => Math.round(el.getBoundingClientRect().width));
-        assert.ok(slimWidth >= 64 && slimWidth <= 80, `expected slim strip ~70px, got ${slimWidth}`);
+        assert.ok(slimWidth >= 64 && slimWidth <= 80, `slim width ${slimWidth}`);
+        await page.evaluate(() => document.querySelector('.main-section')?.classList.add('toggle-sidebar'));
+        const expanded = await page.$eval('[data-testid="app-sidebar"]', (el) => el.getBoundingClientRect().width);
+        assert.ok(expanded > 200);
 
-        await page.evaluate(() => {
-            document.querySelector('.main-section')?.classList.add('toggle-sidebar');
-        });
-        const reopened = await page.$eval('[data-testid="app-sidebar"]', (el) => el.getBoundingClientRect().width);
-        assert.ok(reopened > 200, `expected reopened sidebar, got ${reopened}`);
-
-        const phonePath = path.join(outDir, 'phone.html');
-        writeFileSync(
-            phonePath,
-            pageHtml(
-                'collapsible-vertical',
-                '<button data-testid="sidebar-backdrop" class="fixed inset-0 bg-black/60 lg:hidden hidden"></button><a href="#" data-testid="nav-home">Home</a>',
-            ),
-        );
-        const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
+        const phonePath = path.join(outDir, 'phone-landscape.html');
+        writeFileSync(phonePath, pageHtml('collapsible-vertical', ''));
+        const phone = await browser.newPage({ viewport: { width: 844, height: 390 } });
         await phone.goto(`file://${phonePath}`);
-        const phoneSidebarHidden = await phone.$eval('[data-testid="app-sidebar"]', (el) => {
-            const r = el.getBoundingClientRect();
-            return r.right <= 0 || r.width < 40;
-        });
-        assert.equal(phoneSidebarHidden, true);
-        await phone.evaluate(() => {
-            document.querySelector('.main-section')?.classList.add('toggle-sidebar');
-            const backdrop = document.querySelector('[data-testid="sidebar-backdrop"]');
-            backdrop?.classList.remove('hidden');
-        });
-        const drawerOpen = await phone.$eval('[data-testid="app-sidebar"]', (el) => el.getBoundingClientRect().width > 200);
-        assert.equal(drawerOpen, true);
-        await phone.click('[data-testid="sidebar-backdrop"]', { force: true });
-        await phone.evaluate(() => {
-            document.querySelector('.main-section')?.classList.remove('toggle-sidebar');
-            document.querySelector('[data-testid="sidebar-backdrop"]')?.classList.add('hidden');
-        });
-        const closedAgain = await phone.$eval('[data-testid="app-sidebar"]', (el) => {
-            const r = el.getBoundingClientRect();
-            return r.right <= 4;
-        });
-        assert.equal(closedAgain, true);
+        const box = await phone.$eval('[data-testid="app-sidebar"]', (el) => el.getBoundingClientRect());
+        assert.ok(box.right <= 0, `expected off-screen sidebar, right=${box.right}`);
         await phone.close();
     } finally {
         await context.close();
         await browser.close();
     }
+});
+
+test('readSidebarViewport default is stable in node', () => {
+    const vp = readSidebarViewport();
+    assert.ok(vp.width > 0 && vp.height > 0);
 });

@@ -1,30 +1,29 @@
 'use client';
 
+import { isAutoCloseNavigation } from '@/lib/navigation/sidebar-shell';
 import {
     SIDEBAR_IDLE_ACTIVITY_EVENTS,
     initialSidebarIdleState,
-    readSidebarPinnedFromStorage,
     reduceSidebarIdle,
     resolveSidebarIdleTimeoutMs,
     sidebarIdleDelay,
-    writeSidebarPinnedToStorage,
     type SidebarIdleState,
 } from '@/lib/navigation/sidebar-idle';
-import { sidebarSupportsSlimStrip, sidebarUsesOverlayDrawer } from '@/lib/navigation/sidebar-viewport';
+import {
+    readSidebarViewport,
+    sidebarIsDesktopViewport,
+    sidebarIsTabletViewport,
+    sidebarStartsCollapsedByDefault,
+    sidebarSupportsSlimStrip,
+    sidebarUsesOverlayDrawer,
+    type SidebarViewport,
+} from '@/lib/navigation/sidebar-viewport';
 import { IRootState } from '@/store';
-import { openSidebar, resetToggleSidebar, setSidebarPinned } from '@/store/themeConfigSlice';
+import { openSidebar, resetToggleSidebar } from '@/store/themeConfigSlice';
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
-function syncReduxSidebar(expanded: boolean, dispatch: ReturnType<typeof useDispatch>, overlayMode: boolean) {
-    if (overlayMode) {
-        if (expanded) {
-            dispatch(openSidebar());
-        } else {
-            dispatch(resetToggleSidebar());
-        }
-        return;
-    }
+function syncReduxSidebar(expanded: boolean, dispatch: ReturnType<typeof useDispatch>) {
     if (expanded) {
         dispatch(openSidebar());
     } else {
@@ -32,14 +31,23 @@ function syncReduxSidebar(expanded: boolean, dispatch: ReturnType<typeof useDisp
     }
 }
 
+function viewportFromWindow(): SidebarViewport {
+    return readSidebarViewport();
+}
+
 export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>) {
     const dispatch = useDispatch();
     const hideLeftNav = useSelector((state: IRootState) => state.themeConfig.hideLeftNav);
-    const pinned = useSelector((state: IRootState) => state.themeConfig.sidebarPinned);
     const menu = useSelector((state: IRootState) => state.themeConfig.menu);
+    const sidebarOpen = useSelector((state: IRootState) => state.themeConfig.sidebar);
+    const sidebarIdleSeconds = useSelector((state: IRootState) => state.themeConfig.sidebarIdleSeconds);
     const idleState = useRef<SidebarIdleState>(initialSidebarIdleState(0));
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const bootstrapped = useRef(false);
+    const prevSidebarOpen = useRef(sidebarOpen);
+    const autoCloseEnabled = isAutoCloseNavigation(menu);
+
+    const timeoutMs = useCallback(() => resolveSidebarIdleTimeoutMs(undefined, sidebarIdleSeconds), [sidebarIdleSeconds]);
 
     const clearTimer = useCallback(() => {
         if (timerRef.current != null) {
@@ -49,38 +57,56 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
     }, []);
 
     const armTimer = useCallback(() => {
+        if (!autoCloseEnabled) {
+            clearTimer();
+            return;
+        }
         clearTimer();
-        const timeoutMs = resolveSidebarIdleTimeoutMs();
-        const delay = sidebarIdleDelay(idleState.current, Date.now(), timeoutMs);
+        const delay = sidebarIdleDelay(idleState.current, Date.now(), timeoutMs());
         if (delay == null) {
             return;
         }
         timerRef.current = setTimeout(() => {
             const now = Date.now();
-            const stepped = reduceSidebarIdle(idleState.current, { type: 'tick', at: now }, timeoutMs);
+            const ms = timeoutMs();
+            const stepped = reduceSidebarIdle(idleState.current, { type: 'tick', at: now }, ms);
             idleState.current = stepped.state;
-            const width = window.innerWidth;
-            if (stepped.state.phase === 'collapsed' && sidebarSupportsSlimStrip(width) && !hideLeftNav && menu !== 'horizontal') {
-                syncReduxSidebar(false, dispatch, sidebarUsesOverlayDrawer(width));
+            if (stepped.state.phase === 'collapsed') {
+                syncReduxSidebar(false, dispatch);
             }
             if (stepped.armTimer) {
                 armTimer();
             }
         }, delay);
-    }, [clearTimer, dispatch, hideLeftNav, menu]);
+    }, [autoCloseEnabled, clearTimer, dispatch, timeoutMs]);
+
+    const noteExpanded = useCallback(() => {
+        const at = Date.now();
+        idleState.current = { ...idleState.current, phase: 'expanded', lastActivityAt: at };
+        if (autoCloseEnabled) {
+            armTimer();
+        }
+    }, [armTimer, autoCloseEnabled]);
+
+    const noteCollapsed = useCallback(() => {
+        idleState.current = { ...idleState.current, phase: 'collapsed' };
+        clearTimer();
+    }, [clearTimer]);
 
     const applyIdleEvent = useCallback(
         (event: Parameters<typeof reduceSidebarIdle>[1]) => {
-            const timeoutMs = resolveSidebarIdleTimeoutMs();
-            const stepped = reduceSidebarIdle(idleState.current, event, timeoutMs);
+            if (!autoCloseEnabled) {
+                return;
+            }
+            const ms = timeoutMs();
+            const stepped = reduceSidebarIdle(idleState.current, event, ms);
             idleState.current = stepped.state;
-            const width = window.innerWidth;
-            const canSlim = sidebarSupportsSlimStrip(width) && !hideLeftNav && menu !== 'horizontal';
-            if (canSlim) {
+            const viewport = viewportFromWindow();
+            if (sidebarSupportsSlimStrip(viewport) || sidebarUsesOverlayDrawer(viewport)) {
                 if (stepped.state.phase === 'expanded') {
-                    syncReduxSidebar(true, dispatch, sidebarUsesOverlayDrawer(width));
+                    syncReduxSidebar(true, dispatch);
                 } else if (stepped.state.phase === 'collapsed') {
-                    syncReduxSidebar(false, dispatch, sidebarUsesOverlayDrawer(width));
+                    syncReduxSidebar(false, dispatch);
                 }
             }
             if (stepped.armTimer) {
@@ -89,41 +115,54 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
                 clearTimer();
             }
         },
-        [armTimer, clearTimer, dispatch, hideLeftNav, menu],
+        [armTimer, autoCloseEnabled, clearTimer, dispatch, timeoutMs],
     );
 
     useEffect(() => {
-        const pinnedOnBoot = readSidebarPinnedFromStorage();
-        dispatch(setSidebarPinned(pinnedOnBoot));
-        idleState.current = initialSidebarIdleState(Date.now(), pinnedOnBoot);
-    }, [dispatch]);
+        bootstrapped.current = false;
+    }, [menu]);
 
     useEffect(() => {
-        idleState.current = { ...idleState.current, pinned };
-        if (pinned) {
-            applyIdleEvent({ type: 'expand', at: Date.now() });
-        }
-    }, [applyIdleEvent, pinned]);
-
-    useEffect(() => {
-        if (bootstrapped.current || hideLeftNav || menu === 'horizontal') {
+        if (!autoCloseEnabled || bootstrapped.current || hideLeftNav || menu === 'horizontal') {
             return;
         }
-        const width = window.innerWidth;
-        if (sidebarSupportsSlimStrip(width)) {
-            idleState.current = { ...idleState.current, phase: 'expanded', lastActivityAt: Date.now() };
+        const viewport = viewportFromWindow();
+        if (sidebarStartsCollapsedByDefault(viewport)) {
+            dispatch(resetToggleSidebar());
+            idleState.current = initialSidebarIdleState(Date.now(), 'collapsed');
+        } else if (sidebarIsDesktopViewport(viewport)) {
             dispatch(openSidebar());
+            idleState.current = initialSidebarIdleState(Date.now(), 'expanded');
             armTimer();
         } else {
             dispatch(resetToggleSidebar());
-            idleState.current = { ...idleState.current, phase: 'collapsed' };
+            idleState.current = initialSidebarIdleState(Date.now(), 'collapsed');
         }
         bootstrapped.current = true;
-    }, [armTimer, dispatch, hideLeftNav, menu]);
+    }, [armTimer, autoCloseEnabled, dispatch, hideLeftNav, menu]);
+
+    useEffect(() => {
+        if (!autoCloseEnabled) {
+            clearTimer();
+            return;
+        }
+        if (sidebarOpen && !prevSidebarOpen.current) {
+            noteExpanded();
+        } else if (!sidebarOpen && prevSidebarOpen.current) {
+            noteCollapsed();
+        }
+        prevSidebarOpen.current = sidebarOpen;
+    }, [autoCloseEnabled, clearTimer, noteCollapsed, noteExpanded, sidebarOpen]);
+
+    useEffect(() => {
+        if (autoCloseEnabled && sidebarOpen && idleState.current.phase === 'expanded') {
+            armTimer();
+        }
+    }, [armTimer, autoCloseEnabled, sidebarIdleSeconds, sidebarOpen]);
 
     useEffect(() => {
         const node = sidebarRef.current;
-        if (!node || hideLeftNav || menu === 'horizontal') {
+        if (!node || !autoCloseEnabled || hideLeftNav || menu === 'horizontal') {
             return;
         }
 
@@ -131,8 +170,8 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
         const onEnter = () => {
             const at = Date.now();
             applyIdleEvent({ type: 'pointer-enter', at });
-            const width = window.innerWidth;
-            if (sidebarSupportsSlimStrip(width) && idleState.current.phase === 'collapsed') {
+            const viewport = viewportFromWindow();
+            if (sidebarSupportsSlimStrip(viewport) && idleState.current.phase === 'collapsed') {
                 applyIdleEvent({ type: 'expand', at });
             }
         };
@@ -150,29 +189,45 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
             }
             node.removeEventListener('pointerenter', onEnter);
             node.removeEventListener('pointerleave', onLeave);
-            clearTimer();
         };
-    }, [applyIdleEvent, clearTimer, hideLeftNav, menu, sidebarRef]);
+    }, [applyIdleEvent, autoCloseEnabled, hideLeftNav, menu, sidebarRef]);
 
-    const togglePin = useCallback(() => {
-        const next = !pinned;
-        dispatch(setSidebarPinned(next));
-        writeSidebarPinnedToStorage(next);
-        applyIdleEvent({ type: 'set-pinned', pinned: next, at: Date.now() });
-    }, [applyIdleEvent, dispatch, pinned]);
+    useEffect(() => {
+        if (!autoCloseEnabled || hideLeftNav) {
+            return;
+        }
+        const main = document.querySelector('.main-content');
+        if (!main) {
+            return;
+        }
+        const onMainPointerDown = () => {
+            const viewport = viewportFromWindow();
+            if (!sidebarOpen || sidebarIsDesktopViewport(viewport)) {
+                return;
+            }
+            applyIdleEvent({ type: 'collapse', at: Date.now() });
+            syncReduxSidebar(false, dispatch);
+        };
+        main.addEventListener('pointerdown', onMainPointerDown);
+        return () => main.removeEventListener('pointerdown', onMainPointerDown);
+    }, [applyIdleEvent, autoCloseEnabled, dispatch, hideLeftNav, sidebarOpen]);
 
     const expandFromStrip = useCallback(() => {
+        if (!autoCloseEnabled) {
+            dispatch(openSidebar());
+            return;
+        }
         applyIdleEvent({ type: 'expand', at: Date.now() });
-    }, [applyIdleEvent]);
+    }, [applyIdleEvent, autoCloseEnabled, dispatch]);
 
     const collapseNow = useCallback(() => {
-        if (pinned) {
+        if (!autoCloseEnabled) {
+            dispatch(resetToggleSidebar());
             return;
         }
         applyIdleEvent({ type: 'collapse', at: Date.now() });
-        const width = window.innerWidth;
-        syncReduxSidebar(false, dispatch, sidebarUsesOverlayDrawer(width));
-    }, [applyIdleEvent, dispatch, pinned]);
+        syncReduxSidebar(false, dispatch);
+    }, [applyIdleEvent, autoCloseEnabled, dispatch]);
 
-    return { togglePin, expandFromStrip, collapseNow, pinned };
+    return { expandFromStrip, collapseNow, autoCloseEnabled };
 }

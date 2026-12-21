@@ -26,8 +26,7 @@ import { resetToggleSidebar, toggleSidebar } from '@/store/themeConfigSlice';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSidebarIdleCollapse } from '@/hooks/use-sidebar-idle-collapse';
-import IconBookmark from '@/components/icon/icon-bookmark';
-import { sidebarSupportsSlimStrip } from '@/lib/navigation/sidebar-viewport';
+import { readSidebarViewport, sidebarSupportsSlimStrip } from '@/lib/navigation/sidebar-viewport';
 import { useEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react';
 import AnimateHeight from 'react-animate-height';
 import { useDispatch, useSelector } from 'react-redux';
@@ -84,7 +83,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const semidark = useSelector((state: IRootState) => state.themeConfig.semidark);
     const navRef = useRef<HTMLElement | null>(null);
-    const { togglePin, expandFromStrip, collapseNow, pinned } = useSidebarIdleCollapse(navRef);
+    const { expandFromStrip, collapseNow, autoCloseEnabled } = useSidebarIdleCollapse(navRef);
     const sidebarOpenRef = useRef(themeConfig.sidebar);
     sidebarOpenRef.current = themeConfig.sidebar;
     const closeMobileDrawer = () => {
@@ -108,7 +107,8 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
         });
     };
     const onSidebarShellClick = (event: MouseEvent<HTMLElement>) => {
-        if (typeof window !== 'undefined' && sidebarSupportsSlimStrip(window.innerWidth) && !themeConfig.sidebar) {
+        const viewport = readSidebarViewport();
+        if (sidebarSupportsSlimStrip(viewport) && !themeConfig.sidebar) {
             expandFromStrip();
         }
         onSidebarNavigate(event);
@@ -185,32 +185,24 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             </span>
                         </Link>
 
-                        <div className="flex items-center gap-1">
-                            <button
-                                type="button"
-                                data-testid="sidebar-pin-toggle"
-                                className={`pin-sidebar flex h-8 w-8 items-center rounded-full transition duration-300 hover:bg-gray-500/10 dark:text-white-light dark:hover:bg-dark-light/10 ${pinned ? 'text-primary' : 'opacity-70'}`}
-                                onClick={togglePin}
-                                aria-pressed={pinned}
-                                title={pinned ? 'Unpin sidebar' : 'Keep sidebar open'}
-                            >
-                                <IconBookmark className="m-auto h-5 w-5" bookmark={pinned} />
-                            </button>
-                            <button
-                                type="button"
-                                data-testid="sidebar-collapse-toggle"
-                                className="collapse-icon flex h-8 w-8 items-center rounded-full transition duration-300 hover:bg-gray-500/10 rtl:rotate-180 dark:text-white-light dark:hover:bg-dark-light/10"
-                                onClick={() => {
-                                    if (typeof window !== 'undefined' && sidebarSupportsSlimStrip(window.innerWidth)) {
+                        <button
+                            type="button"
+                            data-testid="sidebar-collapse-toggle"
+                            className="collapse-icon flex h-8 w-8 items-center rounded-full transition duration-300 hover:bg-gray-500/10 rtl:rotate-180 dark:text-white-light dark:hover:bg-dark-light/10"
+                            onClick={() => {
+                                if (autoCloseEnabled || sidebarSupportsSlimStrip(readSidebarViewport())) {
+                                    if (themeConfig.sidebar) {
                                         collapseNow();
-                                        return;
+                                    } else {
+                                        expandFromStrip();
                                     }
-                                    dispatch(toggleSidebar());
-                                }}
-                            >
-                                <IconCaretsDown className="m-auto rotate-90" />
-                            </button>
-                        </div>
+                                    return;
+                                }
+                                dispatch(toggleSidebar());
+                            }}
+                        >
+                            <IconCaretsDown className="m-auto rotate-90" />
+                        </button>
                     </div>
                     <div className="relative h-[calc(100vh-80px)] overflow-y-auto overscroll-contain touch-pan-y">
                         <ul className="relative space-y-0.5 p-4 py-0 font-semibold">

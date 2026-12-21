@@ -336,6 +336,7 @@ test('saved preferences reload instead of falling back to the defaults', () => {
             direction: defaults.direction,
             navbarType: defaults.navbarType,
             routerTransition: defaults.routerTransition,
+            sidebarIdleSeconds: defaults.sidebarIdleSeconds,
         },
         DEFAULT_LAYOUT,
     );
@@ -375,6 +376,12 @@ test('system theme and layout controls save on the signed-in profile', () => {
     assert.equal(preferencePatch({ navigationPosition: 'sideways' as 'vertical' }).ok, false);
     assert.equal(preferencePatch({ routerTransition: 'animate__bounce' as '' }).ok, false);
 
+    assert.deepEqual(preferencePatch({ navigationPosition: 'auto-close', sidebarIdleSeconds: 90 }), {
+        ok: true,
+        value: { navigation_position: 'auto-close', sidebar_idle_seconds: 90 },
+    });
+    assert.equal(preferencePatch({ sidebarIdleSeconds: 3 }).ok, false);
+
     const restored = preferencesFromRow(
         {
             theme: 'system',
@@ -397,6 +404,8 @@ test('system theme and layout controls save on the signed-in profile', () => {
     const settings = readFileSync(path.join(process.cwd(), 'components/users/account-settings/components-users-account-settings-tabs.tsx'), 'utf8');
     assert.match(settings, /value: 'system'/);
     assert.match(settings, /t\('navigation_position_description'\)/);
+    assert.match(settings, /nav_auto_close/);
+    assert.match(settings, /liveMenu === 'auto-close'/);
     assert.match(settings, /t\('color_scheme'\)/);
     assert.equal(settings.includes('Choose Theme'), false);
     assert.equal(settings.includes('Landstar'), false);
@@ -428,12 +437,12 @@ test('login applies the saved shell and does not let the signed-out layout wipe 
     const signIn = readFileSync(path.join(process.cwd(), 'lib/theme/profile-theme.ts'), 'utf8');
     const app = readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8');
     const settings = readFileSync(path.join(process.cwd(), 'components/users/account-settings/components-users-account-settings-tabs.tsx'), 'utf8');
-    assert.match(signIn, /navigation_position, layout_style, direction, navbar_type, router_transition/);
+    assert.match(signIn, /navigation_position, layout_style, direction, navbar_type, router_transition, sidebar_idle_seconds/);
     assert.match(signIn, /stageSignedInShell/);
     assert.match(app, /nextAccountShell/);
     assert.match(app, /takeSignedInShell/);
     assert.match(settings, /router\.refresh\(\)/);
-    assert.match(readFileSync(path.join(process.cwd(), 'lib/account/client-settings.ts'), 'utf8'), /hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders, navigation_position, layout_style, direction, navbar_type, router_transition/);
+    assert.match(readFileSync(path.join(process.cwd(), 'lib/account/client-settings.ts'), 'utf8'), /hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders, navigation_position, layout_style, direction, navbar_type, router_transition, sidebar_idle_seconds/);
     assert.match(readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8'), /toggleMenu\(decision\.shell\.layout\.navigationPosition\)/);
     assert.match(readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8'), /toggleAnimation\(decision\.shell\.layout\.routerTransition\)/);
 });

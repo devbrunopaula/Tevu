@@ -34,7 +34,8 @@ import {
 } from '@/lib/theme/layout';
 import type { ThemePreference } from '@/lib/theme/preference';
 import { IRootState } from '@/store';
-import { setHideLeftNav, toggleAnimation, toggleLayout, toggleMenu, toggleNavbar, toggleRTL, toggleTheme } from '@/store/themeConfigSlice';
+import { validateSidebarIdleSecondsInput, writeSidebarIdleSecondsToStorage } from '@/lib/navigation/sidebar-idle';
+import { setHideLeftNav, setSidebarIdleSeconds, toggleAnimation, toggleLayout, toggleMenu, toggleNavbar, toggleRTL, toggleTheme } from '@/store/themeConfigSlice';
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
 import { useRouter } from 'next/navigation';
 import React, { Fragment, useEffect, useLayoutEffect, useState } from 'react';
@@ -289,6 +290,7 @@ const NAV_LABEL_KEYS: Record<NavigationPosition, string> = {
     vertical: 'nav_vertical',
     horizontal: 'nav_horizontal',
     'collapsible-vertical': 'nav_collapsible',
+    'auto-close': 'nav_auto_close',
 };
 
 const LAYOUT_LABEL_KEYS: Record<LayoutStyle, string> = {
@@ -357,6 +359,7 @@ const ComponentsUsersAccountSettingsTabs = ({
     const liveDirection = useSelector((state: IRootState) => state.themeConfig.rtlClass);
     const liveNavbar = useSelector((state: IRootState) => state.themeConfig.navbar);
     const liveTransition = useSelector((state: IRootState) => state.themeConfig.animation);
+    const liveSidebarIdleSeconds = useSelector((state: IRootState) => state.themeConfig.sidebarIdleSeconds);
     const showPaymentDetails = canSeePaymentDetails(account.role);
     const showCompanySettings = canSeeCompanySettings(account.role);
     const startingTab = resolveAccountSettingsTab(initialTab, account.role);
@@ -387,7 +390,10 @@ const ComponentsUsersAccountSettingsTabs = ({
         direction: profile.direction,
         navbarType: profile.navbarType,
         routerTransition: profile.routerTransition,
+        sidebarIdleSeconds: profile.sidebarIdleSeconds,
     });
+    const [sidebarIdleSecondsInput, setSidebarIdleSecondsInput] = useState(String(profile.sidebarIdleSeconds));
+    const [sidebarIdleSecondsError, setSidebarIdleSecondsError] = useState('');
     const [preferenceError, setPreferenceError] = useState('');
     const [preferenceSaved, setPreferenceSaved] = useState(false);
     const [avatarPath, setAvatarPath] = useState(profile.avatarPath);
@@ -420,7 +426,9 @@ const ComponentsUsersAccountSettingsTabs = ({
             direction: profile.direction,
             navbarType: profile.navbarType,
             routerTransition: profile.routerTransition,
+            sidebarIdleSeconds: profile.sidebarIdleSeconds,
         });
+        setSidebarIdleSecondsInput(String(profile.sidebarIdleSeconds));
     }, [
         profile.theme,
         profile.language,
@@ -434,6 +442,7 @@ const ComponentsUsersAccountSettingsTabs = ({
         profile.direction,
         profile.navbarType,
         profile.routerTransition,
+        profile.sidebarIdleSeconds,
     ]);
 
     useEffect(() => {
@@ -612,6 +621,25 @@ const ComponentsUsersAccountSettingsTabs = ({
         const saved = await persistPreferences({ hideLeftNav });
         if (!saved) {
             dispatch(setHideLeftNav(!hideLeftNav));
+        }
+    };
+
+    const commitSidebarIdleSeconds = async (raw: string) => {
+        const parsed = validateSidebarIdleSecondsInput(raw);
+        if (!parsed.ok) {
+            setSidebarIdleSecondsError(parsed.error);
+            return;
+        }
+        setSidebarIdleSecondsError('');
+        const previous = preferences.sidebarIdleSeconds;
+        dispatch(setSidebarIdleSeconds(parsed.value));
+        writeSidebarIdleSecondsToStorage(parsed.value);
+        setSidebarIdleSecondsInput(String(parsed.value));
+        const saved = await persistPreferences({ sidebarIdleSeconds: parsed.value });
+        if (!saved) {
+            dispatch(setSidebarIdleSeconds(previous));
+            writeSidebarIdleSecondsToStorage(previous);
+            setSidebarIdleSecondsInput(String(previous));
         }
     };
 
@@ -1098,6 +1126,22 @@ const ComponentsUsersAccountSettingsTabs = ({
                         <SettingRow title={t('navigation_position')} description={t('navigation_position_description')}>
                             <ChoiceGroup label={t('navigation_position')} value={liveMenu} options={labeledOptions(NAVIGATION_OPTIONS, NAV_LABEL_KEYS, t)} onChange={(value) => void chooseNavigation(value)} />
                         </SettingRow>
+                        {liveMenu === 'auto-close' ? (
+                            <SettingRow title={t('sidebar_idle_seconds')} description={t('sidebar_idle_seconds_description')}>
+                                <input
+                                    type="number"
+                                    min={5}
+                                    max={600}
+                                    step={1}
+                                    className={`form-input w-full sm:w-52 ${sidebarIdleSecondsError ? 'border-danger' : ''}`}
+                                    aria-label={t('sidebar_idle_seconds')}
+                                    value={sidebarIdleSecondsInput}
+                                    onChange={(event) => setSidebarIdleSecondsInput(event.target.value)}
+                                    onBlur={() => void commitSidebarIdleSeconds(sidebarIdleSecondsInput)}
+                                />
+                                {sidebarIdleSecondsError ? <p className="mt-1 text-sm text-danger">{sidebarIdleSecondsError}</p> : null}
+                            </SettingRow>
+                        ) : null}
                         <SettingRow title={t('layout_style')} description={t('layout_style_description')}>
                             <ChoiceGroup label={t('layout_style')} value={liveLayout} options={labeledOptions(LAYOUT_STYLE_OPTIONS, LAYOUT_LABEL_KEYS, t)} onChange={(value) => void chooseLayoutStyle(value)} />
                         </SettingRow>

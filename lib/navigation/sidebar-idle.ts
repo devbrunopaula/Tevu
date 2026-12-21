@@ -1,9 +1,13 @@
-/** Bruno spec: collapse after one minute without sidebar-local input. */
+/** Default idle timeout when navigation position is Auto-Close. */
 export const SIDEBAR_IDLE_TIMEOUT_MS = 60_000;
 
 export const SIDEBAR_IDLE_QUERY_PARAM = 'sidebarIdleMs';
 
-export const SIDEBAR_PIN_STORAGE_KEY = 'sidebarPinned';
+export const SIDEBAR_IDLE_SECONDS_STORAGE_KEY = 'sidebarIdleSeconds';
+
+export const MIN_SIDEBAR_IDLE_SECONDS = 5;
+export const MAX_SIDEBAR_IDLE_SECONDS = 600;
+export const DEFAULT_SIDEBAR_IDLE_SECONDS = 60;
 
 export const SIDEBAR_IDLE_ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'click'] as const;
 
@@ -11,10 +15,8 @@ export type SidebarIdlePhase = 'expanded' | 'collapsed';
 
 export type SidebarIdleState = {
     phase: SidebarIdlePhase;
-    /** Last pointer / keyboard activity that occurred inside the sidebar. */
     lastActivityAt: number;
     pointerInside: boolean;
-    pinned: boolean;
 };
 
 export type SidebarIdleEvent =
@@ -22,43 +24,52 @@ export type SidebarIdleEvent =
     | { type: 'pointer-enter'; at: number }
     | { type: 'pointer-leave'; at: number }
     | { type: 'tick'; at: number }
-    | { type: 'set-pinned'; pinned: boolean; at: number }
     | { type: 'expand'; at: number }
     | { type: 'collapse'; at: number };
 
 export type SidebarIdleStep = {
     state: SidebarIdleState;
-    /** When true, arm a single timer for `sidebarIdleDelay`. */
     armTimer: boolean;
 };
 
-export function readSidebarPinnedFromStorage(): boolean {
+export function clampSidebarIdleSeconds(value: unknown): number {
+    const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+    if (!Number.isFinite(n)) {
+        return DEFAULT_SIDEBAR_IDLE_SECONDS;
+    }
+    const rounded = Math.round(n);
+    if (rounded < MIN_SIDEBAR_IDLE_SECONDS) {
+        return MIN_SIDEBAR_IDLE_SECONDS;
+    }
+    if (rounded > MAX_SIDEBAR_IDLE_SECONDS) {
+        return MAX_SIDEBAR_IDLE_SECONDS;
+    }
+    return rounded;
+}
+
+export function readSidebarIdleSecondsFromStorage(): number {
     if (typeof window === 'undefined') {
-        return false;
+        return DEFAULT_SIDEBAR_IDLE_SECONDS;
     }
     try {
-        return localStorage.getItem(SIDEBAR_PIN_STORAGE_KEY) === 'true';
+        return clampSidebarIdleSeconds(localStorage.getItem(SIDEBAR_IDLE_SECONDS_STORAGE_KEY));
     } catch {
-        return false;
+        return DEFAULT_SIDEBAR_IDLE_SECONDS;
     }
 }
 
-export function writeSidebarPinnedToStorage(pinned: boolean): void {
+export function writeSidebarIdleSecondsToStorage(seconds: number): void {
     if (typeof window === 'undefined') {
         return;
     }
     try {
-        localStorage.setItem(SIDEBAR_PIN_STORAGE_KEY, pinned ? 'true' : 'false');
+        localStorage.setItem(SIDEBAR_IDLE_SECONDS_STORAGE_KEY, String(clampSidebarIdleSeconds(seconds)));
     } catch {
         // Private mode can reject storage.
     }
 }
 
-export function resolveSidebarIdleTimeoutMs(href?: string): number {
-    const fromEnv = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_SIDEBAR_IDLE_MS : undefined;
-    if (fromEnv && /^\d+$/.test(fromEnv)) {
-        return Math.max(1, Number(fromEnv));
-    }
+export function resolveSidebarIdleTimeoutMs(href?: string, configuredSeconds?: number): number {
     const search = href ?? (typeof window !== 'undefined' ? window.location.search : '');
     if (search) {
         const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
@@ -67,27 +78,31 @@ export function resolveSidebarIdleTimeoutMs(href?: string): number {
             return Math.max(1, Number(raw));
         }
     }
-    return SIDEBAR_IDLE_TIMEOUT_MS;
+    const fromEnv = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_SIDEBAR_IDLE_MS : undefined;
+    if (fromEnv && /^\d+$/.test(fromEnv)) {
+        return Math.max(1, Number(fromEnv));
+    }
+    const seconds = clampSidebarIdleSeconds(configuredSeconds ?? readSidebarIdleSecondsFromStorage());
+    return seconds * 1000;
 }
 
-export function initialSidebarIdleState(now: number, pinned = false): SidebarIdleState {
+export function initialSidebarIdleState(now: number, phase: SidebarIdlePhase = 'collapsed'): SidebarIdleState {
     return {
-        phase: 'expanded',
+        phase,
         lastActivityAt: now,
         pointerInside: false,
-        pinned,
     };
 }
 
 export function sidebarIdleDue(state: SidebarIdleState, now: number, idleTimeoutMs = SIDEBAR_IDLE_TIMEOUT_MS): boolean {
-    if (state.pinned || state.phase === 'collapsed') {
+    if (state.phase === 'collapsed') {
         return false;
     }
     return now - state.lastActivityAt >= idleTimeoutMs;
 }
 
 export function sidebarIdleDelay(state: SidebarIdleState, now: number, idleTimeoutMs = SIDEBAR_IDLE_TIMEOUT_MS): number | null {
-    if (state.pinned || state.phase === 'collapsed') {
+    if (state.phase === 'collapsed') {
         return null;
     }
     const left = state.lastActivityAt + idleTimeoutMs - now;
@@ -110,7 +125,7 @@ export function reduceSidebarIdle(state: SidebarIdleState, event: SidebarIdleEve
                 pointerInside: true,
                 lastActivityAt: state.phase === 'collapsed' ? event.at : state.lastActivityAt,
             };
-            return { state: entered, armTimer: entered.phase === 'expanded' && !entered.pinned };
+            return { state: entered, armTimer: entered.phase === 'expanded' };
         }
         case 'pointer-leave': {
             const left: SidebarIdleState = {
@@ -118,7 +133,7 @@ export function reduceSidebarIdle(state: SidebarIdleState, event: SidebarIdleEve
                 pointerInside: false,
                 lastActivityAt: event.at,
             };
-            return { state: left, armTimer: left.phase === 'expanded' && !left.pinned };
+            return { state: left, armTimer: left.phase === 'expanded' };
         }
         case 'expand': {
             const expanded: SidebarIdleState = {
@@ -126,22 +141,13 @@ export function reduceSidebarIdle(state: SidebarIdleState, event: SidebarIdleEve
                 phase: 'expanded',
                 lastActivityAt: event.at,
             };
-            return { state: expanded, armTimer: !expanded.pinned };
+            return { state: expanded, armTimer: true };
         }
         case 'collapse': {
             return {
                 state: { ...state, phase: 'collapsed' },
                 armTimer: false,
             };
-        }
-        case 'set-pinned': {
-            const pinned: SidebarIdleState = {
-                ...state,
-                pinned: event.pinned,
-                phase: event.pinned ? 'expanded' : state.phase,
-                lastActivityAt: event.at,
-            };
-            return { state: pinned, armTimer: !pinned.pinned && pinned.phase === 'expanded' };
         }
         case 'tick': {
             if (!sidebarIdleDue(state, event.at, idleTimeoutMs)) {
@@ -157,4 +163,16 @@ export function reduceSidebarIdle(state: SidebarIdleState, event: SidebarIdleEve
             return _exhaustive;
         }
     }
+}
+
+export function validateSidebarIdleSecondsInput(raw: string): { ok: true; value: number } | { ok: false; error: string } {
+    const trimmed = raw.trim();
+    if (!/^\d+$/.test(trimmed)) {
+        return { ok: false, error: 'Enter a whole number of seconds.' };
+    }
+    const value = Number(trimmed);
+    if (value < MIN_SIDEBAR_IDLE_SECONDS || value > MAX_SIDEBAR_IDLE_SECONDS) {
+        return { ok: false, error: `Use ${MIN_SIDEBAR_IDLE_SECONDS}–${MAX_SIDEBAR_IDLE_SECONDS} seconds.` };
+    }
+    return { ok: true, value };
 }
