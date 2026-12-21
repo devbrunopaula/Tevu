@@ -82,6 +82,41 @@ test('national diesel fallback always returns a populated weekly series', async 
     assert.ok(buildNationalBenchmark(fallbackWeeks, 'reference').weeks.length >= 2);
 });
 
+test('fuel purchases receipt-fields migration adds columns, constraints, and receipt dedup index', () => {
+    const migration = read('supabase/migrations/20270203120000_fuel_purchases_receipt_fields.sql');
+    const columns = [
+        'vehicle_external_id',
+        'receipt_number',
+        'invoice_number',
+        'auth_code',
+        'pump_price_per_gallon',
+        'carrier_discount_price_per_gallon',
+        'discount_cents',
+        'payment_method',
+        'station_city',
+        'station_address',
+        'receipt_storage_path',
+        'odometer',
+    ];
+    for (const column of columns) {
+        assert.match(migration, new RegExp(`ADD COLUMN IF NOT EXISTS ${column}`));
+        assert.match(migration, new RegExp(`COMMENT ON COLUMN public\\.fuel_purchases\\.${column}`));
+    }
+    assert.doesNotMatch(migration, /\bprice_per_gallon\b/);
+    assert.match(migration, /pump_price_per_gallon numeric\(8, 4\)[\s\S]*pump_price_per_gallon > 0/);
+    assert.match(migration, /carrier_discount_price_per_gallon numeric\(8, 4\)[\s\S]*carrier_discount_price_per_gallon > 0/);
+    assert.match(migration, /discount_cents bigint[\s\S]*discount_cents >= 0/);
+    assert.match(migration, /odometer integer[\s\S]*odometer >= 0/);
+    assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS fuel_purchases_tenant_receipt_dedup_idx/);
+    assert.match(migration, /\(tenant_id, receipt_number, fuel_type\)/);
+    assert.match(migration, /WHERE receipt_number IS NOT NULL/);
+    assert.doesNotMatch(migration, /DROP POLICY|DISABLE ROW LEVEL SECURITY/i);
+    const types = read('lib/fuel/types.ts');
+    assert.match(types, /pumpPricePerGallon/);
+    assert.match(types, /carrierDiscountPricePerGallon/);
+    assert.match(types, /FuelPurchaseReceiptMetadata/);
+});
+
 test('profitability panel wires Fuel & MPG snapshot between weekly stats and documents', () => {
     const panel = read('components/dashboard/fleet-overview/fleet-profitability.tsx');
     assert.match(panel, /FleetFuelMpgSnapshot/);
