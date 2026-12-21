@@ -1,3 +1,8 @@
+import { readBearerToken } from '@/lib/api/v1-guard';
+import { loadAccount } from '@/lib/auth/account';
+import { getSupabaseEnv, SupabaseNotConfiguredError } from '@/lib/supabase/env';
+import { createClient } from '@/lib/supabase/server';
+import { createClient as createSupabaseJwtClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
 export const FUEL_OCR_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -449,4 +454,44 @@ export async function handleFuelOcrJsonRequest(input: {
     }
 
     return Response.json(outcome.result, { status: 200, headers: { 'cache-control': 'no-store' } });
+}
+
+export async function resolveFuelOcrGate(request: Request): Promise<FuelOcrGate> {
+    const env = getSupabaseEnv();
+    if (!env) {
+        return { actor: null, response: Response.json({ error: 'Fuel receipt OCR is not available yet.' }, { status: 503 }) };
+    }
+
+    const bearer = readBearerToken(request);
+
+    try {
+        if (bearer) {
+            const supabase = createSupabaseJwtClient(env.url, env.anonKey);
+            const verified = await supabase.auth.getUser(bearer);
+            if (!verified.error && verified.data.user) {
+                const account = await loadAccount(supabase, verified.data.user);
+                if (!account.tenant) {
+                    return { actor: null, response: Response.json({ error: 'No active workspace membership.' }, { status: 403 }) };
+                }
+                return { actor: { userId: verified.data.user.id, tenantId: account.tenant.id }, response: null };
+            }
+        } else {
+            const supabase = createClient();
+            const verified = await supabase.auth.getUser();
+            if (!verified.error && verified.data.user) {
+                const account = await loadAccount(supabase, verified.data.user);
+                if (!account.tenant) {
+                    return { actor: null, response: Response.json({ error: 'No active workspace membership.' }, { status: 403 }) };
+                }
+                return { actor: { userId: verified.data.user.id, tenantId: account.tenant.id }, response: null };
+            }
+        }
+    } catch (error) {
+        if (error instanceof SupabaseNotConfiguredError) {
+            return { actor: null, response: Response.json({ error: 'Fuel receipt OCR is not available yet.' }, { status: 503 }) };
+        }
+        throw error;
+    }
+
+    return { actor: null, response: Response.json({ error: 'Sign in to continue.' }, { status: 401 }) };
 }
