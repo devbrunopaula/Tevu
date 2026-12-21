@@ -218,12 +218,12 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                 type="button"
                                 data-sidebar-strip-control
                                 data-testid="sidebar-strip-expand"
-                                className="sidebar-strip-expand-btn collapse-icon absolute top-1/2 z-10 flex -translate-y-1/2 items-center justify-center border-0 bg-transparent p-0 shadow-none outline-none ltr:right-1.5 rtl:left-1.5 text-black/50 dark:text-white/50"
+                                className="sidebar-strip-expand-btn collapse-icon absolute top-1/2 z-10 flex -translate-y-1/2 items-center justify-center border-0 bg-transparent p-0 shadow-none outline-none ltr:right-0.5 rtl:left-0.5 text-black/50 dark:text-white/50"
                                 aria-label={t('sidebar_expand')}
                                 aria-expanded={false}
                                 onClick={onStripControlClick}
                             >
-                                <IconCaretsDown className="h-4 w-4 shrink-0 ltr:-rotate-90 rtl:rotate-90" aria-hidden />
+                                <IconCaretsDown className="h-5 w-5 shrink-0 ltr:-rotate-90 rtl:rotate-90" aria-hidden />
                             </button>
                         </div>
                     ) : (

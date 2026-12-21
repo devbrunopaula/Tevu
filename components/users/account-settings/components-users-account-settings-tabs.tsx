@@ -271,15 +271,19 @@ function SettingRow({
     description,
     children,
     alignControlsEnd = false,
+    verticalPadding = 'default',
 }: {
     title: string;
     description: string;
     children: React.ReactNode;
     alignControlsEnd?: boolean;
+    /** Matches stepper block: equal gap-3 above/below controls inside the row. */
+    verticalPadding?: 'default' | 'balanced-controls';
 }) {
+    const padClass = verticalPadding === 'balanced-controls' ? 'pt-4 pb-3' : 'py-4';
     return (
         <div
-            className={`flex flex-col gap-3 border-b border-[#ebedf2] py-4 last:border-b-0 dark:border-[#1b2e4b] sm:flex-row sm:justify-between ${
+            className={`flex flex-col gap-3 border-b border-[#ebedf2] ${padClass} last:border-b-0 dark:border-[#1b2e4b] sm:flex-row sm:justify-between ${
                 alignControlsEnd ? 'sm:items-start' : 'sm:items-center'
             }`}
         >
@@ -1192,8 +1196,13 @@ const ComponentsUsersAccountSettingsTabs = ({
                     </section>
                     <section className="mt-2 border-t border-[#ebedf2] pt-5 dark:border-[#1b2e4b]">
                         <h6 className="text-xs font-bold uppercase tracking-wide text-white-dark">{t('layout_and_display')}</h6>
-                        <SettingRow title={t('navigation_position')} description={t('navigation_position_description')} alignControlsEnd>
-                            <div className="flex w-full flex-col items-end">
+                        <SettingRow
+                            title={t('navigation_position')}
+                            description={t('navigation_position_description')}
+                            alignControlsEnd
+                            verticalPadding={liveMenu === 'auto-close' ? 'balanced-controls' : 'default'}
+                        >
+                            <div className={`flex w-full flex-col items-stretch sm:items-end ${liveMenu === 'auto-close' ? 'gap-3' : ''}`}>
                                 <ChoiceGroup
                                     alignEnd
                                     label={t('navigation_position')}
@@ -1202,7 +1211,7 @@ const ComponentsUsersAccountSettingsTabs = ({
                                     onChange={(value) => void chooseNavigation(value)}
                                 />
                                 {liveMenu === 'auto-close' ? (
-                                    <div className="mb-3 mt-3 flex w-full flex-col items-end">
+                                    <div className="flex w-full flex-col items-stretch sm:items-end">
                                         <span id="sidebar-idle-stepper-hint" className="sr-only">
                                             {t('sidebar_idle_seconds_description')}
                                         </span>
