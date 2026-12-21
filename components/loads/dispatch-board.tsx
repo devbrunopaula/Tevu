@@ -366,7 +366,6 @@ const DispatchBoard = ({
                 sortable: true,
                 sortFn: sortFn('pickup'),
                 textAlign: align('pickup'),
-                cellsClassName: 'min-w-[11rem]',
                 render: (load: DispatchLoad) => (
                     <LoadsPlaceLine city={load.originCity} state={load.originState} date={load.pickupDate} timestamp={load.pickupAt} />
                 ),
@@ -378,7 +377,6 @@ const DispatchBoard = ({
                 sortable: true,
                 sortFn: sortFn('delivery'),
                 textAlign: align('delivery'),
-                cellsClassName: 'min-w-[11rem]',
                 render: (load: DispatchLoad) => (
                     <LoadsPlaceLine city={load.destinationCity} state={load.destinationState} date={load.deliveryDate} timestamp={load.deliveryAt} />
                 ),

@@ -24,7 +24,7 @@ const ContentAnimation = ({ children }: { children: React.ReactNode }) => {
     }, [pathname]);
 
     const loadsPage = Boolean(pathname?.startsWith('/loads'));
-    const contentPadding = loadsPage ? 'px-2.5 pb-5 pt-5 sm:p-6' : 'p-6';
+    const contentPadding = loadsPage ? 'px-3 pb-5 pt-5 sm:px-4 sm:pb-6 sm:pt-6 xl:p-6' : 'p-6';
 
     return (
         <>

@@ -118,7 +118,7 @@ function page({ width, sidebarOpen, withFilter }) {
       ${sidebarHtml}
       <div class="main-content flex min-h-screen min-w-0 max-w-full flex-col">
         <header class="sticky top-0 z-40 h-16 shrink-0 border-b border-[#ebedf2] bg-white"></header>
-        <div class="min-w-0 max-w-full px-2.5 pb-5 pt-5 sm:p-6">${loadsMainHtml}</div>
+        <div class="min-w-0 max-w-full px-3 pb-5 pt-5 sm:px-4 sm:pb-6 sm:pt-6 xl:p-6">${loadsMainHtml}</div>
       </div>
     </div>
   </div>
