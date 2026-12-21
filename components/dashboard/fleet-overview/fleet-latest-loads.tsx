@@ -124,7 +124,7 @@ function LatestLoadsDesktopTable({ rows }: { rows: FleetLatestLoadRow[] }) {
                                     {row.loadNumber}
                                 </Link>
                             </td>
-                            <td className="fleet-loads-route max-w-0 truncate font-semibold text-[#3b3f5c] dark:text-white-dark">{row.route}</td>
+                            <td className="fleet-loads-route max-w-0 truncate whitespace-nowrap font-semibold text-[#3b3f5c] dark:text-white-dark">{row.route}</td>
                             <td className="overflow-hidden whitespace-nowrap">
                                 <LoadStatusBadge status={row.status} />
                             </td>
@@ -171,7 +171,7 @@ function LatestLoadsMobileList({ rows }: { rows: FleetLatestLoadRow[] }) {
                             <DriverAvatar row={row} />
                         </span>
                     </div>
-                    <p className="mt-1.5 text-[13px] font-semibold text-[#3b3f5c] dark:text-white-dark">{row.route}</p>
+                    <p className="mt-1.5 whitespace-nowrap text-[13px] font-semibold text-[#3b3f5c] dark:text-white-dark">{row.route}</p>
                     <p className="mt-1 text-xs text-[#888ea8]">
                         Agent {row.agent} · {row.deliveryLabel} · {row.truckLabel}
                     </p>

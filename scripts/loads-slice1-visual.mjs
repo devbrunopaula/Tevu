@@ -8,13 +8,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { chromium, devices } from 'playwright';
 import sidebarModule from '../components/layouts/sidebar.tsx';
 import loadsShellModule from '../components/loads/loads-shell.tsx';
-import loadsToolbarModule from '../components/loads/loads-toolbar.tsx';
 import loadsFilterModalModule from '../components/loads/loads-filter-modal.tsx';
+import loadsVisualPreviewModule from '../components/loads/loads-visual-dispatch-preview.tsx';
 
 const Sidebar = sidebarModule.default ?? sidebarModule;
 const LoadsShell = loadsShellModule.LoadsShell ?? loadsShellModule.default;
-const LoadsToolbar = loadsToolbarModule.LoadsToolbar ?? loadsToolbarModule.default;
 const LoadsFilterModal = loadsFilterModalModule.LoadsFilterModal ?? loadsFilterModalModule.default;
+const LoadsVisualDispatchPreview = loadsVisualPreviewModule.LoadsVisualDispatchPreview ?? loadsVisualPreviewModule.default;
 import { DEFAULT_LOADS_APPLIED_FILTERS } from '../lib/loads/filters.ts';
 import store from '../store/index.tsx';
 import { Provider } from 'react-redux';
@@ -78,27 +78,12 @@ const filterOverlayHtml = renderToStaticMarkup(
     ),
 );
 
-function loadsPanelBody() {
-    return createElement(
-        'div',
-        { className: 'panel min-h-[320px] min-w-0 max-w-full overflow-x-hidden' },
-        createElement(LoadsToolbar, {
-            query: '',
-            onQueryChange: () => {},
-            filters: DEFAULT_LOADS_APPLIED_FILTERS,
-            onFiltersChange: () => {},
-            draftCount: 1,
-        }),
-        createElement('p', { className: 'text-sm text-white-dark' }, 'Dispatch table (sample rows omitted for fixture).'),
-    );
-}
-
 const loadsMainHtml = renderToStaticMarkup(
     wrap(
         '/loads',
         createElement(LoadsShell, {
             role: 'tenant_owner',
-            children: loadsPanelBody(),
+            children: createElement(LoadsVisualDispatchPreview),
         }),
     ),
 );
@@ -186,6 +171,30 @@ for (const row of filterExtra) {
     });
 }
 
+async function assertNoOrphanCityStateWrap(pageRef, fixtureName) {
+    const bad = await pageRef.evaluate(() => {
+        const problems = [];
+        for (const el of document.querySelectorAll('[data-loads-city-state]')) {
+            const style = getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') {
+                continue;
+            }
+            const rect = el.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) {
+                continue;
+            }
+            const lineHeight = parseFloat(style.lineHeight) || 18;
+            if (el.scrollHeight > lineHeight * 1.75 || el.getClientRects().length > 1) {
+                problems.push(el.textContent?.trim() ?? '');
+            }
+        }
+        return problems;
+    });
+    if (bad.length > 0) {
+        throw new Error(`City/state segment wrapped on ${fixtureName}: ${JSON.stringify(bad)}`);
+    }
+}
+
 async function assertNoHorizontalOverflow(pageRef, fixtureName) {
     const overflow = await pageRef.evaluate(() => {
         const doc = document.documentElement;
@@ -231,7 +240,10 @@ for (const fixture of fixtures) {
         await pageRef.waitForTimeout(600);
         if (fixture.withFilter) {
             await pageRef.waitForSelector('[aria-label="Filters"]', { state: 'visible', timeout: 8000 });
+        } else {
+            await pageRef.waitForSelector('[data-loads-city-state]', { state: 'attached', timeout: 8000 });
         }
+        await assertNoOrphanCityStateWrap(pageRef, fixture.name);
         await assertNoHorizontalOverflow(pageRef, fixture.name);
         const pngPath = path.join(outDir, `${fixture.name}.png`);
         await pageRef.screenshot({ path: pngPath, fullPage: false });

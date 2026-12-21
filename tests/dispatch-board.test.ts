@@ -43,6 +43,23 @@ test('loads page passes canDeleteLoads for carrier owners and platform admins', 
     assert.match(page, /canDeleteLoads=\{access\.role === 'tenant_owner' \|\| access\.role === 'platform_super_admin'\}/);
 });
 
+test('loads table keeps city and state on one nowrap segment', () => {
+    const route = read('components/loads/load-route-text.tsx');
+    const board = read('components/loads/dispatch-board.tsx');
+    const fixture = read('lib/loads/visual-fixture-loads.ts');
+    assert.match(route, /data-loads-city-state/);
+    assert.match(route, /whitespace-nowrap/);
+    assert.match(board, /LoadsPlaceLine/);
+    assert.match(board, /LoadRouteNowrap/);
+    assert.match(board, /datatables hidden min-w-0 overflow-x-auto md:block/);
+    assert.match(fixture, /originCity: 'Orlando'/);
+    assert.match(fixture, /destinationCity: 'Charlotte'/);
+    assert.match(fixture, /destinationState: 'NC'/);
+    assert.match(fixture, /originCity: 'Tampa'/);
+    assert.match(fixture, /destinationCity: 'Savannah'/);
+    assert.match(fixture, /destinationState: 'GA'/);
+});
+
 test('loads toolbar uses container queries for compact selects and row layout', () => {
     const toolbar = read('components/loads/loads-toolbar.tsx');
     const css = read('styles/tailwind.css');

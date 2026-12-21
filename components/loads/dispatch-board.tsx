@@ -15,12 +15,13 @@ import { LoadsToolbar } from '@/components/loads/loads-toolbar';
 import { DEFAULT_LOADS_APPLIED_FILTERS, sortDirectionForLoadsOrder, type LoadsAppliedFilters } from '@/lib/loads/filters';
 import { readImportDraftCount } from '@/lib/loads/import-drafts';
 import { DispatchToggle, StatusHoverSelect } from '@/components/loads/load-workflow';
+import { LoadRouteNowrap } from '@/components/loads/load-route-text';
+import { LoadsPlaceLine } from '@/components/loads/loads-place-line';
 import ViewPdfButton from '@/components/loads/view-pdf-button';
 import {
     DISPATCH_COLUMN_ALIGN,
     DISPATCH_COLUMN_LABELS,
     agentLabel,
-    cityState,
     driverLabel,
     filterDispatchTableWithFilters,
     formatAppointment,
@@ -313,7 +314,9 @@ const DispatchBoard = ({
                 sortable: true,
                 sortFn: sortFn('agent'),
                 textAlign: align('agent'),
-                render: (load: DispatchLoad) => <span className="font-semibold text-black dark:text-white-light">{agentLabel(load.agentCode)}</span>,
+                render: (load: DispatchLoad) => (
+                    <span className="whitespace-nowrap font-semibold text-black dark:text-white-light">{agentLabel(load.agentCode)}</span>
+                ),
             },
             {
                 accessor: 'driver' as const,
@@ -321,7 +324,9 @@ const DispatchBoard = ({
                 sortable: true,
                 sortFn: sortFn('driver'),
                 textAlign: align('driver'),
-                render: (load: DispatchLoad) => driverLabel(load.driverName),
+                render: (load: DispatchLoad) => (
+                    <span className="whitespace-nowrap font-semibold text-black dark:text-white-light">{driverLabel(load.driverName)}</span>
+                ),
             },
             {
                 accessor: 'dispatch' as const,
@@ -346,7 +351,9 @@ const DispatchBoard = ({
                 sortable: true,
                 sortFn: sortFn('pickup'),
                 textAlign: align('pickup'),
-                render: (load: DispatchLoad) => <PlaceLine city={load.originCity} state={load.originState} date={load.pickupDate} timestamp={load.pickupAt} />,
+                render: (load: DispatchLoad) => (
+                    <LoadsPlaceLine city={load.originCity} state={load.originState} date={load.pickupDate} timestamp={load.pickupAt} />
+                ),
             },
             {
                 accessor: 'delivery' as const,
@@ -355,7 +362,7 @@ const DispatchBoard = ({
                 sortFn: sortFn('delivery'),
                 textAlign: align('delivery'),
                 render: (load: DispatchLoad) => (
-                    <PlaceLine city={load.destinationCity} state={load.destinationState} date={load.deliveryDate} timestamp={load.deliveryAt} />
+                    <LoadsPlaceLine city={load.destinationCity} state={load.destinationState} date={load.deliveryDate} timestamp={load.deliveryAt} />
                 ),
             },
             {
@@ -506,7 +513,7 @@ const DispatchBoard = ({
                                 </article>
                             ))}
                         </div>
-                        <div className="datatables hidden md:block">
+                        <div className="datatables hidden min-w-0 overflow-x-auto md:block">
                             <MantineProvider theme={dispatchMantineTheme} forceColorScheme={mantineScheme}>
                                 <DataTable
                                     highlightOnHover
@@ -555,15 +562,6 @@ const DispatchBoard = ({
     );
 };
 
-function PlaceLine({ city, state, date, timestamp }: { city: string | null; state: string | null; date: string | null; timestamp: string | null }) {
-    return (
-        <div>
-            <div className="font-semibold text-black dark:text-white-light">{cityState(city, state)}</div>
-            <div className="whitespace-nowrap text-xs text-white-dark">{formatAppointment(date, timestamp)}</div>
-        </div>
-    );
-}
-
 function RpmValue({ rpm }: { rpm: number | null }) {
     const tone = rpmTone(rpm);
     return (
@@ -610,7 +608,12 @@ function LoadSummary({
                 <div>
                     <p className="font-mono text-lg font-bold text-black dark:text-white-light">{load.loadNumber || '—'}</p>
                     <p className="mt-1 text-sm text-white-dark">
-                        {cityState(load.originCity, load.originState)} → {cityState(load.destinationCity, load.destinationState)}
+                        <LoadRouteNowrap
+                            originCity={load.originCity}
+                            originState={load.originState}
+                            destinationCity={load.destinationCity}
+                            destinationState={load.destinationState}
+                        />
                     </p>
                 </div>
                 <StatusHoverSelect value={load.status} disabled={pending} label={`Status for ${load.loadNumber || 'load'}`} onChange={onStatus} />
