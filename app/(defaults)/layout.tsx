@@ -5,6 +5,7 @@ import { RegisterServiceWorker } from '@/components/push/register-service-worker
 import { StandalonePushPrompt } from '@/components/push/standalone-push-prompt';
 import OnlineProvider from '@/components/presence/online-provider';
 import { TevuLoader } from '@/components/elements/tevu-loader';
+import BrunoAssistant from '@/components/assistant/bruno-assistant';
 import ContentAnimation from '@/components/layouts/content-animation';
 import Footer from '@/components/layouts/footer';
 import Header from '@/components/layouts/header';
@@ -12,7 +13,6 @@ import MainContainer from '@/components/layouts/main-container';
 import NavigationProgress from '@/components/layouts/navigation-progress';
 import Overlay from '@/components/layouts/overlay';
 import RoutePrefetch from '@/components/layouts/route-prefetch';
-import ScrollToTop from '@/components/layouts/scroll-to-top';
 import Sidebar from '@/components/layouts/sidebar';
 import Portals from '@/components/portals';
 import { loginRedirect, safeNextPath, type AccountSummary } from '@/lib/auth/access';
@@ -95,7 +95,7 @@ export default async function DefaultLayout({ children }: { children: React.Reac
             {/* BEGIN MAIN CONTAINER */}
             <div className="relative">
                 <Overlay />
-                <ScrollToTop />
+                <BrunoAssistant />
 
                 <MainContainer>
                     {/* BEGIN SIDEBAR */}
