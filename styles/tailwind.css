@@ -1933,14 +1933,63 @@ html[dir='rtl'] .bruno-panel {
     }
 }
 
+@media (max-width: 1279px) {
+    .bruno-header {
+        gap: 6px;
+        padding: 8px 10px 10px;
+    }
+
+    .bruno-mascot-header {
+        height: 48px;
+    }
+
+    .bruno-header-title-row {
+        gap: 6px;
+    }
+
+    .bruno-header-subtitle {
+        font-size: 11px;
+        line-height: 1.2;
+    }
+
+    .bruno-header-actions {
+        gap: 0;
+    }
+
+    .bruno-context {
+        font-size: 11px;
+        padding: 4px 8px;
+    }
+
+    .bruno-icon-button {
+        width: 32px;
+        height: 32px;
+    }
+}
+
 @media (min-width: 1280px) {
+    .bruno-header {
+        gap: 12px;
+        padding: 10px 16px 12px;
+    }
+
     .bruno-mascot-header {
         height: 70px;
+    }
+
+    .bruno-header-subtitle {
+        font-size: 13px;
+        line-height: 1.25;
     }
 
     .bruno-context {
         font-size: 12px;
         padding: 6px 10px;
+    }
+
+    .bruno-icon-button {
+        width: 36px;
+        height: 36px;
     }
 }
 
@@ -1975,7 +2024,7 @@ html[dir='rtl'] .bruno-panel {
 }
 
 .bruno-header-copy {
-    min-width: 9.75rem;
+    min-width: 0;
     flex: 1 1 auto;
 }
 
@@ -1992,7 +2041,8 @@ html[dir='rtl'] .bruno-panel {
 }
 
 .bruno-mascot-header {
-    height: 60px;
+    flex-shrink: 0;
+    height: 48px;
 }
 
 .bruno-header-actions {
