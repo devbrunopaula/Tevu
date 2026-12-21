@@ -2,154 +2,227 @@
 
 import IconBox from '@/components/icon/icon-box';
 import IconSquareCheck from '@/components/icon/icon-square-check';
-import { deliveredRadialPercent, formatDeltaBadge, trucksRadialPercent, type FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
-import type { ReactNode } from 'react';
-import { FleetDeltaBadge, FleetIconTile, FleetPeriodButton, FleetTruckIcon } from './fleet-shared';
+import IconWheel from '@/components/icon/icon-wheel';
+import {
+    deliveredRadialPercent,
+    FLEET_KPI_DEFAULT_PERIOD,
+    FLEET_KPI_PERIOD_LABELS,
+    FLEET_KPI_PERIODS,
+    formatDeltaBadge,
+    trucksRadialPercent,
+    type FleetKpiPeriod,
+    type FleetKpiWindow,
+    type FleetOverviewMetrics,
+} from '@/lib/fleet-overview/metrics';
+import type { ApexOptions } from 'apexcharts';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { FleetChartSlot, FleetDeltaBadge, FleetPeriodButton } from './fleet-shared';
 
-function fourBars(values: number[]): number[] {
+const fleetCardClass =
+    'panel relative border border-[#e0e6ed] !p-3 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b] lg:!p-4';
+
+const WIDE_KPI_QUERY = 620;
+
+const PERIOD_OPTIONS = FLEET_KPI_PERIODS.map((period) => ({ value: period, label: FLEET_KPI_PERIOD_LABELS[period] }));
+
+function donutOptions(): ApexOptions {
+    return {
+        chart: { type: 'donut', sparkline: { enabled: true }, parentHeightOffset: 0 },
+        colors: ['#4361ee', '#ebedf2'],
+        stroke: { width: 0 },
+        legend: { show: false },
+        grid: { padding: { top: 0, right: 0, bottom: 0, left: 0 } },
+        plotOptions: {
+            pie: {
+                expandOnClick: false,
+                donut: {
+                    size: '68%',
+                },
+            },
+        },
+        dataLabels: { enabled: false },
+        tooltip: { enabled: false },
+        states: { hover: { filter: { type: 'none' } }, active: { filter: { type: 'none' } } },
+    };
+}
+
+function MetricIconTile({ children, className }: { children: ReactNode; className: string }) {
+    return <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${className}`}>{children}</div>;
+}
+
+function MiniColumns({ values, wide }: { values: number[]; wide: boolean }) {
     const source = values.length > 0 ? values : [0, 0, 0, 0];
-    const size = Math.max(1, Math.ceil(source.length / 4));
-    return [0, 1, 2, 3].map((index) => source.slice(index * size, index * size + size).reduce((sum, value) => sum + value, 0));
-}
-
-function RadialRing({ percent }: { percent: number }) {
-    const size = 58;
-    const stroke = 7;
-    const radius = (size - stroke) / 2;
-    const center = size / 2;
-    const circumference = 2 * Math.PI * radius;
-    const visual = percent <= 0 ? 0 : Math.min(percent, 100) >= 100 ? 92 : Math.max(percent, 8);
-    const dash = (visual / 100) * circumference;
+    const bars = source.length >= 4 ? source.slice(-4) : [...Array.from({ length: 4 - source.length }, () => 0), ...source];
+    const max = Math.max(...bars, 1);
+    const chartHeight = wide ? 46 : 38;
     return (
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0" aria-hidden>
-            <circle cx={center} cy={center} r={radius} fill="none" stroke="#E7ECF5" strokeWidth={stroke} className="dark:stroke-[#1B2338]" />
-            {visual > 0 ? (
-                <circle
-                    cx={center}
-                    cy={center}
-                    r={radius}
-                    fill="none"
-                    stroke="#4361EE"
-                    strokeWidth={stroke}
-                    strokeLinecap="round"
-                    strokeDasharray={`${dash} ${circumference - dash}`}
-                    transform={`rotate(-90 ${center} ${center})`}
-                />
-            ) : null}
-        </svg>
-    );
-}
-
-function MiniBars({ values }: { values: number[] }) {
-    const bars = fourBars(values);
-    const max = Math.max(...bars, 0);
-    return (
-        <div className="flex h-11 items-end gap-1" aria-hidden>
+        <div className={`fleet-kpi-visual flex items-end ${wide ? 'gap-1.5' : 'gap-1'}`} data-visual="columns" aria-hidden>
             {bars.map((value, index) => {
-                const height = max <= 0 ? 16 + index * 4 : Math.max(14, Math.round((value / max) * 44));
-                return <span key={index} className="w-[7px] rounded-full" style={{ height, background: max <= 0 ? '#E6EAF2' : '#4361EE' }} />;
+                const height = Math.max(8, Math.round((value / max) * chartHeight));
+                const active = index === bars.length - 1;
+                return <span key={index} className={`w-2.5 rounded-[3px] ${active ? 'bg-primary' : 'bg-[#bfc9f9]'}`} style={{ height }} />;
             })}
         </div>
     );
 }
 
-function KpiCard({
-    icon,
-    title,
-    period,
-    value,
-    delta,
-    deltaTone,
-    chart,
-    className = '',
-}: {
-    icon: ReactNode;
-    title: string;
-    period: string;
-    value: ReactNode;
-    delta: string | null;
-    deltaTone: 'primary' | 'success';
-    chart: ReactNode;
-    className?: string;
-}) {
+function RadialRing({ ready, percent, chartKey, size }: { ready: boolean; percent: number; chartKey: string; size: number }) {
+    const safe = Math.max(0, Math.min(100, percent));
     return (
-        <div className={`panel relative flex h-full min-h-[118px] flex-col justify-between !rounded-2xl !p-3.5 lg:min-h-[132px] lg:!p-4 ${className}`}>
-            <div className="flex items-start gap-2 lg:pr-16">
-                {icon}
-                <div>
-                    <h5 className="whitespace-nowrap text-[13px] font-semibold leading-4 tracking-tight text-black dark:text-white-light">{title}</h5>
-                    <div className="mt-0.5">
-                        <FleetPeriodButton label={period} />
-                    </div>
-                </div>
-            </div>
-            <div className="mt-3 flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-1.5">
-                    <div className="whitespace-nowrap text-xl font-bold leading-none tabular-nums text-[#4361EE] lg:text-2xl">{value}</div>
-                    {delta ? <FleetDeltaBadge label={delta} tone={deltaTone} /> : null}
-                </div>
-                <div className="origin-right scale-[0.82] lg:hidden">{chart}</div>
-            </div>
-            <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 lg:block">{chart}</div>
+        <div className="fleet-kpi-visual" data-visual="ring" style={{ height: size, width: size }}>
+            <FleetChartSlot
+                ready={ready}
+                height={size}
+                type="donut"
+                chartKey={chartKey}
+                series={[Math.max(safe, 0), Math.max(0, 100 - safe)]}
+                options={donutOptions()}
+            />
         </div>
     );
 }
 
-export default function FleetKpiRow({ metrics, loadsSparkSource }: { metrics: FleetOverviewMetrics; loadsSparkSource: number[] }) {
-    const trucksPercent = trucksRadialPercent(metrics.trucksInRoute.active, metrics.trucksInRoute.fleetSize);
-    const deliveredPercent = deliveredRadialPercent(metrics.deliveredLoads.count, Math.max(metrics.totalLoads.count, metrics.deliveredLoads.count, 1));
-    const trucksDelta = formatDeltaBadge(metrics.trucksInRoute.comparison);
-    const loadsDelta = formatDeltaBadge(metrics.totalLoads.comparison);
-    const deliveredDelta = formatDeltaBadge(metrics.deliveredLoads.comparison);
-    const fleetLabel = metrics.trucksInRoute.fleetSize > 0 ? metrics.trucksInRoute.fleetSize : '—';
+function useWideKpiRow() {
+    const ref = useRef<HTMLDivElement>(null);
+    const [width, setWidth] = useState(0);
+
+    useEffect(() => {
+        const element = ref.current;
+        if (!element) {
+            return;
+        }
+        const apply = () => setWidth(element.clientWidth);
+        apply();
+        const observer = new ResizeObserver(apply);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+
+    const wide = width >= WIDE_KPI_QUERY;
+    const squareRing = wide ? 58 : width > 0 && width < 400 ? 40 : 46;
+    return { ref, wide, squareRing };
+}
+
+function PeriodMenu({
+    card,
+    period,
+    onChange,
+}: {
+    card: string;
+    period: FleetKpiPeriod;
+    onChange: (period: FleetKpiPeriod) => void;
+}) {
+    return (
+        <FleetPeriodButton
+            label={FLEET_KPI_PERIOD_LABELS[period]}
+            value={period}
+            options={PERIOD_OPTIONS}
+            ariaLabel={`${card} period`}
+            onChange={(next) => {
+                if ((FLEET_KPI_PERIODS as readonly string[]).includes(next)) {
+                    onChange(next as FleetKpiPeriod);
+                }
+            }}
+        />
+    );
+}
+
+function KpiValue({ figure, badge, tone }: { figure: ReactNode; badge: string | null; tone: 'primary' | 'success' }) {
+    return (
+        <div className="fleet-kpi-value">
+            <div className="fleet-kpi-figure whitespace-nowrap font-bold tabular-nums text-primary" data-kpi-figure>
+                {figure}
+            </div>
+            {badge ? <FleetDeltaBadge label={badge} tone={tone} /> : null}
+        </div>
+    );
+}
+
+export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics }) {
+    const [ready, setReady] = useState(false);
+    const { ref, wide, squareRing } = useWideKpiRow();
+    const [trucksPeriod, setTrucksPeriod] = useState<FleetKpiPeriod>(FLEET_KPI_DEFAULT_PERIOD.trucks);
+    const [loadsPeriod, setLoadsPeriod] = useState<FleetKpiPeriod>(FLEET_KPI_DEFAULT_PERIOD.loads);
+    const [deliveredPeriod, setDeliveredPeriod] = useState<FleetKpiPeriod>(FLEET_KPI_DEFAULT_PERIOD.delivered);
+
+    useEffect(() => {
+        setReady(true);
+    }, []);
+
+    const windows = metrics.kpiByPeriod;
+    const trucksWindow: FleetKpiWindow = windows?.[trucksPeriod] ?? {
+        trucksInRoute: metrics.trucksInRoute,
+        totalLoads: metrics.totalLoads,
+        deliveredLoads: metrics.deliveredLoads,
+    };
+    const loadsWindow: FleetKpiWindow = windows?.[loadsPeriod] ?? trucksWindow;
+    const deliveredWindow: FleetKpiWindow = windows?.[deliveredPeriod] ?? trucksWindow;
+
+    const trucks = trucksWindow.trucksInRoute;
+    const loads = loadsWindow.totalLoads;
+    const delivered = deliveredWindow.deliveredLoads;
+    const trucksPercent = trucksRadialPercent(trucks.active, trucks.fleetSize);
+    const deliveredPercent = deliveredRadialPercent(delivered.count, Math.max(deliveredWindow.totalLoads.count, delivered.count, 1));
+    const trucksDelta = formatDeltaBadge(trucks.comparison);
+    const loadsDelta = formatDeltaBadge(loads.comparison);
+    const deliveredDelta = formatDeltaBadge(delivered.comparison);
+    const fleetSizeLabel = trucks.fleetSize > 0 ? trucks.fleetSize : '—';
+    const deliveredRing = wide ? 58 : 52;
 
     return (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 lg:gap-5">
-            <KpiCard
-                icon={
-                    <FleetIconTile tone="primary">
-                        <FleetTruckIcon className="h-5 w-5" />
-                    </FleetIconTile>
-                }
-                title="Trucks in Route"
-                period="This week"
-                delta={trucksDelta}
-                deltaTone="primary"
-                chart={<RadialRing percent={trucksPercent} />}
-                value={
-                    <>
-                        {metrics.trucksInRoute.active}
-                        <span className="text-lg font-semibold text-[#4361EE]/45"> / {fleetLabel}</span>
-                    </>
-                }
-            />
-            <KpiCard
-                icon={
-                    <FleetIconTile tone="primary">
-                        <IconBox className="h-5 w-5" />
-                    </FleetIconTile>
-                }
-                title="Total Loads"
-                period="30 days"
-                delta={loadsDelta}
-                deltaTone="success"
-                chart={<MiniBars values={loadsSparkSource} />}
-                value={metrics.totalLoads.count}
-            />
-            <KpiCard
-                className="col-span-2 lg:col-span-1"
-                icon={
-                    <FleetIconTile tone="success">
-                        <IconSquareCheck className="h-5 w-5" />
-                    </FleetIconTile>
-                }
-                title="Delivered Loads"
-                period="This year"
-                delta={deliveredDelta}
-                deltaTone="success"
-                chart={<RadialRing percent={deliveredPercent} />}
-                value={metrics.deliveredLoads.count}
-            />
+        <div ref={ref} className="fleet-kpi">
+            <div className="fleet-kpi-grid">
+                <article className={`${fleetCardClass} fleet-kpi-card`} data-kpi-card="trucks">
+                    <div className="fleet-kpi-head">
+                        <MetricIconTile className="bg-primary/10 text-primary">
+                            <IconWheel className="h-4 w-4" />
+                        </MetricIconTile>
+                        <div className="min-w-0">
+                            <h5 className="whitespace-nowrap text-[13px] font-semibold leading-5 text-black dark:text-white-light lg:text-sm">Trucks in Route</h5>
+                            <PeriodMenu card="Trucks in Route" period={trucksPeriod} onChange={setTrucksPeriod} />
+                        </div>
+                    </div>
+                    <KpiValue
+                        tone="primary"
+                        badge={trucksDelta}
+                        figure={
+                            <>
+                                {trucks.active}
+                                <span className="text-[#c3cbe0]"> / {fleetSizeLabel}</span>
+                            </>
+                        }
+                    />
+                    <RadialRing ready={ready} percent={trucksPercent} chartKey={`trucks-${trucksPeriod}-${trucksPercent}`} size={squareRing} />
+                </article>
+
+                <article className={`${fleetCardClass} fleet-kpi-card`} data-kpi-card="loads">
+                    <div className="fleet-kpi-head">
+                        <MetricIconTile className="bg-info/10 text-info">
+                            <IconBox className="h-4 w-4" />
+                        </MetricIconTile>
+                        <div className="min-w-0">
+                            <h5 className="whitespace-nowrap text-[13px] font-semibold leading-5 text-black dark:text-white-light lg:text-sm">Total Loads</h5>
+                            <PeriodMenu card="Total Loads" period={loadsPeriod} onChange={setLoadsPeriod} />
+                        </div>
+                    </div>
+                    <KpiValue tone="success" badge={loadsDelta} figure={loads.count} />
+                    <MiniColumns values={loads.sparkline} wide={wide} />
+                </article>
+
+                <article className={`${fleetCardClass} fleet-kpi-card fleet-kpi-delivered`} data-kpi-card="delivered">
+                    <div className="fleet-kpi-head">
+                        <MetricIconTile className="bg-success/10 text-success">
+                            <IconSquareCheck className="h-4 w-4" />
+                        </MetricIconTile>
+                        <div className="min-w-0">
+                            <h5 className="whitespace-nowrap text-[13px] font-semibold leading-5 text-black dark:text-white-light lg:text-sm">Delivered Loads</h5>
+                            <PeriodMenu card="Delivered Loads" period={deliveredPeriod} onChange={setDeliveredPeriod} />
+                        </div>
+                    </div>
+                    <KpiValue tone="success" badge={deliveredDelta} figure={delivered.count} />
+                    <RadialRing ready={ready} percent={deliveredPercent} chartKey={`delivered-${deliveredPeriod}-${deliveredPercent}`} size={deliveredRing} />
+                </article>
+            </div>
         </div>
     );
 }

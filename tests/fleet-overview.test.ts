@@ -7,8 +7,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Provider } from 'react-redux';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime.js';
 import ComponentsDashboardFleetOverview from '../components/dashboard/components-dashboard-fleet-overview';
-import { buildComplianceAlerts, buildFleetOverviewMetrics, buildLatestLoadRows, buildRecentDocuments, formatCompactMoney, sumNetProfitCents } from '../lib/fleet-overview/metrics';
-import { US_STATE_PATHS } from '../lib/fleet-overview/us-state-paths';
+import {
+    buildComplianceAlerts,
+    buildFleetOverviewMetrics,
+    buildLatestLoadRows,
+    buildRecentDocuments,
+    fleetKpiSnapshot,
+    formatCompactMoney,
+    sumNetProfitCents,
+} from '../lib/fleet-overview/metrics';
 import { compareNumericPeriods, type DispatchLoad } from '../lib/loads/dispatch';
 import store from '../store';
 
@@ -67,7 +74,7 @@ function sampleLoad(patch: Partial<DispatchLoad> & Pick<DispatchLoad, 'id'>): Di
 test('fleet metrics derive tenant-scoped profitability and documents', () => {
     const now = new Date(2026, 11, 20, 12, 0, 0);
     const loads = [
-        sampleLoad({ id: 'a', status: 'in_route', deliveryAt: '2026-12-20T10:00:00' }),
+        sampleLoad({ id: 'a', status: 'in_route', deliveryAt: '2026-12-22T10:00:00' }),
         sampleLoad({ id: 'b', status: 'delivered', loadNumber: '7602152', deliveryAt: '2026-12-15T08:00:00', documents: [{ id: 'doc-pod', docType: 'pod', fileName: 'POD-7602152.pdf' }] }),
     ];
     const members = new Map([
@@ -96,29 +103,9 @@ test('fleet metrics derive tenant-scoped profitability and documents', () => {
     assert.equal(metrics.recentDocuments.length, 2);
     assert.equal(sumNetProfitCents(loads), 178000 + 178000);
     assert.equal(formatCompactMoney(metrics.profitability.netProfitCents), '$3.6K');
-    assert.equal(metrics.stateProfit.find((row) => row.state === 'FL')?.netProfitCents, 356000);
-    assert.equal(metrics.statistics.fuelCostCents, 154000);
-    assert.ok(metrics.statistics.rpmSparkline.length >= 2);
-    assert.ok(metrics.statistics.avgRpm != null && metrics.statistics.avgRpm > 1);
-});
-
-test('state profit uses the destination state and falls back to origin', () => {
-    const now = new Date(2026, 11, 20, 12, 0, 0);
-    const metrics = buildFleetOverviewMetrics({
-        loads: [
-            sampleLoad({ id: 'loss', destinationState: 'NY', originState: 'TX', bcoGrossCents: -5000, linehaulCents: 10000, fscCents: 0, loadedMiles: 100, rpm: 1 }),
-            sampleLoad({ id: 'origin-only', destinationState: null, originState: 'tx', bcoGrossCents: 80000, linehaulCents: 90000, fscCents: 0, loadedMiles: 400, rpm: 2 }),
-        ],
-        fleetTruckCount: 1,
-        truckUnitLabel: '104',
-        members: new Map(),
-        compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, operators: [] },
-        now,
-    });
-    assert.equal(metrics.stateProfit.find((row) => row.state === 'NY')?.netProfitCents, -5000);
-    assert.equal(metrics.stateProfit.find((row) => row.state === 'TX')?.netProfitCents, 80000);
-    assert.equal(US_STATE_PATHS.length, 51);
-    assert.ok(US_STATE_PATHS.some((shape) => shape.code === 'TX' && shape.d.startsWith('M')));
+    assert.equal(metrics.stateProfits.find((state) => state.code === 'AR')?.loadCount, 2);
+    assert.equal(metrics.pulse.fuelSparkline.length, 7);
+    assert.ok(metrics.pulse.rpmSparkline.length >= 2);
 });
 
 test('compliance alerts surface medical expiration without fabricated inspection dates', () => {
@@ -160,26 +147,29 @@ test('home page loads fleet overview from Supabase helpers', () => {
 test('fleet overview dashboard renders core sections and TevuLoader usage', () => {
     const component = read('components/dashboard/components-dashboard-fleet-overview.tsx');
     assert.match(component, /FleetKpiRow/);
-    assert.match(component, /FleetLiveTracking/);
+    assert.match(component, /FleetMiniProfitMap/);
     assert.match(component, /FleetStatistics/);
     assert.match(component, /FleetLatestLoads/);
     assert.match(component, /FleetProfitability/);
-    assert.doesNotMatch(component, /FleetComplianceAlerts/);
-    assert.match(component, /lg:col-span-8/);
-    assert.match(component, /lg:col-span-4/);
-    assert.match(component, /lg:col-span-7/);
-    assert.match(component, /lg:col-span-5/);
-    assert.match(read('components/dashboard/fleet-overview/fleet-kpi-row.tsx'), /grid-cols-2/);
-    assert.match(read('components/dashboard/fleet-overview/fleet-kpi-row.tsx'), /whitespace-nowrap/);
-    assert.match(read('components/dashboard/fleet-overview/fleet-profitability.tsx'), /Weekly Profit/);
-    assert.match(read('components/dashboard/fleet-overview/fleet-profitability.tsx'), /#F4F5FF/);
-    assert.match(read('components/dashboard/fleet-overview/fleet-profitability.tsx'), /stacked: true/);
-    assert.match(read('components/dashboard/fleet-overview/fleet-statistics.tsx'), /Rate Per Mile/);
-    assert.match(read('components/dashboard/fleet-overview/fleet-statistics.tsx'), /Fuel Cost/);
-    assert.match(read('components/dashboard/fleet-overview/fleet-live-tracking.tsx'), /Profit Map/);
-    assert.match(read('app/(defaults)/profit-map/page.tsx'), /requireAccess\('\/profit-map'\)/);
+    assert.match(component, /fleet-span-side/);
+    const kpi = read('components/dashboard/fleet-overview/fleet-kpi-row.tsx');
+    assert.match(kpi, /rounded-xl/);
+    assert.match(kpi, /whitespace-nowrap/);
+    assert.match(kpi, /FLEET_KPI_PERIODS/);
+    assert.match(kpi, /data-kpi-figure/);
+    assert.doesNotMatch(kpi, /lg:gap-3/);
+    assert.match(read('styles/tailwind.css'), /\.fleet-kpi-value,\s*\n\s*\.fleet-kpi-delivered \.fleet-kpi-value \{[^}]*top: 67px/);
+    const loads = read('components/dashboard/fleet-overview/fleet-latest-loads.tsx');
+    assert.match(loads, /table-hover/);
+    assert.match(loads, /table-fixed/);
+    assert.match(loads, /fleet-loads-table/);
+    assert.match(loads, /fleet-loads-route/);
+    assert.doesNotMatch(loads, /lg:block/);
+    assert.match(read('styles/tailwind.css'), /@container loads \(min-width: 380px\)/);
+    assert.match(read('styles/tailwind.css'), /@container loads \(max-width: 500px\)[\s\S]*\.fleet-loads-route/);
+    assert.match(loads, /cursor-pointer/);
+    assert.match(loads, /router\.push\(`\/loads\/\$\{id\}`\)/);
     assert.match(read('components/dashboard/fleet-overview/fleet-shared.tsx'), /TevuLoader/);
-    assert.doesNotMatch(read('lib/auth/access.ts'), /profit-map/);
 });
 
 test('fleet overview component renders tenant metrics snapshot', () => {
@@ -201,15 +191,66 @@ test('fleet overview component renders tenant metrics snapshot', () => {
     );
     assert.match(html, /Trucks in Route/);
     assert.match(html, /Profit Map/);
-    assert.match(html, /Rate Per Mile/);
+    assert.match(html, /\/profit-map\?state=FL/);
+    assert.match(html, /Avg RPM/);
     assert.match(html, /Fuel Cost/);
     assert.match(html, /Latest Loads/);
     assert.match(html, /Profitability/);
+    assert.match(html, /Fuel &amp; MPG/);
+    assert.match(html, /BCO Net Profit/);
     assert.match(html, /7155562/);
     assert.doesNotMatch(html, /Live Tracking/);
     assert.doesNotMatch(html, /DOT Annual Inspection/);
     assert.doesNotMatch(html, /Landstar/);
     assert.doesNotMatch(html, /tenant_id/);
+});
+
+test('fleet kpi periods count this week, 30 days, and this year separately', () => {
+    const now = new Date(2026, 11, 20, 12, 0, 0);
+    const loads = [
+        sampleLoad({ id: 'week-route', status: 'in_route', deliveryAt: '2026-12-22T10:00:00' }),
+        sampleLoad({ id: 'recent-delivered', status: 'delivered', deliveryAt: '2026-12-18T10:00:00' }),
+        sampleLoad({ id: 'recent-booked', status: 'booked', deliveryAt: '2026-12-10T10:00:00' }),
+        sampleLoad({ id: 'older-route', status: 'in_route', deliveryAt: '2026-11-05T10:00:00' }),
+        sampleLoad({ id: 'older-delivered', status: 'delivered', deliveryAt: '2026-11-05T12:00:00' }),
+        sampleLoad({ id: 'last-year', status: 'delivered', deliveryAt: '2025-12-10T10:00:00' }),
+    ];
+
+    const week = fleetKpiSnapshot(loads, 'week', now, 1);
+    const days = fleetKpiSnapshot(loads, '30_days', now, 1);
+    const year = fleetKpiSnapshot(loads, 'ytd', now, 1);
+
+    assert.equal(week.trucksInRoute.active, 1);
+    assert.equal(week.trucksInRoute.fleetSize, 1);
+    assert.equal(week.totalLoads.count, 1);
+    assert.equal(week.deliveredLoads.count, 0);
+
+    assert.equal(days.trucksInRoute.active, 0);
+    assert.equal(days.totalLoads.count, 2);
+    assert.equal(days.deliveredLoads.count, 1);
+    assert.equal(days.totalLoads.sparkline.length, 4);
+    assert.ok(days.totalLoads.sparkline[3] > 0);
+
+    assert.equal(year.trucksInRoute.active, 1);
+    assert.equal(year.totalLoads.count, 4);
+    assert.equal(year.deliveredLoads.count, 2);
+    assert.equal(year.deliveredLoads.comparison.prior, 1);
+    assert.equal(year.deliveredLoads.comparison.current, 2);
+
+    const metrics = buildFleetOverviewMetrics({
+        loads,
+        fleetTruckCount: 1,
+        truckUnitLabel: '104',
+        members: new Map(),
+        compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, operators: [] },
+        now,
+    });
+    assert.equal(metrics.trucksInRoute.active, week.trucksInRoute.active);
+    assert.equal(metrics.totalLoads.count, days.totalLoads.count);
+    assert.equal(metrics.deliveredLoads.count, year.deliveredLoads.count);
+    assert.deepEqual(metrics.kpiByPeriod.week.totalLoads.sparkline, week.totalLoads.sparkline);
+    assert.deepEqual(metrics.kpiByPeriod['30_days'].deliveredLoads, days.deliveredLoads);
+    assert.equal(metrics.kpiByPeriod.ytd.trucksInRoute.active, 1);
 });
 
 test('latest load rows stay stable for empty tenant data', () => {
@@ -218,4 +259,29 @@ test('latest load rows stay stable for empty tenant data', () => {
     const docs = buildRecentDocuments([]);
     assert.deepEqual(docs, []);
     assert.deepEqual(compareNumericPeriods(0, 0).trend, 'flat');
+});
+
+test('fleet overview container queries keep two-column desktop layout with sidebar open on laptops', () => {
+    const css = read('styles/tailwind.css');
+    assert.match(css, /@container fleet \(min-width: 920px\)/);
+    assert.doesNotMatch(css, /@container fleet \(min-width: 1100px\)/);
+    assert.match(css, /\.fleet-span-side \{[^}]*grid-column: span 4/);
+    assert.match(css, /\.fleet-span-main \{[^}]*grid-column: span 8/);
+    assert.match(css, /@container kpi \(min-width: 620px\)/);
+    const kpi = read('components/dashboard/fleet-overview/fleet-kpi-row.tsx');
+    assert.match(kpi, /const WIDE_KPI_QUERY = 620;/);
+});
+
+test('fleet overview tablet tier keeps profitability beside main content between 680px and 919px', () => {
+    const css = read('styles/tailwind.css');
+    assert.match(css, /@container fleet \(min-width: 680px\) and \(max-width: 919px\)/);
+    assert.match(css, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(250px,\s*280px\)/);
+    const tabletBlock = css.slice(css.indexOf('@container fleet (min-width: 680px)'), css.indexOf('@container fleet (min-width: 920px)'));
+    assert.match(tabletBlock, /\.fleet-span-side \{[^}]*grid-column:\s*2;/);
+    assert.match(tabletBlock, /\.fleet-span-side \{[^}]*grid-row:\s*1\s*\/\s*span\s*3;/);
+    assert.match(tabletBlock, /\.fleet-span-main \{[^}]*grid-column:\s*1;/);
+    assert.match(tabletBlock, /\.fleet-docs-inline \{[^}]*display:\s*block/);
+    assert.match(tabletBlock, /\.fleet-docs-stack \{[^}]*display:\s*none/);
+    assert.match(tabletBlock, /\.fleet-span-side \.fleet-profit-figure/);
+    assert.match(tabletBlock, /\.fleet-loads-optional/);
 });

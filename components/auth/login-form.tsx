@@ -1,6 +1,6 @@
 'use client';
 
-import { AuthAlert, AuthField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
+import { AuthAlert, AuthField, AuthPasswordField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
 import IconFaceId from '@/components/icon/icon-face-id';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { signInDestination } from '@/lib/auth/access';
@@ -228,13 +228,11 @@ const LoginForm = ({ nextPath, callbackError, emailConfirmed = false, signedOutE
                     setDismissedNotice(true);
                 }}
             />
-            <AuthField
+            <AuthPasswordField
                 id="password"
                 label={t('password')}
-                type="password"
                 placeholder={t('enter_password')}
                 autoComplete="current-password"
-                icon="lock"
                 value={password}
                 onChange={(value) => {
                     setPassword(value);

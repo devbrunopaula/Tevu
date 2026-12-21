@@ -41,12 +41,12 @@ function buttonAttrs(html: string, tier: string) {
 }
 
 test('subscription tab is visible to owners and platform admins and hidden from company drivers', () => {
-    const ownerTabs = ['personal', 'company', 'payment-details', 'subscription', 'preferences', 'security'];
+    const ownerTabs = ['personal', 'company', 'payment-details', 'subscription', 'preferences'];
     assert.deepEqual(visibleAccountSettingsTabs('tenant_owner'), ownerTabs);
     assert.deepEqual(visibleAccountSettingsTabs('platform_super_admin'), ownerTabs);
-    // d@tevu.app signs in as the company driver role.
-    assert.deepEqual(visibleAccountSettingsTabs('driver'), ['personal', 'preferences', 'security']);
-    assert.deepEqual(visibleAccountSettingsTabs('dispatcher'), ['personal', 'preferences', 'security']);
+    // d@tevu.app signs in as the company driver role. Security is its own settings page.
+    assert.deepEqual(visibleAccountSettingsTabs('driver'), ['personal', 'preferences']);
+    assert.deepEqual(visibleAccountSettingsTabs('dispatcher'), ['personal', 'preferences']);
     assert.equal(resolveAccountSettingsTab('subscription', 'driver'), 'personal');
     assert.equal(resolveAccountSettingsTab('payment-details', 'driver'), 'personal');
     assert.equal(resolveAccountSettingsTab('subscription', 'tenant_owner'), 'subscription');

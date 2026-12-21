@@ -1,168 +1,239 @@
 'use client';
 
 import IconBarChart from '@/components/icon/icon-bar-chart';
-import { formatCompactMoney, type FleetOverviewMetrics, type FleetWeeklyProfitDay } from '@/lib/fleet-overview/metrics';
+import Link from 'next/link';
 import { formatCents } from '@/lib/ratecon-parser';
-import type { IRootState } from '@/store';
+import { formatCompactMoney, type FleetOverviewMetrics, type FleetWeeklyProfitDay } from '@/lib/fleet-overview/metrics';
 import type { ApexOptions } from 'apexcharts';
-import { useEffect, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import FleetFuelMpgSnapshot from './fleet-fuel-mpg-snapshot';
 import FleetRecentDocuments from './fleet-recent-documents';
-import { FleetChartSlot, FleetDotsMenu, FleetPeriodButton, FleetSoftLink } from './fleet-shared';
-
-function dollarFigure(cents: number | null): string {
-    if (cents == null || !Number.isFinite(cents) || cents === 0) {
-        return '$0.00';
-    }
-    return formatCents(cents);
-}
-
-function statFigure(cents: number | null): string {
-    if (cents == null || !Number.isFinite(cents) || cents === 0) {
-        return '$0';
-    }
-    return formatCompactMoney(cents);
-}
+import { FleetChartSlot, FleetDotsMenu, FleetPeriodButton } from './fleet-shared';
 
 function barLabel(dollars: number): string {
-    if (!Number.isFinite(dollars) || dollars < 100) {
+    if (!Number.isFinite(dollars) || dollars <= 0) {
         return '';
     }
     if (dollars >= 1000) {
-        const compact = Math.round(dollars / 100) / 10;
+        const compact = Math.round((dollars / 1000) * 10) / 10;
         return `$${compact % 1 === 0 ? compact.toFixed(0) : compact.toFixed(1)}K`;
     }
     return `$${Math.round(dollars)}`;
 }
 
-function weeklyOptions(days: FleetWeeklyProfitDay[], isDark: boolean): ApexOptions {
-    const labelColor = isDark ? '#888ea8' : '#888ea8';
-    const tallest = Math.max(...days.map((day) => day.revenueCents / 100), 1);
+function weeklyChartOptions(days: FleetWeeklyProfitDay[]): ApexOptions {
     return {
         chart: {
             type: 'bar',
             stacked: true,
             fontFamily: 'Nunito, sans-serif',
             toolbar: { show: false },
-            parentHeightOffset: 0,
+            animations: { enabled: false },
         },
         plotOptions: {
             bar: {
                 horizontal: false,
-                columnWidth: '46%',
-                borderRadius: 10,
-                borderRadiusApplication: 'end',
-                borderRadiusWhenStacked: 'last',
-                dataLabels: { position: 'center' },
+                columnWidth: '58%',
+                borderRadius: 6,
+                borderRadiusApplication: 'around',
+                borderRadiusWhenStacked: 'all',
+                dataLabels: {
+                    position: 'center',
+                },
             },
         },
-        colors: ['#4361EE', isDark ? '#1B2E4B' : '#D5DCE8'],
-        dataLabels: {
-            enabled: true,
-            formatter: (value, opts) => {
-                const dollars = Number(value);
-                if (opts?.seriesIndex !== 0 || dollars < tallest * 0.3) {
-                    return '';
-                }
-                return barLabel(dollars);
-            },
-            style: { fontSize: '10px', fontWeight: 700, colors: ['#ffffff'] },
-            offsetY: -6,
-            background: { enabled: false },
-            dropShadow: { enabled: false },
+        colors: ['#4361ee', '#eef0f6'],
+        fill: { opacity: 1 },
+        dataLabels: { enabled: false },
+        legend: { show: false },
+        grid: {
+            show: false,
+            padding: { top: 0, left: 0, right: 0, bottom: 0 },
         },
-        stroke: { show: false, width: 0 },
         xaxis: {
             categories: days.map((day) => day.label),
             axisBorder: { show: false },
             axisTicks: { show: false },
-            labels: { style: { colors: labelColor, fontSize: '11px', fontWeight: 600, fontFamily: 'Nunito, sans-serif' } },
+            labels: {
+                style: { colors: '#888ea8', fontSize: '11px', fontWeight: 600, fontFamily: 'Nunito, sans-serif' },
+            },
         },
-        yaxis: { show: false, min: 0, labels: { show: false }, axisBorder: { show: false }, axisTicks: { show: false } },
-        grid: { show: false, padding: { left: 0, right: 0, top: -8, bottom: 0 }, xaxis: { lines: { show: false } }, yaxis: { lines: { show: false } } },
-        legend: {
-            show: true,
-            position: 'bottom',
-            horizontalAlign: 'center',
-            fontSize: '12px',
-            fontWeight: 600,
-            labels: { colors: '#506690' },
-            markers: { size: 8, shape: 'circle', offsetX: -2 },
-            itemMargin: { horizontal: 10, vertical: 0 },
+        yaxis: {
+            show: false,
+            labels: { show: false },
+            axisBorder: { show: false },
+            axisTicks: { show: false },
         },
         tooltip: {
-            y: { formatter: (value) => formatCents(Math.round(Number(value) * 100)) },
+            shared: true,
+            intersect: false,
+            y: {
+                formatter: (value, opts) => {
+                    const day = days[opts?.dataPointIndex ?? 0];
+                    if (!day) {
+                        return '';
+                    }
+                    if (opts?.seriesIndex === 1) {
+                        return formatCents(day.fuelAndCostCents);
+                    }
+                    return formatCents(day.revenueCents);
+                },
+            },
         },
-        states: { hover: { filter: { type: 'none' } }, active: { filter: { type: 'none' } } },
+        states: {
+            hover: { filter: { type: 'none' } },
+            active: { filter: { type: 'none' } },
+        },
     };
 }
 
-function WeeklyProfitChart({ days }: { days: FleetWeeklyProfitDay[] }) {
+export default function FleetProfitability({ metrics, showDocuments = true }: { metrics: FleetOverviewMetrics; showDocuments?: boolean }) {
     const [ready, setReady] = useState(false);
-    const isDark = useSelector((state: IRootState) => state.themeConfig.theme === 'dark' || state.themeConfig.isDarkMode);
+    const [chartHeight, setChartHeight] = useState(300);
+
     useEffect(() => {
         setReady(true);
+        const apply = () => setChartHeight(window.innerWidth < 1024 ? 168 : 300);
+        apply();
+        window.addEventListener('resize', apply);
+        return () => window.removeEventListener('resize', apply);
     }, []);
 
-    const series = [
-        { name: 'Revenue', data: days.map((day) => day.revenueCents / 100) },
-        { name: 'Fuel & Cost', data: days.map((day) => day.fuelAndCostCents / 100) },
-    ];
+    const days = metrics.profitability.weeklyDays;
+    const revenueDollars = useMemo(() => days.map((day) => day.revenueCents / 100), [days]);
+    const series = useMemo(() => {
+        const peak = Math.max(...revenueDollars, 0);
+        const scale = peak > 0 ? peak / 0.85 : 1;
+        return [
+            { name: 'Revenue', data: revenueDollars },
+            { name: 'Fuel & Cost', data: revenueDollars.map((value) => Math.max(0, scale - value)) },
+        ];
+    }, [revenueDollars]);
+    const options = useMemo(() => weeklyChartOptions(days), [days]);
 
-    return <FleetChartSlot ready={ready} height={210} type="bar" series={series} options={weeklyOptions(days, isDark)} chartKey={`weekly-${isDark ? 'dark' : 'light'}`} />;
-}
-
-export default function FleetProfitability({ metrics, showDocuments = true }: { metrics: FleetOverviewMetrics; showDocuments?: boolean }) {
     return (
-        <div className="panel flex h-full flex-col !rounded-2xl !p-0">
-            <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-5">
+        <div className="fleet-profit panel flex h-full min-w-0 flex-col border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
+            <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
                 <div className="flex items-center gap-2">
                     <IconBarChart className="h-5 w-5 text-primary" />
-                    <h5 className="text-base font-semibold text-black dark:text-white-light">Profitability</h5>
+                    <h5 className="text-[17px] font-bold text-black dark:text-white-light">Profitability</h5>
                 </div>
-                <div className="flex items-center gap-1.5">
-                    <FleetSoftLink href="/settlements">Details</FleetSoftLink>
+                <div className="flex items-center gap-2">
+                    <Link href="/settlements" className="inline-flex h-7 items-center rounded-md bg-primary-light px-3.5 text-xs font-semibold text-primary">
+                        Details
+                    </Link>
                     <FleetDotsMenu items={['This month', 'Last month', 'YTD']} />
                 </div>
             </div>
 
-            <div className="mx-5 rounded-xl bg-[#F4F5FF] p-4 dark:bg-[#1B2338]">
-                <div className="text-[28px] font-bold leading-none tracking-tight text-black tabular-nums dark:text-white-light">{dollarFigure(metrics.profitability.netProfitCents)}</div>
-                <div className="mt-3 flex items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-[#888ea8]">BCO Net Profit</p>
+            <div className="px-5">
+                <div className="flex items-end justify-between gap-3 rounded-lg bg-[#F4F5FF] px-4 py-4 dark:bg-primary/10">
+                    <div>
+                        <div className="fleet-profit-figure font-extrabold leading-none tabular-nums text-black dark:text-white-light">{formatCents(metrics.profitability.netProfitCents)}</div>
+                        <p className="mt-2 text-[13px] font-semibold text-[#888ea8]">BCO Net Profit</p>
+                    </div>
                     <FleetPeriodButton label="This month" />
                 </div>
             </div>
 
-            <div className="px-5 pb-2 pt-5">
-                <div className="mb-1 flex items-center justify-between">
-                    <span className="text-sm font-semibold text-black dark:text-white-light">Weekly Profit</span>
+            <div className="px-5 pb-1 pt-4">
+                <div className="mb-2 flex items-center justify-between">
+                    <span className="text-sm font-bold text-black dark:text-white-light">Weekly Profit</span>
                     <FleetPeriodButton label="This week" />
                 </div>
-                <WeeklyProfitChart days={metrics.profitability.weeklyDays} />
+                <div className="relative">
+                    <FleetChartSlot
+                        ready={ready}
+                        height={chartHeight}
+                        type="bar"
+                        chartKey={days.map((day) => `${day.label}-${day.revenueCents}`).join('|')}
+                        series={series}
+                        options={options}
+                        emptyLabel="No settled revenue this week"
+                    />
+                    <WeekBarLabels days={days} revenueDollars={revenueDollars} />
+                </div>
+                <div className="mt-1 flex items-center gap-4 px-0.5 text-xs font-semibold text-[#3b3f5c] dark:text-white-dark">
+                    <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-primary" />
+                        Revenue
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-[#d5dbe8]" />
+                        Fuel &amp; Cost
+                    </span>
+                </div>
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 px-5 py-4">
-                <StatBlock label="Total Gross" value={statFigure(metrics.profitability.totalGrossCents)} tone="text-[#4361EE]" />
-                <StatBlock label="Fuel & Costs" value={statFigure(metrics.profitability.fuelAndCostCents)} tone="text-[#E2A03F]" />
-                <StatBlock label="Net Profit" value={statFigure(metrics.profitability.netProfitCents)} tone="text-[#00AB55]" />
+                <StatTile label="Total Gross" value={formatCompactMoney(metrics.profitability.totalGrossCents)} tone="text-primary" />
+                <StatTile label="Fuel & Costs" value={formatCompactMoney(metrics.profitability.fuelAndCostCents)} tone="text-warning" />
+                <StatTile label="Net Profit" value={formatCompactMoney(metrics.profitability.netProfitCents)} tone="text-success" />
+            </div>
+
+            <div className="border-t border-white-light px-5 py-4 dark:border-[#1b2e4b]">
+                <FleetFuelMpgSnapshot snapshot={metrics.fuelMpgSnapshot} />
             </div>
 
             {showDocuments ? (
-                <div className="mt-auto hidden border-t border-[#EEF1F6] px-5 py-4 dark:border-[#1b2e4b] lg:block">
-                    <h6 className="mb-3 text-sm font-semibold text-black dark:text-white-light">Recent Documents</h6>
-                    <FleetRecentDocuments items={metrics.recentDocuments} compact />
+                <div className="fleet-docs-inline mt-auto border-t border-[#ebedf2] px-5 py-4 dark:border-[#1b2e4b]">
+                    <h6 className="mb-4 text-[15px] font-bold text-black dark:text-white-light">Recent Documents</h6>
+                    <FleetRecentDocuments items={metrics.recentDocuments} />
                 </div>
             ) : null}
         </div>
     );
 }
 
-function StatBlock({ label, value, tone }: { label: string; value: string; tone: string }) {
+function WeekBarLabels({ days, revenueDollars }: { days: FleetWeeklyProfitDay[]; revenueDollars: number[] }) {
+    const layerRef = useRef<HTMLDivElement>(null);
+    const [marks, setMarks] = useState<Array<{ left: number; top: number }>>([]);
+
+    useEffect(() => {
+        const layer = layerRef.current;
+        const root = layer?.parentElement;
+        if (!layer || !root) {
+            return;
+        }
+        const place = () => {
+            const rootBox = root.getBoundingClientRect();
+            const blues = Array.from(root.querySelectorAll('.apexcharts-bar-area')).filter((node) => (node.getAttribute('fill') || '').includes('67,97,238'));
+            setMarks(
+                blues.map((node) => {
+                    const box = node.getBoundingClientRect();
+                    return { left: box.left - rootBox.left + box.width / 2, top: box.top - rootBox.top + 8 };
+                }),
+            );
+        };
+        place();
+        const observer = new ResizeObserver(place);
+        observer.observe(root);
+        return () => observer.disconnect();
+    }, [revenueDollars]);
+
     return (
-        <div className="rounded-xl bg-[#F7F8FC] px-1.5 py-3 text-center dark:bg-[#1B2338]">
-            <div className={`text-sm font-bold tabular-nums sm:text-base ${tone}`}>{value}</div>
-            <div className="mt-1 whitespace-nowrap text-[10px] font-semibold text-[#888ea8] sm:text-[11px]">{label}</div>
+        <div ref={layerRef} className="pointer-events-none absolute inset-0">
+            {days.map((day, index) => {
+                const label = barLabel(revenueDollars[index] ?? 0);
+                const mark = marks[index];
+                if (!label || !mark) {
+                    return null;
+                }
+                return (
+                    <span key={day.key} className="absolute -translate-x-1/2 text-[10px] font-bold leading-none text-white" style={{ left: mark.left, top: mark.top }}>
+                        {label}
+                    </span>
+                );
+            })}
+        </div>
+    );
+}
+
+function StatTile({ label, value, tone }: { label: string; value: string; tone: string }) {
+    return (
+        <div className="min-w-0 rounded-md border border-[#e0e6ed] bg-[#f6f8fa] px-1 py-3 text-center dark:border-[#1b2e4b] dark:bg-[#1b2e4b]/40">
+            <div className={`truncate text-lg font-extrabold tabular-nums leading-none ${tone}`}>{value}</div>
+            <div className="mt-1.5 text-xs font-semibold text-[#888ea8]">{label}</div>
         </div>
     );
 }

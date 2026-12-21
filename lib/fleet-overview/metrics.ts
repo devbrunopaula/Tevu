@@ -1,22 +1,36 @@
 import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
+import type { FuelMpgSnapshot } from '@/lib/fuel/types';
+import { emptyFuelMpgSnapshot } from '@/lib/fuel/snapshot';
+import { referenceSnapshotBenchmark } from '@/lib/fuel/national-diesel-snapshot';
 import {
     compareNumericPeriods,
     dispatchKpis,
     isLoadStatus,
-    rpmSparklineSeries,
     loadAnchorInstant,
     loadsInPeriod,
-    loadsInPriorKpiPeriod,
     periodInstantRange,
+    priorKpiPeriodBounds,
+    rpmSparklineSeries,
     type DispatchLoad,
     type KpiPeriod,
     type LoadStatus,
     type PeriodMetricComparison,
 } from '@/lib/loads/dispatch';
 
-export type FleetTrucksPeriod = 'week';
-export type FleetLoadsPeriod = '30_days';
-export type FleetDeliveredPeriod = 'ytd';
+export const FLEET_KPI_PERIODS = ['week', '30_days', 'ytd'] as const;
+export type FleetKpiPeriod = (typeof FLEET_KPI_PERIODS)[number];
+
+export const FLEET_KPI_PERIOD_LABELS: Record<FleetKpiPeriod, string> = {
+    week: 'This week',
+    '30_days': '30 days',
+    ytd: 'This year',
+};
+
+export const FLEET_KPI_DEFAULT_PERIOD: Record<'trucks' | 'loads' | 'delivered', FleetKpiPeriod> = {
+    trucks: 'week',
+    loads: '30_days',
+    delivered: 'ytd',
+};
 
 export type FleetProfitPeriod = 'month' | 'week';
 
@@ -59,36 +73,46 @@ export type FleetWeeklyProfitDay = {
     fuelAndCostCents: number;
 };
 
-export type FleetOverviewMetrics = {
+export type FleetStateProfit = {
+    code: string;
+    avgRpm: number | null;
+    loadCount: number;
+};
+
+export type FleetStateProfitTone = 'strong' | 'average' | 'weak' | 'empty';
+
+export type FleetKpiWindow = {
     trucksInRoute: { active: number; fleetSize: number; comparison: PeriodMetricComparison };
     totalLoads: { count: number; comparison: PeriodMetricComparison; sparkline: number[] };
     deliveredLoads: { count: number; comparison: PeriodMetricComparison };
+};
+
+export type FleetOverviewMetrics = {
+    trucksInRoute: FleetKpiWindow['trucksInRoute'];
+    totalLoads: FleetKpiWindow['totalLoads'];
+    deliveredLoads: FleetKpiWindow['deliveredLoads'];
+    /** Precomputed This week / 30 days / This year windows so the KPI menus switch without another request. */
+    kpiByPeriod: Record<FleetKpiPeriod, FleetKpiWindow>;
     profitability: {
         netProfitCents: number | null;
         totalGrossCents: number | null;
         fuelAndCostCents: number | null;
         weeklyDays: FleetWeeklyProfitDay[];
     };
+    /** Month average RPM and fuel series for the Statistics card. */
+    pulse: {
+        avgRpm: number | null;
+        rpmSparkline: number[];
+        fuelCostCents: number | null;
+        fuelSparkline: number[];
+    };
+    /** Pickup-state profitability for the mini map. States with no loads are omitted. */
+    stateProfits: FleetStateProfit[];
     latestLoads: FleetLatestLoadRow[];
     complianceAlerts: FleetComplianceAlert[];
     recentDocuments: FleetDocumentRow[];
     liveTracking: { inRouteCount: number; hasLivePositions: boolean };
-    statistics: FleetStatistics;
-    stateProfit: FleetStateProfit[];
-};
-
-export type FleetStateProfit = {
-    state: string;
-    netProfitCents: number;
-    avgRpm: number | null;
-    loadCount: number;
-};
-
-export type FleetStatistics = {
-    avgRpm: number | null;
-    rpmSparkline: number[];
-    fuelCostCents: number | null;
-    fuelSparkline: number[];
+    fuelMpgSnapshot: FuelMpgSnapshot;
 };
 
 function startOfLast30Days(now: Date): Date {
@@ -127,16 +151,6 @@ function filterLoadsByInstantBounds(loads: readonly DispatchLoad[], bounds: { st
         const anchor = loadAnchorInstant(load);
         return anchor != null && anchor.getTime() >= startMs && anchor.getTime() <= endMs;
     });
-}
-
-function loadsInLast30Days(loads: readonly DispatchLoad[], now: Date): DispatchLoad[] {
-    const end = new Date(now);
-    end.setHours(23, 59, 59, 999);
-    return filterLoadsByInstantBounds(loads, { start: startOfLast30Days(now), end });
-}
-
-function loadsInPrior30Days(loads: readonly DispatchLoad[], now: Date): DispatchLoad[] {
-    return filterLoadsByInstantBounds(loads, priorLast30Days(now));
 }
 
 function countDeliveredOrSettled(loads: readonly DispatchLoad[]): number {
@@ -191,7 +205,11 @@ export function deriveFuelAndCostCents(totalGrossCents: number | null, netProfit
 
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
-export function weeklyProfitDays(loads: readonly DispatchLoad[], now: Date, weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION): FleetWeeklyProfitDay[] {
+export function weeklyProfitDays(
+    loads: readonly DispatchLoad[],
+    now: Date,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+): FleetWeeklyProfitDay[] {
     const bounds = periodInstantRange('week', now, weekDef);
     if (!bounds) {
         return WEEKDAY_LABELS.map((label, index) => ({ key: `d-${index}`, label, revenueCents: 0, fuelAndCostCents: 0 }));
@@ -216,6 +234,105 @@ export function weeklyProfitDays(loads: readonly DispatchLoad[], now: Date, week
         const fuelAndCostCents = Math.max(0, grossCents - revenueCents);
         return { key: `d-${index}`, label, revenueCents, fuelAndCostCents };
     });
+}
+
+const STATE_NAME_TO_CODE: Record<string, string> = {
+    alabama: 'AL',
+    alaska: 'AK',
+    arizona: 'AZ',
+    arkansas: 'AR',
+    california: 'CA',
+    colorado: 'CO',
+    connecticut: 'CT',
+    delaware: 'DE',
+    'district of columbia': 'DC',
+    florida: 'FL',
+    georgia: 'GA',
+    hawaii: 'HI',
+    idaho: 'ID',
+    illinois: 'IL',
+    indiana: 'IN',
+    iowa: 'IA',
+    kansas: 'KS',
+    kentucky: 'KY',
+    louisiana: 'LA',
+    maine: 'ME',
+    maryland: 'MD',
+    massachusetts: 'MA',
+    michigan: 'MI',
+    minnesota: 'MN',
+    mississippi: 'MS',
+    missouri: 'MO',
+    montana: 'MT',
+    nebraska: 'NE',
+    nevada: 'NV',
+    'new hampshire': 'NH',
+    'new jersey': 'NJ',
+    'new mexico': 'NM',
+    'new york': 'NY',
+    'north carolina': 'NC',
+    'north dakota': 'ND',
+    ohio: 'OH',
+    oklahoma: 'OK',
+    oregon: 'OR',
+    pennsylvania: 'PA',
+    'rhode island': 'RI',
+    'south carolina': 'SC',
+    'south dakota': 'SD',
+    tennessee: 'TN',
+    texas: 'TX',
+    utah: 'UT',
+    vermont: 'VT',
+    virginia: 'VA',
+    washington: 'WA',
+    'west virginia': 'WV',
+    wisconsin: 'WI',
+    wyoming: 'WY',
+};
+
+export function stateCodeFromLabel(value: string | null | undefined): string | null {
+    if (!value) {
+        return null;
+    }
+    const trimmed = value.trim();
+    if (/^[A-Za-z]{2}$/.test(trimmed)) {
+        return trimmed.toUpperCase();
+    }
+    return STATE_NAME_TO_CODE[trimmed.toLowerCase()] ?? null;
+}
+
+/** Profit-map bands: strong ≥ $3.25/mi, average $2.50–$3.24, weak below $2.50. */
+export function stateProfitTone(avgRpm: number | null): FleetStateProfitTone {
+    if (avgRpm == null || !Number.isFinite(avgRpm)) {
+        return 'empty';
+    }
+    if (avgRpm >= 3.25) {
+        return 'strong';
+    }
+    if (avgRpm >= 2.5) {
+        return 'average';
+    }
+    return 'weak';
+}
+
+export function buildStateProfits(loads: readonly DispatchLoad[]): FleetStateProfit[] {
+    const buckets = new Map<string, DispatchLoad[]>();
+    for (const load of loads) {
+        const code = stateCodeFromLabel(load.originState);
+        if (!code) {
+            continue;
+        }
+        const list = buckets.get(code) ?? [];
+        list.push(load);
+        buckets.set(code, list);
+    }
+    return Array.from(buckets.entries())
+        .map(([code, stateLoads]) => ({
+            code,
+            loadCount: stateLoads.length,
+            avgRpm: dispatchKpis(stateLoads).avgRpm,
+        }))
+        .sort((left, right) => left.code.localeCompare(right.code));
 }
 
 export function formatCompactMoney(cents: number | null): string {
@@ -310,7 +427,10 @@ export function buildComplianceAlerts(source: ComplianceSource, now: Date): Flee
 
 export type FleetMemberLookup = Map<string, { userId: string; name: string; avatarUrl: string | null }>;
 
-function resolveDriver(driverName: string | null, members: FleetMemberLookup): { name: string; userId: string | null; avatarUrl: string | null } {
+function resolveDriver(
+    driverName: string | null,
+    members: FleetMemberLookup,
+): { name: string; userId: string | null; avatarUrl: string | null } {
     const trimmed = driverName?.trim() ?? '';
     if (!trimmed) {
         return { name: 'Unassigned', userId: null, avatarUrl: null };
@@ -342,7 +462,7 @@ export function buildLatestLoadRows(loads: readonly DispatchLoad[], members: Fle
             route: `${load.originCity ?? '—'}, ${load.originState ?? '—'} → ${load.destinationCity ?? '—'}, ${load.destinationState ?? '—'}`,
             status: load.status,
             agent: load.agentCode && /^[A-Z]{3}$/.test(load.agentCode) ? load.agentCode : '—',
-            deliveryLabel: formatDeliveryLabel(load, 'load'),
+            deliveryLabel: formatDeliveryLabel(load),
             truckLabel: truckLabel ? `T-${truckLabel.replace(/^T-?/i, '')}` : '—',
             driverName: driver.name,
             driverUserId: driver.userId,
@@ -355,7 +475,7 @@ export function buildLatestLoadRows(loads: readonly DispatchLoad[], members: Fle
     return rows;
 }
 
-function formatDeliveryLabel(load: Pick<DispatchLoad, 'deliveryAt' | 'deliveryDate'>, style: 'load' | 'document'): string {
+function formatDeliveryLabel(load: Pick<DispatchLoad, 'deliveryAt' | 'deliveryDate'>): string {
     const timestamp = load.deliveryAt ?? load.deliveryDate;
     if (!timestamp) {
         return '—';
@@ -363,15 +483,12 @@ function formatDeliveryLabel(load: Pick<DispatchLoad, 'deliveryAt' | 'deliveryDa
     const day = timestamp.slice(0, 10);
     const timeMatch = /(?:T|\s)(\d{2}:\d{2})/.exec(timestamp);
     const parsed = new Date(`${day}T12:00:00`);
-    if (Number.isNaN(parsed.getTime())) {
-        return '—';
-    }
-    if (style === 'document') {
-        return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    }
-    const dateLabel = parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const dateLabel = parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     if (timeMatch) {
-        return `${dateLabel} · ${timeMatch[1]}`;
+        const [hour, minute] = timeMatch[1].split(':').map(Number);
+        const clock = new Date(2000, 0, 1, hour, minute);
+        const timeLabel = clock.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        return `${dateLabel} · ${timeLabel}`;
     }
     return dateLabel;
 }
@@ -389,7 +506,7 @@ export function buildRecentDocuments(loads: readonly DispatchLoad[], limit = 3):
             const prefix = document.docType === 'rate_confirmation' ? 'RC' : 'POD';
             const fileName = document.fileName || `${prefix}-${loadNumber}.pdf`;
             const subtitleType = document.docType === 'rate_confirmation' ? 'Rate Confirmation' : 'Proof of Delivery';
-            const subtitleDate = formatDeliveryLabel(load, 'document');
+            const subtitleDate = formatDeliveryLabel(load);
             items.push({
                 sortMs: anchor,
                 row: {
@@ -406,66 +523,58 @@ export function buildRecentDocuments(loads: readonly DispatchLoad[], limit = 3):
     return items.slice(0, limit).map((entry) => entry.row);
 }
 
-function normalizeStateCode(value: string | null): string | null {
-    const code = value?.trim().toUpperCase() ?? '';
-    return /^[A-Z]{2}$/.test(code) ? code : null;
+function fleetKpiBounds(period: FleetKpiPeriod, now: Date, weekDef: WeekDefinition): { start: Date; end: Date } {
+    if (period === '30_days') {
+        const end = new Date(now);
+        end.setHours(23, 59, 59, 999);
+        return { start: startOfLast30Days(now), end };
+    }
+    const bounds = periodInstantRange(period === 'week' ? 'week' : 'ytd', now, weekDef);
+    if (!bounds) {
+        const end = new Date(now);
+        end.setHours(23, 59, 59, 999);
+        return { start: startOfLast30Days(now), end };
+    }
+    return bounds;
 }
 
-function loadFuelCostCents(load: DispatchLoad): number | null {
-    if (load.bcoGrossCents == null) {
-        return null;
+function fleetKpiPriorBounds(period: FleetKpiPeriod, now: Date, weekDef: WeekDefinition): { start: Date; end: Date } {
+    if (period === 'week') {
+        return priorKpiPeriodBounds('week', now, weekDef);
     }
-    return Math.max(0, loadTotalGrossCents(load) - load.bcoGrossCents);
+    if (period === '30_days') {
+        return priorLast30Days(now);
+    }
+    return priorYtdInstantRange(now);
 }
 
-export function buildStateProfit(loads: readonly DispatchLoad[]): FleetStateProfit[] {
-    const buckets = new Map<string, DispatchLoad[]>();
-    for (const load of loads) {
-        const state = normalizeStateCode(load.destinationState) ?? normalizeStateCode(load.originState);
-        if (!state) {
-            continue;
-        }
-        const list = buckets.get(state) ?? [];
-        list.push(load);
-        buckets.set(state, list);
-    }
-    return Array.from(buckets.entries())
-        .map(([state, stateLoads]) => {
-            const kpis = dispatchKpis(stateLoads);
-            return {
-                state,
-                netProfitCents: kpis.bcoGrossCents ?? 0,
-                avgRpm: kpis.avgRpm,
-                loadCount: stateLoads.length,
-            };
-        })
-        .sort((left, right) => left.state.localeCompare(right.state));
-}
-
-export function buildFleetStatistics(loads: readonly DispatchLoad[]): FleetStatistics {
-    const ordered = [...loads].sort((left, right) => {
-        const leftMs = loadAnchorInstant(left)?.getTime() ?? 0;
-        const rightMs = loadAnchorInstant(right)?.getTime() ?? 0;
-        return leftMs - rightMs;
-    });
-    const fuelDollars: number[] = [];
-    let fuelCostCents = 0;
-    let fuelCount = 0;
-    for (const load of ordered) {
-        const fuel = loadFuelCostCents(load);
-        if (fuel == null) {
-            continue;
-        }
-        fuelCostCents += fuel;
-        fuelCount += 1;
-        fuelDollars.push(Math.round(fuel / 100));
-    }
-    const fuelSparkline = fuelDollars.length === 1 ? [fuelDollars[0], fuelDollars[0]] : fuelDollars;
+/** Counts for one Fleet Overview KPI window. Trucks are in-route loads, delivered loads are delivered or settled, and total loads are every load anchored in the window. */
+export function fleetKpiSnapshot(
+    loads: readonly DispatchLoad[],
+    period: FleetKpiPeriod,
+    now: Date,
+    fleetTruckCount: number,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+): FleetKpiWindow {
+    const current = filterLoadsByInstantBounds(loads, fleetKpiBounds(period, now, weekDef));
+    const prior = filterLoadsByInstantBounds(loads, fleetKpiPriorBounds(period, now, weekDef));
+    const active = countInRoute(current);
+    const delivered = countDeliveredOrSettled(current);
     return {
-        avgRpm: dispatchKpis(loads).avgRpm,
-        rpmSparkline: rpmSparklineSeries(loads),
-        fuelCostCents: fuelCount > 0 ? fuelCostCents : null,
-        fuelSparkline,
+        trucksInRoute: {
+            active,
+            fleetSize: fleetTruckCount,
+            comparison: compareNumericPeriods(active, countInRoute(prior)),
+        },
+        totalLoads: {
+            count: current.length,
+            comparison: compareNumericPeriods(current.length, prior.length),
+            sparkline: fleetSparklineFromLoads(current),
+        },
+        deliveredLoads: {
+            count: delivered,
+            comparison: compareNumericPeriods(delivered, countDeliveredOrSettled(prior)),
+        },
     };
 }
 
@@ -480,47 +589,37 @@ export function buildFleetOverviewMetrics(input: {
 }): FleetOverviewMetrics {
     const weekDef = input.weekDefinition ?? DEFAULT_WEEK_DEFINITION;
     const { loads, now, fleetTruckCount } = input;
-
-    const weekLoads = loadsInPeriod(loads, 'week', now, weekDef);
-    const priorWeekLoads = loadsInPriorKpiPeriod(loads, 'week', now, weekDef);
-    const inRoute = countInRoute(loads);
-    const priorInRoute = countInRoute(priorWeekLoads);
-
-    const last30 = loadsInLast30Days(loads, now);
-    const prior30 = loadsInPrior30Days(loads, now);
-
-    const ytdLoads = loadsInPeriod(loads, 'ytd', now, weekDef);
-    const priorYtdBounds = priorYtdInstantRange(now);
-    const priorYtdLoads = priorYtdBounds ? filterLoadsByInstantBounds(loads, priorYtdBounds) : [];
-    const deliveredYtd = countDeliveredOrSettled(ytdLoads);
-    const deliveredPrior = countDeliveredOrSettled(priorYtdLoads);
+    const kpiByPeriod = {
+        week: fleetKpiSnapshot(loads, 'week', now, fleetTruckCount, weekDef),
+        '30_days': fleetKpiSnapshot(loads, '30_days', now, fleetTruckCount, weekDef),
+        ytd: fleetKpiSnapshot(loads, 'ytd', now, fleetTruckCount, weekDef),
+    };
 
     const monthLoads = loadsInPeriod(loads, 'month', now, weekDef);
     const netProfitCents = sumNetProfitCents(monthLoads);
     const totalGrossCents = sumTotalGrossCents(monthLoads);
     const fuelAndCostCents = deriveFuelAndCostCents(totalGrossCents, netProfitCents);
+    const weeklyDays = weeklyProfitDays(loads, now, weekDef);
+    const monthKpis = dispatchKpis(monthLoads);
 
     return {
-        trucksInRoute: {
-            active: inRoute,
-            fleetSize: fleetTruckCount,
-            comparison: compareNumericPeriods(inRoute, priorInRoute),
-        },
-        totalLoads: {
-            count: last30.length,
-            comparison: compareNumericPeriods(last30.length, prior30.length),
-            sparkline: fleetSparklineFromLoads(last30),
-        },
-        deliveredLoads: {
-            count: deliveredYtd,
-            comparison: compareNumericPeriods(deliveredYtd, deliveredPrior),
-        },
+        trucksInRoute: kpiByPeriod.week.trucksInRoute,
+        totalLoads: kpiByPeriod['30_days'].totalLoads,
+        deliveredLoads: kpiByPeriod.ytd.deliveredLoads,
+        kpiByPeriod,
         profitability: {
             netProfitCents,
             totalGrossCents,
             fuelAndCostCents,
-            weeklyDays: weeklyProfitDays(loads, now, weekDef),
+            weeklyDays,
         },
+        pulse: {
+            avgRpm: monthKpis.avgRpm,
+            rpmSparkline: rpmSparklineSeries(monthLoads),
+            fuelCostCents: fuelAndCostCents,
+            fuelSparkline: weeklyDays.map((day) => Math.round(day.fuelAndCostCents / 100)),
+        },
+        stateProfits: buildStateProfits(loads),
         latestLoads: buildLatestLoadRows(loads, input.members, input.truckUnitLabel),
         complianceAlerts: buildComplianceAlerts(input.compliance, now),
         recentDocuments: buildRecentDocuments(loads),
@@ -528,13 +627,12 @@ export function buildFleetOverviewMetrics(input: {
             inRouteCount: countInRoute(loads),
             hasLivePositions: false,
         },
-        statistics: buildFleetStatistics(monthLoads),
-        stateProfit: buildStateProfit(monthLoads),
+        fuelMpgSnapshot: emptyFuelMpgSnapshot(referenceSnapshotBenchmark(), now, weekDef),
     };
 }
 
 export function fleetSparklineFromLoads(loads: readonly DispatchLoad[]): number[] {
-    const counts = new Array<number>(10).fill(0);
+    const counts = new Array<number>(4).fill(0);
     const sorted = [...loads].sort((left, right) => {
         const leftMs = loadAnchorInstant(left)?.getTime() ?? 0;
         const rightMs = loadAnchorInstant(right)?.getTime() ?? 0;
@@ -543,9 +641,8 @@ export function fleetSparklineFromLoads(loads: readonly DispatchLoad[]): number[
     if (sorted.length === 0) {
         return counts;
     }
-    const sliceSize = Math.max(1, Math.ceil(sorted.length / counts.length));
     sorted.forEach((load, index) => {
-        const bucket = Math.min(counts.length - 1, Math.floor(index / sliceSize));
+        const bucket = Math.min(counts.length - 1, Math.round((index * (counts.length - 1)) / Math.max(sorted.length - 1, 1)));
         counts[bucket] += 1;
     });
     return counts;

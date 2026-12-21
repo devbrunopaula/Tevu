@@ -248,7 +248,8 @@ test('saving general information returns to the profile page with a fresh load',
 
     const settings = readFileSync(path.join(process.cwd(), 'components/users/account-settings/components-users-account-settings-tabs.tsx'), 'utf8');
     const profilePage = readFileSync(path.join(process.cwd(), 'app/(defaults)/users/profile/page.tsx'), 'utf8');
-    const accountSettingsPage = readFileSync(path.join(process.cwd(), 'app/(defaults)/users/user-account-settings/page.tsx'), 'utf8');
+    const accountSettingsPage = readFileSync(path.join(process.cwd(), 'app/(defaults)/settings/account/page.tsx'), 'utf8');
+    const legacyAccountSettingsPage = readFileSync(path.join(process.cwd(), 'app/(defaults)/users/user-account-settings/page.tsx'), 'utf8');
     const saveClient = readFileSync(path.join(process.cwd(), 'lib/account/client-settings.ts'), 'utf8');
     assert.match(settings, /goToSavedProfile\(router\)/);
     assert.equal(settings.includes("setGeneralMessage('Saved.')"), false);
@@ -288,6 +289,9 @@ test('saving general information returns to the profile page with a fresh load',
     assert.match(accountSettingsPage, /resolveAccountSettingsTab/);
     assert.match(accountSettingsPage, /billingReturnNotice/);
     assert.match(accountSettingsPage, /initialEditing=\{!tab/);
+    assert.match(accountSettingsPage, /requireAccess\('\/settings\/account'\)/);
+    assert.match(legacyAccountSettingsPage, /legacyAccountSettingsHref/);
+    assert.match(legacyAccountSettingsPage, /requireAccess\('\/users\/user-account-settings'\)/);
     assert.equal(profilePage.includes('555-12121'), false);
     assert.equal(profilePage.includes('New York, USA'), false);
     assert.equal(profilePage.includes('Web Developer'), false);

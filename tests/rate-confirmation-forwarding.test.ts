@@ -45,9 +45,13 @@ test('fetchRateConfirmationForwardingToken scopes by tenant_id', () => {
 test('rate confirmation forwarding card UI wiring', () => {
     const card = readFileSync(path.join(root, 'components/users/account-settings/rate-confirmation-forwarding-card.tsx'), 'utf8');
     const panel = readFileSync(path.join(root, 'components/users/account-settings/company-tab-panel.tsx'), 'utf8');
+    const importPage = readFileSync(path.join(root, 'app/(defaults)/settings/import/page.tsx'), 'utf8');
 
-    assert.match(card, /Rate Confirmation Forwarding/);
+    assert.match(card, /Rate Confirmation Email Forwarding/);
     assert.match(card, /Forward rate confirmation PDFs to this address/);
+    assert.match(card, /Company Forwarding Email/);
+    assert.match(card, /How it works/);
+    assert.match(card, /creates the load as Booked/);
     assert.match(card, /TevuLoader/);
     assert.match(card, /min-h-\[44px\]/);
     assert.match(card, /btn btn-primary/);
@@ -62,26 +66,30 @@ test('rate confirmation forwarding card UI wiring', () => {
 
     assert.match(card, /fetchRateConfirmationForwardingToken\(tenantId\)/);
     assert.match(panel, /className="space-y-5" data-company-tab/);
-    assert.match(panel, /<RateConfirmationForwardingCard/);
+    assert.doesNotMatch(panel, /RateConfirmationForwardingCard/);
+    assert.match(panel, /data-company-open-slot/);
     assert.match(panel, /WeekPeriodDefinitionCard/);
     assert.match(panel, /grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2/);
-    assert.doesNotMatch(panel, /RateConfirmationForwardingCard[^/]*embedded/);
+    assert.match(importPage, /<RateConfirmationForwardingCard/);
+    assert.match(importPage, /CsvPdfImportSettingsCard/);
 });
 
-test('company tab renders rate confirmation forwarding below the company form', () => {
+test('company tab keeps week period half width and leaves the neighboring slot empty', () => {
     const panel = readFileSync(path.join(root, 'components/users/account-settings/company-tab-panel.tsx'), 'utf8');
     const equipmentIdx = panel.indexOf('Equipment Type');
     const saveIdx = panel.lastIndexOf('Save Changes');
     const formCloseIdx = panel.indexOf('</form>');
     const gridIdx = panel.indexOf('grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2');
+    const slotIdx = panel.indexOf('data-company-open-slot');
+    const weekIdx = panel.indexOf('<WeekPeriodDefinitionCard');
 
     assert.ok(equipmentIdx > 0, 'expected Equipment Type section');
     assert.ok(saveIdx > equipmentIdx, 'Save Changes should follow Equipment Type');
     assert.ok(formCloseIdx > saveIdx, 'form should close after Save Changes');
-    assert.ok(gridIdx > formCloseIdx, 'secondary cards should render after the company form');
-    const formStart = panel.indexOf('<form');
-    const formBody = panel.slice(formStart, formCloseIdx);
-    assert.ok(!formBody.includes('<RateConfirmationForwardingCard'), 'forwarding card must not be inside the form');
+    assert.ok(gridIdx > formCloseIdx, 'week period grid should render after the company form');
+    assert.ok(slotIdx > gridIdx && weekIdx > slotIdx, 'empty slot stays beside week period');
+    assert.doesNotMatch(panel, /RateConfirmationForwardingCard/);
+    assert.doesNotMatch(panel, /Team & Access|Notification Preferences/);
 });
 
 test('drivers render no forwarding card markup', () => {

@@ -46,6 +46,8 @@ const PUBLIC_PATHS = [
     '/office',
     '/api/stripe/webhook',
     '/api/mailgun/inbound',
+    '/api/v1',
+    '/docs',
     '/api/auth/passkey/authenticate',
     '/api/auth/session',
     '/sw.js',
@@ -65,6 +67,8 @@ type RouteRule = {
  * and unassigned users are sent to onboarding.
  */
 const ROUTE_RULES: readonly RouteRule[] = [
+    { path: '/api/admin', roles: ['platform_super_admin'] },
+    { path: '/api/settings/api-keys', roles: ['platform_super_admin', 'tenant_owner'] },
     { path: '/api/onboarding/workspace', roles: ['unassigned'] },
     { path: '/api/onboarding/truck-setup', roles: ['tenant_owner'] },
     { path: '/api/onboarding/launch', roles: ['tenant_owner'] },
@@ -73,9 +77,13 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/onboarding/launch', roles: ['tenant_owner'] },
     { path: '/onboarding', roles: ['unassigned'] },
     { path: '/settlements', roles: ['platform_super_admin', 'tenant_owner'] },
+    { path: '/settings/security', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
+    { path: '/settings/account', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/settings', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher'] },
     { path: '/maintenance', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/fuel', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
+    { path: '/api/contacts', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
+    { path: '/contacts', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/loads', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/analytics', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/users/user-account-settings', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },

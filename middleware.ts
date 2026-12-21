@@ -198,6 +198,18 @@ export async function middleware(request: NextRequest) {
     });
 
     if (!decision.allow) {
+        if (pathname.startsWith('/api/admin/api') || pathname.startsWith('/api/settings/api-keys')) {
+            const status = user ? 403 : 401;
+            const message = !user
+                ? 'Sign in to continue.'
+                : pathname.startsWith('/api/admin/api')
+                  ? 'You do not have access to API controls.'
+                  : 'Only the account owner can create or revoke API keys.';
+            return withSessionCookies(
+                client.getResponse(),
+                NextResponse.json({ error: { code: status === 401 ? 'unauthorized' : 'forbidden', message } }, { status, headers: { 'cache-control': 'no-store' } }),
+            );
+        }
         const redirectUrl = new URL(decision.redirectTo, request.url);
         const url = request.nextUrl.clone();
         url.pathname = redirectUrl.pathname;
