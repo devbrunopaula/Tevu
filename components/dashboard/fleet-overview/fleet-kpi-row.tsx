@@ -73,8 +73,8 @@ function KpiCard({
     className?: string;
 }) {
     return (
-        <div className={`panel relative flex h-full min-h-[118px] flex-col justify-between !rounded-2xl !p-3.5 xl:min-h-[132px] xl:!p-4 ${className}`}>
-            <div className="flex items-start gap-2 xl:pr-16">
+        <div className={`panel relative flex h-full min-h-[118px] flex-col justify-between !rounded-2xl !p-3.5 lg:min-h-[132px] lg:!p-4 ${className}`}>
+            <div className="flex items-start gap-2 lg:pr-16">
                 {icon}
                 <div>
                     <h5 className="whitespace-nowrap text-[13px] font-semibold leading-4 tracking-tight text-black dark:text-white-light">{title}</h5>
@@ -85,12 +85,12 @@ function KpiCard({
             </div>
             <div className="mt-3 flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
-                    <div className="whitespace-nowrap text-xl font-bold leading-none tabular-nums text-[#4361EE] xl:text-2xl">{value}</div>
+                    <div className="whitespace-nowrap text-xl font-bold leading-none tabular-nums text-[#4361EE] lg:text-2xl">{value}</div>
                     {delta ? <FleetDeltaBadge label={delta} tone={deltaTone} /> : null}
                 </div>
-                <div className="origin-right scale-[0.82] xl:hidden">{chart}</div>
+                <div className="origin-right scale-[0.82] lg:hidden">{chart}</div>
             </div>
-            <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 xl:block">{chart}</div>
+            <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 lg:block">{chart}</div>
         </div>
     );
 }
@@ -104,7 +104,7 @@ export default function FleetKpiRow({ metrics, loadsSparkSource }: { metrics: Fl
     const fleetLabel = metrics.trucksInRoute.fleetSize > 0 ? metrics.trucksInRoute.fleetSize : '—';
 
     return (
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-3 xl:gap-5">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 lg:gap-5">
             <KpiCard
                 icon={
                     <FleetIconTile tone="primary">
@@ -137,7 +137,7 @@ export default function FleetKpiRow({ metrics, loadsSparkSource }: { metrics: Fl
                 value={metrics.totalLoads.count}
             />
             <KpiCard
-                className="col-span-2 xl:col-span-1"
+                className="col-span-2 lg:col-span-1"
                 icon={
                     <FleetIconTile tone="success">
                         <IconSquareCheck className="h-5 w-5" />

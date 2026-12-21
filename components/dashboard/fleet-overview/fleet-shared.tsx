@@ -168,5 +168,5 @@ export function LoadStatusBadge({ status }: { status: LoadStatus }) {
 export function FleetIconTile({ children, tone, className = 'h-8 w-8' }: { children: ReactNode; tone: 'primary' | 'success' | 'danger' | 'warning'; className?: string }) {
     const toneClass =
         tone === 'primary' ? 'bg-[#EAF0FF] text-primary' : tone === 'success' ? 'bg-[#E5F8EE] text-success' : tone === 'danger' ? 'bg-[#FDECEE] text-danger' : 'bg-[#FFF6E8] text-warning';
-    return <div className={`grid shrink-0 place-content-center rounded-lg ${toneClass} ${className}`}>{children}</div>;
+    return <div className={`grid shrink-0 place-content-center rounded-xl ${toneClass} ${className}`}>{children}</div>;
 }

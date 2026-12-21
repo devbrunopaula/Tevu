@@ -26,10 +26,10 @@ export default function FleetLatestLoads({ metrics }: { metrics: FleetOverviewMe
                 <LatestLoadsEmpty />
             ) : (
                 <>
-                    <div className="hidden xl:block">
+                    <div className="hidden lg:block">
                         <LatestLoadsDesktopTable rows={metrics.latestLoads} />
                     </div>
-                    <div className="xl:hidden">
+                    <div className="lg:hidden">
                         <LatestLoadsMobileList rows={metrics.latestLoads} />
                     </div>
                 </>

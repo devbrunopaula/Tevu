@@ -3,6 +3,7 @@ import {
     compareNumericPeriods,
     dispatchKpis,
     isLoadStatus,
+    rpmSparklineSeries,
     loadAnchorInstant,
     loadsInPeriod,
     loadsInPriorKpiPeriod,
@@ -72,6 +73,22 @@ export type FleetOverviewMetrics = {
     complianceAlerts: FleetComplianceAlert[];
     recentDocuments: FleetDocumentRow[];
     liveTracking: { inRouteCount: number; hasLivePositions: boolean };
+    statistics: FleetStatistics;
+    stateProfit: FleetStateProfit[];
+};
+
+export type FleetStateProfit = {
+    state: string;
+    netProfitCents: number;
+    avgRpm: number | null;
+    loadCount: number;
+};
+
+export type FleetStatistics = {
+    avgRpm: number | null;
+    rpmSparkline: number[];
+    fuelCostCents: number | null;
+    fuelSparkline: number[];
 };
 
 function startOfLast30Days(now: Date): Date {
@@ -389,6 +406,69 @@ export function buildRecentDocuments(loads: readonly DispatchLoad[], limit = 3):
     return items.slice(0, limit).map((entry) => entry.row);
 }
 
+function normalizeStateCode(value: string | null): string | null {
+    const code = value?.trim().toUpperCase() ?? '';
+    return /^[A-Z]{2}$/.test(code) ? code : null;
+}
+
+function loadFuelCostCents(load: DispatchLoad): number | null {
+    if (load.bcoGrossCents == null) {
+        return null;
+    }
+    return Math.max(0, loadTotalGrossCents(load) - load.bcoGrossCents);
+}
+
+export function buildStateProfit(loads: readonly DispatchLoad[]): FleetStateProfit[] {
+    const buckets = new Map<string, DispatchLoad[]>();
+    for (const load of loads) {
+        const state = normalizeStateCode(load.destinationState) ?? normalizeStateCode(load.originState);
+        if (!state) {
+            continue;
+        }
+        const list = buckets.get(state) ?? [];
+        list.push(load);
+        buckets.set(state, list);
+    }
+    return Array.from(buckets.entries())
+        .map(([state, stateLoads]) => {
+            const kpis = dispatchKpis(stateLoads);
+            return {
+                state,
+                netProfitCents: kpis.bcoGrossCents ?? 0,
+                avgRpm: kpis.avgRpm,
+                loadCount: stateLoads.length,
+            };
+        })
+        .sort((left, right) => left.state.localeCompare(right.state));
+}
+
+export function buildFleetStatistics(loads: readonly DispatchLoad[]): FleetStatistics {
+    const ordered = [...loads].sort((left, right) => {
+        const leftMs = loadAnchorInstant(left)?.getTime() ?? 0;
+        const rightMs = loadAnchorInstant(right)?.getTime() ?? 0;
+        return leftMs - rightMs;
+    });
+    const fuelDollars: number[] = [];
+    let fuelCostCents = 0;
+    let fuelCount = 0;
+    for (const load of ordered) {
+        const fuel = loadFuelCostCents(load);
+        if (fuel == null) {
+            continue;
+        }
+        fuelCostCents += fuel;
+        fuelCount += 1;
+        fuelDollars.push(Math.round(fuel / 100));
+    }
+    const fuelSparkline = fuelDollars.length === 1 ? [fuelDollars[0], fuelDollars[0]] : fuelDollars;
+    return {
+        avgRpm: dispatchKpis(loads).avgRpm,
+        rpmSparkline: rpmSparklineSeries(loads),
+        fuelCostCents: fuelCount > 0 ? fuelCostCents : null,
+        fuelSparkline,
+    };
+}
+
 export function buildFleetOverviewMetrics(input: {
     loads: readonly DispatchLoad[];
     fleetTruckCount: number;
@@ -448,6 +528,8 @@ export function buildFleetOverviewMetrics(input: {
             inRouteCount: countInRoute(loads),
             hasLivePositions: false,
         },
+        statistics: buildFleetStatistics(monthLoads),
+        stateProfit: buildStateProfit(monthLoads),
     };
 }
 
