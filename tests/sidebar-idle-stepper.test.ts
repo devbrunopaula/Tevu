@@ -28,7 +28,8 @@ test('touchspin stepper UI is compact with autosave feedback slot', () => {
     assert.match(stepper, /PRESS_FLASH_MS/);
     assert.match(stepper, /items-end/);
 
-    assert.match(stepper, /min-w-\[4\.75rem\]/);
+    assert.match(stepper, /min-h-4/);
+    assert.doesNotMatch(stepper, /secondsLabel/);
     assert.match(stepper, /saveStatus === 'saving'/);
     assert.match(stepper, /saveStatus === 'saved'/);
     assert.match(stepper, /fadeSaved/);

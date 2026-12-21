@@ -93,14 +93,15 @@ test('auto-close navigation maps to collapsible shell and idle hook', () => {
     assert.match(sidebar, /sidebar-strip-expand/);
     assert.match(sidebar, /sidebar-strip-expand-btn/);
     assert.doesNotMatch(sidebar, /sidebar-strip-expand[\s\S]*border-primary/);
-    assert.match(sidebar, /sidebar-strip-header flex items-center justify-between/);
+    assert.match(sidebar, /sidebar-strip-header relative flex items-center justify-center/);
+    assert.match(sidebar, /sidebar-strip-expand-btn[\s\S]*absolute[\s\S]*ltr:right-1\.5/);
+    assert.match(sidebar, /sidebar-strip-expand[\s\S]*ltr:-rotate-90 rtl:rotate-90/);
     const css = read('styles/tailwind.css');
     assert.match(css, /md:w-\[78px\]/);
     assert.match(css, /md:ltr:ml-\[78px\]/);
     assert.match(css, /md:text-\[10px\]/);
     assert.match(css, /sidebar-link-text/);
-    assert.match(sidebar, /ltr:rotate-90 rtl:-rotate-90/);
-    assert.match(sidebar, /ltr:-rotate-90 rtl:rotate-90/);
+    assert.match(sidebar, /sidebar-collapse-toggle[\s\S]*ltr:rotate-90 rtl:-rotate-90/);
     assert.match(read('hooks/use-sidebar-idle-collapse.ts'), /themeConfig\.sidebar/);
     assert.match(read('hooks/use-sidebar-idle-collapse.ts'), /SIDEBAR_PAGE_ACTIVITY_EVENTS/);
     assert.match(read('hooks/use-sidebar-idle-collapse.ts'), /capture: true, passive: true/);

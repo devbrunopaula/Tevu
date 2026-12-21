@@ -210,20 +210,20 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
             >
                 <div className="h-full bg-white dark:bg-black">
                     {slimStripCollapsed ? (
-                        <div className="sidebar-strip-header flex items-center justify-between gap-0.5 border-b border-[#ebedf2] px-1.5 py-2.5 dark:border-[#1b2e4b]">
-                            <Link href="/" prefetch className="main-logo flex min-w-0 shrink items-center ltr:pl-0.5 rtl:pr-0.5" title={t('dashboard')}>
+                        <div className="sidebar-strip-header relative flex items-center justify-center border-b border-[#ebedf2] px-1.5 py-2.5 dark:border-[#1b2e4b]">
+                            <Link href="/" prefetch className="main-logo flex items-center justify-center" title={t('dashboard')}>
                                 <TevuIcon className="h-7 w-7 flex-none" />
                             </Link>
                             <button
                                 type="button"
                                 data-sidebar-strip-control
                                 data-testid="sidebar-strip-expand"
-                                className="sidebar-strip-expand-btn collapse-icon flex shrink-0 items-center justify-center border-0 bg-transparent p-0 shadow-none outline-none text-black/50 dark:text-white/50"
+                                className="sidebar-strip-expand-btn collapse-icon absolute top-1/2 z-10 flex -translate-y-1/2 items-center justify-center border-0 bg-transparent p-0 shadow-none outline-none ltr:right-1.5 rtl:left-1.5 text-black/50 dark:text-white/50"
                                 aria-label={t('sidebar_expand')}
                                 aria-expanded={false}
                                 onClick={onStripControlClick}
                             >
-                                <IconCaretsDown className="h-4 w-4 shrink-0 ltr:rotate-90 rtl:-rotate-90" aria-hidden />
+                                <IconCaretsDown className="h-4 w-4 shrink-0 ltr:-rotate-90 rtl:rotate-90" aria-hidden />
                             </button>
                         </div>
                     ) : (
@@ -245,7 +245,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                 onClick={onStripControlClick}
                             >
                                 <IconCaretsDown
-                                    className={`m-auto ${collapsibleShell ? 'ltr:-rotate-90 rtl:rotate-90' : 'rotate-90'}`}
+                                    className={`m-auto ${collapsibleShell ? 'ltr:rotate-90 rtl:-rotate-90' : 'rotate-90'}`}
                                     aria-hidden
                                 />
                             </button>

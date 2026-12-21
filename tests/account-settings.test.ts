@@ -407,7 +407,8 @@ test('system theme and layout controls save on the signed-in profile', () => {
     assert.match(settings, /nav_auto_close/);
     assert.match(settings, /liveMenu === 'auto-close'/);
     assert.match(settings, /SidebarIdleSecondsStepper/);
-    assert.match(settings, /sidebar_idle_seconds_unit/);
+    assert.match(settings, /mb-3 mt-3/);
+    assert.doesNotMatch(settings, /secondsLabel=/);
     assert.match(settings, /alignControlsEnd/);
     assert.doesNotMatch(settings, /title=\{t\('sidebar_idle_seconds'\)\}/);
     assert.match(settings, /t\('color_scheme'\)/);

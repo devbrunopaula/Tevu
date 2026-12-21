@@ -1193,7 +1193,7 @@ const ComponentsUsersAccountSettingsTabs = ({
                     <section className="mt-2 border-t border-[#ebedf2] pt-5 dark:border-[#1b2e4b]">
                         <h6 className="text-xs font-bold uppercase tracking-wide text-white-dark">{t('layout_and_display')}</h6>
                         <SettingRow title={t('navigation_position')} description={t('navigation_position_description')} alignControlsEnd>
-                            <div className="flex w-full flex-col items-end gap-2.5">
+                            <div className="flex w-full flex-col items-end">
                                 <ChoiceGroup
                                     alignEnd
                                     label={t('navigation_position')}
@@ -1202,14 +1202,13 @@ const ComponentsUsersAccountSettingsTabs = ({
                                     onChange={(value) => void chooseNavigation(value)}
                                 />
                                 {liveMenu === 'auto-close' ? (
-                                    <div className="flex w-full flex-col items-end">
+                                    <div className="mb-3 mt-3 flex w-full flex-col items-end">
                                         <span id="sidebar-idle-stepper-hint" className="sr-only">
                                             {t('sidebar_idle_seconds_description')}
                                         </span>
                                         <SidebarIdleSecondsStepper
                                             ariaLabel={t('sidebar_idle_seconds')}
                                             ariaDescribedBy="sidebar-idle-stepper-hint"
-                                            secondsLabel={t('sidebar_idle_seconds_unit')}
                                             savingLabel={t('saving')}
                                             savedLabel={t('auto_saved')}
                                             decrementLabel={t('sidebar_idle_decrease')}
