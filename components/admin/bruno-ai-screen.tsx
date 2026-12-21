@@ -28,7 +28,6 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
     const [cap, setCap] = useState(initial?.settings.monthlySpendCapUsd ?? 50);
     const [planLimits, setPlanLimits] = useState<BrunoPlanLimits>(initial?.settings.planLimits ?? { dailyQuestionsPerUser: 50, solo: { enabled: false }, fleet: { enabled: true }, enterprise: { enabled: true } });
     const [chips, setChips] = useState<string[]>(initial?.settings.starterChips ?? []);
-    const [chipDraft, setChipDraft] = useState('');
     const [query, setQuery] = useState('');
     const [tab, setTab] = useState<TabId>('overview');
     const [pending, setPending] = useState(false);
@@ -125,7 +124,7 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
     const showPersonality = tab === 'overview' || tab === 'personality';
 
     return (
-        <div className="space-y-5">
+        <div className="-m-6 min-w-0 space-y-5 overflow-x-clip px-3 py-4 md:px-4 md:py-5 xl:m-0 xl:overflow-visible xl:p-0">
             <p className="text-sm">
                 <Link href="/admin" className="text-primary">
                     Tevu Admin
@@ -203,17 +202,17 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
                 />
             </div>
 
-            <nav className="flex gap-8 overflow-x-auto border-b border-[#e0e6ed] dark:border-[#191e3a]" aria-label="Bruno sections">
+            <nav className="flex flex-wrap gap-x-4 gap-y-0 border-b border-[#e0e6ed] dark:border-[#191e3a] md:gap-x-8" aria-label="Bruno sections">
                 <TabButton id="overview" current={tab} onClick={setTab} label="Overview & Limits" />
                 <TabButton id="knowledge" current={tab} onClick={setTab} label={`Knowledge Base (${articles.length})`} />
                 <TabButton id="personality" current={tab} onClick={setTab} label="Personality & Greeting" />
                 <TabButton id="gaps" current={tab} onClick={setTab} label={`Chat Logs & Gaps (${gaps.length})`} />
             </nav>
 
-            <div className={`grid grid-cols-1 gap-6 ${tab === 'overview' ? 'xl:grid-cols-[minmax(0,740px)_minmax(280px,392px)]' : ''}`}>
-                <div className="space-y-6">
+            <div className={`grid min-w-0 grid-cols-1 gap-6 ${tab === 'overview' ? 'xl:grid-cols-[minmax(0,740px)_minmax(0,392px)]' : ''}`}>
+                <div className="min-w-0 space-y-6">
                     {showKnowledge ? (
-                        <section className="rounded-lg border border-[#e0e6ed] bg-white p-[19px] shadow-[0_2px_3px_rgba(31,41,59,0.04)] dark:border-[#191e3a] dark:bg-[#0e1726]">
+                        <section className="min-w-0 rounded-lg border border-[#e0e6ed] bg-white p-3 shadow-[0_2px_3px_rgba(31,41,59,0.04)] md:p-[19px] dark:border-[#191e3a] dark:bg-[#0e1726]">
                             <div className="flex flex-wrap items-baseline gap-2">
                                 <h2 className="text-lg font-bold text-[#0e1726] dark:text-white-light">Knowledge Base</h2>
                                 <span className="text-[13px] font-semibold text-primary">Train Bruno</span>
@@ -233,15 +232,30 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
                                     + Add Help Article
                                 </button>
                             </div>
-                            <div className="mt-4 overflow-x-auto">
-                                <table className="w-full min-w-[640px]">
+                            <div className="mt-4 space-y-3 md:hidden">
+                                {filtered.length === 0 ? (
+                                    <p className="py-6 text-center text-sm text-[#888ea8]">No help articles match that search.</p>
+                                ) : (
+                                    filtered.map((article) => (
+                                        <ArticleCard
+                                            key={article.id}
+                                            article={article}
+                                            pending={pending}
+                                            onEdit={() => openEditor({ ...article, attachmentName: article.attachmentName })}
+                                            onToggle={() => void post({ action: 'set_article_status', id: article.id, published: article.status !== 'published' })}
+                                        />
+                                    ))
+                                )}
+                            </div>
+                            <div className="mt-4 hidden w-full min-w-0 md:block">
+                                <table className="w-full table-fixed">
                                     <thead>
                                         <tr className="h-[38px] bg-[#f1f2f3] text-[13px] font-bold text-[#0e1726] dark:bg-[#1a2941] dark:text-white-light">
-                                            <th className="px-3 text-left">Topic</th>
-                                            <th className="px-3 text-left">Category</th>
-                                            <th className="px-3 text-left">Status</th>
-                                            <th className="px-3 text-left">Last Updated</th>
-                                            <th className="px-3 text-left">Actions</th>
+                                            <th className="w-[32%] px-2 text-left lg:px-3">Topic</th>
+                                            <th className="w-[16%] px-2 text-left lg:px-3">Category</th>
+                                            <th className="w-[16%] px-2 text-left lg:px-3">Status</th>
+                                            <th className="w-[18%] px-2 text-left lg:px-3">Last Updated</th>
+                                            <th className="w-[18%] px-2 text-left lg:px-3">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -269,7 +283,7 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
                     ) : null}
 
                     {showGaps ? (
-                        <section className="rounded-lg border border-[#e0e6ed] bg-white p-[19px] shadow-[0_2px_3px_rgba(31,41,59,0.04)] dark:border-[#191e3a] dark:bg-[#0e1726]">
+                        <section className="min-w-0 rounded-lg border border-[#e0e6ed] bg-white p-3 shadow-[0_2px_3px_rgba(31,41,59,0.04)] md:p-[19px] dark:border-[#191e3a] dark:bg-[#0e1726]">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="text-lg font-bold text-[#0e1726] dark:text-white-light">Unanswered Questions</h2>
                                 <span className="inline-flex h-[22px] items-center rounded px-2.5 text-xs font-semibold text-danger" style={{ backgroundColor: '#e7515a1f' }}>
@@ -277,14 +291,21 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
                                 </span>
                             </div>
                             <p className="mt-1 text-[13px] text-[#888ea8]">Questions Bruno couldn&apos;t answer confidently or that got a thumbs-down. Add an answer to teach him in one click.</p>
-                            <div className="mt-4 overflow-x-auto">
-                                <table className="w-full min-w-[640px]">
+                            <div className="mt-4 space-y-3 md:hidden">
+                                {gaps.length === 0 ? (
+                                    <p className="py-6 text-center text-sm text-[#888ea8]">No unanswered questions right now.</p>
+                                ) : (
+                                    gaps.map((gap) => <GapCard key={gap.latestLogId} gap={gap} onAdd={() => openEditor(draftFromGap(gap))} />)
+                                )}
+                            </div>
+                            <div className="mt-4 hidden w-full min-w-0 md:block">
+                                <table className="w-full table-fixed">
                                     <thead>
                                         <tr className="h-9 bg-[#f1f2f3] text-[13px] font-bold text-[#0e1726] dark:bg-[#1a2941] dark:text-white-light">
-                                            <th className="px-3 text-left">Question</th>
-                                            <th className="px-3 text-left">Asked By</th>
-                                            <th className="px-3 text-left">Feedback</th>
-                                            <th className="px-3 text-left">Action</th>
+                                            <th className="w-[44%] px-2 text-left lg:px-3">Question</th>
+                                            <th className="w-[14%] px-2 text-left lg:px-3">Asked By</th>
+                                            <th className="w-[18%] px-2 text-left lg:px-3">Feedback</th>
+                                            <th className="w-[24%] px-2 text-left lg:px-3">Action</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -305,9 +326,9 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
                 </div>
 
                 {showPlans || showPersonality ? (
-                    <div className="space-y-6">
+                    <div className="min-w-0 space-y-6">
                         {showPlans ? (
-                            <section className="rounded-lg border border-[#e0e6ed] bg-white p-[19px] shadow-[0_2px_3px_rgba(31,41,59,0.04)] dark:border-[#191e3a] dark:bg-[#0e1726]">
+                            <section className="min-w-0 rounded-lg border border-[#e0e6ed] bg-white p-3 shadow-[0_2px_3px_rgba(31,41,59,0.04)] md:p-[19px] dark:border-[#191e3a] dark:bg-[#0e1726]">
                                 <h2 className="text-lg font-bold text-[#0e1726] dark:text-white-light">Access & Plan Gating</h2>
                                 <p className="mt-1 text-[13px] text-[#888ea8]">Choose which plans can use Bruno and set limits.</p>
                                 <div className="mt-4 space-y-3">
@@ -367,7 +388,7 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
                         ) : null}
 
                         {showPersonality ? (
-                            <section className="rounded-lg border border-[#e0e6ed] bg-white p-[19px] shadow-[0_2px_3px_rgba(31,41,59,0.04)] dark:border-[#191e3a] dark:bg-[#0e1726]">
+                            <section className="min-w-0 rounded-lg border border-[#e0e6ed] bg-white p-3 shadow-[0_2px_3px_rgba(31,41,59,0.04)] md:p-[19px] dark:border-[#191e3a] dark:bg-[#0e1726]">
                                 <h2 className="text-lg font-bold text-[#0e1726] dark:text-white-light">Personality & Greeting</h2>
                                 <label className="mt-3 block">
                                     <span className="text-xs font-semibold text-[#888ea8]">Welcome Greeting</span>
@@ -384,27 +405,6 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
                                         </span>
                                     ))}
                                 </div>
-                                {chips.length < 8 ? (
-                                    <input
-                                        className="form-input mt-2 h-8 text-xs"
-                                        placeholder="Add a starter question"
-                                        value={chipDraft}
-                                        maxLength={80}
-                                        onChange={(event) => setChipDraft(event.target.value)}
-                                        onKeyDown={(event) => {
-                                            if (event.key !== 'Enter') {
-                                                return;
-                                            }
-                                            event.preventDefault();
-                                            const next = chipDraft.trim();
-                                            if (!next || chips.includes(next)) {
-                                                return;
-                                            }
-                                            setChips((current) => [...current, next]);
-                                            setChipDraft('');
-                                        }}
-                                    />
-                                ) : null}
                                 <label className="mt-3 block">
                                     <span className="text-xs font-semibold text-[#888ea8]">Custom Rules</span>
                                     <textarea className="form-textarea mt-1 min-h-[52px] resize-none text-[13px] leading-5" rows={2} maxLength={2000} value={personality} onChange={(event) => setPersonality(event.target.value)} />
@@ -486,7 +486,7 @@ function TabButton({ id, current, onClick, label }: { id: TabId; current: TabId;
     return (
         <button
             type="button"
-            className={`relative shrink-0 py-3.5 text-sm font-semibold ${active ? 'text-primary' : 'text-[#0e1726] dark:text-white-light'}`}
+            className={`relative py-2.5 text-[13px] font-semibold md:py-3.5 md:text-sm ${active ? 'text-primary' : 'text-[#0e1726] dark:text-white-light'}`}
             onClick={() => onClick(id)}
         >
             {label}
@@ -509,52 +509,122 @@ function ArticleRow({
     const published = article.status === 'published';
     return (
         <tr className="h-[39px] border-b border-[#e0e6ed] dark:border-[#191e3a]">
-            <td className="px-3 text-sm font-semibold text-[#3b3f5c] dark:text-white-light">{article.title}</td>
-            <td className="px-3 text-[13px] text-[#3b3f5c]">{article.category}</td>
-            <td className="px-3">
-                {published ? (
-                    <span className="inline-flex h-[22px] items-center rounded px-2.5 text-xs font-semibold text-success" style={{ backgroundColor: '#00ab551f' }}>
-                        Published
-                    </span>
-                ) : (
-                    <span className="inline-flex h-[22px] items-center rounded px-2.5 text-xs font-semibold text-warning" style={{ backgroundColor: '#e2a03f1f' }}>
-                        Draft
-                    </span>
-                )}
+            <td className="px-2 text-sm font-semibold break-words text-[#3b3f5c] lg:px-3 dark:text-white-light">{article.title}</td>
+            <td className="px-2 text-[13px] text-[#3b3f5c] lg:px-3">{article.category}</td>
+            <td className="px-2 lg:px-3">
+                <StatusBadge published={published} />
             </td>
-            <td className="px-3 text-[13px] text-[#3b3f5c]">{formatArticleDate(article.updatedAt)}</td>
-            <td className="px-3">
-                <div className="flex items-center gap-3">
-                    <button type="button" className="text-[#888ea8] hover:text-primary" aria-label={`Edit ${article.title}`} onClick={onEdit}>
-                        <IconPencil className="h-4 w-4" />
-                    </button>
-                    <label className="inline-flex cursor-pointer items-center">
-                        <span className="sr-only">{published ? 'Unpublish' : 'Publish'} {article.title}</span>
-                        <input type="checkbox" className="peer sr-only" checked={published} disabled={pending} onChange={onToggle} />
-                        <span className="relative h-[22px] w-10 rounded-full bg-[#ebedf2] before:absolute before:left-0.5 before:top-0.5 before:h-[18px] before:w-[18px] before:rounded-full before:bg-white before:transition-all peer-checked:bg-primary peer-checked:before:left-[18px] dark:bg-dark" />
-                    </label>
-                </div>
+            <td className="px-2 text-[13px] whitespace-nowrap text-[#3b3f5c] lg:px-3">{formatArticleDate(article.updatedAt)}</td>
+            <td className="px-2 lg:px-3">
+                <ArticleActions title={article.title} published={published} pending={pending} onEdit={onEdit} onToggle={onToggle} />
             </td>
         </tr>
     );
 }
 
+function ArticleCard({
+    article,
+    pending,
+    onEdit,
+    onToggle,
+}: {
+    article: BrunoArticleRecord;
+    pending: boolean;
+    onEdit: () => void;
+    onToggle: () => void;
+}) {
+    const published = article.status === 'published';
+    return (
+        <article className="rounded-lg border border-[#e0e6ed] p-3 dark:border-[#191e3a]">
+            <div className="flex items-start justify-between gap-3">
+                <p className="min-w-0 text-sm font-semibold text-[#3b3f5c] dark:text-white-light">{article.title}</p>
+                <ArticleActions title={article.title} published={published} pending={pending} onEdit={onEdit} onToggle={onToggle} />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-[#3b3f5c]">
+                <span>{article.category}</span>
+                <StatusBadge published={published} />
+                <span>{formatArticleDate(article.updatedAt)}</span>
+            </div>
+        </article>
+    );
+}
+
+function ArticleActions({
+    title,
+    published,
+    pending,
+    onEdit,
+    onToggle,
+}: {
+    title: string;
+    published: boolean;
+    pending: boolean;
+    onEdit: () => void;
+    onToggle: () => void;
+}) {
+    return (
+        <div className="flex shrink-0 items-center gap-2">
+            <button type="button" className="text-primary" aria-label={`Edit ${title}`} onClick={onEdit}>
+                <IconPencil className="h-4 w-4" />
+            </button>
+            <label className="inline-flex cursor-pointer items-center">
+                <span className="sr-only">
+                    {published ? 'Unpublish' : 'Publish'} {title}
+                </span>
+                <input type="checkbox" className="peer sr-only" checked={published} disabled={pending} onChange={onToggle} />
+                <span className="relative h-[22px] w-10 rounded-full bg-[#ebedf2] before:absolute before:left-0.5 before:top-0.5 before:h-[18px] before:w-[18px] before:rounded-full before:bg-white before:transition-all peer-checked:bg-primary peer-checked:before:left-[18px] dark:bg-dark" />
+            </label>
+        </div>
+    );
+}
+
+function StatusBadge({ published }: { published: boolean }) {
+    return published ? (
+        <span className="inline-flex h-[22px] items-center rounded px-2.5 text-xs font-semibold text-success" style={{ backgroundColor: '#00ab551f' }}>
+            Published
+        </span>
+    ) : (
+        <span className="inline-flex h-[22px] items-center rounded px-2.5 text-xs font-semibold text-warning" style={{ backgroundColor: '#e2a03f1f' }}>
+            Draft
+        </span>
+    );
+}
+
 function GapRow({ gap, onAdd }: { gap: BrunoGap; onAdd: () => void }) {
     return (
-        <tr className="h-12 border-b border-[#e0e6ed] dark:border-[#191e3a]">
-            <td className="px-3 text-[13px] font-semibold text-[#3b3f5c] dark:text-white-light">{gap.question}</td>
-            <td className="px-3 text-[13px] text-[#3b3f5c]">
+        <tr className="border-b border-[#e0e6ed] dark:border-[#191e3a]">
+            <td className="px-2 py-2 text-[13px] font-semibold break-words text-[#3b3f5c] lg:px-3 dark:text-white-light">{gap.question}</td>
+            <td className="px-2 py-2 text-[13px] whitespace-nowrap text-[#3b3f5c] lg:px-3">
                 {gap.askedCount} {gap.askedCount === 1 ? 'time' : 'times'}
             </td>
-            <td className={`px-3 text-[13px] font-semibold ${gap.feedback === 'not_helpful' ? 'text-danger' : 'text-warning'}`}>
+            <td className={`px-2 py-2 text-[13px] font-semibold lg:px-3 ${gap.feedback === 'not_helpful' ? 'text-danger' : 'text-warning'}`}>
                 {gap.feedback === 'not_helpful' ? 'Not helpful' : 'Low confidence'}
             </td>
-            <td className="px-3">
-                <button type="button" className="btn btn-outline-primary h-[30px] w-[116px] px-0 py-0 text-[13px] shadow-none" onClick={onAdd}>
+            <td className="px-2 py-2 lg:px-3">
+                <button type="button" className="btn btn-outline-primary h-[30px] w-full max-w-[116px] whitespace-nowrap px-0 py-0 text-[13px] shadow-none" onClick={onAdd}>
                     + Add Answer
                 </button>
             </td>
         </tr>
+    );
+}
+
+function GapCard({ gap, onAdd }: { gap: BrunoGap; onAdd: () => void }) {
+    return (
+        <article className="rounded-lg border border-[#e0e6ed] p-3 dark:border-[#191e3a]">
+            <p className="text-[13px] font-semibold text-[#3b3f5c] dark:text-white-light">{gap.question}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
+                <span className="text-[#3b3f5c]">
+                    {gap.askedCount} {gap.askedCount === 1 ? 'time' : 'times'}
+                </span>
+                <span className={`font-semibold ${gap.feedback === 'not_helpful' ? 'text-danger' : 'text-warning'}`}>
+                    {gap.feedback === 'not_helpful' ? 'Not helpful' : 'Low confidence'}
+                </span>
+            </div>
+            <button type="button" className="btn btn-outline-primary mt-3 h-[30px] w-full py-0 text-[13px] shadow-none" onClick={onAdd}>
+                + Add Answer
+            </button>
+        </article>
     );
 }
 

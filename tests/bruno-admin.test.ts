@@ -256,6 +256,8 @@ test('Bruno admin screen matches the approved labels', () => {
     assert.match(html, /Pro Plan/);
     assert.match(html, /Fleet Plan/);
     assert.match(html, /Personality &amp; Greeting|Personality & Greeting/);
+    assert.doesNotMatch(html, /Add a starter question/);
+    assert.match(html, /text-primary/);
     assert.equal(formatPercent(94), '94%');
     assert.equal(formatUsd(6.42), '$6.42');
     for (const pattern of BANNED) {
