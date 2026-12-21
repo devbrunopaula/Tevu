@@ -13,6 +13,15 @@ import {
     type LoadsSortOrder,
 } from '@/lib/loads/filters';
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
+import type { AppRole } from '@/lib/auth/access';
+import {
+    LOADS_FILTER_COLUMN_ROWS,
+    isLoadsColumnOfferedInPicker,
+    loadsColumnPickerLabel,
+    type LoadsColumnVisibility,
+    type LoadsToggleableColumnId,
+} from '@/lib/loads/column-visibility';
+import { isLoadsToggleableColumn, LOADS_ANCHOR_COLUMN } from '@/lib/loads/column-visibility';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -114,12 +123,48 @@ function SelectedRangeSummary({ draft }: { draft: LoadsAppliedFilters }) {
     );
 }
 
+function ColumnVisibilityRow({
+    label,
+    checked,
+    locked,
+    onChange,
+}: {
+    label: string;
+    checked: boolean;
+    locked?: boolean;
+    onChange?: (next: boolean) => void;
+}) {
+    return (
+        <label
+            className={`flex min-h-[44px] items-center gap-3 rounded-md border px-3 py-2 ${
+                locked
+                    ? 'cursor-default border-white-light/80 bg-[#f6f8fa] dark:border-[#17263c] dark:bg-[#1a2941]/60'
+                    : 'cursor-pointer border-white-light bg-white dark:border-[#17263c] dark:bg-black'
+            }`}
+        >
+            <input
+                type="checkbox"
+                className="form-checkbox h-5 w-5 shrink-0 rounded border-white-light text-primary disabled:opacity-80"
+                checked={checked}
+                disabled={locked}
+                onChange={(event) => onChange?.(event.target.checked)}
+            />
+            <span className={`text-sm font-semibold ${locked ? 'text-white-dark' : 'text-black dark:text-white-light'}`}>{label}</span>
+            {locked ? <span className="ms-auto text-xs font-semibold text-white-dark">Always on</span> : null}
+        </label>
+    );
+}
+
 export function LoadsFilterModal({
     open,
     applied,
     onClose,
     onApply,
     forceVisible = false,
+    role = null,
+    columnVisibility,
+    onColumnVisibilityChange,
+    onResetTableColumns,
 }: {
     open: boolean;
     applied: LoadsAppliedFilters;
@@ -127,6 +172,10 @@ export function LoadsFilterModal({
     onApply: (next: LoadsAppliedFilters) => void;
     /** SSR/visual fixtures: skip enter transitions so the open panel paints in screenshots. */
     forceVisible?: boolean;
+    role?: AppRole | null;
+    columnVisibility?: LoadsColumnVisibility;
+    onColumnVisibilityChange?: (columnId: LoadsToggleableColumnId, visible: boolean) => void;
+    onResetTableColumns?: () => void;
 }) {
     const [draft, setDraft] = useState<LoadsAppliedFilters>(applied);
     const [calendarMonth, setCalendarMonth] = useState(() => {
@@ -254,6 +303,37 @@ export function LoadsFilterModal({
                         <SelectedRangeSummary draft={draft} />
                     </div>
                 </div>
+                {columnVisibility && onColumnVisibilityChange ? (
+                    <div>
+                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm font-bold text-black dark:text-white-light">Columns</p>
+                            {onResetTableColumns ? (
+                                <button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={onResetTableColumns}>
+                                    Reset columns
+                                </button>
+                            ) : null}
+                        </div>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {LOADS_FILTER_COLUMN_ROWS.filter((columnId) => isLoadsColumnOfferedInPicker(columnId, role)).map((columnId) => {
+                                const locked = columnId === LOADS_ANCHOR_COLUMN;
+                                const checked = locked ? true : columnVisibility[columnId];
+                                return (
+                                    <ColumnVisibilityRow
+                                        key={columnId}
+                                        label={loadsColumnPickerLabel(columnId)}
+                                        checked={checked}
+                                        locked={locked}
+                                        onChange={
+                                            locked || !isLoadsToggleableColumn(columnId)
+                                                ? undefined
+                                                : (visible) => onColumnVisibilityChange(columnId, visible)
+                                        }
+                                    />
+                                );
+                            })}
+                        </div>
+                    </div>
+                ) : null}
             </div>
         </div>
     );

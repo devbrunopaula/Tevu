@@ -73,7 +73,7 @@ test('localStorage keys include user, tenant, and bucket', () => {
 test('loads column widths profile parses and patches per tenant bucket', () => {
     const tenant = '22222222-2222-4222-8222-222222222202';
     const parsed = parseLoadsColumnWidthsProfile({
-        v: 1,
+        v: 2,
         byTenant: {
             [tenant]: {
                 desktop: { pickup: 160 },
@@ -96,10 +96,9 @@ test('migration adds loads_column_widths with authenticated update grant', () =>
     assert.match(migration, /GRANT UPDATE \(loads_column_widths\)/);
 });
 
-test('dispatch board wires resizable headers and persistence hook', () => {
+test('dispatch board wires resizable headers and table preferences hook', () => {
     const board = read('components/loads/dispatch-board.tsx');
-    assert.match(board, /usePersistentColumnWidths/);
+    assert.match(board, /useLoadsDispatchTablePreferences/);
     assert.match(board, /ResizableColumnHeader/);
-    assert.match(board, /Reset widths/);
-    assert.match(board, /LOADS_DISPATCH_TABLE_ID/);
+    assert.doesNotMatch(board, /Reset widths/);
 });

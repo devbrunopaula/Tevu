@@ -35,6 +35,7 @@ const LoadsPage = async () => {
             userId={access.user.id}
             weekDefinition={weekDefinition ?? DEFAULT_WEEK_DEFINITION}
             canDeleteLoads={access.role === 'tenant_owner' || access.role === 'platform_super_admin'}
+            role={access.role}
         />
     );
 };

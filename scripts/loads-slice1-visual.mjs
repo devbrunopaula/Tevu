@@ -16,6 +16,7 @@ const LoadsShell = loadsShellModule.LoadsShell ?? loadsShellModule.default;
 const LoadsFilterModal = loadsFilterModalModule.LoadsFilterModal ?? loadsFilterModalModule.default;
 const LoadsVisualDispatchPreview = loadsVisualPreviewModule.LoadsVisualDispatchPreview ?? loadsVisualPreviewModule.default;
 import { DEFAULT_LOADS_APPLIED_FILTERS } from '../lib/loads/filters.ts';
+import { defaultLoadsColumnVisibility } from '../lib/loads/column-visibility.ts';
 import store from '../store/index.tsx';
 import { Provider } from 'react-redux';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime.js';
@@ -74,6 +75,10 @@ const filterOverlayHtml = renderToStaticMarkup(
             applied: filterApplied,
             onClose: () => {},
             onApply: () => {},
+            role: 'tenant_owner',
+            columnVisibility: defaultLoadsColumnVisibility(),
+            onColumnVisibilityChange: () => {},
+            onResetTableColumns: () => {},
         }),
     ),
 );

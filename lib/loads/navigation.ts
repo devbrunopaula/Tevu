@@ -29,6 +29,11 @@ export function canSeeLoadsBilling(role: AppRole | null | undefined): boolean {
     return role != null && role !== 'driver';
 }
 
+/** Financial table fields (e.g. RPM) stay hidden from drivers regardless of column picker. */
+export function canSeeLoadsFinancialColumns(role: AppRole | null | undefined): boolean {
+    return role != null && role !== 'driver';
+}
+
 export function visibleLoadsSectionTabs(role: AppRole | null | undefined): LoadsSectionTab[] {
     return LOADS_SECTION_TABS.filter((tab) => tab !== 'billing' || canSeeLoadsBilling(role));
 }

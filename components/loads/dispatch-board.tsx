@@ -47,8 +47,9 @@ import '@mantine/core/styles.layer.css';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import 'mantine-datatable/styles.layer.css';
 import { ResizableColumnHeader } from '@/components/table/resizable-column-header';
-import { usePersistentColumnWidths } from '@/hooks/use-persistent-column-widths';
-import { LOADS_DISPATCH_COLUMN_WIDTH_DEFS, LOADS_DISPATCH_TABLE_ID } from '@/lib/loads/resizable-table-columns';
+import { useLoadsDispatchTablePreferences } from '@/hooks/use-loads-dispatch-table-preferences';
+import type { AppRole } from '@/lib/auth/access';
+import { canSeeLoadsFinancialColumns } from '@/lib/loads/navigation';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -70,12 +71,14 @@ const DispatchBoard = ({
     userId,
     weekDefinition = DEFAULT_WEEK_DEFINITION,
     canDeleteLoads,
+    role,
 }: {
     loads: DispatchLoad[];
     tenantId: string;
     userId: string;
     weekDefinition?: WeekDefinition;
     canDeleteLoads: boolean;
+    role: AppRole;
 }) => {
     const router = useRouter();
     const [rows, setRows] = useState(loads);
@@ -279,18 +282,15 @@ const DispatchBoard = ({
 
     const {
         getWidth,
-        isCustom: customColumnWidths,
-        resetWidths: resetColumnWidths,
         beginResize,
         onResizeDoubleClick,
         activeResizeColumnId,
         resizableColumnIds,
-    } = usePersistentColumnWidths({
-        tableId: LOADS_DISPATCH_TABLE_ID,
-        userId,
-        tenantId,
-        columns: LOADS_DISPATCH_COLUMN_WIDTH_DEFS,
-    });
+        visibility: columnVisibility,
+        setColumnVisible,
+        isColumnVisible,
+        resetTableColumns,
+    } = useLoadsDispatchTablePreferences({ userId, tenantId, role });
 
     const columns = useMemo(() => {
         const col = (key: DispatchColumn) => {
@@ -310,7 +310,7 @@ const DispatchBoard = ({
         const align = (key: DispatchColumn) => DISPATCH_COLUMN_ALIGN[key];
         const width = (key: DispatchColumn) => (resizableColumnIds.has(key) ? getWidth(key) : DISPATCH_COLUMN_WIDTH[key]);
         const sortFn = (key: DispatchColumn) => (left: DispatchLoad, right: DispatchLoad) => compareDispatchColumn(left, right, key, sort.direction);
-        return [
+        const defs = [
             {
                 accessor: 'freightBill' as const,
                 title: col('freightBill'),
@@ -510,7 +510,8 @@ const DispatchBoard = ({
                 ),
             },
         ];
-    }, [activeResizeColumnId, beginResize, canDeleteLoads, deletePending, getWidth, onResizeDoubleClick, pendingId, resizableColumnIds, shareFeedbackId, sort.direction]);
+        return defs.filter((column) => isColumnVisible(column.accessor as DispatchColumn));
+    }, [activeResizeColumnId, beginResize, canDeleteLoads, deletePending, getWidth, isColumnVisible, onResizeDoubleClick, pendingId, resizableColumnIds, shareFeedbackId, sort.direction]);
 
     const selectedCount = selectedRecords.length;
     const bulkTrashDisabled = selectedCount === 0 || !canDeleteLoads || deletePending;
@@ -520,7 +521,17 @@ const DispatchBoard = ({
         <div>
             <DispatchKpiCards loads={rows} tablePeriod={kpiPeriodFromTable(tablePeriod)} weekDefinition={weekDefinition} now={now} />
             <div className="panel !p-3 sm:!p-5">
-                <LoadsToolbar query={query} onQueryChange={setQuery} filters={filters} onFiltersChange={setFilters} draftCount={draftCount} />
+                <LoadsToolbar
+                    query={query}
+                    onQueryChange={setQuery}
+                    filters={filters}
+                    onFiltersChange={setFilters}
+                    draftCount={draftCount}
+                    role={role}
+                    columnVisibility={columnVisibility}
+                    onColumnVisibilityChange={setColumnVisible}
+                    onResetTableColumns={resetTableColumns}
+                />
                 <div className="mb-4 flex justify-end">
                     <button
                         type="button"
@@ -563,18 +574,17 @@ const DispatchBoard = ({
                                     }}
                                     tabIndex={0}
                                 >
-                                    <LoadSummary load={load} pending={pendingId === load.id} onStatus={(next) => void saveStatus(load, next)} onDispatch={(next) => void saveDispatch(load, next)} />
+                                    <LoadSummary
+                                        load={load}
+                                        pending={pendingId === load.id}
+                                        showFinancials={canSeeLoadsFinancialColumns(role)}
+                                        onStatus={(next) => void saveStatus(load, next)}
+                                        onDispatch={(next) => void saveDispatch(load, next)}
+                                    />
                                 </article>
                             ))}
                         </div>
                         <div className="loads-dispatch-datatable datatables hidden min-w-0 overflow-x-auto md:block">
-                            {customColumnWidths ? (
-                                <div className="mb-2 flex justify-end">
-                                    <button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={resetColumnWidths}>
-                                        Reset widths
-                                    </button>
-                                </div>
-                            ) : null}
                             <MantineProvider theme={dispatchMantineTheme} forceColorScheme={mantineScheme}>
                                 <DataTable
                                     highlightOnHover
@@ -655,11 +665,13 @@ function PodMark({ load }: { load: DispatchLoad }) {
 function LoadSummary({
     load,
     pending,
+    showFinancials,
     onStatus,
     onDispatch,
 }: {
     load: DispatchLoad;
     pending: boolean;
+    showFinancials: boolean;
     onStatus: (status: LoadStatus) => void;
     onDispatch: (status: 'not_sent' | 'confirmed') => void;
 }) {
@@ -696,12 +708,14 @@ function LoadSummary({
                     <dt className="text-white-dark">Delivery</dt>
                     <dd className="font-semibold text-black dark:text-white-light">{formatAppointment(load.deliveryDate, load.deliveryAt)}</dd>
                 </div>
-                <div>
-                    <dt className="text-white-dark">RPM</dt>
-                    <dd>
-                        <RpmValue rpm={load.rpm} />
-                    </dd>
-                </div>
+                {showFinancials ? (
+                    <div>
+                        <dt className="text-white-dark">RPM</dt>
+                        <dd>
+                            <RpmValue rpm={load.rpm} />
+                        </dd>
+                    </div>
+                ) : null}
                 <div>
                     <dt className="text-white-dark">POD</dt>
                     <dd>

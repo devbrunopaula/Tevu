@@ -7,6 +7,8 @@ import { activeLoadsFilterCount, LOADS_TOOLBAR_DATE_PRESETS, LOADS_FILTER_DATE_L
 import { LOAD_STATUSES, LOAD_STATUS_LABELS, type LoadStatus } from '@/lib/loads/dispatch';
 import { LOADS_SEARCH_PLACEHOLDER } from '@/lib/loads/search';
 import Link from 'next/link';
+import type { AppRole } from '@/lib/auth/access';
+import type { LoadsColumnVisibility, LoadsToggleableColumnId } from '@/lib/loads/column-visibility';
 import { useState } from 'react';
 import type { LoadsDatePreset } from '@/lib/loads/filters';
 
@@ -18,12 +20,20 @@ export function LoadsToolbar({
     filters,
     onFiltersChange,
     draftCount,
+    role,
+    columnVisibility,
+    onColumnVisibilityChange,
+    onResetTableColumns,
 }: {
     query: string;
     onQueryChange: (value: string) => void;
     filters: LoadsAppliedFilters;
     onFiltersChange: (next: LoadsAppliedFilters) => void;
     draftCount: number;
+    role?: AppRole | null;
+    columnVisibility?: LoadsColumnVisibility;
+    onColumnVisibilityChange?: (columnId: LoadsToggleableColumnId, visible: boolean) => void;
+    onResetTableColumns?: () => void;
 }) {
     const [filterOpen, setFilterOpen] = useState(false);
     const filterCount = activeLoadsFilterCount(filters);
@@ -113,7 +123,16 @@ export function LoadsToolbar({
                     </div>
                 </div>
             </div>
-            <LoadsFilterModal open={filterOpen} applied={filters} onClose={() => setFilterOpen(false)} onApply={onFiltersChange} />
+            <LoadsFilterModal
+                open={filterOpen}
+                applied={filters}
+                onClose={() => setFilterOpen(false)}
+                onApply={onFiltersChange}
+                role={role ?? null}
+                columnVisibility={columnVisibility}
+                onColumnVisibilityChange={onColumnVisibilityChange}
+                onResetTableColumns={onResetTableColumns}
+            />
         </>
     );
 }
