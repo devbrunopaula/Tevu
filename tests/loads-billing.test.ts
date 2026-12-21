@@ -63,6 +63,7 @@ test('billing status separates paid, review, overdue, and outstanding', () => {
 
 test('booked loads stay off the billing board until an invoice exists', () => {
     assert.equal(isOnBillingBoard(load({ id: 'booked', status: 'booked', bcoGrossCents: 100 })), false);
+    assert.equal(isOnBillingBoard(load({ id: 'draft', status: 'draft', paymentDue: '2026-12-31' })), false);
     assert.equal(isOnBillingBoard(load({ id: 'invoiced', status: 'booked', paymentDue: '2026-12-31' })), true);
     const rows = filterBillingLoads(
         [load({ id: 'a', paymentDue: '2026-12-31' }), load({ id: 'b', status: 'booked', bcoGrossCents: 10, paymentDue: null })],

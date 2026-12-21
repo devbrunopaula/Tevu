@@ -56,6 +56,8 @@ export type LoadDetailInput = {
     pickedUpAt: string | null;
     deliveredAt: string | null;
     loadedMiles: number | null;
+    deadheadMiles?: number | null;
+    hazmat?: boolean;
     linehaulCents: number | null;
     fscCents: number | null;
     accessorialsCents: number | null;
@@ -101,7 +103,9 @@ export type LoadDetailView = {
         accessorials: string;
         totalRevenue: string;
         ratePerMile: string;
+        deadheadMiles: string;
     } | null;
+    hazmat: boolean;
 };
 
 export function canViewLoadFinancials(role: AppRole | string | null | undefined): boolean {
@@ -341,6 +345,7 @@ export function presentLoadDetail(input: LoadDetailInput, role: AppRole | string
         showOfficeProgressActions,
         showStatusSelect: showFinancials && canUpdateLoadStatus(role),
         showSettledPill: settled && showFinancials,
+        hazmat: input.hazmat === true,
         statusPill: statusPillFor(input.status),
         steps: stepperForStatus(input.status),
         agent: displayName(input.agentCode, displayName(input.brokerOrAgent, '—')),
@@ -377,8 +382,9 @@ export function presentLoadDetail(input: LoadDetailInput, role: AppRole | string
                   linehaul: formatCents(input.linehaulCents),
                   fuelSurcharge: formatCents(input.fscCents),
                   accessorials: formatCents(input.accessorialsCents),
-                  totalRevenue: formatCents(total),
-                  ratePerMile: perMile == null ? '—' : formatCents(Math.round(perMile * 100)),
+                totalRevenue: formatCents(total),
+                ratePerMile: perMile == null ? '—' : formatCents(Math.round(perMile * 100)),
+                deadheadMiles: input.deadheadMiles == null ? '—' : `${input.deadheadMiles.toLocaleString('en-US')} mi`,
               }
             : null,
     };

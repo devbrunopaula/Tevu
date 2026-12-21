@@ -25,6 +25,19 @@ import {
     validateOperationalUpload,
     validatePdfUpload,
 } from '@/lib/loads/files';
+import {
+    CREATE_LOAD_DRAFT_STATUS,
+    createFormPayload,
+    createLoadFormHasContent,
+    destinationFromStops,
+    isCreateLoadDraftStatus,
+    normalizeForm,
+    originFromStops,
+    parsedMiles,
+    parsedRateCents,
+    validateCreateLoadPublish,
+    type CreateLoadFormValue,
+} from '@/lib/loads/create-form';
 import { parserPayload, parseReviewedFields } from '@/lib/loads/fields';
 import { parseRateConfirmation, type ParsedRateConfirmation } from '@/lib/ratecon-parser';
 import { extractPdfText } from '@/lib/ratecon-pdf';
@@ -381,7 +394,7 @@ export async function importLoadSettlement(input: { loadNumber: string; amountRe
     }
 
     const supabase = createClient();
-    let lookup = supabase.from('loads').select('id, bco_gross_cents, invoice_amount_cents').eq('load_number', input.loadNumber.trim());
+    let lookup = supabase.from('loads').select('id, bco_gross_cents, invoice_amount_cents').eq('load_number', input.loadNumber.trim()).neq('status', CREATE_LOAD_DRAFT_STATUS);
     if (access.role !== 'platform_super_admin' && access.tenantId) {
         lookup = lookup.eq('tenant_id', access.tenantId);
     }
@@ -651,4 +664,187 @@ async function readPdf(formData: FormData): Promise<{ ok: true; bytes: Uint8Arra
 function stringField(formData: FormData, key: string): string {
     const value = formData.get(key);
     return typeof value === 'string' ? value : '';
+}
+
+export type SaveDraftResult = { ok: true; loadId: string; updatedAt: string } | { ok: false; error: string };
+
+export async function saveLoadDraft(input: { draftId: string | null; form: CreateLoadFormValue }): Promise<SaveDraftResult> {
+    const access = await requireLoadAccess();
+    if (!access.ok) {
+        return access;
+    }
+    if (!access.tenantId) {
+        return { ok: false, error: 'Choose an active carrier before saving a draft.' };
+    }
+    const form = normalizeForm(input.form);
+    if (!createLoadFormHasContent(form) && !input.draftId) {
+        return { ok: false, error: 'Add a few details before saving a draft.' };
+    }
+
+    const supabase = createClient();
+    const row = createLoadRow(access.tenantId, access.userId, form, CREATE_LOAD_DRAFT_STATUS);
+    const draftId = input.draftId && isUuid(input.draftId) ? input.draftId : null;
+
+    if (draftId) {
+        const saved = await updateCreateLoadRow(supabase, draftId, access.tenantId, access.role, row, true);
+        if (!saved.ok) {
+            return saved;
+        }
+        return { ok: true, loadId: draftId, updatedAt: saved.updatedAt };
+    }
+
+    const inserted = await insertCreateLoadRow(supabase, row);
+    if (!inserted.ok) {
+        return inserted;
+    }
+    return inserted;
+}
+
+export async function publishCreatedLoad(input: { draftId: string | null; form: CreateLoadFormValue }): Promise<SaveLoadResult> {
+    const access = await requireLoadAccess();
+    if (!access.ok) {
+        return access;
+    }
+    if (!access.tenantId) {
+        return { ok: false, error: 'Choose an active carrier before creating a load.' };
+    }
+    const form = normalizeForm(input.form);
+    const errors = validateCreateLoadPublish(form);
+    if (Object.keys(errors).length > 0) {
+        return { ok: false, error: errors.stops ?? errors.loadNumber ?? errors.agencyName ?? 'Review the highlighted fields before creating this load.' };
+    }
+
+    const supabase = createClient();
+    const row = createLoadRow(access.tenantId, access.userId, form, form.status);
+    const draftId = input.draftId && isUuid(input.draftId) ? input.draftId : null;
+
+    if (draftId) {
+        const saved = await updateCreateLoadRow(supabase, draftId, access.tenantId, access.role, row, true);
+        if (saved.ok) {
+            return { ok: true, loadId: draftId };
+        }
+    }
+
+    const inserted = await insertCreateLoadRow(supabase, row);
+    if (!inserted.ok) {
+        return inserted;
+    }
+    return { ok: true, loadId: inserted.loadId };
+}
+
+export async function discardLoadDraft(draftId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    const access = await requireLoadAccess();
+    if (!access.ok) {
+        return access;
+    }
+    if (!isUuid(draftId)) {
+        return { ok: false, error: 'That draft is not available.' };
+    }
+    const supabase = createClient();
+    let query = supabase.from('loads').delete().eq('id', draftId).eq('status', CREATE_LOAD_DRAFT_STATUS);
+    if (access.role !== 'platform_super_admin') {
+        if (!access.tenantId) {
+            return { ok: false, error: 'Choose an active carrier before discarding a draft.' };
+        }
+        query = query.eq('tenant_id', access.tenantId);
+    }
+    const { data, error } = await query.select('id');
+    if (error || !Array.isArray(data) || data.length === 0) {
+        return { ok: false, error: 'Could not discard that draft.' };
+    }
+    return { ok: true };
+}
+
+function createLoadRow(tenantId: string, userId: string, form: CreateLoadFormValue, status: string) {
+    const origin = originFromStops(form.stops);
+    const destination = destinationFromStops(form.stops);
+    return {
+        tenant_id: tenantId,
+        created_by: userId,
+        load_number: form.loadNumber.trim() || null,
+        status,
+        origin_city: origin.city,
+        origin_state: origin.state,
+        destination_city: destination.city,
+        destination_state: destination.state,
+        pickup_date: origin.date,
+        delivery_date: destination.date,
+        broker_or_agent: form.agencyName.trim() || null,
+        driver_name: form.driverName.trim() || null,
+        loaded_miles: parsedMiles(form.dispatchMiles),
+        deadhead_miles: parsedMiles(form.deadheadMiles),
+        linehaul_cents: parsedRateCents(form.rateDollars),
+        hazmat: form.hazmat,
+        parsed_payload: createFormPayload(form),
+    };
+}
+
+type CreateLoadRow = ReturnType<typeof createLoadRow>;
+
+async function insertCreateLoadRow(
+    supabase: ReturnType<typeof createClient>,
+    row: CreateLoadRow,
+): Promise<SaveDraftResult> {
+    const first = await supabase.from('loads').insert(row).select('id, updated_at').single();
+    if (!first.error && first.data && typeof first.data.id === 'string') {
+        return { ok: true, loadId: first.data.id, updatedAt: String(first.data.updated_at ?? new Date().toISOString()) };
+    }
+    if (first.error && missingCreateLoadColumn(first.error.message)) {
+        const { hazmat: _hazmat, deadhead_miles: _deadhead, ...legacy } = row;
+        const retry = await supabase.from('loads').insert(legacy).select('id, updated_at').single();
+        if (!retry.error && retry.data && typeof retry.data.id === 'string') {
+            return { ok: true, loadId: retry.data.id, updatedAt: String(retry.data.updated_at ?? new Date().toISOString()) };
+        }
+    }
+    return { ok: false, error: friendlyCreateLoadError(first.error?.message, row.status) };
+}
+
+async function updateCreateLoadRow(
+    supabase: ReturnType<typeof createClient>,
+    loadId: string,
+    tenantId: string | null,
+    role: string,
+    row: CreateLoadRow,
+    requireDraft: boolean,
+): Promise<SaveDraftResult> {
+    const { tenant_id: _tenant, created_by: _created, ...patch } = row;
+    const run = (values: Record<string, unknown>) => {
+        let query = supabase.from('loads').update(values).eq('id', loadId);
+        if (requireDraft) {
+            query = query.eq('status', CREATE_LOAD_DRAFT_STATUS);
+        }
+        if (role !== 'platform_super_admin' && tenantId) {
+            query = query.eq('tenant_id', tenantId);
+        }
+        return query.select('id, updated_at').maybeSingle();
+    };
+    const first = await run(patch);
+    if (!first.error && first.data && typeof first.data.id === 'string') {
+        return { ok: true, loadId: first.data.id, updatedAt: String(first.data.updated_at ?? new Date().toISOString()) };
+    }
+    if (first.error && missingCreateLoadColumn(first.error.message)) {
+        const { hazmat: _hazmat, deadhead_miles: _deadhead, ...legacy } = patch;
+        const retry = await run(legacy);
+        if (!retry.error && retry.data && typeof retry.data.id === 'string') {
+            return { ok: true, loadId: retry.data.id, updatedAt: String(retry.data.updated_at ?? new Date().toISOString()) };
+        }
+    }
+    return { ok: false, error: friendlyCreateLoadError(first.error?.message, row.status) };
+}
+
+function missingCreateLoadColumn(message: string | undefined): boolean {
+    if (!message) {
+        return false;
+    }
+    return /hazmat|deadhead_miles|schema cache/i.test(message);
+}
+
+function friendlyCreateLoadError(message: string | undefined, status: string): string {
+    if (message && /status/i.test(message) && isCreateLoadDraftStatus(status)) {
+        return 'Could not save this draft. Try again in a moment.';
+    }
+    if (isCreateLoadDraftStatus(status)) {
+        return 'Could not save this draft.';
+    }
+    return 'Could not create this load.';
 }

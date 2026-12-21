@@ -39,7 +39,7 @@ export function visibleLoadsSectionTabs(role: AppRole | null | undefined): Loads
 }
 
 export function loadsSectionFromPath(pathname: string): LoadsSectionTab {
-    if (pathname === '/loads/import' || pathname.startsWith('/loads/import/')) {
+    if (pathname === '/loads/import' || pathname.startsWith('/loads/import/') || pathname === '/loads/create' || pathname.startsWith('/loads/create/')) {
         return 'loads';
     }
     if (pathname.startsWith('/loads/billing')) {

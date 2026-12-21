@@ -133,6 +133,8 @@ test('office roles see the rate confirmation, revenue, and settled pill', () => 
         assert.equal(view.financials?.accessorials, '$75.00');
         assert.equal(view.financials?.totalRevenue, '$2,165.00');
         assert.equal(view.financials?.ratePerMile, '$2.41');
+        assert.equal(view.financials?.deadheadMiles, '—');
+        assert.equal(view.hazmat, false);
         assert.equal(view.documents.find((document) => document.kind === 'rate_confirmation')?.pill?.label, 'Reviewed');
         assert.equal(view.documents.find((document) => document.kind === 'pod')?.pill?.label, 'POD Uploaded');
         assert.equal(view.statusPill.label, 'Delivered');
@@ -283,7 +285,7 @@ test('driver screens show the next cab action and hide billing', () => {
 });
 
 test('office screens show billing, workflow status, and progress actions when eligible', () => {
-  const settledView: LoadDetailView = presentLoadDetail(
+    const settledView: LoadDetailView = presentLoadDetail(
         sample({
             status: 'settled',
             deliveredAt: '2026-12-24T19:15:00.000Z',
@@ -302,6 +304,9 @@ test('office screens show billing, workflow status, and progress actions when el
     assert.match(settledHtml, /Rate Confirmed/);
     assert.match(settledHtml, />Settled</);
     assert.match(settledHtml, /\$2,165\.00/);
+    assert.match(settledHtml, /Deadhead Miles/);
+    assert.doesNotMatch(settledHtml, /Mark Picked Up/);
+    assert.doesNotMatch(settledHtml, /Mark Delivered &amp; Scan POD/);
     assert.doesNotMatch(settledHtml, /data-driver-actions/);
     assert.doesNotMatch(settledHtml, /Office only/);
     assert.doesNotMatch(settledHtml, /Hidden from Drivers/);

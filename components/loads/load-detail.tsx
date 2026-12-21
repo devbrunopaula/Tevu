@@ -153,6 +153,7 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
                     </div>
                     <div className="flex shrink-0 items-center gap-2 pt-1">
                         <Pill label={view.statusPill.label} tone={view.statusPill.tone} />
+                        {view.hazmat ? <span className="inline-flex h-6 items-center rounded px-2 text-[11px] font-bold uppercase tracking-wide text-white bg-[#e7515a]">HAZMAT</span> : null}
                         {view.showSettledPill ? <Pill label="Settled" tone="muted" /> : null}
                     </div>
                 </header>
@@ -160,7 +161,10 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
                 <section className="panel mt-3 !p-4">
                     <div className="flex items-start justify-between gap-3">
                         <p className="text-xs text-white-dark">Load Detail</p>
-                        <Pill label={view.statusPill.label} tone={view.statusPill.tone} />
+                        <div className="flex items-center gap-2">
+                            <Pill label={view.statusPill.label} tone={view.statusPill.tone} />
+                            {view.hazmat ? <span className="inline-flex h-6 items-center rounded px-2 text-[11px] font-bold uppercase tracking-wide text-white bg-[#e7515a]">HAZMAT</span> : null}
+                        </div>
                     </div>
                     <h1 className="mt-0.5 text-[22px] font-bold leading-tight text-black dark:text-white-light">Load #{view.loadNumber}</h1>
                     <RouteLine view={view} office={false} />
@@ -309,6 +313,7 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
                                     <MoneyRow label="Fuel Surcharge" value={view.financials.fuelSurcharge} />
                                     <MoneyRow label="Accessorials" value={view.financials.accessorials} />
                                     <MoneyRow label="Total Revenue" value={view.financials.totalRevenue} strong />
+                                    <MoneyRow label="Deadhead Miles" value={view.financials.deadheadMiles} />
                                     <MoneyRow label="Rate per Mile" value={view.financials.ratePerMile} last />
                                 </dl>
                             </section>

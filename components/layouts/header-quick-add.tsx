@@ -14,7 +14,7 @@ const menuItemClass =
     'block w-full whitespace-nowrap px-4 py-2.5 text-left text-sm text-dark hover:bg-[#4361ee]/10 hover:text-[#4361ee] dark:text-white-dark dark:hover:text-[#4361ee]';
 
 export const QUICK_ADD_ITEMS = [
-    { label: 'New Load', href: '/loads/import' },
+    { label: 'New Load', href: '/loads/create' },
     { label: 'Log Fuel', href: '/fuel' },
     { label: 'Add Maintenance', href: '/maintenance' },
     { label: 'Import RateCon', href: '/loads/import' },

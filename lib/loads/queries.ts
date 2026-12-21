@@ -6,6 +6,23 @@ import { searchExtrasFromPayload } from '@/lib/loads/search';
 import type { ParsedStop } from '@/lib/ratecon-parser';
 import { createClient } from '@/lib/supabase/server';
 
+export async function getLoadParsedPayload(loadId: string, tenantId: string | null): Promise<unknown | null> {
+    try {
+        const supabase = createClient();
+        let query = supabase.from('loads').select('parsed_payload, tenant_id').eq('id', loadId);
+        if (tenantId) {
+            query = query.eq('tenant_id', tenantId);
+        }
+        const { data, error } = await query.maybeSingle();
+        if (error || !data) {
+            return null;
+        }
+        return (data as { parsed_payload?: unknown }).parsed_payload ?? null;
+    } catch {
+        return null;
+    }
+}
+
 const LOAD_BASE_COLUMNS = [
     'id',
     'tenant_id',
@@ -25,6 +42,8 @@ const LOAD_BASE_COLUMNS = [
     'picked_up_at',
     'delivered_at',
     'loaded_miles',
+    'deadhead_miles',
+    'hazmat',
     'broker_or_agent',
     'parsed_payload',
     'created_at',
@@ -45,6 +64,13 @@ function missingBillingColumn(message: string | undefined): boolean {
         return false;
     }
     return /payment_due|invoice_amount_cents|amount_received_cents|schema cache/i.test(message);
+}
+
+function missingCreateLoadColumn(message: string | undefined): boolean {
+    if (!message) {
+        return false;
+    }
+    return /deadhead_miles|hazmat|schema cache/i.test(message);
 }
 
 const UNAVAILABLE = 'Saved loads are not available yet. Apply the latest migration to this dev database.';
@@ -70,6 +96,8 @@ type LoadRow = {
     picked_up_at?: string | null;
     delivered_at?: string | null;
     loaded_miles: number | string | null;
+    deadhead_miles?: number | string | null;
+    hazmat?: boolean | null;
     linehaul_cents: number | string | null;
     fsc_cents: number | string | null;
     accessorials_cents: number | string | null;
@@ -106,7 +134,7 @@ export async function getTenantWeekDefinition(tenantId: string): Promise<WeekDef
 async function selectLoads(
     filter: { column: 'tenant_id' | 'id'; value: string },
     single: boolean,
-    options?: { columns?: string; tenantId?: string | null },
+    options?: { columns?: string; tenantId?: string | null; includeDrafts?: boolean },
 ) {
     const columns = options?.columns ?? `${LOAD_COLUMNS}, ${LOAD_BILLING_COLUMNS}`;
     const supabase = createClient();
@@ -116,11 +144,22 @@ async function selectLoads(
             query = query.eq('tenant_id', options.tenantId);
         }
         if (filter.column === 'tenant_id') {
-            query = query.order('delivery_date', { ascending: false }).limit(500);
+            if (options?.includeDrafts) {
+                query = query.eq('status', 'draft').order('updated_at', { ascending: false }).limit(50);
+            } else {
+                query = query.neq('status', 'draft').order('delivery_date', { ascending: false }).limit(500);
+            }
         }
         return single ? query.maybeSingle() : query;
     };
     const first = await run(columns);
+    if (first.error && missingCreateLoadColumn(first.error.message) && /deadhead_miles|hazmat/i.test(first.error.message)) {
+        const stripped = columns.replace(/, deadhead_miles|, hazmat/g, '');
+        const retry = await run(stripped);
+        if (!retry.error || !columns.includes('payment_due') || !missingBillingColumn(retry.error.message)) {
+            return retry;
+        }
+    }
     if (!first.error || !columns.includes('payment_due') || !missingBillingColumn(first.error.message)) {
         return first;
     }
@@ -131,6 +170,18 @@ async function selectLoads(
 export async function listTenantLoads(tenantId: string): Promise<{ loads: DispatchLoad[]; error: string | null }> {
     try {
         const { data, error } = await selectLoads({ column: 'tenant_id', value: tenantId }, false);
+        if (error) {
+            return { loads: [], error: UNAVAILABLE };
+        }
+        return { loads: ((data as unknown as LoadRow[] | null) ?? []).map((row) => mapLoad(row)), error: null };
+    } catch {
+        return { loads: [], error: UNAVAILABLE };
+    }
+}
+
+export async function listTenantDraftLoads(tenantId: string): Promise<{ loads: DispatchLoad[]; error: string | null }> {
+    try {
+        const { data, error } = await selectLoads({ column: 'tenant_id', value: tenantId }, false, { includeDrafts: true });
         if (error) {
             return { loads: [], error: UNAVAILABLE };
         }
@@ -195,6 +246,8 @@ function mapLoad(row: LoadRow, includeFinancials = true): DispatchLoad {
         pickedUpAt: row.picked_up_at ?? null,
         deliveredAt: row.delivered_at ?? null,
         loadedMiles: asNumber(row.loaded_miles),
+        deadheadMiles: asNumber(row.deadhead_miles ?? null),
+        hazmat: row.hazmat === true,
         linehaulCents: includeFinancials ? asNumber(row.linehaul_cents) : null,
         fscCents: includeFinancials ? asNumber(row.fsc_cents) : null,
         accessorialsCents: includeFinancials ? asNumber(row.accessorials_cents) : null,

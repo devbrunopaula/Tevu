@@ -172,6 +172,7 @@ export function createInboundMailgunStore(client: SupabaseClient): InboundMailgu
                 .from('loads')
                 .select('id, load_number, linehaul_cents, fsc_cents, accessorials_cents, created_at')
                 .eq('tenant_id', tenantId)
+                .neq('status', 'draft')
                 .order('created_at', { ascending: false })
                 .limit(100);
             if (error || !data?.length) {

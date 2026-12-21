@@ -203,7 +203,7 @@ async function loadBundle(supabase: ReturnType<typeof createClient>, tenantId: s
             .eq('contact_id', contactId)
             .order('occurred_at', { ascending: false }),
         supabase.from('contact_loads').select('id, load_id').eq('tenant_id', tenantId).eq('contact_id', contactId),
-        supabase.from('loads').select(LOAD_COLUMNS).eq('tenant_id', tenantId).order('pickup_date', { ascending: false }).limit(300),
+        supabase.from('loads').select(LOAD_COLUMNS).eq('tenant_id', tenantId).neq('status', 'draft').order('pickup_date', { ascending: false }).limit(300),
         loadMembers(supabase, tenantId),
     ]);
 
