@@ -29,6 +29,7 @@ type ProfileQueryRow = {
     direction: string | null;
     navbar_type: string | null;
     router_transition: string | null;
+    sidebar_idle_seconds: number | null;
 };
 
 export type AccountProfileFallback = {
@@ -72,7 +73,7 @@ export async function loadAccountProfile(userId: string, fallback: AccountProfil
         const { data, error } = await supabase
             .from('user_profiles')
             .select(
-                'full_name, display_name, email, phone, address, location, city, zip_code, country, company_name, unit_number, trailer_number, avatar_path, theme, language, hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders, navigation_position, layout_style, direction, navbar_type, router_transition',
+                'full_name, display_name, email, phone, address, location, city, zip_code, country, company_name, unit_number, trailer_number, avatar_path, theme, language, hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders, navigation_position, layout_style, direction, navbar_type, router_transition, sidebar_idle_seconds',
             )
             .eq('id', userId)
             .maybeSingle();

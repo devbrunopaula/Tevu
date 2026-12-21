@@ -81,7 +81,7 @@ export async function saveAccountPreferences(input: Partial<PreferenceSettings>)
         .from('user_profiles')
         .update(parsed.value)
         .eq('id', user.id)
-        .select('theme, language, hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders, navigation_position, layout_style, direction, navbar_type, router_transition')
+        .select('theme, language, hide_left_nav, email_notifications, settlement_alerts, compliance_reminders, maintenance_reminders, navigation_position, layout_style, direction, navbar_type, router_transition, sidebar_idle_seconds')
         .maybeSingle();
     if (error) {
         const message = error.message?.trim();

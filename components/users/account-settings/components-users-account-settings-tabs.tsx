@@ -34,10 +34,12 @@ import {
 } from '@/lib/theme/layout';
 import type { ThemePreference } from '@/lib/theme/preference';
 import { IRootState } from '@/store';
-import { setHideLeftNav, toggleAnimation, toggleLayout, toggleMenu, toggleNavbar, toggleRTL, toggleTheme } from '@/store/themeConfigSlice';
+import { validateSidebarIdleSecondsInput } from '@/lib/navigation/sidebar-idle';
+import { SidebarIdleSecondsStepper, type SidebarIdleSaveStatus } from '@/components/users/account-settings/sidebar-idle-seconds-stepper';
+import { setHideLeftNav, setSidebarIdleSeconds, toggleAnimation, toggleLayout, toggleMenu, toggleNavbar, toggleRTL, toggleTheme } from '@/store/themeConfigSlice';
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
 import { useRouter } from 'next/navigation';
-import React, { Fragment, useEffect, useLayoutEffect, useState } from 'react';
+import React, { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
 type BillingAddress = {
@@ -237,13 +239,25 @@ function PreferenceRow({ id, label, description, checked, onChange }: { id: stri
     );
 }
 
-function ChoiceGroup<T extends string>({ label, value, options, onChange }: { label: string; value: string; options: ReadonlyArray<{ value: T; label: string }>; onChange: (value: T) => void }) {
+function ChoiceGroup<T extends string>({
+    label,
+    value,
+    options,
+    onChange,
+    alignEnd = false,
+}: {
+    label: string;
+    value: string;
+    options: ReadonlyArray<{ value: T; label: string }>;
+    onChange: (value: T) => void;
+    alignEnd?: boolean;
+}) {
     return (
-        <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+        <div className={`flex flex-wrap gap-2 ${alignEnd ? 'w-full justify-end' : ''}`} role="group" aria-label={label}>
             {options.map((option) => {
                 const selected = option.value === value;
                 return (
-                    <button key={option.value} type="button" className={`btn btn-sm ${selected ? 'btn-primary' : 'btn-outline-primary'}`} aria-pressed={selected} onClick={() => onChange(option.value)}>
+                    <button key={option.value} type="button" className={`btn btn-sm btn-touch-choice ${selected ? 'btn-primary' : 'btn-outline-primary'}`} aria-pressed={selected} onClick={() => onChange(option.value)}>
                         {option.label}
                     </button>
                 );
@@ -252,14 +266,32 @@ function ChoiceGroup<T extends string>({ label, value, options, onChange }: { la
     );
 }
 
-function SettingRow({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+function SettingRow({
+    title,
+    description,
+    children,
+    alignControlsEnd = false,
+    verticalPadding = 'default',
+}: {
+    title: string;
+    description: string;
+    children: React.ReactNode;
+    alignControlsEnd?: boolean;
+    /** Matches stepper block: equal gap-3 above/below controls inside the row. */
+    verticalPadding?: 'default' | 'balanced-controls';
+}) {
+    const padClass = verticalPadding === 'balanced-controls' ? 'pt-4 pb-3' : 'py-4';
     return (
-        <div className="flex flex-col gap-3 border-b border-[#ebedf2] py-4 last:border-b-0 dark:border-[#1b2e4b] sm:flex-row sm:items-center sm:justify-between">
+        <div
+            className={`flex flex-col gap-3 border-b border-[#ebedf2] ${padClass} last:border-b-0 dark:border-[#1b2e4b] sm:flex-row sm:justify-between ${
+                alignControlsEnd ? 'sm:items-start' : 'sm:items-center'
+            }`}
+        >
             <div className="min-w-0 sm:max-w-[28rem]">
                 <p className="font-semibold text-black dark:text-white-light">{title}</p>
                 <p className="text-white-dark">{description}</p>
             </div>
-            <div className="w-full sm:w-auto sm:max-w-full">{children}</div>
+            <div className={`w-full min-w-0 sm:max-w-full ${alignControlsEnd ? 'sm:ml-auto sm:w-auto' : 'sm:w-auto'}`}>{children}</div>
         </div>
     );
 }
@@ -289,6 +321,7 @@ const NAV_LABEL_KEYS: Record<NavigationPosition, string> = {
     vertical: 'nav_vertical',
     horizontal: 'nav_horizontal',
     'collapsible-vertical': 'nav_collapsible',
+    'auto-close': 'nav_auto_close',
 };
 
 const LAYOUT_LABEL_KEYS: Record<LayoutStyle, string> = {
@@ -357,6 +390,7 @@ const ComponentsUsersAccountSettingsTabs = ({
     const liveDirection = useSelector((state: IRootState) => state.themeConfig.rtlClass);
     const liveNavbar = useSelector((state: IRootState) => state.themeConfig.navbar);
     const liveTransition = useSelector((state: IRootState) => state.themeConfig.animation);
+    const liveSidebarIdleSeconds = useSelector((state: IRootState) => state.themeConfig.sidebarIdleSeconds);
     const showPaymentDetails = canSeePaymentDetails(account.role);
     const showCompanySettings = canSeeCompanySettings(account.role);
     const startingTab = resolveAccountSettingsTab(initialTab, account.role);
@@ -387,7 +421,13 @@ const ComponentsUsersAccountSettingsTabs = ({
         direction: profile.direction,
         navbarType: profile.navbarType,
         routerTransition: profile.routerTransition,
+        sidebarIdleSeconds: profile.sidebarIdleSeconds,
     });
+    const [sidebarIdleSecondsInput, setSidebarIdleSecondsInput] = useState(String(profile.sidebarIdleSeconds));
+    const [sidebarIdleSecondsError, setSidebarIdleSecondsError] = useState('');
+    const [idleSaveStatus, setIdleSaveStatus] = useState<SidebarIdleSaveStatus>('idle');
+    const idlePersistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const idleSavedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [preferenceError, setPreferenceError] = useState('');
     const [preferenceSaved, setPreferenceSaved] = useState(false);
     const [avatarPath, setAvatarPath] = useState(profile.avatarPath);
@@ -420,7 +460,9 @@ const ComponentsUsersAccountSettingsTabs = ({
             direction: profile.direction,
             navbarType: profile.navbarType,
             routerTransition: profile.routerTransition,
+            sidebarIdleSeconds: profile.sidebarIdleSeconds,
         });
+        setSidebarIdleSecondsInput(String(profile.sidebarIdleSeconds));
     }, [
         profile.theme,
         profile.language,
@@ -434,7 +476,56 @@ const ComponentsUsersAccountSettingsTabs = ({
         profile.direction,
         profile.navbarType,
         profile.routerTransition,
+        profile.sidebarIdleSeconds,
     ]);
+
+    useEffect(() => {
+        return () => {
+            if (idlePersistTimerRef.current) {
+                clearTimeout(idlePersistTimerRef.current);
+            }
+            if (idleSavedTimerRef.current) {
+                clearTimeout(idleSavedTimerRef.current);
+            }
+        };
+    }, []);
+
+    const queueSidebarIdleSecondsPersist = useCallback(
+        (seconds: number) => {
+            if (idlePersistTimerRef.current) {
+                clearTimeout(idlePersistTimerRef.current);
+            }
+            if (idleSavedTimerRef.current) {
+                clearTimeout(idleSavedTimerRef.current);
+            }
+            setIdleSaveStatus('saving');
+            idlePersistTimerRef.current = setTimeout(() => {
+                void (async () => {
+                    const result = await saveAccountPreferences({ sidebarIdleSeconds: seconds });
+                    if (!result.ok) {
+                        setSidebarIdleSecondsError(translateKnown(t, result.error));
+                        setIdleSaveStatus('idle');
+                        return;
+                    }
+                    setPreferences((current) => ({ ...current, sidebarIdleSeconds: seconds }));
+                    setIdleSaveStatus('saved');
+                    idleSavedTimerRef.current = setTimeout(() => setIdleSaveStatus('idle'), 2000);
+                })();
+            }, 400);
+        },
+        [t],
+    );
+
+    const applySidebarIdleSecondsLive = useCallback(
+        (seconds: number) => {
+            setSidebarIdleSecondsError('');
+            dispatch(setSidebarIdleSeconds(seconds));
+            setSidebarIdleSecondsInput(String(seconds));
+            setPreferences((current) => ({ ...current, sidebarIdleSeconds: seconds }));
+            queueSidebarIdleSecondsPersist(seconds);
+        },
+        [dispatch, queueSidebarIdleSecondsPersist],
+    );
 
     useEffect(() => {
         setPreferences((current) => (current.hideLeftNav === liveHideLeftNav ? current : { ...current, hideLeftNav: liveHideLeftNav }));
@@ -613,6 +704,16 @@ const ComponentsUsersAccountSettingsTabs = ({
         if (!saved) {
             dispatch(setHideLeftNav(!hideLeftNav));
         }
+    };
+
+    const commitSidebarIdleSeconds = (raw: string) => {
+        const parsed = validateSidebarIdleSecondsInput(raw);
+        if (!parsed.ok) {
+            setSidebarIdleSecondsError(parsed.error);
+            setSidebarIdleSecondsInput(String(liveSidebarIdleSeconds));
+            return;
+        }
+        applySidebarIdleSecondsLive(parsed.value);
     };
 
     const togglePreference = async (key: 'emailNotifications' | 'settlementAlerts' | 'complianceReminders' | 'maintenanceReminders', value: boolean) => {
@@ -1095,8 +1196,43 @@ const ComponentsUsersAccountSettingsTabs = ({
                     </section>
                     <section className="mt-2 border-t border-[#ebedf2] pt-5 dark:border-[#1b2e4b]">
                         <h6 className="text-xs font-bold uppercase tracking-wide text-white-dark">{t('layout_and_display')}</h6>
-                        <SettingRow title={t('navigation_position')} description={t('navigation_position_description')}>
-                            <ChoiceGroup label={t('navigation_position')} value={liveMenu} options={labeledOptions(NAVIGATION_OPTIONS, NAV_LABEL_KEYS, t)} onChange={(value) => void chooseNavigation(value)} />
+                        <SettingRow
+                            title={t('navigation_position')}
+                            description={t('navigation_position_description')}
+                            alignControlsEnd
+                            verticalPadding={liveMenu === 'auto-close' ? 'balanced-controls' : 'default'}
+                        >
+                            <div className={`flex w-full flex-col items-stretch sm:items-end ${liveMenu === 'auto-close' ? 'gap-3' : ''}`}>
+                                <ChoiceGroup
+                                    alignEnd
+                                    label={t('navigation_position')}
+                                    value={liveMenu}
+                                    options={labeledOptions(NAVIGATION_OPTIONS, NAV_LABEL_KEYS, t)}
+                                    onChange={(value) => void chooseNavigation(value)}
+                                />
+                                {liveMenu === 'auto-close' ? (
+                                    <div className="flex w-full flex-col items-stretch sm:items-end">
+                                        <span id="sidebar-idle-stepper-hint" className="sr-only">
+                                            {t('sidebar_idle_seconds_description')}
+                                        </span>
+                                        <SidebarIdleSecondsStepper
+                                            ariaLabel={t('sidebar_idle_seconds')}
+                                            ariaDescribedBy="sidebar-idle-stepper-hint"
+                                            savingLabel={t('saving')}
+                                            savedLabel={t('auto_saved')}
+                                            decrementLabel={t('sidebar_idle_decrease')}
+                                            incrementLabel={t('sidebar_idle_increase')}
+                                            inputValue={sidebarIdleSecondsInput}
+                                            committedSeconds={liveSidebarIdleSeconds}
+                                            saveStatus={idleSaveStatus}
+                                            error={sidebarIdleSecondsError}
+                                            onInputChange={setSidebarIdleSecondsInput}
+                                            onCommitInput={commitSidebarIdleSeconds}
+                                            onStep={applySidebarIdleSecondsLive}
+                                        />
+                                    </div>
+                                ) : null}
+                            </div>
                         </SettingRow>
                         <SettingRow title={t('layout_style')} description={t('layout_style_description')}>
                             <ChoiceGroup label={t('layout_style')} value={liveLayout} options={labeledOptions(LAYOUT_STYLE_OPTIONS, LAYOUT_LABEL_KEYS, t)} onChange={(value) => void chooseLayoutStyle(value)} />
