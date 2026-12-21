@@ -58,7 +58,7 @@ function LatestLoadsEmpty() {
         <div className="px-5 py-10 text-center">
             <p className="text-sm font-semibold text-black dark:text-white-light">No loads yet</p>
             <p className="mt-1 text-xs text-white-dark">Import a rate confirmation or add a load to see activity here.</p>
-            <Link href="/loads/import" className="btn btn-primary btn-sm mt-4">
+            <Link href="/loads/create" className="btn btn-primary btn-sm mt-4">
                 + New Load
             </Link>
         </div>

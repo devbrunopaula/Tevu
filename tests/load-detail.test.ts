@@ -128,6 +128,8 @@ test('office roles see the rate confirmation, revenue, and settled pill', () => 
         assert.equal(view.financials?.accessorials, '$75.00');
         assert.equal(view.financials?.totalRevenue, '$2,165.00');
         assert.equal(view.financials?.ratePerMile, '$2.41');
+        assert.equal(view.financials?.deadheadMiles, '—');
+        assert.equal(view.hazmat, false);
         assert.equal(view.documents.find((document) => document.kind === 'rate_confirmation')?.pill?.label, 'Reviewed');
         assert.equal(view.documents.find((document) => document.kind === 'pod')?.pill?.label, 'POD Uploaded');
         assert.equal(view.statusPill.label, 'Delivered');
@@ -249,6 +251,7 @@ test('office screens show billing and omit driver action buttons', () => {
     assert.match(html, /Rate Confirmed/);
     assert.match(html, />Settled</);
     assert.match(html, /\$2,165\.00/);
+    assert.match(html, /Deadhead Miles/);
     assert.doesNotMatch(html, /Mark Picked Up/);
     assert.doesNotMatch(html, /Mark Delivered &amp; Scan POD/);
     assert.doesNotMatch(html, /data-driver-actions/);

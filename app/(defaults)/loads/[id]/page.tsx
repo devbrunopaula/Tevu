@@ -1,5 +1,6 @@
 import LoadDetail from '@/components/loads/load-detail';
 import { requireAccess } from '@/lib/auth/session';
+import { isCreateLoadDraftStatus } from '@/lib/loads/create-form';
 import { loadVisibleToActor, presentLoadDetail } from '@/lib/loads/detail';
 import { isUuid } from '@/lib/loads/files';
 import { getTenantLoad } from '@/lib/loads/queries';
@@ -24,7 +25,7 @@ const LoadDetailPage = async ({ params }: { params: { id: string } }) => {
             </div>
         );
     }
-    if (!result.load || !loadVisibleToActor({ role: access.role, tenantId: access.tenant?.id ?? null }, result.tenantId)) {
+    if (!result.load || isCreateLoadDraftStatus(result.load.status) || !loadVisibleToActor({ role: access.role, tenantId: access.tenant?.id ?? null }, result.tenantId)) {
         notFound();
     }
 
@@ -44,6 +45,8 @@ const LoadDetailPage = async ({ params }: { params: { id: string } }) => {
             pickedUpAt: result.load.pickedUpAt ?? null,
             deliveredAt: result.load.deliveredAt ?? null,
             loadedMiles: result.load.loadedMiles,
+            deadheadMiles: result.load.deadheadMiles ?? null,
+            hazmat: result.load.hazmat === true,
             linehaulCents: result.load.linehaulCents,
             fscCents: result.load.fscCents,
             accessorialsCents: result.load.accessorialsCents,
