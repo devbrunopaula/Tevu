@@ -21,6 +21,7 @@ import ViewPdfButton from '@/components/loads/view-pdf-button';
 import {
     DISPATCH_COLUMN_ALIGN,
     DISPATCH_COLUMN_LABELS,
+    DISPATCH_COLUMN_WIDTH,
     agentLabel,
     driverLabel,
     filterDispatchTableWithFilters,
@@ -276,11 +277,13 @@ const DispatchBoard = ({
     const columns = useMemo(() => {
         const col = (key: DispatchColumn) => DISPATCH_COLUMN_LABELS[key];
         const align = (key: DispatchColumn) => DISPATCH_COLUMN_ALIGN[key];
+        const width = (key: DispatchColumn) => DISPATCH_COLUMN_WIDTH[key];
         const sortFn = (key: DispatchColumn) => (left: DispatchLoad, right: DispatchLoad) => compareDispatchColumn(left, right, key, sort.direction);
         return [
             {
                 accessor: 'freightBill' as const,
                 title: col('freightBill'),
+                width: width('freightBill'),
                 sortable: true,
                 sortFn: sortFn('freightBill'),
                 textAlign: align('freightBill'),
@@ -294,11 +297,14 @@ const DispatchBoard = ({
             {
                 accessor: 'status' as const,
                 title: col('status'),
+                width: width('status'),
                 sortable: true,
                 sortFn: sortFn('status'),
                 textAlign: align('status'),
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
                 render: (load: DispatchLoad) => (
-                    <div className="flex justify-center" onClick={stopRowNav} onKeyDown={stopRowNav}>
+                    <div className="inline-flex justify-center" onClick={stopRowNav} onKeyDown={stopRowNav}>
                         <StatusHoverSelect
                             value={load.status}
                             disabled={pendingId === load.id}
@@ -311,9 +317,12 @@ const DispatchBoard = ({
             {
                 accessor: 'agent' as const,
                 title: col('agent'),
+                width: width('agent'),
                 sortable: true,
                 sortFn: sortFn('agent'),
                 textAlign: align('agent'),
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
                 render: (load: DispatchLoad) => (
                     <span className="whitespace-nowrap font-semibold text-black dark:text-white-light">{agentLabel(load.agentCode)}</span>
                 ),
@@ -321,9 +330,11 @@ const DispatchBoard = ({
             {
                 accessor: 'driver' as const,
                 title: col('driver'),
+                width: width('driver'),
                 sortable: true,
                 sortFn: sortFn('driver'),
                 textAlign: align('driver'),
+                cellsClassName: 'whitespace-nowrap',
                 render: (load: DispatchLoad) => (
                     <span className="whitespace-nowrap font-semibold text-black dark:text-white-light">{driverLabel(load.driverName)}</span>
                 ),
@@ -331,9 +342,12 @@ const DispatchBoard = ({
             {
                 accessor: 'dispatch' as const,
                 title: col('dispatch'),
+                width: width('dispatch'),
                 sortable: true,
                 sortFn: sortFn('dispatch'),
                 textAlign: align('dispatch'),
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
                 render: (load: DispatchLoad) => (
                     <div className="flex justify-center" onClick={stopRowNav} onKeyDown={stopRowNav}>
                         <DispatchToggle
@@ -348,9 +362,11 @@ const DispatchBoard = ({
             {
                 accessor: 'pickup' as const,
                 title: col('pickup'),
+                width: width('pickup'),
                 sortable: true,
                 sortFn: sortFn('pickup'),
                 textAlign: align('pickup'),
+                cellsClassName: 'min-w-[11rem]',
                 render: (load: DispatchLoad) => (
                     <LoadsPlaceLine city={load.originCity} state={load.originState} date={load.pickupDate} timestamp={load.pickupAt} />
                 ),
@@ -358,9 +374,11 @@ const DispatchBoard = ({
             {
                 accessor: 'delivery' as const,
                 title: col('delivery'),
+                width: width('delivery'),
                 sortable: true,
                 sortFn: sortFn('delivery'),
                 textAlign: align('delivery'),
+                cellsClassName: 'min-w-[11rem]',
                 render: (load: DispatchLoad) => (
                     <LoadsPlaceLine city={load.destinationCity} state={load.destinationState} date={load.deliveryDate} timestamp={load.deliveryAt} />
                 ),
@@ -368,6 +386,7 @@ const DispatchBoard = ({
             {
                 accessor: 'rpm' as const,
                 title: col('rpm'),
+                width: width('rpm'),
                 sortable: true,
                 sortFn: sortFn('rpm'),
                 textAlign: align('rpm'),
@@ -376,17 +395,23 @@ const DispatchBoard = ({
             {
                 accessor: 'pod' as const,
                 title: col('pod'),
+                width: width('pod'),
                 sortable: true,
                 sortFn: sortFn('pod'),
                 textAlign: align('pod'),
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
                 render: (load: DispatchLoad) => <PodMark load={load} />,
             },
             {
                 accessor: 'rateCon' as const,
                 title: col('rateCon'),
+                width: width('rateCon'),
                 sortable: true,
                 sortFn: sortFn('rateCon'),
                 textAlign: align('rateCon'),
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
                 render: (load: DispatchLoad) =>
                     load.rateConfirmationId ? <ViewPdfButton documentId={load.rateConfirmationId} compact /> : <span className="text-white-dark">—</span>,
             },
@@ -513,7 +538,7 @@ const DispatchBoard = ({
                                 </article>
                             ))}
                         </div>
-                        <div className="datatables hidden min-w-0 overflow-x-auto md:block">
+                        <div className="loads-dispatch-datatable datatables hidden min-w-0 overflow-x-auto md:block">
                             <MantineProvider theme={dispatchMantineTheme} forceColorScheme={mantineScheme}>
                                 <DataTable
                                     highlightOnHover

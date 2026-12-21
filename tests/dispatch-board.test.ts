@@ -51,7 +51,8 @@ test('loads table keeps city and state on one nowrap segment', () => {
     assert.match(route, /whitespace-nowrap/);
     assert.match(board, /LoadsPlaceLine/);
     assert.match(board, /LoadRouteNowrap/);
-    assert.match(board, /datatables hidden min-w-0 overflow-x-auto md:block/);
+    assert.match(board, /loads-dispatch-datatable datatables hidden min-w-0 overflow-x-auto md:block/);
+    assert.match(read('lib/loads/dispatch.ts'), /DISPATCH_COLUMN_WIDTH/);
     assert.match(fixture, /originCity: 'Orlando'/);
     assert.match(fixture, /destinationCity: 'Charlotte'/);
     assert.match(fixture, /destinationState: 'NC'/);
@@ -67,6 +68,8 @@ test('loads toolbar uses container queries for compact selects and row layout', 
     assert.match(css, /container-name: loads-toolbar/);
     assert.match(css, /@container loads-toolbar \(min-width: 500px\) and \(max-width: 639px\)/);
     assert.match(css, /@container loads-toolbar \(min-width: 640px\)/);
+    assert.match(css, /@container loads-toolbar \(min-width: 900px\)/);
+    assert.match(css, /max-width: 22\.5rem/);
 });
 
 test('dispatch board uses company week definition for period filters', () => {

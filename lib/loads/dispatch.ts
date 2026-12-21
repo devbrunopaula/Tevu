@@ -78,6 +78,20 @@ export const DISPATCH_COLUMN_ALIGN: Record<DispatchColumn, 'left' | 'center' | '
     rateCon: 'center',
 };
 
+/** Default DataTable column widths (px) — wider pickup/delivery for city+state; compact driver/agent. */
+export const DISPATCH_COLUMN_WIDTH: Record<DispatchColumn, number> = {
+    freightBill: 132,
+    status: 120,
+    agent: 72,
+    driver: 120,
+    dispatch: 108,
+    pickup: 176,
+    delivery: 176,
+    rpm: 88,
+    pod: 64,
+    rateCon: 88,
+};
+
 export type LoadDocumentSummary = {
     id: string;
     docType: string;

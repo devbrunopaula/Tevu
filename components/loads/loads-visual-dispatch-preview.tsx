@@ -3,11 +3,14 @@
 import { LoadRouteNowrap } from '@/components/loads/load-route-text';
 import { LoadsPlaceLine } from '@/components/loads/loads-place-line';
 import { LoadsToolbar } from '@/components/loads/loads-toolbar';
+import { StatusHoverSelect } from '@/components/loads/load-workflow';
 import { DEFAULT_LOADS_APPLIED_FILTERS } from '@/lib/loads/filters';
-import { LOAD_STATUS_LABELS, agentLabel, driverLabel, type DispatchLoad } from '@/lib/loads/dispatch';
+import { DISPATCH_COLUMN_LABELS, DISPATCH_COLUMN_WIDTH, agentLabel, driverLabel, isLoadStatus, type DispatchLoad } from '@/lib/loads/dispatch';
 import { formatRpm } from '@/lib/ratecon-parser';
 import { LOADS_VISUAL_FIXTURE_LOADS } from '@/lib/loads/visual-fixture-loads';
 import { useState } from 'react';
+
+const PREVIEW_COLUMNS = ['freightBill', 'status', 'agent', 'driver', 'pickup', 'delivery', 'rpm'] as const;
 
 /** Playwright / SSR fixture: real toolbar + table cells (same nowrap route rules as DispatchBoard). */
 export function LoadsVisualDispatchPreview({ loads = LOADS_VISUAL_FIXTURE_LOADS }: { loads?: DispatchLoad[] }) {
@@ -18,15 +21,26 @@ export function LoadsVisualDispatchPreview({ loads = LOADS_VISUAL_FIXTURE_LOADS 
         <div>
             <div className="panel min-w-0 max-w-full overflow-x-hidden">
                 <LoadsToolbar query={query} onQueryChange={setQuery} filters={filters} onFiltersChange={setFilters} draftCount={1} />
-                <section aria-label="Loads table preview" className="datatables hidden min-w-0 overflow-x-auto md:block">
-                    <table className="mantine-datatable-table w-full min-w-[42rem] border-collapse text-sm">
+                <section aria-label="Loads table preview" className="loads-dispatch-datatable datatables hidden min-w-0 overflow-x-auto md:block">
+                    <table className="mantine-datatable-table w-full table-fixed border-collapse text-sm" style={{ minWidth: '58rem' }}>
+                        <colgroup>
+                            {PREVIEW_COLUMNS.map((key) => (
+                                <col key={key} style={{ width: `${DISPATCH_COLUMN_WIDTH[key]}px` }} />
+                            ))}
+                        </colgroup>
                         <thead className="mantine-datatable-header">
                             <tr>
-                                {['Load #', 'Status', 'Agent', 'Driver', 'Pickup', 'Delivery', 'RPM'].map((title) => (
-                                    <th key={title} className="!border-white-light/40 !bg-[#f6f8fa] !px-3 !py-3 !text-xs !font-semibold dark:!border-[#191e3a] dark:!bg-[#1a2941]">
-                                        {title}
-                                    </th>
-                                ))}
+                                {PREVIEW_COLUMNS.map((key) => {
+                                    const thAlign = key === 'rpm' ? '!text-end' : key === 'status' || key === 'agent' ? '!text-center' : '';
+                                    return (
+                                        <th
+                                            key={key}
+                                            className={`!border-white-light/40 !bg-[#f6f8fa] !px-3 !py-3 !text-xs !font-semibold dark:!border-[#191e3a] dark:!bg-[#1a2941] ${thAlign}`}
+                                        >
+                                            {DISPATCH_COLUMN_LABELS[key]}
+                                        </th>
+                                    );
+                                })}
                             </tr>
                         </thead>
                         <tbody>
@@ -35,19 +49,23 @@ export function LoadsVisualDispatchPreview({ loads = LOADS_VISUAL_FIXTURE_LOADS 
                                     <td className="!px-3 !py-3">
                                         <span className="whitespace-nowrap font-mono font-bold text-black dark:text-white-light">{load.loadNumber ?? '—'}</span>
                                     </td>
-                                    <td className="!px-3 !py-3">
-                                        <span className="whitespace-nowrap text-sm font-semibold">{LOAD_STATUS_LABELS[load.status as keyof typeof LOAD_STATUS_LABELS] ?? load.status}</span>
+                                    <td className="!px-3 !py-3 text-center">
+                                        {isLoadStatus(load.status) ? (
+                                            <StatusHoverSelect value={load.status} label={`Status for ${load.loadNumber}`} onChange={() => {}} />
+                                        ) : (
+                                            <span className="whitespace-nowrap text-sm font-semibold">{load.status}</span>
+                                        )}
                                     </td>
-                                    <td className="!px-3 !py-3">
+                                    <td className="!px-3 !py-3 text-center">
                                         <span className="whitespace-nowrap font-semibold text-black dark:text-white-light">{agentLabel(load.agentCode)}</span>
                                     </td>
                                     <td className="!px-3 !py-3">
                                         <span className="whitespace-nowrap font-semibold text-black dark:text-white-light">{driverLabel(load.driverName)}</span>
                                     </td>
-                                    <td className="!px-3 !py-3">
+                                    <td className="!px-3 !py-3 min-w-[11rem]">
                                         <LoadsPlaceLine city={load.originCity} state={load.originState} date={load.pickupDate} timestamp={load.pickupAt} />
                                     </td>
-                                    <td className="!px-3 !py-3">
+                                    <td className="!px-3 !py-3 min-w-[11rem]">
                                         <LoadsPlaceLine city={load.destinationCity} state={load.destinationState} date={load.deliveryDate} timestamp={load.deliveryAt} />
                                     </td>
                                     <td className="!px-3 !py-3 text-end">
