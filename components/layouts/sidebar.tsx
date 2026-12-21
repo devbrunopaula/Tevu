@@ -8,6 +8,7 @@ import IconTruck from '@/components/icon/icon-truck';
 import IconCashBanknotes from '@/components/icon/icon-cash-banknotes';
 import IconDroplet from '@/components/icon/icon-droplet';
 import IconNotes from '@/components/icon/icon-notes';
+import IconChatDots from '@/components/icon/icon-chat-dots';
 import IconOpenBook from '@/components/icon/icon-open-book';
 import IconServer from '@/components/icon/icon-server';
 import IconSettings from '@/components/icon/icon-settings';
@@ -366,6 +367,9 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
 
                             {canSee('/docs') ? <SidebarLink href="/docs" label={t('api_docs')} Icon={IconOpenBook} active={isSidebarLinkActive(pathname, '/docs')} /> : null}
 
+                            {canSee('/admin/bruno-ai') ? (
+                                <SidebarLink href="/admin/bruno-ai" label={t('admin_bruno')} Icon={IconChatDots} active={isSidebarLinkActive(pathname, '/admin/bruno-ai')} />
+                            ) : null}
                             {canSee('/admin/api') ? <SidebarLink href="/admin/api" label={t('admin_api')} Icon={IconServer} active={isSidebarLinkActive(pathname, '/admin/api')} /> : null}
                         </ul>
                     </div>

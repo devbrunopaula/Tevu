@@ -39,6 +39,8 @@ test('protected pages enforce access on the server with a literal path', () => {
         ['app/(defaults)/settings/integrations/page.tsx', "requireAccess('/settings/integrations')"],
         ['app/(defaults)/settings/security/page.tsx', "requireAccess('/settings/security')"],
         ['app/(defaults)/admin/page.tsx', "requireAccess('/admin')"],
+        ['app/(defaults)/admin/bruno-ai/page.tsx', "requireAccess('/admin/bruno-ai')"],
+        ['app/(defaults)/admin/api/page.tsx', "requireAccess('/admin/api')"],
         ['app/(onboarding)/onboarding/page.tsx', "requireAccess('/onboarding')"],
         ['app/(onboarding)/onboarding/launch/page.tsx', "requireAccess('/onboarding/launch')"],
         ['app/(defaults)/bco-driver-test/page.tsx', "requireAccess('/bco-driver-test')"],

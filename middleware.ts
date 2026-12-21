@@ -227,13 +227,15 @@ export async function middleware(request: NextRequest) {
     });
 
     if (!decision.allow) {
-        if (pathname.startsWith('/api/admin/api') || pathname.startsWith('/api/settings/api-keys')) {
+        if (pathname.startsWith('/api/admin/') || pathname.startsWith('/api/settings/api-keys')) {
             const status = user ? 403 : 401;
             const message = !user
                 ? 'Sign in to continue.'
-                : pathname.startsWith('/api/admin/api')
-                  ? 'You do not have access to API controls.'
-                  : 'Only the account owner can create or revoke API keys.';
+                : pathname.startsWith('/api/settings/api-keys')
+                  ? 'Only the account owner can create or revoke API keys.'
+                  : pathname.startsWith('/api/admin/api')
+                    ? 'You do not have access to API controls.'
+                    : 'You do not have access to this admin page.';
             return withSessionCookies(
                 client.getResponse(),
                 NextResponse.json({ error: { code: status === 401 ? 'unauthorized' : 'forbidden', message } }, { status, headers: { 'cache-control': 'no-store' } }),

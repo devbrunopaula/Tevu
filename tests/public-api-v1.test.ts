@@ -273,6 +273,9 @@ test('OpenAPI uses the Tevu app base URL and routes stay public for API keys', (
     assert.equal(canAccessPath('driver', '/admin/api'), false);
     assert.equal(canAccessPath('tenant_owner', '/admin/api'), false);
     assert.equal(canAccessPath('platform_super_admin', '/admin/api'), true);
+    assert.equal(canAccessPath('tenant_owner', '/admin/bruno-ai'), false);
+    assert.equal(canAccessPath('platform_super_admin', '/admin/bruno-ai'), true);
+    assert.equal(canAccessPath('platform_super_admin', '/api/admin/bruno'), true);
     assert.equal(canAccessPath('dispatcher', '/api/admin/api'), false);
     assert.equal(canAccessPath('tenant_owner', '/api/admin/api'), false);
     assert.equal(canAccessPath('platform_super_admin', '/api/admin/api'), true);
@@ -310,6 +313,9 @@ test('customer and admin screens avoid internal jargon', () => {
         'components/api/api-docs.tsx',
         'app/(defaults)/settings/api/page.tsx',
         'app/(defaults)/admin/api/page.tsx',
+        'components/admin/bruno-ai-screen.tsx',
+        'components/admin/bruno-article-editor.tsx',
+        'app/(defaults)/admin/bruno-ai/page.tsx',
         'app/docs/page.tsx',
     ];
     const banned = /\b(tenant|RLS|Row-Level Security|PostgreSQL|Landstar|multi-tenant)\b/i;
