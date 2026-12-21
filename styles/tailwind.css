@@ -1693,10 +1693,16 @@ img.dark-img {
 @keyframes bruno-float {
     0%,
     100% {
-        transform: translateY(0);
+        transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    25% {
+        transform: translate3d(-3px, -2px, 0) rotate(-2deg);
     }
     50% {
-        transform: translateY(-6px);
+        transform: translate3d(0, -4px, 0) rotate(0deg);
+    }
+    75% {
+        transform: translate3d(3px, -2px, 0) rotate(2deg);
     }
 }
 
@@ -1707,8 +1713,67 @@ img.dark-img {
         opacity: 0.55;
     }
     50% {
-        transform: translateX(-50%) scaleX(0.78);
-        opacity: 0.28;
+        transform: translateX(-50%) scaleX(0.92);
+        opacity: 0.42;
+    }
+}
+
+@keyframes bruno-micro-gesture {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+    25% {
+        transform: rotate(-2deg);
+    }
+    55% {
+        transform: rotate(2.5deg);
+    }
+}
+
+@keyframes bruno-glow-shimmer {
+    0%,
+    100% {
+        opacity: 0.35;
+        transform: scale(0.96);
+    }
+    50% {
+        opacity: 0.85;
+        transform: scale(1.02);
+    }
+}
+
+@keyframes bruno-blink-lid {
+    0%,
+    100% {
+        transform: scaleY(0);
+    }
+    40%,
+    60% {
+        transform: scaleY(1);
+    }
+}
+
+@keyframes bruno-blink-lash {
+    0%,
+    100% {
+        opacity: 0;
+        transform: scaleY(0);
+    }
+    42%,
+    58% {
+        opacity: 1;
+        transform: scaleY(1);
+    }
+}
+
+@keyframes bruno-breathe {
+    0%,
+    100% {
+        transform: scale(1, 1);
+    }
+    50% {
+        transform: scale(1.006, 1.012);
     }
 }
 
@@ -1775,11 +1840,110 @@ img.dark-img {
     margin-bottom: 6px;
     align-items: flex-end;
     justify-content: center;
-    animation: bruno-float 3.2s ease-in-out infinite;
+    animation: bruno-float 3.6s ease-in-out infinite;
+    will-change: transform;
+}
+
+.bruno-launcher-body {
+    position: relative;
+    display: flex;
+    height: 100%;
+    align-items: flex-end;
+    justify-content: center;
+    transform: translateZ(0);
+    transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bruno-launcher-body.is-micro-gesture {
+    animation: bruno-micro-gesture 1.2s ease-in-out;
+}
+
+.bruno-launcher-breathe {
+    position: relative;
+    display: flex;
+    height: 100%;
+    align-items: flex-end;
+    justify-content: center;
+    transform-origin: center bottom;
+    animation: bruno-breathe 4.9s ease-in-out infinite;
+}
+
+.bruno-launcher-body.is-micro-gesture .bruno-launcher-pose-stack::after {
+    content: '';
+    position: absolute;
+    inset: 8% 5% 12%;
+    border-radius: 42%;
+    pointer-events: none;
+    animation: bruno-glow-shimmer 1.2s ease-in-out;
+    box-shadow: 0 0 18px rgba(67, 97, 238, 0.28);
+}
+
+.bruno-launcher-pose-stack {
+    position: relative;
+    display: flex;
+    height: 100%;
+    min-width: 45px;
+    align-items: flex-end;
+    justify-content: center;
+}
+
+.bruno-launcher-pose-wrap {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    height: 100%;
+    width: auto;
+    transform: translateX(-50%);
+    opacity: 0;
+    transition: opacity 650ms ease;
+    pointer-events: none;
+}
+
+.bruno-launcher-pose-wrap.is-active {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.bruno-launcher-pose {
+    display: block;
+    height: 100%;
+    width: auto;
+    max-width: none;
 }
 
 .bruno-mascot-launcher {
     height: 76px;
+}
+
+.bruno-launcher-blink {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    height: 100%;
+    width: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.bruno-blink-lid {
+    transform-box: fill-box;
+    transform-origin: center top;
+    transform: scaleY(0);
+}
+
+.bruno-blink-lash {
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center top;
+    transform: scaleY(0);
+}
+
+.bruno-launcher-blink.is-blinking .bruno-blink-lid {
+    animation: bruno-blink-lid 160ms ease-in-out;
+}
+
+.bruno-launcher-blink.is-blinking .bruno-blink-lash {
+    animation: bruno-blink-lash 160ms ease-in-out;
 }
 
 .bruno-ground-shadow {
@@ -1791,7 +1955,7 @@ img.dark-img {
     height: 12px;
     border-radius: 999px;
     background: radial-gradient(ellipse at center, rgba(14, 23, 38, 0.46) 0%, rgba(14, 23, 38, 0.18) 46%, rgba(14, 23, 38, 0) 74%);
-    animation: bruno-shadow 3.2s ease-in-out infinite;
+    animation: bruno-shadow 3.6s ease-in-out infinite;
     pointer-events: none;
 }
 
@@ -1839,10 +2003,35 @@ img.dark-img {
     .bruno-launcher:focus-visible .bruno-tooltip {
         opacity: 1;
     }
+
+    .bruno-launcher:hover .bruno-launcher-float,
+    .bruno-launcher:hover .bruno-ground-shadow,
+    .bruno-launcher:hover .bruno-launcher-breathe {
+        animation-play-state: paused;
+    }
+
+    .bruno-launcher:hover .bruno-launcher-body {
+        transform: scale(1.06) translateY(-3px);
+    }
+}
+
+.bruno-launcher:active .bruno-launcher-body {
+    transform: scale(0.96);
+    transition-duration: 90ms;
+}
+
+.bruno-launcher:active .bruno-launcher-float,
+.bruno-launcher:active .bruno-ground-shadow,
+.bruno-launcher:active .bruno-launcher-breathe {
+    animation-play-state: paused;
 }
 
 .bruno-launcher:focus-visible {
     outline: none;
+}
+
+.bruno-launcher:focus-visible .bruno-launcher-body {
+    transform: scale(1.04) translateY(-2px);
 }
 
 .bruno-overlay {
@@ -2310,10 +2499,30 @@ html[dir='rtl'] .bruno-panel {
 @media (prefers-reduced-motion: reduce) {
     .bruno-launcher-float,
     .bruno-ground-shadow,
+    .bruno-launcher-body,
+    .bruno-launcher-breathe,
+    .bruno-launcher-blink,
+    .bruno-blink-lid,
+    .bruno-blink-lash,
+    .bruno-launcher-pose-wrap,
     .bruno-panel,
     .bruno-mascot {
-        animation: none;
-        transition: none;
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .bruno-launcher-pose-wrap:not(.is-active) {
+        opacity: 0 !important;
+    }
+
+    .bruno-launcher-pose-wrap.is-active {
+        opacity: 1 !important;
+    }
+
+    .bruno-blink-lid,
+    .bruno-blink-lash {
+        opacity: 0 !important;
+        transform: scaleY(0) !important;
     }
 }
 
