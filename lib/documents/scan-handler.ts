@@ -4,16 +4,23 @@ import { getSupabaseEnv, SupabaseNotConfiguredError } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
 import { createClient as createSupabaseJwtClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { validatePerspectiveCorners } from '@/lib/documents/perspective-warp';
 import { enhanceDocumentScan, type ScanMode } from '@/lib/documents/scan';
 
 export const DOCUMENT_SCAN_MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 
 const scanModeSchema = z.enum(['bw', 'color', 'original']);
 
+const scanCornerSchema = z.object({
+    x: z.number(),
+    y: z.number(),
+});
+
 export const documentScanRequestSchema = z.object({
     imageBase64: z.string().min(1),
     mimeType: z.string().optional(),
     mode: scanModeSchema.default('bw'),
+    corners: z.array(scanCornerSchema).optional().nullable(),
 });
 
 export type DocumentScanRequest = z.infer<typeof documentScanRequestSchema>;
@@ -130,13 +137,25 @@ export async function handleDocumentScanJsonRequest(input: {
         return Response.json({ error: decoded.error }, { status: decoded.status });
     }
 
+    const cornersInput = parsedBody.data.corners ?? undefined;
+    if (cornersInput !== undefined) {
+        const cornerValidation = validatePerspectiveCorners(cornersInput);
+        if (!cornerValidation.ok) {
+            return Response.json({ error: cornerValidation.error }, { status: 400 });
+        }
+    }
+
     let enhanced;
     try {
         enhanced = await enhanceDocumentScan({
             imageBuffer: decoded.buffer,
             mode: parsedBody.data.mode as ScanMode,
+            corners: cornersInput,
         });
-    } catch {
+    } catch (error) {
+        if (cornersInput !== undefined && error instanceof Error && error.message.length > 0) {
+            return Response.json({ error: error.message }, { status: 400 });
+        }
         return Response.json({ error: 'Image could not be processed.' }, { status: 400 });
     }
 

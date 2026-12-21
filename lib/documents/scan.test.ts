@@ -8,6 +8,7 @@ import {
     handleDocumentScanJsonRequest,
     stripDocumentScanDataUrl,
 } from './scan-handler';
+import { computePerspectiveOutputSize } from './perspective-warp';
 import { enhanceDocumentScan } from './scan';
 
 const JPEG_SOI = [0xff, 0xd8, 0xff];
@@ -110,4 +111,94 @@ test('handleDocumentScanJsonRequest returns 401 when gate rejects auth', async (
 test('documentScanRequestSchema defaults mode to bw', () => {
     const parsed = documentScanRequestSchema.parse({ imageBase64: 'abc' });
     assert.equal(parsed.mode, 'bw');
+});
+
+const MANUAL_WARP_CORNERS = [
+    { x: 0.18, y: 0.14 },
+    { x: 0.82, y: 0.14 },
+    { x: 0.82, y: 0.86 },
+    { x: 0.18, y: 0.86 },
+];
+
+test('enhanceDocumentScan applies manual perspective warp when corners are provided', async () => {
+    const source = await buildSyntheticShadowedPaperJpeg();
+    const meta = await sharp(source).metadata();
+    const srcWidth = meta.width ?? 1200;
+    const srcHeight = meta.height ?? 900;
+    const expected = computePerspectiveOutputSize(
+        [MANUAL_WARP_CORNERS[0]!, MANUAL_WARP_CORNERS[1]!, MANUAL_WARP_CORNERS[2]!, MANUAL_WARP_CORNERS[3]!],
+        srcWidth,
+        srcHeight,
+    );
+
+    const bw = await enhanceDocumentScan({
+        imageBuffer: source,
+        mode: 'bw',
+        corners: MANUAL_WARP_CORNERS,
+    });
+    assert.ok(isJpeg(bw.buffer));
+    assert.equal(bw.cropped, true);
+    assert.equal(bw.width, expected.width);
+    assert.equal(bw.height, expected.height);
+
+    const original = await enhanceDocumentScan({
+        imageBuffer: source,
+        mode: 'original',
+        corners: MANUAL_WARP_CORNERS,
+    });
+    assert.equal(original.mode, 'original');
+    assert.equal(original.cropped, true);
+    assert.ok(isJpeg(original.buffer));
+});
+
+test('enhanceDocumentScan without corners keeps auto-crop behavior on synthetic paper', async () => {
+    const source = await buildSyntheticShadowedPaperJpeg();
+    const first = await enhanceDocumentScan({ imageBuffer: source, mode: 'bw' });
+    const second = await enhanceDocumentScan({ imageBuffer: source, mode: 'bw', corners: undefined });
+    assert.ok(first.cropped, 'expected auto edge crop when corners are omitted');
+    assert.equal(second.cropped, first.cropped);
+    assert.equal(second.width, first.width);
+    assert.equal(second.height, first.height);
+});
+
+test('handleDocumentScanJsonRequest validates corners and returns 400 for invalid quads', async () => {
+    const source = await buildSyntheticShadowedPaperJpeg();
+    const imageBase64 = source.toString('base64');
+    const gate = { actor: { userId: 'u', tenantId: 't' }, response: null } as const;
+
+    const wrongLength = await handleDocumentScanJsonRequest({
+        body: { imageBase64, corners: [{ x: 0, y: 0 }] },
+        gate,
+    });
+    assert.equal(wrongLength.status, 400);
+    const wrongLengthBody = (await wrongLength.json()) as { error: string };
+    assert.match(wrongLengthBody.error, /four/i);
+
+    const outOfRange = await handleDocumentScanJsonRequest({
+        body: {
+            imageBase64,
+            corners: [
+                { x: 0, y: 0 },
+                { x: 1.05, y: 0 },
+                { x: 1, y: 1 },
+                { x: 0, y: 1 },
+            ],
+        },
+        gate,
+    });
+    assert.equal(outOfRange.status, 400);
+
+    const degenerate = await handleDocumentScanJsonRequest({
+        body: {
+            imageBase64,
+            corners: [
+                { x: 0.5, y: 0.5 },
+                { x: 0.5002, y: 0.5 },
+                { x: 0.5002, y: 0.5002 },
+                { x: 0.5, y: 0.5002 },
+            ],
+        },
+        gate,
+    });
+    assert.equal(degenerate.status, 400);
 });

@@ -1,6 +1,13 @@
 import sharp from 'sharp';
+import {
+    validatePerspectiveCorners,
+    warpPerspectiveRgb,
+    type Point2,
+} from '@/lib/documents/perspective-warp';
 
 export type ScanMode = 'bw' | 'color' | 'original';
+
+export type NormalizedScanCorner = Point2;
 
 const MAX_LONG_EDGE = 2000;
 const CROP_AREA_MIN = 0.25;
@@ -36,13 +43,28 @@ function resizeLongEdge(metadata: sharp.Metadata, maxEdge: number): { width?: nu
     return { height: maxEdge };
 }
 
-async function prepareRotatedResized(imageBuffer: Buffer): Promise<{ buffer: Buffer; width: number; height: number }> {
+async function prepareRotatedResizedRgb(imageBuffer: Buffer): Promise<{ rgb: Buffer; width: number; height: number }> {
     const pipeline = sharp(imageBuffer, { failOn: 'none' }).rotate();
     const meta = await pipeline.metadata();
     const resize = resizeLongEdge(meta, MAX_LONG_EDGE);
     const prepared = pipeline.resize({ ...resize, withoutEnlargement: true });
-    const { data, info } = await prepared.jpeg({ quality: 95 }).toBuffer({ resolveWithObject: true });
-    return { buffer: data, width: info.width, height: info.height };
+    const { data, info } = await prepared.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const width = info.width;
+    const height = info.height;
+    const channels = info.channels;
+    const rgb = Buffer.alloc(width * height * 3);
+    for (let i = 0, j = 0; i < data.length; i += channels, j += 3) {
+        rgb[j] = data[i]!;
+        rgb[j + 1] = data[i + 1]!;
+        rgb[j + 2] = data[i + 2]!;
+    }
+    return { rgb, width, height };
+}
+
+async function prepareRotatedResized(imageBuffer: Buffer): Promise<{ buffer: Buffer; width: number; height: number }> {
+    const { rgb, width, height } = await prepareRotatedResizedRgb(imageBuffer);
+    const buffer = await sharp(rgb, { raw: { width, height, channels: 3 } }).jpeg({ quality: 95 }).toBuffer();
+    return { buffer, width, height };
 }
 
 async function analyzePaperBounds(width: number, height: number, rgbBuffer: Buffer): Promise<PaperBounds | null> {
@@ -243,10 +265,45 @@ async function renderOriginal(imageBuffer: Buffer): Promise<Buffer> {
     return sharp(imageBuffer).jpeg({ quality: 85 }).toBuffer();
 }
 
-export async function enhanceDocumentScan(input: { imageBuffer: Buffer; mode: ScanMode }): Promise<EnhanceDocumentScanResult> {
+async function warpFromNormalizedCorners(
+    rgb: Buffer,
+    width: number,
+    height: number,
+    corners: NormalizedScanCorner[],
+): Promise<{ buffer: Buffer; width: number; height: number }> {
+    const validated = validatePerspectiveCorners(corners);
+    if (!validated.ok) {
+        throw new Error(validated.error);
+    }
+    const warped = warpPerspectiveRgb({
+        rgb,
+        sourceWidth: width,
+        sourceHeight: height,
+        corners: validated.corners,
+    });
+    const buffer = await sharp(warped.rgb, { raw: { width: warped.width, height: warped.height, channels: 3 } })
+        .jpeg({ quality: 95 })
+        .toBuffer();
+    return { buffer, width: warped.width, height: warped.height };
+}
+
+export async function enhanceDocumentScan(input: {
+    imageBuffer: Buffer;
+    mode: ScanMode;
+    corners?: NormalizedScanCorner[] | null;
+}): Promise<EnhanceDocumentScanResult> {
     const mode = input.mode;
-    const rotated = await prepareRotatedResized(input.imageBuffer);
-    const cropped = await applyOptionalCrop(rotated.buffer, rotated.width, rotated.height, mode);
+    const manualCorners = input.corners ?? undefined;
+
+    let cropped: { buffer: Buffer; width: number; height: number; cropped: boolean };
+    if (manualCorners) {
+        const prepared = await prepareRotatedResizedRgb(input.imageBuffer);
+        const warped = await warpFromNormalizedCorners(prepared.rgb, prepared.width, prepared.height, manualCorners);
+        cropped = { ...warped, cropped: true };
+    } else {
+        const rotated = await prepareRotatedResized(input.imageBuffer);
+        cropped = await applyOptionalCrop(rotated.buffer, rotated.width, rotated.height, mode);
+    }
 
     let output: Buffer;
     if (mode === 'bw') {
