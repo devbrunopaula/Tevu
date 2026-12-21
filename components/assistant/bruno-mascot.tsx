@@ -23,7 +23,7 @@ type BrunoMascotProps = {
 
 const SIZE_CLASS = {
     launcher: 'bruno-mascot bruno-mascot-launcher',
-    header: 'bruno-mascot h-[70px] w-auto',
+    header: 'bruno-mascot bruno-mascot-header w-auto',
     reply: 'bruno-mascot h-[52px] w-auto',
 } as const;
 

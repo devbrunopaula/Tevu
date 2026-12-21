@@ -1933,6 +1933,17 @@ html[dir='rtl'] .bruno-panel {
     }
 }
 
+@media (min-width: 1280px) {
+    .bruno-mascot-header {
+        height: 70px;
+    }
+
+    .bruno-context {
+        font-size: 12px;
+        padding: 6px 10px;
+    }
+}
+
 .bruno-handle {
     display: none;
     justify-content: center;
@@ -1964,8 +1975,8 @@ html[dir='rtl'] .bruno-panel {
 }
 
 .bruno-header-copy {
-    min-width: 0;
-    flex: 1;
+    min-width: 9.75rem;
+    flex: 1 1 auto;
 }
 
 .bruno-header-title-row {
@@ -1974,25 +1985,35 @@ html[dir='rtl'] .bruno-panel {
     gap: 8px;
 }
 
+.bruno-header-subtitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bruno-mascot-header {
+    height: 60px;
+}
+
 .bruno-header-actions {
     display: flex;
-    max-width: min(100%, 240px);
     flex-shrink: 0;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 4px;
+    gap: 2px;
 }
 
 .bruno-context {
+    flex-shrink: 0;
     margin: 0;
     border-radius: 999px;
     background: #f4f6f9;
     color: #506690;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     line-height: 1;
-    padding: 6px 10px;
+    padding: 5px 8px;
     white-space: nowrap;
 }
 

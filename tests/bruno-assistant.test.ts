@@ -248,7 +248,8 @@ test('open drawer greets with starter chips and a cut-out header', () => {
     assert.match(html, /Ask Bruno anything\.\.\./);
     assert.match(html, /aria-label="Send"/);
     assert.match(html, /bruno-stage1\.png/);
-    assert.match(html, /h-\[70px\]/);
+    assert.match(html, /bruno-mascot-header/);
+    assert.match(html, /bruno-header-subtitle/);
     assert.doesNotMatch(html, /data-testid="bruno-launcher"/);
     for (const pattern of BANNED) {
         assert.doesNotMatch(html, pattern);

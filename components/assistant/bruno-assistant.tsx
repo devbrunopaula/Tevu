@@ -195,7 +195,7 @@ export function BrunoAssistantFrame({
                                 </h2>
                                 <span className="h-2 w-2 shrink-0 rounded-full bg-[#00ab55]" aria-hidden="true" />
                             </div>
-                            <p className="mt-1 text-[13px] font-semibold text-[#888ea8]">Tevu Help Assistant</p>
+                            <p className="bruno-header-subtitle mt-1 text-[13px] font-semibold text-[#888ea8]">Tevu Help Assistant</p>
                         </div>
                         <div className="bruno-header-actions">
                             <p className="bruno-context">Viewing: {screen}</p>
