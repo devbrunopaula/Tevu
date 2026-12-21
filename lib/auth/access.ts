@@ -48,6 +48,8 @@ const PUBLIC_PATHS = [
     '/api/mailgun/inbound',
     // POST /api/fuel/ocr authenticates Bearer JWT and cookies in the route handler.
     '/api/fuel/ocr',
+    // POST /api/documents/scan authenticates Bearer JWT and cookies in the route handler.
+    '/api/documents/scan',
     '/api/v1',
     '/docs',
     '/api/auth/passkey/authenticate',
