@@ -39,6 +39,8 @@ test('loads migration applies without the storage schema', async () => {
         await db.exec(readSql('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
         await db.exec(readSql('supabase/migrations/20261218103000_dispatch_load_fields.sql'));
         await db.exec(readSql('supabase/migrations/20261218103000_dispatch_load_fields.sql'));
+        await db.exec(readSql('supabase/migrations/20271221120000_load_detail_timestamps.sql'));
+        await db.exec(readSql('supabase/migrations/20271221120000_load_detail_timestamps.sql'));
 
         const forced = await db.query<{ n: number }>(
             `SELECT count(*)::int AS n
@@ -55,10 +57,10 @@ test('loads migration applies without the storage schema', async () => {
              FROM information_schema.columns
              WHERE table_schema = 'public'
                AND table_name = 'loads'
-               AND column_name IN ('agent_code', 'driver_name', 'dispatch_status', 'pickup_at', 'delivery_at')`,
+               AND column_name IN ('agent_code', 'driver_name', 'dispatch_status', 'pickup_at', 'delivery_at', 'picked_up_at', 'delivered_at')`,
         );
         assert.equal(forced.rows[0]?.n, 2);
-        assert.equal(dispatch.rows[0]?.n, 5);
+        assert.equal(dispatch.rows[0]?.n, 7);
         assert.equal(storage.rows[0]?.bucket, null);
     } finally {
         await db.close();
@@ -122,6 +124,7 @@ test('RLS isolates loads, documents, and storage between tenants', async () => {
         await db.exec(readSql('supabase/migrations/20261218103000_dispatch_load_fields.sql'));
         await db.exec(readSql('supabase/migrations/20261218210000_user_profile_theme.sql'));
         await db.exec(readSql('supabase/migrations/20261218220000_create_operators.sql'));
+        await db.exec(readSql('supabase/migrations/20271221120000_load_detail_timestamps.sql'));
         await db.exec(readSql('supabase/tests/rls_loads.sql'));
 
         const loads = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.loads');

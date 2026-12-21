@@ -19,6 +19,8 @@ function visualLoad(patch: Partial<DispatchLoad> & Pick<DispatchLoad, 'id'>): Di
         deliveryDate: '2026-12-16',
         pickupAt: null,
         deliveryAt: '2026-12-16T08:00:00',
+        pickedUpAt: null,
+        deliveredAt: null,
         loadedMiles: 640,
         linehaulCents: 185000,
         fscCents: 12000,

@@ -113,6 +113,7 @@ export type LoadDocumentSummary = {
     id: string;
     docType: string;
     fileName: string;
+    createdAt?: string | null;
 };
 
 export type DispatchLoad = LoadSearchExtras & {
@@ -130,6 +131,10 @@ export type DispatchLoad = LoadSearchExtras & {
     deliveryDate: string | null;
     pickupAt: string | null;
     deliveryAt: string | null;
+    /** Instant recorded when a driver marks pickup. Distinct from the appointment in pickupAt. */
+    pickedUpAt?: string | null;
+    /** Instant recorded when a driver marks delivery. Distinct from the appointment in deliveryAt. */
+    deliveredAt?: string | null;
     loadedMiles: number | null;
     linehaulCents: number | null;
     fscCents: number | null;

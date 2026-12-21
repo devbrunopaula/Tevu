@@ -3,9 +3,16 @@
 import { LoadsLineTabs } from '@/components/loads/loads-line-tabs';
 import { LoadsPageActions } from '@/components/loads/loads-page-actions';
 import type { AppRole } from '@/lib/auth/access';
+import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+const LOAD_DETAIL_PATH = /^\/loads\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export function LoadsShell({ role, children }: { role: AppRole | null; children: ReactNode }) {
+    const pathname = usePathname();
+    if (LOAD_DETAIL_PATH.test(pathname ?? '')) {
+        return <div className="min-w-0 max-w-full overflow-x-hidden">{children}</div>;
+    }
     return (
         <div className="min-w-0 max-w-full overflow-x-hidden">
             <div className="mb-6 flex min-w-0 flex-col gap-4">
