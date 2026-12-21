@@ -288,7 +288,7 @@ export function primaryGeminiOcrModel(env: FuelOcrEnv = process.env): string {
     return env.GEMINI_OCR_MODEL?.trim() || 'gemini-2.5-flash';
 }
 
-export const GEMINI_OCR_FALLBACK_MODEL = 'gemini-2.5-flash-lite';
+export const GEMINI_OCR_FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
 export type FuelOcrImagePart = {
     mimeType: AllowedImageMime;

@@ -192,7 +192,7 @@ test('geminiGenerateFuelOcrJson falls back to flash-lite on HTTP 429', async () 
     const fetchFn = async (url: string | URL | Request) => {
         const target = String(url);
         calls.push(target);
-        if (target.includes('gemini-2.5-flash-lite')) {
+        if (target.includes('gemini-3.5-flash-lite')) {
             return new Response(
                 JSON.stringify({
                     candidates: [{ content: { parts: [{ text: JSON.stringify({ fuel_type: 'diesel', confidence: 'high' }) }] } }],
@@ -214,7 +214,7 @@ test('geminiGenerateFuelOcrJson falls back to flash-lite on HTTP 429', async () 
     assert.equal(result.ok, true);
     assert.equal(calls.length, 2);
     assert.match(calls[0], /gemini-2.5-flash:/);
-    assert.match(calls[1], /gemini-2.5-flash-lite:/);
+    assert.match(calls[1], /gemini-3.5-flash-lite:/);
 });
 
 test('runFuelOcr returns 503 when GEMINI_API_KEY is missing', async () => {
