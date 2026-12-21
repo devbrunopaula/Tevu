@@ -1,5 +1,5 @@
 import type { AppRole } from '@/lib/auth/access';
-import { cityState } from '@/lib/loads/dispatch';
+import { cityState, type LoadStatus } from '@/lib/loads/dispatch';
 import { formatCents } from '@/lib/ratecon-parser';
 
 /**
@@ -80,6 +80,8 @@ export type LoadDetailView = {
     settled: boolean;
     showFinancials: boolean;
     showDriverActions: boolean;
+    showOfficeProgressActions: boolean;
+    showStatusSelect: boolean;
     showSettledPill: boolean;
     statusPill: { label: string; tone: DetailPillTone };
     steps: DetailStep[];
@@ -104,6 +106,30 @@ export type LoadDetailView = {
 
 export function canViewLoadFinancials(role: AppRole | string | null | undefined): boolean {
     return role === 'platform_super_admin' || role === 'tenant_owner' || role === 'dispatcher';
+}
+
+/** Roles that may use one-tap pickup / delivery on Load Detail (in addition to tenant checks). */
+export function canMarkLoadProgress(role: AppRole | string | null | undefined): boolean {
+    return role === 'platform_super_admin' || role === 'tenant_owner' || role === 'dispatcher' || role === 'driver';
+}
+
+/** Roles that may set any workflow status from Load Detail (dispatchers / owners / support). */
+export function canUpdateLoadStatus(role: AppRole | string | null | undefined): boolean {
+    return role === 'platform_super_admin' || role === 'tenant_owner' || role === 'dispatcher';
+}
+
+export function assertLoadStatusMutationAllowed(
+    actor: { role: AppRole | string | null; tenantId: string | null },
+    loadTenantId: string | null,
+    mode: 'progress' | 'workflow',
+): boolean {
+    if (!loadVisibleToActor({ role: actor.role as AppRole | null, tenantId: actor.tenantId }, loadTenantId)) {
+        return false;
+    }
+    if (mode === 'progress') {
+        return canMarkLoadProgress(actor.role);
+    }
+    return canUpdateLoadStatus(actor.role);
 }
 
 export function loadVisibleToActor(actor: { role: AppRole | null; tenantId: string | null }, loadTenantId: string | null): boolean {
@@ -151,6 +177,32 @@ export function applyMarkDelivered(status: string): { ok: true; status: 'deliver
         return { ok: false, error: 'Delivery can only be marked while the load is en route.' };
     }
     return { ok: true, status: 'delivered' };
+}
+
+export type RecordedInstantRow = {
+    status: string;
+    picked_up_at: string | null;
+    delivered_at: string | null;
+};
+
+/** Fills recorded instants when office staff change workflow status manually. */
+export function workflowStatusTimestampPatch(row: RecordedInstantRow, nextStatus: LoadStatus, nowIso: string): { picked_up_at?: string; delivered_at?: string } {
+    const patch: { picked_up_at?: string; delivered_at?: string } = {};
+    if ((nextStatus === 'picked_up' || nextStatus === 'in_route') && row.picked_up_at == null) {
+        patch.picked_up_at = nowIso;
+    }
+    if ((nextStatus === 'delivered' || nextStatus === 'settled') && row.delivered_at == null) {
+        patch.delivered_at = nowIso;
+    }
+    return patch;
+}
+
+export function mergeWorkflowUpdate(
+    row: RecordedInstantRow,
+    nextStatus: LoadStatus,
+    nowIso: string,
+): { status: LoadStatus; picked_up_at?: string; delivered_at?: string } {
+    return { status: nextStatus, ...workflowStatusTimestampPatch(row, nextStatus, nowIso) };
 }
 
 export function formatDetailTimestamp(value: string, timeZone?: string): string {
@@ -251,6 +303,9 @@ export function presentLoadDetail(input: LoadDetailInput, role: AppRole | string
     const total = showFinancials ? totalRevenueCents(input) : null;
     const perMile = showFinancials ? revenuePerMile(total, input.loadedMiles) : null;
     const documents: LoadDetailDocumentRow[] = [];
+    const progressAction = driverStatusAction(input.status);
+    const showOfficeProgressActions =
+        showFinancials && canMarkLoadProgress(role) && (progressAction === 'mark-picked-up' || progressAction === 'mark-delivered');
 
     if (showFinancials) {
         documents.push({
@@ -283,6 +338,8 @@ export function presentLoadDetail(input: LoadDetailInput, role: AppRole | string
         settled,
         showFinancials,
         showDriverActions: role === 'driver',
+        showOfficeProgressActions,
+        showStatusSelect: showFinancials && canUpdateLoadStatus(role),
         showSettledPill: settled && showFinancials,
         statusPill: statusPillFor(input.status),
         steps: stepperForStatus(input.status),
