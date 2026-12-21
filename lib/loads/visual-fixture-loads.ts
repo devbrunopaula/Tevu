@@ -1,5 +1,9 @@
 import type { DispatchLoad } from '@/lib/loads/dispatch';
 
+/** Stable ids for Playwright / visual tests (column-width localStorage only). */
+export const LOADS_VISUAL_FIXTURE_USER_ID = '11111111-1111-4111-8111-111111111101';
+export const LOADS_VISUAL_FIXTURE_TENANT_ID = '22222222-2222-4222-8222-222222222202';
+
 function visualLoad(patch: Partial<DispatchLoad> & Pick<DispatchLoad, 'id'>): DispatchLoad {
     return {
         loadNumber: patch.loadNumber ?? patch.id,

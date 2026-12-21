@@ -46,6 +46,9 @@ import { MantineProvider, createTheme } from '@mantine/core';
 import '@mantine/core/styles.layer.css';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import 'mantine-datatable/styles.layer.css';
+import { ResizableColumnHeader } from '@/components/table/resizable-column-header';
+import { usePersistentColumnWidths } from '@/hooks/use-persistent-column-widths';
+import { LOADS_DISPATCH_COLUMN_WIDTH_DEFS, LOADS_DISPATCH_TABLE_ID } from '@/lib/loads/resizable-table-columns';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -274,10 +277,38 @@ const DispatchBoard = ({
         direction: sort.direction,
     };
 
+    const {
+        getWidth,
+        isCustom: customColumnWidths,
+        resetWidths: resetColumnWidths,
+        beginResize,
+        onResizeDoubleClick,
+        activeResizeColumnId,
+        resizableColumnIds,
+    } = usePersistentColumnWidths({
+        tableId: LOADS_DISPATCH_TABLE_ID,
+        userId,
+        tenantId,
+        columns: LOADS_DISPATCH_COLUMN_WIDTH_DEFS,
+    });
+
     const columns = useMemo(() => {
-        const col = (key: DispatchColumn) => DISPATCH_COLUMN_LABELS[key];
+        const col = (key: DispatchColumn) => {
+            if (resizableColumnIds.has(key)) {
+                return (
+                    <ResizableColumnHeader
+                        label={DISPATCH_COLUMN_LABELS[key]}
+                        resizable
+                        active={activeResizeColumnId === key}
+                        onResizePointerDown={(event) => beginResize(key, event)}
+                        onResizeDoubleClick={onResizeDoubleClick}
+                    />
+                );
+            }
+            return DISPATCH_COLUMN_LABELS[key];
+        };
         const align = (key: DispatchColumn) => DISPATCH_COLUMN_ALIGN[key];
-        const width = (key: DispatchColumn) => DISPATCH_COLUMN_WIDTH[key];
+        const width = (key: DispatchColumn) => (resizableColumnIds.has(key) ? getWidth(key) : DISPATCH_COLUMN_WIDTH[key]);
         const sortFn = (key: DispatchColumn) => (left: DispatchLoad, right: DispatchLoad) => compareDispatchColumn(left, right, key, sort.direction);
         return [
             {
@@ -479,7 +510,7 @@ const DispatchBoard = ({
                 ),
             },
         ];
-    }, [canDeleteLoads, deletePending, pendingId, shareFeedbackId, sort.direction]);
+    }, [activeResizeColumnId, beginResize, canDeleteLoads, deletePending, getWidth, onResizeDoubleClick, pendingId, resizableColumnIds, shareFeedbackId, sort.direction]);
 
     const selectedCount = selectedRecords.length;
     const bulkTrashDisabled = selectedCount === 0 || !canDeleteLoads || deletePending;
@@ -537,6 +568,13 @@ const DispatchBoard = ({
                             ))}
                         </div>
                         <div className="loads-dispatch-datatable datatables hidden min-w-0 overflow-x-auto md:block">
+                            {customColumnWidths ? (
+                                <div className="mb-2 flex justify-end">
+                                    <button type="button" className="text-xs font-semibold text-primary hover:underline" onClick={resetColumnWidths}>
+                                        Reset widths
+                                    </button>
+                                </div>
+                            ) : null}
                             <MantineProvider theme={dispatchMantineTheme} forceColorScheme={mantineScheme}>
                                 <DataTable
                                     highlightOnHover

@@ -596,6 +596,25 @@
         }
     }
 
+    .loads-dispatch-datatable .loads-col-header {
+        @apply relative w-full;
+    }
+
+    .loads-col-resize-handle {
+        @apply absolute end-0 top-0 z-[2] h-full w-3 shrink-0 cursor-col-resize touch-none;
+    }
+
+    .loads-col-resize-handle::after {
+        content: '';
+        @apply absolute end-0 top-1 bottom-1 w-0.5 rounded-full bg-transparent transition-colors;
+    }
+
+    .loads-col-resize-handle:hover::after,
+    .loads-col-resize-handle.loads-col-resize-handle--active::after,
+    .loads-col-resize-handle:active::after {
+        @apply bg-[#4361EE];
+    }
+
     /* code hightlight */
     pre {
         direction: ltr;
