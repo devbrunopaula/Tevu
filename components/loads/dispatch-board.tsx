@@ -50,6 +50,7 @@ import { ResizableColumnHeader } from '@/components/table/resizable-column-heade
 import { useFillTableColumnWidths } from '@/hooks/use-fill-table-column-widths';
 import { useLoadsDispatchTablePreferences } from '@/hooks/use-loads-dispatch-table-preferences';
 import { dispatchColumnWidthForBucket } from '@/lib/loads/resizable-table-columns';
+import { filledTableLayoutMode, tableColumnWidthStyle } from '@/lib/table/fill-table-column-layout';
 import type { AppRole } from '@/lib/auth/access';
 import { canSeeLoadsFinancialColumns } from '@/lib/loads/navigation';
 import { useRouter } from 'next/navigation';
@@ -312,13 +313,27 @@ const DispatchBoard = ({
         return out;
     }, [getWidth, resizableColumnIds, sizedDispatchColumns, widthBucket]);
 
-    const { containerRef: tableContainerRef, filledWidths: filledTableWidths } = useFillTableColumnWidths(
+    const { containerRef: tableContainerRef, filledWidths: filledTableWidths, fillToContainer } = useFillTableColumnWidths(
         baseTableWidths,
         sizedDispatchColumns,
         widthBucket === 'desktop' && !widthsCustom,
+        undefined,
+        widthBucket === 'tablet' && !widthsCustom,
     );
 
     const columnPixelWidth = (key: DispatchColumn) => filledTableWidths[key] ?? (resizableColumnIds.has(key) ? getWidth(key) : dispatchColumnWidthForBucket(key, widthBucket));
+    const filledColumnSum = useMemo(
+        () => sizedDispatchColumns.reduce((total, key) => total + columnPixelWidth(key), 0),
+        [columnPixelWidth, sizedDispatchColumns],
+    );
+    const columnWidthLayout = filledTableLayoutMode(fillToContainer);
+    const dataTableColumnWidth = (key: DispatchColumn) => {
+        const px = columnPixelWidth(key);
+        if (columnWidthLayout === 'percent') {
+            return `${(px / filledColumnSum) * 100}%`;
+        }
+        return px;
+    };
 
     const columns = useMemo(() => {
         const col = (key: DispatchColumn) => {
@@ -336,7 +351,7 @@ const DispatchBoard = ({
             return DISPATCH_COLUMN_LABELS[key];
         };
         const align = (key: DispatchColumn) => DISPATCH_COLUMN_ALIGN[key];
-        const width = (key: DispatchColumn) => columnPixelWidth(key);
+        const width = (key: DispatchColumn) => dataTableColumnWidth(key);
         const sortFn = (key: DispatchColumn) => (left: DispatchLoad, right: DispatchLoad) => compareDispatchColumn(left, right, key, sort.direction);
         const defs = [
             {
@@ -543,7 +558,7 @@ const DispatchBoard = ({
         activeResizeColumnId,
         beginResize,
         canDeleteLoads,
-        columnPixelWidth,
+        dataTableColumnWidth,
         deletePending,
         isColumnVisible,
         onResizeDoubleClick,

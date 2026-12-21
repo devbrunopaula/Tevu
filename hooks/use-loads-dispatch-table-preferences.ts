@@ -26,15 +26,23 @@ export type UseLoadsDispatchTablePreferencesOptions = {
     tenantId: string;
     role: AppRole | null;
     syncToProfile?: boolean;
+    ssrLayoutBucket?: import('@/lib/table/column-width-persistence').LayoutWidthBucket;
 };
 
-export function useLoadsDispatchTablePreferences({ userId, tenantId, role, syncToProfile = true }: UseLoadsDispatchTablePreferencesOptions) {
+export function useLoadsDispatchTablePreferences({
+    userId,
+    tenantId,
+    role,
+    syncToProfile = true,
+    ssrLayoutBucket,
+}: UseLoadsDispatchTablePreferencesOptions) {
     const widths = usePersistentColumnWidths({
         tableId: LOADS_DISPATCH_TABLE_ID,
         userId,
         tenantId,
         columns: loadsDispatchColumnDefsForBucket,
         syncToProfile,
+        ssrLayoutBucket,
     });
 
     const [visibility, setVisibility] = useState<LoadsColumnVisibility>(() => defaultLoadsColumnVisibility());

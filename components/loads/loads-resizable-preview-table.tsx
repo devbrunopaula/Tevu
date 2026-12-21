@@ -11,6 +11,7 @@ import {
     isLoadsResizableColumn,
     type LoadsResizableColumnId,
 } from '@/lib/loads/resizable-table-columns';
+import { filledTableLayoutMode, tableColumnWidthStyle } from '@/lib/table/fill-table-column-layout';
 import { formatRpm } from '@/lib/ratecon-parser';
 import { useMemo } from 'react';
 
@@ -19,7 +20,15 @@ type TablePrefs = Pick<
     'getWidth' | 'beginResize' | 'onResizeDoubleClick' | 'activeResizeColumnId' | 'isColumnVisible' | 'bucket' | 'isCustom'
 >;
 
-export function LoadsResizablePreviewTable({ loads, tablePrefs }: { loads: DispatchLoad[]; tablePrefs: TablePrefs }) {
+export function LoadsResizablePreviewTable({
+    loads,
+    tablePrefs,
+    ssrTableContainerWidth,
+}: {
+    loads: DispatchLoad[];
+    tablePrefs: TablePrefs;
+    ssrTableContainerWidth?: number;
+}) {
     const { getWidth, beginResize, onResizeDoubleClick, activeResizeColumnId, isColumnVisible, bucket, isCustom: widthsCustom } = tablePrefs;
     const visibleColumns = LOADS_DISPATCH_RESIZABLE_COLUMN_IDS.filter((id) => isColumnVisible(id));
 
@@ -28,16 +37,29 @@ export function LoadsResizablePreviewTable({ loads, tablePrefs }: { loads: Dispa
         [getWidth, visibleColumns],
     );
 
-    const { containerRef, filledWidths } = useFillTableColumnWidths(baseWidths, visibleColumns, bucket === 'desktop' && !widthsCustom);
+    const { containerRef, filledWidths, fillToContainer } = useFillTableColumnWidths(
+        baseWidths,
+        visibleColumns,
+        bucket === 'desktop' && !widthsCustom,
+        ssrTableContainerWidth,
+        bucket === 'tablet' && !widthsCustom,
+    );
 
     const widthFor = (id: string) => filledWidths[id] ?? getWidth(id);
+    const widthSum = useMemo(() => visibleColumns.reduce((total, id) => total + widthFor(id), 0), [visibleColumns, filledWidths, getWidth]);
+    const widthLayout = filledTableLayoutMode(fillToContainer);
+    const colWidth = (id: string) => tableColumnWidthStyle(widthFor(id), widthSum, widthLayout);
+    const tableClass =
+        widthLayout === 'percent'
+            ? 'mantine-datatable-table w-full border-collapse text-sm [table-layout:fixed]'
+            : 'mantine-datatable-table w-full min-w-max border-collapse text-sm';
 
     return (
         <div ref={containerRef} className="w-full min-w-0">
-            <table className="mantine-datatable-table w-full min-w-max border-collapse text-sm">
+            <table className={tableClass}>
                 <colgroup>
                     {visibleColumns.map((key) => (
-                        <col key={key} style={{ width: `${widthFor(key)}px` }} />
+                        <col key={key} style={colWidth(key)} />
                     ))}
                 </colgroup>
                 <thead className="mantine-datatable-header">
@@ -47,7 +69,7 @@ export function LoadsResizablePreviewTable({ loads, tablePrefs }: { loads: Dispa
                             return (
                                 <th
                                     key={key}
-                                    style={{ width: widthFor(key) }}
+                                    style={colWidth(key)}
                                     className={`!border-white-light/40 !bg-[#f6f8fa] !px-2.5 !py-2.5 !text-xs !font-semibold xl:!px-4 xl:!py-3 dark:!border-[#191e3a] dark:!bg-[#1a2941] ${thAlign}`}
                                 >
                                     <ResizableColumnHeader
@@ -64,7 +86,7 @@ export function LoadsResizablePreviewTable({ loads, tablePrefs }: { loads: Dispa
                 </thead>
                 <tbody>
                     {loads.map((load) => (
-                        <PreviewRow key={load.id} load={load} visibleColumns={visibleColumns} widthFor={widthFor} />
+                        <PreviewRow key={load.id} load={load} visibleColumns={visibleColumns} colWidth={colWidth} />
                     ))}
                 </tbody>
             </table>
@@ -75,11 +97,11 @@ export function LoadsResizablePreviewTable({ loads, tablePrefs }: { loads: Dispa
 function PreviewRow({
     load,
     visibleColumns,
-    widthFor,
+    colWidth,
 }: {
     load: DispatchLoad;
     visibleColumns: LoadsResizableColumnId[];
-    widthFor: (id: string) => number;
+    colWidth: (id: string) => { width: string };
 }) {
     const cell = '!px-2.5 !py-2.5 xl:!px-4 xl:!py-3';
     const show = (id: DispatchColumn) => visibleColumns.includes(id as LoadsResizableColumnId);
@@ -87,12 +109,12 @@ function PreviewRow({
     return (
         <tr className="mantine-datatable-row border-b border-white-light/40 dark:border-[#191e3a]">
             {show('freightBill') ? (
-                <td className={cell} style={{ width: widthFor('freightBill') }}>
+                <td className={cell} style={colWidth('freightBill')}>
                     <span className="whitespace-nowrap font-mono text-xs font-bold text-black dark:text-white-light">{load.loadNumber ?? '—'}</span>
                 </td>
             ) : null}
             {show('status') ? (
-                <td className={`${cell} text-center`} style={{ width: widthFor('status') }}>
+                <td className={`${cell} text-center`} style={colWidth('status')}>
                     {isLoadStatus(load.status) ? (
                         <StatusHoverSelect value={load.status} label={`Status for ${load.loadNumber}`} onChange={() => {}} />
                     ) : (
@@ -101,27 +123,27 @@ function PreviewRow({
                 </td>
             ) : null}
             {show('agent') ? (
-                <td className={`${cell} text-center`} style={{ width: widthFor('agent') }}>
+                <td className={`${cell} text-center`} style={colWidth('agent')}>
                     <span className="whitespace-nowrap font-semibold text-black dark:text-white-light">{agentLabel(load.agentCode)}</span>
                 </td>
             ) : null}
             {show('driver') ? (
-                <td className={cell} style={{ width: widthFor('driver') }}>
+                <td className={cell} style={colWidth('driver')}>
                     <span className="whitespace-nowrap text-sm font-semibold text-black dark:text-white-light">{driverLabel(load.driverName)}</span>
                 </td>
             ) : null}
             {show('pickup') ? (
-                <td className={cell} style={{ width: widthFor('pickup') }}>
+                <td className={cell} style={colWidth('pickup')}>
                     <LoadsPlaceLine city={load.originCity} state={load.originState} date={load.pickupDate} timestamp={load.pickupAt} />
                 </td>
             ) : null}
             {show('delivery') ? (
-                <td className={cell} style={{ width: widthFor('delivery') }}>
+                <td className={cell} style={colWidth('delivery')}>
                     <LoadsPlaceLine city={load.destinationCity} state={load.destinationState} date={load.deliveryDate} timestamp={load.deliveryAt} />
                 </td>
             ) : null}
             {show('rpm') ? (
-                <td className={`${cell} text-end`} style={{ width: widthFor('rpm') }}>
+                <td className={`${cell} text-end`} style={colWidth('rpm')}>
                     <span className="whitespace-nowrap text-sm tabular-nums">{formatRpm(load.rpm)}</span>
                 </td>
             ) : null}

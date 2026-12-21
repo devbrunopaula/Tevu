@@ -2,13 +2,20 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-/** Scale column px widths proportionally so the table fills the scroll container when under-sized. */
-export function useFillTableColumnWidths(widths: Record<string, number>, orderedColumnIds: readonly string[], enabled: boolean) {
+/** Scale column px widths to grow or shrink relative to the scroll container. */
+export function useFillTableColumnWidths(
+    widths: Record<string, number>,
+    orderedColumnIds: readonly string[],
+    growToContainer: boolean,
+    /** Visual/SSR fixtures when ResizeObserver does not run. */
+    ssrContainerWidth?: number,
+    shrinkToContainer = false,
+) {
     const containerRef = useRef<HTMLDivElement>(null);
     const [containerWidth, setContainerWidth] = useState(0);
 
     useEffect(() => {
-        if (!enabled) {
+        if (!growToContainer && !shrinkToContainer) {
             return;
         }
         const el = containerRef.current;
@@ -20,26 +27,40 @@ export function useFillTableColumnWidths(widths: Record<string, number>, ordered
         const observer = new ResizeObserver(measure);
         observer.observe(el);
         return () => observer.disconnect();
-    }, [enabled]);
+    }, [growToContainer, shrinkToContainer]);
 
-    const filledWidths = useMemo(() => {
-        if (!enabled || containerWidth <= 0) {
-            return widths;
-        }
+    const { filledWidths, fillToContainer } = useMemo(() => {
+        const targetWidth = containerWidth > 0 ? containerWidth : (ssrContainerWidth ?? 0);
         const sum = orderedColumnIds.reduce((total, id) => total + (widths[id] ?? 0), 0);
-        if (sum <= 0 || sum >= containerWidth) {
-            return widths;
+        if (targetWidth <= 0 || sum <= 0) {
+            return { filledWidths: widths, fillToContainer: false };
         }
-        const ratio = containerWidth / sum;
-        const next: Record<string, number> = { ...widths };
-        for (const id of orderedColumnIds) {
-            const base = widths[id];
-            if (base != null) {
-                next[id] = Math.round(base * ratio);
+        if (sum < targetWidth && growToContainer) {
+            const ratio = targetWidth / sum;
+            const next: Record<string, number> = { ...widths };
+            for (const id of orderedColumnIds) {
+                const base = widths[id];
+                if (base != null) {
+                    next[id] = Math.round(base * ratio);
+                }
             }
+            return { filledWidths: next, fillToContainer: true };
         }
-        return next;
-    }, [containerWidth, enabled, orderedColumnIds, widths]);
+        if (sum > targetWidth && shrinkToContainer) {
+            const cellPaddingFudge = orderedColumnIds.length * 14;
+            const effectiveTarget = Math.max(280, targetWidth - cellPaddingFudge);
+            const ratio = effectiveTarget / sum;
+            const next: Record<string, number> = { ...widths };
+            for (const id of orderedColumnIds) {
+                const base = widths[id];
+                if (base != null) {
+                    next[id] = Math.round(base * ratio);
+                }
+            }
+            return { filledWidths: next, fillToContainer: false };
+        }
+        return { filledWidths: widths, fillToContainer: false };
+    }, [containerWidth, growToContainer, orderedColumnIds, shrinkToContainer, ssrContainerWidth, widths]);
 
-    return { containerRef, filledWidths };
+    return { containerRef, filledWidths, fillToContainer };
 }

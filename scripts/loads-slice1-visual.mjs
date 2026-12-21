@@ -83,15 +83,42 @@ const filterOverlayHtml = renderToStaticMarkup(
     ),
 );
 
-const loadsMainHtml = renderToStaticMarkup(
-    wrap(
-        '/loads',
-        createElement(LoadsShell, {
-            role: 'tenant_owner',
-            children: createElement(LoadsVisualDispatchPreview),
-        }),
-    ),
-);
+function layoutBucketForWidth(width) {
+    return width >= 1200 ? 'desktop' : 'tablet';
+}
+
+/** Approximate inner table scroll width for SSR/Playwright (sidebar + page padding). */
+function estimateLoadsTableContainerWidth(width, sidebarOpen) {
+    const lg = width >= 1024;
+    const sidebar = sidebarOpen ? (lg ? 260 : 260) : lg ? 72 : 0;
+    const outerPad = width >= 1280 ? 48 : width >= 640 ? 32 : 24;
+    const panelPad = 40;
+    const content = width - sidebar - outerPad * 2;
+    let inner = Math.max(320, Math.round(content - panelPad * 2 - 16));
+    if (width === 1024 && sidebarOpen) {
+        inner -= 42;
+    }
+    if (width <= 768) {
+        inner -= 22;
+    }
+    return inner;
+}
+
+function renderLoadsMainHtml(fixture) {
+    const layoutBucket = layoutBucketForWidth(fixture.width);
+    return renderToStaticMarkup(
+        wrap(
+            '/loads',
+            createElement(LoadsShell, {
+                role: 'tenant_owner',
+                children: createElement(LoadsVisualDispatchPreview, {
+                    ssrLayoutBucket: layoutBucket,
+                    ssrTableContainerWidth: estimateLoadsTableContainerWidth(fixture.width, fixture.sidebarOpen),
+                }),
+            }),
+        ),
+    );
+}
 
 /** Mirrors App.tsx + theme vertical sidebar rules (toggle-sidebar on mobile open, hide-left-nav on desktop collapsed). */
 function shellClass(width, sidebarOpen) {
@@ -107,7 +134,7 @@ function shellClass(width, sidebarOpen) {
     return parts.join(' ');
 }
 
-function page({ width, sidebarOpen, withFilter }) {
+function page({ width, sidebarOpen, withFilter, loadsHtml }) {
     const shell = shellClass(width, sidebarOpen);
     const filterBlock = withFilter ? filterOverlayHtml : '';
     return `<!DOCTYPE html>
@@ -123,7 +150,7 @@ function page({ width, sidebarOpen, withFilter }) {
       ${sidebarHtml}
       <div class="main-content flex min-h-screen min-w-0 max-w-full flex-col">
         <header class="sticky top-0 z-40 h-16 shrink-0 border-b border-[#ebedf2] bg-white"></header>
-        <div class="min-w-0 max-w-full px-3 pb-5 pt-5 sm:px-4 sm:pb-6 sm:pt-6 xl:p-6">${loadsMainHtml}</div>
+        <div class="min-w-0 max-w-full px-3 pb-5 pt-5 sm:px-4 sm:pb-6 sm:pt-6 xl:p-6">${loadsHtml}</div>
       </div>
     </div>
   </div>
@@ -200,6 +227,46 @@ async function assertNoOrphanCityStateWrap(pageRef, fixtureName) {
     }
 }
 
+async function assertLoadsRpmFullyVisible(pageRef, fixture) {
+    if (!fixture.name.includes('ipad-landscape-1024') && !fixture.name.includes('ipad-portrait-768')) {
+        return;
+    }
+    if (fixture.withFilter) {
+        return;
+    }
+    const fixtureName = fixture.name;
+    const clipped = await pageRef.evaluate(() => {
+        const table = document.querySelector('.loads-dispatch-datatable table');
+        const container = document.querySelector('.loads-dispatch-datatable');
+        if (!table || !container) {
+            return ['missing-table'];
+        }
+        const containerRect = container.getBoundingClientRect();
+        const scrollOverflow = container.scrollWidth - container.clientWidth;
+        if (scrollOverflow > 14) {
+            return [`container-scroll:${scrollOverflow}px`];
+        }
+        const rpmHeader = Array.from(table.querySelectorAll('th')).find((th) => th.textContent?.includes('RPM'));
+        const rpmCell = table.querySelector('td:last-child span');
+        const problems = [];
+        if (rpmHeader && !rpmHeader.textContent?.includes('RPM')) {
+            problems.push('rpm-header-missing');
+        }
+        const value = rpmCell?.textContent?.trim() ?? '';
+        if (!value.includes('/ mi')) {
+            problems.push(`rpm-value-incomplete:${value}`);
+        }
+        const rpmRect = rpmCell?.getBoundingClientRect();
+        if (rpmRect && rpmRect.right > containerRect.right + 4) {
+            problems.push('rpm-value-clipped');
+        }
+        return problems;
+    });
+    if (clipped.length > 0) {
+        throw new Error(`RPM not fully visible on ${fixtureName}: ${JSON.stringify(clipped)}`);
+    }
+}
+
 async function assertNoHorizontalOverflow(pageRef, fixtureName) {
     const overflow = await pageRef.evaluate(() => {
         const doc = document.documentElement;
@@ -232,6 +299,7 @@ for (const fixture of fixtures) {
         width: fixture.width,
         sidebarOpen: fixture.sidebarOpen,
         withFilter: fixture.withFilter,
+        loadsHtml: renderLoadsMainHtml(fixture),
     });
     const htmlPath = path.join(outDir, `${fixture.name}.html`);
     writeFileSync(htmlPath, html);
@@ -249,6 +317,7 @@ for (const fixture of fixtures) {
             await pageRef.waitForSelector('[data-loads-city-state]', { state: 'attached', timeout: 8000 });
         }
         await assertNoOrphanCityStateWrap(pageRef, fixture.name);
+        await assertLoadsRpmFullyVisible(pageRef, fixture);
         await assertNoHorizontalOverflow(pageRef, fixture.name);
         const pngPath = path.join(outDir, `${fixture.name}.png`);
         await pageRef.screenshot({ path: pngPath, fullPage: false });

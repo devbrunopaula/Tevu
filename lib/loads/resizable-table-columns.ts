@@ -14,7 +14,7 @@ const MIN_MAX: Record<LoadsResizableColumnId, Pick<ColumnWidthDef, 'minWidth' | 
     driver: { minWidth: 72, maxWidth: 168 },
     pickup: { minWidth: 100, maxWidth: 240 },
     delivery: { minWidth: 100, maxWidth: 240 },
-    rpm: { minWidth: 56, maxWidth: 104 },
+    rpm: { minWidth: 72, maxWidth: 104 },
 };
 
 export function dispatchColumnWidthForBucket(column: DispatchColumn, bucket: LayoutWidthBucket): number {

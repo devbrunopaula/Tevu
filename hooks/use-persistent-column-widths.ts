@@ -33,14 +33,24 @@ export type UsePersistentColumnWidthsOptions = {
     columns: readonly ColumnWidthDef[] | ColumnDefsForBucket;
     /** When false, skips Supabase sync (visual fixtures). Defaults to true. */
     syncToProfile?: boolean;
+    /** Playwright/SSR fixtures — seed bucket defaults before client effects run. */
+    ssrLayoutBucket?: LayoutWidthBucket;
 };
 
-export function usePersistentColumnWidths({ tableId, userId, tenantId, columns: columnsInput, syncToProfile = true }: UsePersistentColumnWidthsOptions) {
+export function usePersistentColumnWidths({
+    tableId,
+    userId,
+    tenantId,
+    columns: columnsInput,
+    syncToProfile = true,
+    ssrLayoutBucket,
+}: UsePersistentColumnWidthsOptions) {
     const columnDefsForBucket = typeof columnsInput === 'function' ? columnsInput : () => columnsInput;
-    const [bucket, setBucket] = useState<LayoutWidthBucket>('desktop');
+    const seedBucket = ssrLayoutBucket ?? 'desktop';
+    const [bucket, setBucket] = useState<LayoutWidthBucket>(seedBucket);
     const columns = useMemo(() => columnDefsForBucket(bucket), [bucket, columnDefsForBucket]);
     const defaults = useMemo(() => defaultWidthsMap(columns), [columns]);
-    const [widths, setWidths] = useState<Record<string, number>>(() => defaultWidthsMap(columnDefsForBucket('desktop')));
+    const [widths, setWidths] = useState<Record<string, number>>(() => defaultWidthsMap(columnDefsForBucket(seedBucket)));
     const [activeResizeColumnId, setActiveResizeColumnId] = useState<string | null>(null);
     const dragRef = useRef<ResizeDrag | null>(null);
     const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
