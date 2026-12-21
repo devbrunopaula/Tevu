@@ -47,7 +47,9 @@ import '@mantine/core/styles.layer.css';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import 'mantine-datatable/styles.layer.css';
 import { ResizableColumnHeader } from '@/components/table/resizable-column-header';
+import { useFillTableColumnWidths } from '@/hooks/use-fill-table-column-widths';
 import { useLoadsDispatchTablePreferences } from '@/hooks/use-loads-dispatch-table-preferences';
+import { dispatchColumnWidthForBucket } from '@/lib/loads/resizable-table-columns';
 import type { AppRole } from '@/lib/auth/access';
 import { canSeeLoadsFinancialColumns } from '@/lib/loads/navigation';
 import { useRouter } from 'next/navigation';
@@ -290,7 +292,33 @@ const DispatchBoard = ({
         setColumnVisible,
         isColumnVisible,
         resetTableColumns,
+        bucket: widthBucket,
+        isCustom: widthsCustom,
     } = useLoadsDispatchTablePreferences({ userId, tenantId, role });
+
+    const sizedDispatchColumns = useMemo(
+        () =>
+            (['freightBill', 'status', 'agent', 'driver', 'dispatch', 'pickup', 'delivery', 'rpm', 'pod', 'rateCon'] as const).filter((key) =>
+                isColumnVisible(key),
+            ),
+        [isColumnVisible],
+    );
+
+    const baseTableWidths = useMemo(() => {
+        const out: Record<string, number> = {};
+        for (const key of sizedDispatchColumns) {
+            out[key] = resizableColumnIds.has(key) ? getWidth(key) : dispatchColumnWidthForBucket(key, widthBucket);
+        }
+        return out;
+    }, [getWidth, resizableColumnIds, sizedDispatchColumns, widthBucket]);
+
+    const { containerRef: tableContainerRef, filledWidths: filledTableWidths } = useFillTableColumnWidths(
+        baseTableWidths,
+        sizedDispatchColumns,
+        widthBucket === 'desktop' && !widthsCustom,
+    );
+
+    const columnPixelWidth = (key: DispatchColumn) => filledTableWidths[key] ?? (resizableColumnIds.has(key) ? getWidth(key) : dispatchColumnWidthForBucket(key, widthBucket));
 
     const columns = useMemo(() => {
         const col = (key: DispatchColumn) => {
@@ -308,7 +336,7 @@ const DispatchBoard = ({
             return DISPATCH_COLUMN_LABELS[key];
         };
         const align = (key: DispatchColumn) => DISPATCH_COLUMN_ALIGN[key];
-        const width = (key: DispatchColumn) => (resizableColumnIds.has(key) ? getWidth(key) : DISPATCH_COLUMN_WIDTH[key]);
+        const width = (key: DispatchColumn) => columnPixelWidth(key);
         const sortFn = (key: DispatchColumn) => (left: DispatchLoad, right: DispatchLoad) => compareDispatchColumn(left, right, key, sort.direction);
         const defs = [
             {
@@ -511,7 +539,19 @@ const DispatchBoard = ({
             },
         ];
         return defs.filter((column) => isColumnVisible(column.accessor as DispatchColumn));
-    }, [activeResizeColumnId, beginResize, canDeleteLoads, deletePending, getWidth, isColumnVisible, onResizeDoubleClick, pendingId, resizableColumnIds, shareFeedbackId, sort.direction]);
+    }, [
+        activeResizeColumnId,
+        beginResize,
+        canDeleteLoads,
+        columnPixelWidth,
+        deletePending,
+        isColumnVisible,
+        onResizeDoubleClick,
+        pendingId,
+        resizableColumnIds,
+        shareFeedbackId,
+        sort.direction,
+    ]);
 
     const selectedCount = selectedRecords.length;
     const bulkTrashDisabled = selectedCount === 0 || !canDeleteLoads || deletePending;
@@ -584,7 +624,7 @@ const DispatchBoard = ({
                                 </article>
                             ))}
                         </div>
-                        <div className="loads-dispatch-datatable datatables hidden min-w-0 overflow-x-auto md:block">
+                        <div ref={tableContainerRef} className="loads-dispatch-datatable datatables hidden min-w-0 w-full overflow-x-auto md:block">
                             <MantineProvider theme={dispatchMantineTheme} forceColorScheme={mantineScheme}>
                                 <DataTable
                                     highlightOnHover

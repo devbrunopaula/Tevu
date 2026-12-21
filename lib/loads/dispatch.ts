@@ -78,7 +78,7 @@ export const DISPATCH_COLUMN_ALIGN: Record<DispatchColumn, 'left' | 'center' | '
     rateCon: 'center',
 };
 
-/** DataTable column widths (px) — content-sized; pickup/delivery fit nowrap city+state on iPad. */
+/** Desktop (≥1200px) DataTable column widths (px). */
 export const DISPATCH_COLUMN_WIDTH: Record<DispatchColumn, number> = {
     freightBill: 100,
     status: 108,
@@ -92,7 +92,21 @@ export const DISPATCH_COLUMN_WIDTH: Record<DispatchColumn, number> = {
     rateCon: 72,
 };
 
-/** Seven-column preview subset (toolbar screenshots) — sum ~696px at default padding. */
+/** Tablet (<1200px) defaults — tighter so seven columns + RPM stay inside the card (~634px + padding). */
+export const DISPATCH_COLUMN_WIDTH_TABLET: Record<DispatchColumn, number> = {
+    freightBill: 86,
+    status: 108,
+    agent: 50,
+    driver: 98,
+    dispatch: 88,
+    pickup: 106,
+    delivery: 110,
+    rpm: 76,
+    pod: 48,
+    rateCon: 68,
+};
+
+/** Seven-column preview subset (toolbar screenshots). */
 export const LOADS_TABLE_PREVIEW_COLUMNS = ['freightBill', 'status', 'agent', 'driver', 'pickup', 'delivery', 'rpm'] as const;
 
 export type LoadDocumentSummary = {

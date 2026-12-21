@@ -51,7 +51,7 @@ test('loads table keeps city and state on one nowrap segment', () => {
     assert.match(route, /whitespace-nowrap/);
     assert.match(board, /LoadsPlaceLine/);
     assert.match(board, /LoadRouteNowrap/);
-    assert.match(board, /loads-dispatch-datatable datatables hidden min-w-0 overflow-x-auto md:block/);
+    assert.match(board, /loads-dispatch-datatable datatables hidden min-w-0 w-full overflow-x-auto md:block/);
     assert.match(board, /panel !p-3 sm:!p-5/);
     const contentAnimation = read('components/layouts/content-animation.tsx');
     assert.match(contentAnimation, /pathname\?\.startsWith\('\/loads'\)/);
@@ -60,7 +60,9 @@ test('loads table keeps city and state on one nowrap segment', () => {
     assert.match(dispatch, /DISPATCH_COLUMN_WIDTH/);
     assert.match(dispatch, /LOADS_TABLE_PREVIEW_COLUMNS/);
     assert.match(read('styles/tailwind.css'), /loads-dispatch-datatable .mantine-datatable-table/);
-    assert.match(read('styles/tailwind.css'), /width: max-content/);
+    assert.match(read('styles/tailwind.css'), /width: 100%/);
+    assert.match(read('styles/tailwind.css'), /min-width: max-content/);
+    assert.match(dispatch, /DISPATCH_COLUMN_WIDTH_TABLET/);
     assert.match(fixture, /originCity: 'Orlando'/);
     assert.match(fixture, /destinationCity: 'Charlotte'/);
     assert.match(fixture, /destinationState: 'NC'/);

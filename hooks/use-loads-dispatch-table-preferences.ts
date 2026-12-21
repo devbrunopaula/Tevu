@@ -13,7 +13,7 @@ import {
 } from '@/lib/loads/column-visibility';
 import { isDispatchDataColumnVisible } from '@/lib/loads/column-visibility';
 import type { DispatchColumn } from '@/lib/loads/dispatch';
-import { LOADS_DISPATCH_COLUMN_WIDTH_DEFS, LOADS_DISPATCH_TABLE_ID } from '@/lib/loads/resizable-table-columns';
+import { LOADS_DISPATCH_TABLE_ID, loadsDispatchColumnDefsForBucket } from '@/lib/loads/resizable-table-columns';
 import {
     readColumnVisibilityFromLocalStorage,
     writeColumnVisibilityToLocalStorage,
@@ -33,7 +33,7 @@ export function useLoadsDispatchTablePreferences({ userId, tenantId, role, syncT
         tableId: LOADS_DISPATCH_TABLE_ID,
         userId,
         tenantId,
-        columns: LOADS_DISPATCH_COLUMN_WIDTH_DEFS,
+        columns: loadsDispatchColumnDefsForBucket,
         syncToProfile,
     });
 

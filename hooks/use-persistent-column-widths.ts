@@ -17,6 +17,8 @@ import {
 } from '@/lib/table/column-width-persistence';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+export type ColumnDefsForBucket = (bucket: LayoutWidthBucket) => readonly ColumnWidthDef[];
+
 type ResizeDrag = {
     columnId: string;
     pointerId: number;
@@ -28,15 +30,17 @@ export type UsePersistentColumnWidthsOptions = {
     tableId: string;
     userId: string;
     tenantId: string;
-    columns: readonly ColumnWidthDef[];
+    columns: readonly ColumnWidthDef[] | ColumnDefsForBucket;
     /** When false, skips Supabase sync (visual fixtures). Defaults to true. */
     syncToProfile?: boolean;
 };
 
-export function usePersistentColumnWidths({ tableId, userId, tenantId, columns, syncToProfile = true }: UsePersistentColumnWidthsOptions) {
-    const defaults = useMemo(() => defaultWidthsMap(columns), [columns]);
+export function usePersistentColumnWidths({ tableId, userId, tenantId, columns: columnsInput, syncToProfile = true }: UsePersistentColumnWidthsOptions) {
+    const columnDefsForBucket = typeof columnsInput === 'function' ? columnsInput : () => columnsInput;
     const [bucket, setBucket] = useState<LayoutWidthBucket>('desktop');
-    const [widths, setWidths] = useState<Record<string, number>>(() => ({ ...defaults }));
+    const columns = useMemo(() => columnDefsForBucket(bucket), [bucket, columnDefsForBucket]);
+    const defaults = useMemo(() => defaultWidthsMap(columns), [columns]);
+    const [widths, setWidths] = useState<Record<string, number>>(() => defaultWidthsMap(columnDefsForBucket('desktop')));
     const [activeResizeColumnId, setActiveResizeColumnId] = useState<string | null>(null);
     const dragRef = useRef<ResizeDrag | null>(null);
     const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

@@ -8,7 +8,8 @@ import {
     patchLoadsColumnWidthsProfile,
     readLoadsColumnWidthsForBucket,
 } from '../lib/account/loads-column-widths';
-import { LOADS_DISPATCH_COLUMN_WIDTH_DEFS } from '../lib/loads/resizable-table-columns';
+import { loadsDispatchColumnDefsForBucket } from '../lib/loads/resizable-table-columns';
+import { DISPATCH_COLUMN_WIDTH_TABLET } from '../lib/loads/dispatch';
 import {
     clampColumnWidth,
     columnWidthLocalStorageKey,
@@ -20,8 +21,10 @@ import {
 } from '../lib/table/column-width-persistence';
 
 const root = process.cwd();
-const SAMPLE_COLUMNS = LOADS_DISPATCH_COLUMN_WIDTH_DEFS.slice(0, 2);
-const pickupDef = LOADS_DISPATCH_COLUMN_WIDTH_DEFS.find((col) => col.id === 'pickup')!;
+const DESKTOP_COLUMNS = loadsDispatchColumnDefsForBucket('desktop');
+const TABLET_COLUMNS = loadsDispatchColumnDefsForBucket('tablet');
+const SAMPLE_COLUMNS = DESKTOP_COLUMNS.slice(0, 2);
+const pickupDef = DESKTOP_COLUMNS.find((col) => col.id === 'pickup')!;
 
 function read(relativePath: string) {
     return readFileSync(path.join(root, relativePath), 'utf8');
@@ -48,17 +51,31 @@ test('resolveColumnWidths fills defaults and ignores unknown ids', () => {
 });
 
 test('reset width map matches defaults', () => {
-    const custom = resolveColumnWidths(LOADS_DISPATCH_COLUMN_WIDTH_DEFS, { pickup: 200, delivery: 200 });
-    assert.equal(widthsDifferFromDefaults(LOADS_DISPATCH_COLUMN_WIDTH_DEFS, custom), true);
-    const reset = resolveColumnWidths(LOADS_DISPATCH_COLUMN_WIDTH_DEFS, null);
-    assert.equal(widthsDifferFromDefaults(LOADS_DISPATCH_COLUMN_WIDTH_DEFS, reset), false);
+    const custom = resolveColumnWidths(DESKTOP_COLUMNS, { pickup: 200, delivery: 200 });
+    assert.equal(widthsDifferFromDefaults(DESKTOP_COLUMNS, custom), true);
+    const reset = resolveColumnWidths(DESKTOP_COLUMNS, null);
+    assert.equal(widthsDifferFromDefaults(DESKTOP_COLUMNS, reset), false);
+});
+
+test('tablet bucket defaults sum under iPad landscape card width', () => {
+    const sum = TABLET_COLUMNS.reduce((total, col) => total + col.defaultWidth, 0);
+    const expected =
+        DISPATCH_COLUMN_WIDTH_TABLET.freightBill +
+        DISPATCH_COLUMN_WIDTH_TABLET.status +
+        DISPATCH_COLUMN_WIDTH_TABLET.agent +
+        DISPATCH_COLUMN_WIDTH_TABLET.driver +
+        DISPATCH_COLUMN_WIDTH_TABLET.pickup +
+        DISPATCH_COLUMN_WIDTH_TABLET.delivery +
+        DISPATCH_COLUMN_WIDTH_TABLET.rpm;
+    assert.equal(sum, expected);
+    assert.equal(sum, 634);
 });
 
 test('sanitizeStoredOverrides drops default-equivalent widths', () => {
-    const freight = LOADS_DISPATCH_COLUMN_WIDTH_DEFS.find((col) => col.id === 'freightBill')!;
-    const onlyDefault = sanitizeStoredOverrides(LOADS_DISPATCH_COLUMN_WIDTH_DEFS, { freightBill: freight.defaultWidth });
+    const freight = DESKTOP_COLUMNS.find((col) => col.id === 'freightBill')!;
+    const onlyDefault = sanitizeStoredOverrides(DESKTOP_COLUMNS, { freightBill: freight.defaultWidth });
     assert.equal(onlyDefault, null);
-    const custom = sanitizeStoredOverrides(LOADS_DISPATCH_COLUMN_WIDTH_DEFS, { freightBill: freight.defaultWidth + 10 });
+    const custom = sanitizeStoredOverrides(DESKTOP_COLUMNS, { freightBill: freight.defaultWidth + 10 });
     assert.deepEqual(custom, { freightBill: freight.defaultWidth + 10 });
 });
 

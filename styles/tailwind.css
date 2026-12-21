@@ -575,9 +575,11 @@
         @apply !border-white-light/40 !px-3 !py-3 dark:!border-[#191e3a];
     }
 
-    .loads-dispatch-datatable .mantine-datatable-table {
-        width: max-content;
-        max-width: 100%;
+    .loads-dispatch-datatable .mantine-datatable-table,
+    .loads-dispatch-datatable table.mantine-datatable-table {
+        width: 100%;
+        min-width: max-content;
+        max-width: none;
     }
     .loads-dispatch-datatable .mantine-datatable-header th,
     .loads-dispatch-datatable .mantine-datatable-row td {
@@ -586,6 +588,14 @@
     .loads-dispatch-datatable table.mantine-datatable-table thead th,
     .loads-dispatch-datatable table.mantine-datatable-table tbody td {
         @apply !px-2.5 !py-2.5;
+    }
+    @media (max-width: 1199px) {
+        .loads-dispatch-datatable .mantine-datatable-header th,
+        .loads-dispatch-datatable .mantine-datatable-row td,
+        .loads-dispatch-datatable table.mantine-datatable-table thead th,
+        .loads-dispatch-datatable table.mantine-datatable-table tbody td {
+            @apply !px-2 !py-2.5;
+        }
     }
     @media (min-width: 1280px) {
         .loads-dispatch-datatable .mantine-datatable-header th,
