@@ -1,5 +1,8 @@
+import { BillingBoard } from '@/components/loads/billing-board';
+import { DEFAULT_WEEK_DEFINITION } from '@/lib/account/week-definition';
 import { requireAccess } from '@/lib/auth/session';
 import { canSeeLoadsBilling } from '@/lib/loads/navigation';
+import { getTenantWeekDefinition, listTenantLoads } from '@/lib/loads/queries';
 import { redirect } from 'next/navigation';
 import React from 'react';
 
@@ -10,10 +13,17 @@ export default async function LoadsBillingPage() {
     if (!canSeeLoadsBilling(access.role)) {
         redirect('/loads');
     }
+    const listed = access.tenant ? await listTenantLoads(access.tenant.id) : { loads: [], error: null };
+    const weekDefinition = access.tenant ? await getTenantWeekDefinition(access.tenant.id) : null;
+
     return (
-        <div className="panel">
-            <h2 className="text-lg font-semibold text-black dark:text-white-light">Billing</h2>
-            <p className="mt-2 text-sm text-white-dark">Load billing summaries will appear here. Nothing is listed yet.</p>
-        </div>
+        <BillingBoard
+            loads={listed.loads}
+            error={listed.error}
+            hasCarrier={Boolean(access.tenant)}
+            tenantId={access.tenant?.id ?? ''}
+            userId={access.user.id}
+            weekDefinition={weekDefinition ?? DEFAULT_WEEK_DEFINITION}
+        />
     );
 }

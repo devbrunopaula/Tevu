@@ -62,7 +62,7 @@ test('reset visibility clears stored hidden columns on profile', () => {
 test('filter modal renders columns section with reset affordance', () => {
     const modal = read('components/loads/loads-filter-modal.tsx');
     assert.match(modal, /Columns/);
-    assert.match(modal, /Reset columns/);
+    assert.match(modal, /Reset Defaults/);
     assert.match(modal, /LOADS_FILTER_COLUMN_ROWS/);
     assert.match(modal, /Always on/);
 });

@@ -9,10 +9,10 @@ import { LOADS_SEARCH_PLACEHOLDER } from '@/lib/loads/search';
 import Link from 'next/link';
 import type { AppRole } from '@/lib/auth/access';
 import type { LoadsColumnVisibility, LoadsToggleableColumnId } from '@/lib/loads/column-visibility';
-import { useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { LoadsDatePreset } from '@/lib/loads/filters';
 
-const COMPACT_SELECT_CLASS = 'form-select min-h-[44px] min-w-0 shrink-0';
+const COMPACT_SELECT_CLASS = 'form-select min-h-[38px] min-w-0 shrink-0';
 
 export function LoadsToolbar({
     query,
@@ -24,6 +24,7 @@ export function LoadsToolbar({
     columnVisibility,
     onColumnVisibilityChange,
     onResetTableColumns,
+    deleteAction,
 }: {
     query: string;
     onQueryChange: (value: string) => void;
@@ -34,8 +35,10 @@ export function LoadsToolbar({
     columnVisibility?: LoadsColumnVisibility;
     onColumnVisibilityChange?: (columnId: LoadsToggleableColumnId, visible: boolean) => void;
     onResetTableColumns?: () => void;
+    deleteAction?: ReactNode;
 }) {
     const [filterOpen, setFilterOpen] = useState(false);
+    const filterButtonRef = useRef<HTMLButtonElement>(null);
     const filterCount = activeLoadsFilterCount(filters);
 
     const setToolbarDate = (preset: LoadsDatePreset) => {
@@ -51,22 +54,17 @@ export function LoadsToolbar({
             <div className="loads-toolbar mb-4 min-w-0 max-w-full">
                 <div className="loads-toolbar-inner">
                     <div className="loads-toolbar-search relative min-w-0">
-                        <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-white-dark">
-                            <IconSearch className="h-4.5 w-4.5" />
-                        </span>
                         <input
                             type="search"
                             value={query}
                             onChange={(event) => onQueryChange(event.target.value)}
                             placeholder={LOADS_SEARCH_PLACEHOLDER}
                             aria-label="Search loads"
-                            className="form-input w-full min-w-0 ps-10 pe-8"
+                            className="form-input h-[38px] w-full min-w-0 pe-10"
                         />
-                        {query ? (
-                            <button type="button" className="absolute end-2 top-1/2 -translate-y-1/2 px-1 text-lg leading-none text-white-dark" aria-label="Clear search" onClick={() => onQueryChange('')}>
-                                ×
-                            </button>
-                        ) : null}
+                        <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[#888ea8]">
+                            <IconSearch className="h-4 w-4" />
+                        </span>
                     </div>
                     <div className="loads-toolbar-secondary min-w-0">
                         <div className="loads-toolbar-selects min-w-0">
@@ -101,20 +99,27 @@ export function LoadsToolbar({
                             </select>
                         </div>
                         <div className="loads-toolbar-actions min-w-0">
+                            {deleteAction}
                             {draftCount > 0 ? (
                                 <Link
                                     href="/loads/import"
-                                    className="loads-toolbar-drafts inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#e2a03f]/40 bg-[#fff8eb] px-3 text-sm font-semibold text-[#b45309] shadow-none hover:bg-[#fff1d6] dark:border-warning/35 dark:bg-warning/10 dark:text-warning max-[499px]:flex-1 sm:px-4"
+                                    className="loads-toolbar-drafts inline-flex h-[38px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-[#e2a03f] bg-[#fff9ed] px-3 text-sm font-semibold text-[#e2a03f] shadow-none hover:bg-[#fff4dc]"
                                 >
                                     Drafts
-                                    <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-[#e2a03f] px-1 text-xs font-bold text-white">{draftCount}</span>
+                                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e2a03f] px-1 text-[11px] font-bold text-white">{draftCount}</span>
                                 </Link>
                             ) : null}
-                            <button type="button" className="loads-toolbar-filter btn btn-outline-primary relative min-h-[44px] shrink-0 whitespace-nowrap max-[499px]:flex-1" onClick={() => setFilterOpen(true)}>
-                                <IconFilter className="ltr:mr-2 rtl:ml-2" />
+                            <button
+                                ref={filterButtonRef}
+                                type="button"
+                                className={`loads-toolbar-filter btn btn-outline-primary relative h-[38px] shrink-0 whitespace-nowrap ${filterOpen ? '!border-[#4361ee] !bg-[#eaf1ff]' : ''}`}
+                                onClick={() => setFilterOpen((open) => !open)}
+                                aria-expanded={filterOpen}
+                            >
+                                <IconFilter className="h-4 w-4 ltr:mr-2 rtl:ml-2" />
                                 Filter
                                 {filterCount > 0 ? (
-                                    <span className="absolute -end-1.5 -top-1.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-white">
+                                    <span className="absolute -end-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-white">
                                         {filterCount}
                                     </span>
                                 ) : null}
@@ -125,6 +130,7 @@ export function LoadsToolbar({
             </div>
             <LoadsFilterModal
                 open={filterOpen}
+                anchorRef={filterButtonRef}
                 applied={filters}
                 onClose={() => setFilterOpen(false)}
                 onApply={onFiltersChange}

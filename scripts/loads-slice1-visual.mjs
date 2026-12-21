@@ -253,7 +253,7 @@ async function assertLoadsRpmFullyVisible(pageRef, fixture) {
             problems.push('rpm-header-missing');
         }
         const value = rpmCell?.textContent?.trim() ?? '';
-        if (!value.includes('/ mi')) {
+        if (!/^\$\d+\.\d{2}$/.test(value)) {
             problems.push(`rpm-value-incomplete:${value}`);
         }
         const rpmRect = rpmCell?.getBoundingClientRect();
