@@ -25,13 +25,13 @@ import { useSyncedAvatarUrl } from '@/lib/account/use-avatar-sync';
 import { activeNavHref, canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { isCoreSignedInRoute } from '@/lib/navigation/core-routes';
 import type { TrialBannerModel } from '@/lib/billing/trial-banner';
-import { saveHideLeftNav } from '@/lib/account/client-settings';
+import { sidebarSupportsSlimStrip } from '@/lib/navigation/sidebar-viewport';
 import { isProfileLanguage } from '@/lib/account/settings';
 import { saveAccountPreferences } from '@/lib/account/client-settings';
 import { saveProfileTheme } from '@/lib/theme/profile-theme';
 import type { ThemePreference } from '@/lib/theme/preference';
 import { IRootState } from '@/store';
-import { setHideLeftNav, toggleSidebar, toggleTheme } from '@/store/themeConfigSlice';
+import { openSidebar, toggleSidebar, toggleTheme } from '@/store/themeConfigSlice';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
@@ -109,10 +109,8 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                             type="button"
                             className={`collapse-icon flex flex-none shrink-0 rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary ltr:ml-2 rtl:mr-2 dark:bg-dark/40 dark:text-[#d0d2d6] dark:hover:bg-dark/60 dark:hover:text-primary ${themeConfig.hideLeftNav ? '' : 'lg:hidden'}`}
                             onClick={() => {
-                                if (window.innerWidth >= 1024) {
-                                    const next = !themeConfig.hideLeftNav;
-                                    dispatch(setHideLeftNav(next));
-                                    void saveHideLeftNav(next);
+                                if (typeof window !== 'undefined' && sidebarSupportsSlimStrip(window.innerWidth)) {
+                                    dispatch(openSidebar());
                                     return;
                                 }
                                 dispatch(toggleSidebar());

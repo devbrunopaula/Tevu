@@ -173,7 +173,7 @@
         @apply ltr:ml-0 rtl:mr-0;
     }
     .vertical .sidebar {
-        @apply ltr:left-0 rtl:right-0 ltr:-translate-x-full rtl:translate-x-full lg:ltr:translate-x-0 lg:rtl:translate-x-0;
+        @apply w-[260px] ltr:left-0 rtl:right-0 ltr:-translate-x-full rtl:translate-x-full lg:ltr:translate-x-0 lg:rtl:translate-x-0;
     }
     .vertical.toggle-sidebar .sidebar {
         @apply ltr:translate-x-0 rtl:translate-x-0 lg:ltr:-translate-x-full lg:rtl:translate-x-full;
@@ -189,36 +189,40 @@
         @apply lg:ltr:-translate-x-full lg:rtl:translate-x-full;
     }
 
-    /* Collapsible vertical layouts */
+    /* Collapsible vertical layouts — iPhone (<768) overlay drawer; iPad+ slim strip when idle-collapsed. */
     .collapsible-vertical .sidebar {
-        @apply ltr:left-0 rtl:right-0 ltr:-translate-x-full rtl:translate-x-full lg:w-[70px] lg:ltr:translate-x-0 lg:rtl:translate-x-0;
+        @apply w-[260px] ltr:left-0 rtl:right-0 max-md:ltr:-translate-x-full max-md:rtl:translate-x-full md:w-[70px] md:ltr:translate-x-0 md:rtl:translate-x-0;
     }
     .collapsible-vertical.toggle-sidebar .sidebar {
-        @apply ltr:translate-x-0 rtl:translate-x-0 lg:w-[260px];
+        @apply max-md:ltr:translate-x-0 max-md:rtl:translate-x-0 md:w-[260px];
     }
     .collapsible-vertical.toggle-sidebar .sidebar .nav-item > a {
         @apply w-auto;
     }
-    .collapsible-vertical.toggle-sidebar .main-content {
-        @apply lg:w-[calc(100%-260px)] lg:ltr:ml-[260px] lg:rtl:mr-[260px];
+    .collapsible-vertical.toggle-sidebar .main-container .main-content {
+        @apply md:w-[calc(100%-260px)] md:ltr:ml-[260px] md:rtl:mr-[260px] lg:ltr:ml-[260px] lg:rtl:mr-[260px];
     }
 
     .collapsible-vertical .sidebar .sub-menu {
-        @apply lg:hidden;
+        @apply md:hidden;
     }
     .collapsible-vertical.toggle-sidebar .sidebar .sub-menu {
         @apply block;
     }
-    .collapsible-vertical .main-content {
-        @apply lg:w-[calc(100%-70px)] lg:ltr:ml-[70px] lg:rtl:mr-[70px];
+    .collapsible-vertical .main-container .main-content {
+        @apply max-md:w-full max-md:ltr:ml-0 max-md:rtl:mr-0 md:w-[calc(100%-70px)] md:ltr:ml-[70px] md:rtl:mr-[70px] lg:ltr:ml-[70px] lg:rtl:mr-[70px];
     }
     .collapsible-vertical .sidebar .collapse-icon,
-    .collapsible-vertical .main-logo > span {
-        @apply transition-opacity duration-300 lg:opacity-0;
+    .collapsible-vertical .sidebar .pin-sidebar,
+    .collapsible-vertical .main-logo > span,
+    .collapsible-vertical .sidebar .sidebar-link-text {
+        @apply transition-opacity duration-300 md:opacity-0;
     }
     .collapsible-vertical.toggle-sidebar .collapse-icon,
-    .collapsible-vertical.toggle-sidebar .main-logo > span {
-        @apply duration-500 lg:opacity-100;
+    .collapsible-vertical.toggle-sidebar .pin-sidebar,
+    .collapsible-vertical.toggle-sidebar .main-logo > span,
+    .collapsible-vertical.toggle-sidebar .sidebar .sidebar-link-text {
+        @apply duration-500 md:opacity-100;
     }
     .collapsible-vertical.toggle-sidebar .sidebar .collapse-icon {
         @apply flex rotate-0;
@@ -235,6 +239,9 @@
     .collapsible-vertical.toggle-sidebar .sidebar ul > h2 svg {
         @apply hidden;
     }
+    .collapsible-vertical .pin-sidebar {
+        @apply hidden md:flex;
+    }
 
     @media (hover: hover) and (pointer: fine) {
         .collapsible-vertical .sidebar {
@@ -245,10 +252,14 @@
             @apply block;
         }
         .collapsible-vertical .sidebar:hover .collapse-icon {
-            @apply flex rotate-180 duration-500 lg:opacity-100;
+            @apply flex rotate-180 duration-500 md:opacity-100;
         }
-        .collapsible-vertical .sidebar:hover .main-logo > span {
-            @apply duration-500 lg:opacity-100;
+        .collapsible-vertical .sidebar:hover .pin-sidebar {
+            @apply flex duration-500 md:opacity-100;
+        }
+        .collapsible-vertical .sidebar:hover .main-logo > span,
+        .collapsible-vertical .sidebar:hover .sidebar-link-text {
+            @apply duration-500 md:opacity-100;
         }
         .collapsible-vertical .sidebar:hover ul > h2 span {
             @apply inline;

@@ -22,11 +22,13 @@ import { shouldCloseMobileDrawer } from '@/lib/navigation/mobile-sidebar';
 import { LOADS_SECTION_PATHS, LOADS_SIDEBAR_ITEMS, canSeeLoadsBilling, initialLoadsSidebarMenu, isLoadsAreaPath } from '@/lib/loads/navigation';
 import { SETTINGS_NAV_ITEMS } from '@/lib/settings/navigation';
 import { IRootState } from '@/store';
-import { saveHideLeftNav } from '@/lib/account/client-settings';
-import { resetToggleSidebar, setHideLeftNav, toggleSidebar } from '@/store/themeConfigSlice';
+import { resetToggleSidebar, toggleSidebar } from '@/store/themeConfigSlice';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useSidebarIdleCollapse } from '@/hooks/use-sidebar-idle-collapse';
+import IconBookmark from '@/components/icon/icon-bookmark';
+import { sidebarSupportsSlimStrip } from '@/lib/navigation/sidebar-viewport';
+import { useEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react';
 import AnimateHeight from 'react-animate-height';
 import { useDispatch, useSelector } from 'react-redux';
 
@@ -64,10 +66,10 @@ function SectionHeading({ label }: { label: string }) {
 function SidebarLink({ href, label, Icon, active }: { href: string; label: string; Icon: SidebarIcon; active: boolean }) {
     return (
         <li className="menu nav-item">
-            <Link href={href} prefetch className={active ? 'active group' : 'group'}>
+            <Link href={href} prefetch className={active ? 'active group' : 'group'} title={label} data-sidebar-tooltip={label}>
                 <div className="flex items-center">
                     <Icon className="shrink-0 group-hover:!text-primary" />
-                    <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{label}</span>
+                    <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{label}</span>
                 </div>
             </Link>
         </li>
@@ -81,6 +83,8 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
     const [currentMenu, setCurrentMenu] = useState<string>(() => initialSidebarMenu(pathname));
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const semidark = useSelector((state: IRootState) => state.themeConfig.semidark);
+    const navRef = useRef<HTMLElement | null>(null);
+    const { togglePin, expandFromStrip, collapseNow, pinned } = useSidebarIdleCollapse(navRef);
     const sidebarOpenRef = useRef(themeConfig.sidebar);
     sidebarOpenRef.current = themeConfig.sidebar;
     const closeMobileDrawer = () => {
@@ -102,6 +106,12 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
         requestAnimationFrame(() => {
             closeMobileDrawer();
         });
+    };
+    const onSidebarShellClick = (event: MouseEvent<HTMLElement>) => {
+        if (typeof window !== 'undefined' && sidebarSupportsSlimStrip(window.innerWidth) && !themeConfig.sidebar) {
+            expandFromStrip();
+        }
+        onSidebarNavigate(event);
     };
     const toggleMenu = (value: string) => {
         setCurrentMenu((oldValue) => {
@@ -161,8 +171,10 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
     return (
         <div className={semidark ? 'dark' : ''}>
             <nav
-                className={`sidebar fixed bottom-0 top-0 z-50 h-full min-h-screen w-[260px] shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
-                onClick={onSidebarNavigate}
+                ref={navRef}
+                data-testid="app-sidebar"
+                className={`sidebar fixed bottom-0 top-0 z-50 h-full min-h-screen shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
+                onClick={onSidebarShellClick}
             >
                 <div className="h-full bg-white dark:bg-black">
                     <div className="flex items-center justify-between px-4 py-3">
@@ -173,29 +185,40 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             </span>
                         </Link>
 
-                        <button
-                            type="button"
-                            className="collapse-icon flex h-8 w-8 items-center rounded-full transition duration-300 hover:bg-gray-500/10 rtl:rotate-180 dark:text-white-light dark:hover:bg-dark-light/10"
-                            onClick={() => {
-                                if (window.innerWidth >= 1024) {
-                                    const next = !themeConfig.hideLeftNav;
-                                    dispatch(setHideLeftNav(next));
-                                    void saveHideLeftNav(next);
-                                    return;
-                                }
-                                dispatch(toggleSidebar());
-                            }}
-                        >
-                            <IconCaretsDown className="m-auto rotate-90" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                            <button
+                                type="button"
+                                data-testid="sidebar-pin-toggle"
+                                className={`pin-sidebar flex h-8 w-8 items-center rounded-full transition duration-300 hover:bg-gray-500/10 dark:text-white-light dark:hover:bg-dark-light/10 ${pinned ? 'text-primary' : 'opacity-70'}`}
+                                onClick={togglePin}
+                                aria-pressed={pinned}
+                                title={pinned ? 'Unpin sidebar' : 'Keep sidebar open'}
+                            >
+                                <IconBookmark className="m-auto h-5 w-5" bookmark={pinned} />
+                            </button>
+                            <button
+                                type="button"
+                                data-testid="sidebar-collapse-toggle"
+                                className="collapse-icon flex h-8 w-8 items-center rounded-full transition duration-300 hover:bg-gray-500/10 rtl:rotate-180 dark:text-white-light dark:hover:bg-dark-light/10"
+                                onClick={() => {
+                                    if (typeof window !== 'undefined' && sidebarSupportsSlimStrip(window.innerWidth)) {
+                                        collapseNow();
+                                        return;
+                                    }
+                                    dispatch(toggleSidebar());
+                                }}
+                            >
+                                <IconCaretsDown className="m-auto rotate-90" />
+                            </button>
+                        </div>
                     </div>
                     <div className="relative h-[calc(100vh-80px)] overflow-y-auto overscroll-contain touch-pan-y">
                         <ul className="relative space-y-0.5 p-4 py-0 font-semibold">
                             <li className="menu nav-item">
-                                <Link href="/" prefetch className={isSidebarLinkActive(pathname, '/') ? 'active group' : 'group'}>
+                                <Link href="/" prefetch className={isSidebarLinkActive(pathname, '/') ? 'active group' : 'group'} title={t('dashboard')} data-sidebar-tooltip={t('dashboard')}>
                                     <div className="flex items-center">
                                         <IconMenuDashboard className="shrink-0 group-hover:!text-primary" />
-                                        <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('dashboard')}</span>
+                                        <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('dashboard')}</span>
                                     </div>
                                 </Link>
                             </li>

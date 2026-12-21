@@ -86,9 +86,12 @@ function App({
         return () => media.removeEventListener('change', onChange);
     }, [deviceTheme, dispatch, themeConfig.theme]);
 
+    const shellMenu =
+        themeConfig.menu === 'vertical' || themeConfig.menu === 'collapsible-vertical' ? 'collapsible-vertical' : themeConfig.menu;
+
     return (
         <div
-            className={`${(themeConfig.sidebar && 'toggle-sidebar') || ''} ${(navReady ? themeConfig.hideLeftNav : initialHideLeftNav) ? 'hide-left-nav' : ''} ${themeConfig.menu} ${themeConfig.layout} ${
+            className={`${(themeConfig.sidebar && 'toggle-sidebar') || ''} ${(navReady ? themeConfig.hideLeftNav : initialHideLeftNav) ? 'hide-left-nav' : ''} ${shellMenu} ${themeConfig.layout} ${
                 themeConfig.rtlClass
             } main-section relative w-full max-w-full overflow-x-clip font-nunito text-sm font-normal antialiased`}
         >

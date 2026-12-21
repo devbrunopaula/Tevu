@@ -5,6 +5,7 @@ import { effectiveTheme, isDarkAppearance, isThemePreference } from '@/lib/theme
 const initialState = {
     isDarkMode: false,
     sidebar: false,
+    sidebarPinned: false,
     hideLeftNav: false,
     theme: themeConfig.theme,
     menu: themeConfig.menu,
@@ -73,9 +74,15 @@ const themeConfigSlice = createSlice({
         resetToggleSidebar(state) {
             state.sidebar = false;
         },
+        setSidebarPinned(state, { payload }) {
+            state.sidebarPinned = payload === true;
+        },
+        openSidebar(state) {
+            state.sidebar = true;
+        },
     },
 });
 
-export const { toggleTheme, toggleMenu, toggleLayout, toggleRTL, toggleAnimation, toggleNavbar, toggleSemidark, toggleSidebar, setHideLeftNav, resetToggleSidebar } = themeConfigSlice.actions;
+export const { toggleTheme, toggleMenu, toggleLayout, toggleRTL, toggleAnimation, toggleNavbar, toggleSemidark, toggleSidebar, setHideLeftNav, resetToggleSidebar, setSidebarPinned, openSidebar } = themeConfigSlice.actions;
 
 export default themeConfigSlice.reducer;
