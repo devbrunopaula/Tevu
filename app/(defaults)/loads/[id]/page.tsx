@@ -1,5 +1,6 @@
 import LoadDetail from '@/components/loads/load-detail';
 import { requireAccess } from '@/lib/auth/session';
+import { loadVisibleToActor, presentLoadDetail } from '@/lib/loads/detail';
 import { isUuid } from '@/lib/loads/files';
 import { getTenantLoad } from '@/lib/loads/queries';
 import { Metadata } from 'next';
@@ -11,11 +12,11 @@ export const metadata: Metadata = {
 };
 
 const LoadDetailPage = async ({ params }: { params: { id: string } }) => {
-    await requireAccess('/loads');
+    const access = await requireAccess('/loads');
     if (!isUuid(params.id)) {
         notFound();
     }
-    const result = await getTenantLoad(params.id);
+    const result = await getTenantLoad(params.id, { role: access.role, tenantId: access.tenant?.id ?? null });
     if (result.error) {
         return (
             <div className="panel">
@@ -23,10 +24,38 @@ const LoadDetailPage = async ({ params }: { params: { id: string } }) => {
             </div>
         );
     }
-    if (!result.load) {
+    if (!result.load || !loadVisibleToActor({ role: access.role, tenantId: access.tenant?.id ?? null }, result.tenantId)) {
         notFound();
     }
-    return <LoadDetail load={result.load} />;
+
+    const view = presentLoadDetail(
+        {
+            id: result.load.id,
+            loadNumber: result.load.loadNumber,
+            status: result.load.status,
+            agentCode: result.load.agentCode,
+            brokerOrAgent: result.load.brokerOrAgent,
+            driverName: result.load.driverName,
+            truckNumber: result.load.truckNumber,
+            originCity: result.load.originCity,
+            originState: result.load.originState,
+            destinationCity: result.load.destinationCity,
+            destinationState: result.load.destinationState,
+            pickedUpAt: result.load.pickedUpAt ?? null,
+            deliveredAt: result.load.deliveredAt ?? null,
+            loadedMiles: result.load.loadedMiles,
+            linehaulCents: result.load.linehaulCents,
+            fscCents: result.load.fscCents,
+            accessorialsCents: result.load.accessorialsCents,
+            bcoSharePercent: result.load.bcoSharePercent,
+            bcoGrossCents: result.load.bcoGrossCents,
+            rpm: result.load.rpm,
+            documents: result.load.documents,
+        },
+        access.role,
+    );
+
+    return <LoadDetail view={view} />;
 };
 
 export default LoadDetailPage;

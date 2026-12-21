@@ -1,11 +1,14 @@
 import { DEFAULT_WEEK_DEFINITION, weekDefinitionFromRow, type WeekDefinition } from '@/lib/account/week-definition';
+import type { AppRole } from '@/lib/auth/access';
 import type { DispatchLoad, LoadDocumentSummary } from '@/lib/loads/dispatch';
+import { canViewLoadFinancials } from '@/lib/loads/detail';
 import { searchExtrasFromPayload } from '@/lib/loads/search';
 import type { ParsedStop } from '@/lib/ratecon-parser';
 import { createClient } from '@/lib/supabase/server';
 
-const LOAD_COLUMNS = [
+const LOAD_BASE_COLUMNS = [
     'id',
+    'tenant_id',
     'load_number',
     'status',
     'agent_code',
@@ -19,19 +22,21 @@ const LOAD_COLUMNS = [
     'delivery_date',
     'pickup_at',
     'delivery_at',
+    'picked_up_at',
+    'delivered_at',
     'loaded_miles',
-    'linehaul_cents',
-    'fsc_cents',
-    'accessorials_cents',
-    'bco_share_percent',
-    'bco_gross_cents',
-    'rpm',
     'broker_or_agent',
     'parsed_payload',
     'created_at',
     'updated_at',
-    'load_documents(id, doc_type, file_name)',
-].join(', ');
+    'load_documents(id, doc_type, file_name, created_at)',
+];
+
+const LOAD_MONEY_COLUMNS = ['linehaul_cents', 'fsc_cents', 'accessorials_cents', 'bco_share_percent', 'bco_gross_cents', 'rpm'];
+
+const LOAD_COLUMNS = [...LOAD_BASE_COLUMNS, ...LOAD_MONEY_COLUMNS].join(', ');
+
+const LOAD_OPERATIONAL_COLUMNS = LOAD_BASE_COLUMNS.join(', ');
 
 const LOAD_BILLING_COLUMNS = ['payment_due', 'invoice_amount_cents', 'amount_received_cents'].join(', ');
 
@@ -44,7 +49,7 @@ function missingBillingColumn(message: string | undefined): boolean {
 
 const UNAVAILABLE = 'Saved loads are not available yet. Apply the latest migration to this dev database.';
 
-type DocumentRow = { id: string; doc_type: string; file_name: string };
+type DocumentRow = { id: string; doc_type: string; file_name: string; created_at?: string | null };
 
 type LoadRow = {
     id: string;
@@ -59,8 +64,11 @@ type LoadRow = {
     destination_state: string | null;
     pickup_date: string | null;
     delivery_date: string | null;
+    tenant_id?: string | null;
     pickup_at: string | null;
     delivery_at: string | null;
+    picked_up_at?: string | null;
+    delivered_at?: string | null;
     loaded_miles: number | string | null;
     linehaul_cents: number | string | null;
     fsc_cents: number | string | null;
@@ -95,19 +103,29 @@ export async function getTenantWeekDefinition(tenantId: string): Promise<WeekDef
     }
 }
 
-async function selectLoads(filter: { column: 'tenant_id' | 'id'; value: string }, single: boolean) {
+async function selectLoads(
+    filter: { column: 'tenant_id' | 'id'; value: string },
+    single: boolean,
+    options?: { columns?: string; tenantId?: string | null },
+) {
+    const columns = options?.columns ?? `${LOAD_COLUMNS}, ${LOAD_BILLING_COLUMNS}`;
     const supabase = createClient();
-    const withBilling = supabase.from('loads').select(`${LOAD_COLUMNS}, ${LOAD_BILLING_COLUMNS}`);
-    const scoped = filter.column === 'tenant_id' ? withBilling.eq('tenant_id', filter.value) : withBilling.eq('id', filter.value);
-    const ordered = filter.column === 'tenant_id' ? scoped.order('delivery_date', { ascending: false }).limit(500) : scoped;
-    const first = single ? await ordered.maybeSingle() : await ordered;
-    if (!first.error || !missingBillingColumn(first.error.message)) {
+    const run = (select: string) => {
+        let query = supabase.from('loads').select(select).eq(filter.column, filter.value);
+        if (options?.tenantId) {
+            query = query.eq('tenant_id', options.tenantId);
+        }
+        if (filter.column === 'tenant_id') {
+            query = query.order('delivery_date', { ascending: false }).limit(500);
+        }
+        return single ? query.maybeSingle() : query;
+    };
+    const first = await run(columns);
+    if (!first.error || !columns.includes('payment_due') || !missingBillingColumn(first.error.message)) {
         return first;
     }
-    const plain = supabase.from('loads').select(LOAD_COLUMNS);
-    const retryScoped = filter.column === 'tenant_id' ? plain.eq('tenant_id', filter.value) : plain.eq('id', filter.value);
-    const retryOrdered = filter.column === 'tenant_id' ? retryScoped.order('delivery_date', { ascending: false }).limit(500) : retryScoped;
-    return single ? retryOrdered.maybeSingle() : retryOrdered;
+    const fallback = columns.replace(`, ${LOAD_BILLING_COLUMNS}`, '');
+    return run(fallback);
 }
 
 export async function listTenantLoads(tenantId: string): Promise<{ loads: DispatchLoad[]; error: string | null }> {
@@ -116,29 +134,45 @@ export async function listTenantLoads(tenantId: string): Promise<{ loads: Dispat
         if (error) {
             return { loads: [], error: UNAVAILABLE };
         }
-        return { loads: ((data as unknown as LoadRow[] | null) ?? []).map(mapLoad), error: null };
+        return { loads: ((data as unknown as LoadRow[] | null) ?? []).map((row) => mapLoad(row)), error: null };
     } catch {
         return { loads: [], error: UNAVAILABLE };
     }
 }
 
-export async function getTenantLoad(loadId: string): Promise<{ load: DispatchLoad | null; error: string | null }> {
+export async function getTenantLoad(
+    loadId: string,
+    scope: { role: AppRole; tenantId: string | null },
+): Promise<{ load: DispatchLoad | null; tenantId: string | null; error: string | null }> {
+    const empty = { load: null, tenantId: null, error: null as string | null };
     try {
-        const { data, error } = await selectLoads({ column: 'id', value: loadId }, true);
+        if (scope.role !== 'platform_super_admin' && !scope.tenantId) {
+            return empty;
+        }
+        const financials = canViewLoadFinancials(scope.role);
+        const columns = financials ? `${LOAD_COLUMNS}, ${LOAD_BILLING_COLUMNS}` : LOAD_OPERATIONAL_COLUMNS;
+        const { data, error } = await selectLoads({ column: 'id', value: loadId }, true, {
+            columns,
+            tenantId: scope.role === 'platform_super_admin' ? null : scope.tenantId,
+        });
         if (error) {
-            return { load: null, error: UNAVAILABLE };
+            return { load: null, tenantId: null, error: UNAVAILABLE };
         }
         if (!data) {
-            return { load: null, error: null };
+            return empty;
         }
-        return { load: mapLoad(data as unknown as LoadRow), error: null };
+        const row = data as unknown as LoadRow;
+        const load = mapLoad(row, financials);
+        return { load, tenantId: row.tenant_id ?? scope.tenantId, error: null };
     } catch {
-        return { load: null, error: UNAVAILABLE };
+        return { load: null, tenantId: null, error: UNAVAILABLE };
     }
 }
 
-function mapLoad(row: LoadRow): DispatchLoad {
-    const documents = (row.load_documents ?? []).map(mapDocument);
+function mapLoad(row: LoadRow, includeFinancials = true): DispatchLoad {
+    const documents = (row.load_documents ?? [])
+        .filter((document) => includeFinancials || document.doc_type !== 'rate_confirmation')
+        .map(mapDocument);
     const rateConfirmation = documents.find((document) => document.docType === 'rate_confirmation') ?? null;
     const parsedStops = readStops(row.parsed_payload);
     const searchExtras = searchExtrasFromPayload(row.parsed_payload);
@@ -158,13 +192,15 @@ function mapLoad(row: LoadRow): DispatchLoad {
         deliveryDate: row.delivery_date,
         pickupAt: row.pickup_at,
         deliveryAt: row.delivery_at,
+        pickedUpAt: row.picked_up_at ?? null,
+        deliveredAt: row.delivered_at ?? null,
         loadedMiles: asNumber(row.loaded_miles),
-        linehaulCents: asNumber(row.linehaul_cents),
-        fscCents: asNumber(row.fsc_cents),
-        accessorialsCents: asNumber(row.accessorials_cents),
-        bcoSharePercent: asNumber(row.bco_share_percent),
-        bcoGrossCents: asNumber(row.bco_gross_cents),
-        rpm: asNumber(row.rpm),
+        linehaulCents: includeFinancials ? asNumber(row.linehaul_cents) : null,
+        fscCents: includeFinancials ? asNumber(row.fsc_cents) : null,
+        accessorialsCents: includeFinancials ? asNumber(row.accessorials_cents) : null,
+        bcoSharePercent: includeFinancials ? asNumber(row.bco_share_percent) : null,
+        bcoGrossCents: includeFinancials ? asNumber(row.bco_gross_cents) : null,
+        rpm: includeFinancials ? asNumber(row.rpm) : null,
         brokerOrAgent: row.broker_or_agent,
         stopCount: readStopCount(row.parsed_payload) ?? (parsedStops.length > 0 ? parsedStops.length : null),
         stops: parsedStops,
@@ -173,14 +209,14 @@ function mapLoad(row: LoadRow): DispatchLoad {
         documents,
         createdAt: row.created_at,
         updatedAt: row.updated_at,
-        paymentDue: row.payment_due ?? null,
-        invoiceAmountCents: asNumber(row.invoice_amount_cents ?? null),
-        amountReceivedCents: asNumber(row.amount_received_cents ?? null),
+        paymentDue: includeFinancials ? (row.payment_due ?? null) : null,
+        invoiceAmountCents: includeFinancials ? asNumber(row.invoice_amount_cents ?? null) : null,
+        amountReceivedCents: includeFinancials ? asNumber(row.amount_received_cents ?? null) : null,
     };
 }
 
 function mapDocument(row: DocumentRow): LoadDocumentSummary {
-    return { id: row.id, docType: row.doc_type, fileName: row.file_name };
+    return { id: row.id, docType: row.doc_type, fileName: row.file_name, createdAt: row.created_at ?? null };
 }
 
 function asNumber(value: number | string | null): number | null {

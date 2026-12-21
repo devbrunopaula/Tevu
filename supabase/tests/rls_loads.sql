@@ -143,10 +143,30 @@ END
 $storage_cross$;
 
 SELECT public._dashve_test_expect(
-  'driver A can sign their own PDF',
+  'driver A cannot sign a rate confirmation',
   (SELECT count(*) FROM storage.objects WHERE name = '00000000-0000-4000-8000-0000000000b1/rate-confirmations/a.pdf'),
+  0
+);
+
+INSERT INTO storage.objects (bucket_id, name, owner_id)
+VALUES (
+  'load-documents',
+  '00000000-0000-4000-8000-0000000000b1/pod/a.pdf',
+  auth.uid()::text
+);
+
+SELECT public._dashve_test_expect(
+  'driver A can sign their own POD',
+  (SELECT count(*) FROM storage.objects WHERE name = '00000000-0000-4000-8000-0000000000b1/pod/a.pdf'),
   1
 );
+
+WITH deleted AS (
+  DELETE FROM storage.objects
+  WHERE name = '00000000-0000-4000-8000-0000000000b1/pod/a.pdf'
+  RETURNING 1
+)
+SELECT public._dashve_test_expect('driver A can remove an unlinked POD', (SELECT count(*) FROM deleted), 1);
 
 SELECT set_config('storage.operation', 'storage.object.get_authenticated', true);
 SELECT public._dashve_test_expect('driver A cannot download the PDF directly', (SELECT count(*) FROM storage.objects), 0);
@@ -167,6 +187,12 @@ SELECT
   auth.uid()
 FROM public.loads
 WHERE load_number = 'FB-A-1';
+
+SELECT public._dashve_test_expect(
+  'driver A cannot read a rate confirmation row',
+  (SELECT count(*) FROM public.load_documents WHERE file_name = 'a.pdf'),
+  0
+);
 
 WITH deleted AS (
   DELETE FROM storage.objects
@@ -404,7 +430,7 @@ SELECT public.save_imported_load(
 );
 
 SELECT public._dashve_test_expect('import RPC stores the computed gross', (SELECT bco_gross_cents FROM public.loads WHERE load_number = 'FB-RPC-1'), 80000);
-SELECT public._dashve_test_expect('import RPC stores the document', (SELECT count(*) FROM public.load_documents WHERE file_name = 'rpc.pdf'), 1);
+SELECT public._dashve_test_expect('driver cannot read the imported rate confirmation', (SELECT count(*) FROM public.load_documents WHERE file_name = 'rpc.pdf'), 0);
 SELECT public._dashve_test_expect_text('import stores the agency code in uppercase', (SELECT agent_code FROM public.loads WHERE load_number = 'FB-RPC-1'), 'KCH');
 SELECT public._dashve_test_expect_text('import stores the synthetic driver name', (SELECT driver_name FROM public.loads WHERE load_number = 'FB-RPC-1'), 'Riley Sample');
 SELECT public._dashve_test_expect_text('import defaults dispatch status to not sent', (SELECT dispatch_status FROM public.loads WHERE load_number = 'FB-RPC-1'), 'not_sent');
@@ -416,6 +442,26 @@ SET status = 'delivered', dispatch_status = 'confirmed'
 WHERE load_number = 'FB-A-1';
 SELECT public._dashve_test_expect_text('driver can mark their load delivered', (SELECT status FROM public.loads WHERE load_number = 'FB-A-1'), 'delivered');
 SELECT public._dashve_test_expect_text('driver can confirm dispatch on their load', (SELECT dispatch_status FROM public.loads WHERE load_number = 'FB-A-1'), 'confirmed');
+
+DO $driver_settled$
+BEGIN
+  UPDATE public.loads SET status = 'settled' WHERE load_number = 'FB-A-1';
+  RAISE EXCEPTION 'driver settle unexpectedly succeeded';
+EXCEPTION
+  WHEN insufficient_privilege THEN
+    NULL;
+END
+$driver_settled$;
+
+DO $driver_billing$
+BEGIN
+  UPDATE public.loads SET linehaul_cents = 1 WHERE load_number = 'FB-A-1';
+  RAISE EXCEPTION 'driver billing update unexpectedly succeeded';
+EXCEPTION
+  WHEN insufficient_privilege THEN
+    NULL;
+END
+$driver_billing$;
 
 DO $bad_code$
 BEGIN
@@ -442,6 +488,8 @@ END
 $rpc_cross$;
 
 RESET ROLE;
+
+SELECT public._dashve_test_expect('imported rate confirmation row exists', (SELECT count(*) FROM public.load_documents WHERE file_name = 'rpc.pdf'), 1);
 
 SET LOCAL ROLE anon;
 

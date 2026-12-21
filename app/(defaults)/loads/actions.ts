@@ -3,9 +3,20 @@
 import { canAccessPath, type AppRole } from '@/lib/auth/access';
 import { getAccessContext } from '@/lib/auth/session';
 import { validateIsoDate, validateLoadNumber } from '@/lib/loads/billing';
+import { applyMarkDelivered, applyMarkPickedUp, canSignLoadDocument } from '@/lib/loads/detail';
 import { canSeeLoadsBilling } from '@/lib/loads/navigation';
 import { isDispatchStatus, isLoadStatus, type DispatchStatus, type LoadStatus } from '@/lib/loads/dispatch';
-import { LOAD_DOCUMENTS_BUCKET, SIGNED_URL_TTL_SECONDS, buildLoadDocumentPath, buildRateConfirmationPath, isTenantStoragePath, isUuid, validatePdfUpload } from '@/lib/loads/files';
+import {
+    LOAD_DOCUMENTS_BUCKET,
+    SIGNED_URL_TTL_SECONDS,
+    buildLoadDocumentPath,
+    buildOperationalDocumentPath,
+    buildRateConfirmationPath,
+    isTenantStoragePath,
+    isUuid,
+    validateOperationalUpload,
+    validatePdfUpload,
+} from '@/lib/loads/files';
 import { parserPayload, parseReviewedFields } from '@/lib/loads/fields';
 import { parseRateConfirmation, type ParsedRateConfirmation } from '@/lib/ratecon-parser';
 import { extractPdfText } from '@/lib/ratecon-pdf';
@@ -151,26 +162,29 @@ export async function saveImportedLoad(formData: FormData): Promise<SaveLoadResu
 }
 
 export async function createLoadDocumentUrl(documentId: string): Promise<SignedUrlResult> {
-    const access = await requireImporter();
+    const access = await requireLoadAccess();
     if (!access.ok) {
         return access;
     }
     if (!isUuid(documentId)) {
-        return { ok: false, error: 'That PDF is not available.' };
+        return { ok: false, error: 'That file is not available.' };
     }
 
     const supabase = createClient();
     const { data, error } = await supabase.from('load_documents').select('id, tenant_id, storage_path, doc_type').eq('id', documentId).maybeSingle();
     if (error || !data) {
-        return { ok: false, error: 'That PDF is not available.' };
+        return { ok: false, error: 'That file is not available.' };
     }
 
     const row = data as { id: string; tenant_id: string; storage_path: string; doc_type: string };
     if (access.role !== 'platform_super_admin' && access.tenantId !== row.tenant_id) {
-        return { ok: false, error: 'That PDF is not available.' };
+        return { ok: false, error: 'That file is not available.' };
+    }
+    if (!canSignLoadDocument(access.role, row.doc_type)) {
+        return { ok: false, error: 'That file is not available.' };
     }
     if (!isTenantStoragePath(row.tenant_id, row.storage_path)) {
-        return { ok: false, error: 'That PDF is not available.' };
+        return { ok: false, error: 'That file is not available.' };
     }
 
     const signed = await supabase.storage.from(LOAD_DOCUMENTS_BUCKET).createSignedUrl(row.storage_path, SIGNED_URL_TTL_SECONDS);
@@ -229,6 +243,9 @@ export async function updateLoadWorkflow(loadId: string, patch: { status?: strin
     const nextDispatch = patch.dispatchStatus == null ? null : patch.dispatchStatus;
     if (nextStatus == null && nextDispatch == null) {
         return { ok: false, error: 'Choose a status to save.' };
+    }
+    if (access.role === 'driver' && nextStatus != null) {
+        return { ok: false, error: 'Use the load actions to update this load.' };
     }
     if (nextStatus != null && !isLoadStatus(nextStatus)) {
         return { ok: false, error: 'That load status is not part of the dispatch workflow.' };
@@ -365,7 +382,79 @@ export async function uploadLoadPod(loadId: string, formData: FormData): Promise
         return { ok: false, error: 'That load is not available.' };
     }
 
-    const upload = await readPdf(formData);
+    return uploadOperationalDocument(access, loadId, 'pod', formData);
+}
+
+export async function uploadLoadBol(loadId: string, formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+    const access = await requireLoadAccess();
+    if (!access.ok) {
+        return access;
+    }
+    return uploadOperationalDocument(access, loadId, 'bol', formData);
+}
+
+export async function markLoadPickedUp(loadId: string): Promise<WorkflowResult> {
+    return markDriverProgress(loadId, 'pickup');
+}
+
+export async function markLoadDelivered(loadId: string): Promise<WorkflowResult> {
+    return markDriverProgress(loadId, 'delivery');
+}
+
+async function markDriverProgress(loadId: string, kind: 'pickup' | 'delivery'): Promise<WorkflowResult> {
+    const access = await requireLoadAccess();
+    if (!access.ok) {
+        return access;
+    }
+    if (access.role !== 'driver') {
+        return { ok: false, error: kind === 'pickup' ? 'Only a driver can mark this load picked up.' : 'Only a driver can mark this load delivered.' };
+    }
+    if (!isUuid(loadId)) {
+        return { ok: false, error: 'That load is not available.' };
+    }
+
+    const supabase = createClient();
+    const { data, error } = await supabase.from('loads').select('id, tenant_id, status, dispatch_status, picked_up_at, delivered_at').eq('id', loadId).maybeSingle();
+    if (error || !data) {
+        return { ok: false, error: 'That load is not available.' };
+    }
+    const row = data as { id: string; tenant_id: string; status: string; dispatch_status: string; picked_up_at: string | null; delivered_at: string | null };
+    if (access.tenantId !== row.tenant_id) {
+        return { ok: false, error: 'That load is not available.' };
+    }
+
+    const transition = kind === 'pickup' ? applyMarkPickedUp(row.status) : applyMarkDelivered(row.status);
+    if (!transition.ok) {
+        return transition;
+    }
+
+    const now = new Date().toISOString();
+    const update =
+        kind === 'pickup'
+            ? { status: transition.status, picked_up_at: row.picked_up_at ?? now }
+            : { status: transition.status, delivered_at: row.delivered_at ?? now };
+    const saved = await supabase.from('loads').update(update).eq('id', loadId).eq('tenant_id', row.tenant_id).select('status, dispatch_status').maybeSingle();
+    if (saved.error || !saved.data) {
+        return { ok: false, error: 'Could not update that load. Your carrier access may have changed.' };
+    }
+    const next = saved.data as { status: string; dispatch_status: string };
+    if (!isLoadStatus(next.status) || !isDispatchStatus(next.dispatch_status)) {
+        return { ok: false, error: 'Could not update that load. Your carrier access may have changed.' };
+    }
+    return { ok: true, status: next.status, dispatchStatus: next.dispatch_status };
+}
+
+async function uploadOperationalDocument(
+    access: { ok: true; tenantId: string | null; role: string; userId: string },
+    loadId: string,
+    kind: 'pod' | 'bol',
+    formData: FormData,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+    if (!isUuid(loadId)) {
+        return { ok: false, error: 'That load is not available.' };
+    }
+
+    const upload = await readOperationalFile(formData);
     if (!upload.ok) {
         return upload;
     }
@@ -380,28 +469,28 @@ export async function uploadLoadPod(loadId: string, formData: FormData): Promise
         return { ok: false, error: 'That load is not available.' };
     }
 
-    const storagePath = buildLoadDocumentPath(load.tenant_id, 'pod', upload.fileName);
+    const storagePath = buildOperationalDocumentPath(load.tenant_id, kind, upload.fileName, upload.file.extension);
     const uploaded = await supabase.storage.from(LOAD_DOCUMENTS_BUCKET).upload(storagePath, upload.bytes, {
-        contentType: 'application/pdf',
+        contentType: upload.file.mimeType,
         upsert: false,
     });
     if (uploaded.error || !isTenantStoragePath(load.tenant_id, storagePath)) {
-        return { ok: false, error: 'Could not store that POD in your carrier folder.' };
+        return { ok: false, error: kind === 'bol' ? 'Could not store that BOL in your carrier folder.' : 'Could not store that POD in your carrier folder.' };
     }
 
     const inserted = await supabase.from('load_documents').insert({
         tenant_id: load.tenant_id,
         load_id: load.id,
-        doc_type: 'pod',
+        doc_type: kind,
         storage_path: storagePath,
         file_name: upload.fileName,
-        mime_type: 'application/pdf',
+        mime_type: upload.file.mimeType,
         file_size_bytes: upload.bytes.byteLength,
         uploaded_by: access.userId,
     });
     if (inserted.error) {
         await supabase.storage.from(LOAD_DOCUMENTS_BUCKET).remove([storagePath]);
-        return { ok: false, error: 'Could not attach that POD to the load.' };
+        return { ok: false, error: kind === 'bol' ? 'Could not attach that BOL to the load.' : 'Could not attach that POD to the load.' };
     }
     return { ok: true };
 }
@@ -470,6 +559,24 @@ async function requireImporter(): Promise<{ ok: true; tenantId: string | null; r
         return { ok: false, error: 'Your role cannot import rate confirmations.' };
     }
     return { ok: true, tenantId: access.tenant?.id ?? null, role: access.role };
+}
+
+async function readOperationalFile(formData: FormData): Promise<{ ok: true; bytes: Uint8Array; fileName: string; file: { extension: 'pdf' | 'jpg' | 'png' | 'webp'; mimeType: string } } | { ok: false; error: string }> {
+    const file = formData.get('file');
+    if (!(file instanceof File)) {
+        return { ok: false, error: 'Choose a PDF or a photo.' };
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const valid = validateOperationalUpload({
+        fileName: file.name || 'document',
+        mimeType: file.type,
+        size: file.size,
+        bytes,
+    });
+    if (!valid.ok) {
+        return valid;
+    }
+    return { ok: true, bytes, fileName: file.name || `document.${valid.file.extension}`, file: valid.file };
 }
 
 async function readPdf(formData: FormData): Promise<{ ok: true; bytes: Uint8Array; fileName: string } | { ok: false; error: string }> {
