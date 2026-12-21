@@ -205,14 +205,14 @@ export function LoadsFilterModal({
                 </div>
                 <div>
                     <p className="mb-2 text-sm font-bold text-black dark:text-white-light">Date Range</p>
-                    <div className="flex flex-wrap gap-2 md:flex-nowrap">
+                    <div className="flex flex-wrap gap-2 md:gap-1.5">
                         {LOADS_FILTER_MODAL_DATE_PRESETS.map((preset) => {
                             const active = draft.datePreset === preset;
                             return (
                                 <button
                                     key={preset}
                                     type="button"
-                                    className={`min-h-[36px] shrink-0 rounded-full px-3 text-xs font-semibold ${
+                                    className={`min-h-[36px] shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold md:px-2.5 ${
                                         active ? 'bg-primary text-white' : 'border border-white-light bg-white text-black dark:border-[#17263c] dark:bg-black dark:text-white-light'
                                     }`}
                                     onClick={() => setPreset(preset)}
@@ -267,7 +267,7 @@ export function LoadsFilterModal({
     );
 
     const panelClass =
-        'panel flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-lg border-0 p-0 text-black dark:text-white-dark md:max-w-[620px]';
+        'panel flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-lg border-0 p-0 text-black dark:text-white-dark md:max-w-[650px]';
 
     if (!open) {
         return null;
