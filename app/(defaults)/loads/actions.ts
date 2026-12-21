@@ -353,7 +353,7 @@ export async function importLoadSettlement(input: { loadNumber: string; amountRe
     }
 
     const supabase = createClient();
-    let lookup = supabase.from('loads').select('id, bco_gross_cents, invoice_amount_cents').eq('load_number', input.loadNumber.trim());
+    let lookup = supabase.from('loads').select('id, bco_gross_cents, invoice_amount_cents').eq('load_number', input.loadNumber.trim()).neq('status', CREATE_LOAD_DRAFT_STATUS);
     if (access.role !== 'platform_super_admin' && access.tenantId) {
         lookup = lookup.eq('tenant_id', access.tenantId);
     }

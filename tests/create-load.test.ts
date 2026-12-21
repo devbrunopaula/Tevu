@@ -18,6 +18,7 @@ import {
     formatStopDate,
     formatWeightDisplay,
     intermediateStops,
+    relativeSavedLabel,
     isCreateLoadDraftStatus,
     newCreateLoadStop,
     parseStopPlace,
@@ -103,7 +104,7 @@ test('create load formatters match Figma field suffixes', () => {
     assert.equal(formatStopDate('2026-12-23'), 'Dec 23, 2026');
 });
 
-test('deadhead miles feed load summary RPM on total miles', () => {
+test('deadhead miles show in summary while Est RPM uses dispatch miles only', () => {
     const form = emptyCreateLoadForm();
     form.agencyName = 'HEM Agency';
     form.contactName = 'Maria Lopez';
@@ -123,9 +124,10 @@ test('deadhead miles feed load summary RPM on total miles', () => {
     const summary = createLoadSummary(form);
     assert.equal(summary.dispatchMiles, '860 mi');
     assert.equal(summary.deadheadMiles, '45 mi');
-    assert.equal(summary.rpm, '$2.36 / mi');
-    assert.equal(estimatedCreateLoadRpm(213500, 860, 45), 2.36);
+    assert.equal(summary.rpm, '$2.48 / mi');
+    assert.equal(estimatedCreateLoadRpm(213500, 860, 45), 2.48);
     assert.equal(estimatedCreateLoadRpm(213500, 860, null), 2.48);
+    assert.equal(relativeSavedLabel(new Date().toISOString()), 'Draft saved · just now');
 });
 
 test('trailer badge and stop address parsing', () => {
@@ -199,8 +201,15 @@ test('create load page matches Figma copy and Vristo loaders', () => {
     assert.match(form, /Trailer #/);
     assert.match(form, /formatMilesInput/);
     assert.match(form, /whitespace-nowrap/);
+    assert.match(form, /grid grid-cols-2/);
+    assert.match(form, /flex-nowrap/);
+    assert.match(form, /rounded-full bg-primary-light/);
+    assert.match(form, /data-create-load-save-status/);
+    assert.match(form, /initialDraftId \? 'saved'/);
+    assert.doesNotMatch(form, /rounded-full border border-primary/);
     assert.match(modal, />Stops</);
     assert.match(modal, /CreateLoadDateField/);
+    assert.doesNotMatch(read('components/loads/create-load-date-field.tsx'), /IconCalendar/);
     assert.match(modal, /Drop & Hook/);
     assert.match(modal, /Trailer #/);
     assert.match(modal, /Delivery # \(Appointment\)/);
@@ -215,6 +224,13 @@ test('create load page matches Figma copy and Vristo loaders', () => {
     for (const source of [form, modal, page, loading]) {
         assert.doesNotMatch(source, /tenant_id|ROW LEVEL|Supabase|Landstar/i);
     }
+});
+
+test('drafts stay out of inbound freight-bill matches and settlement lookup', () => {
+    const store = read('lib/mailgun/store.ts');
+    const actions = read('app/(defaults)/loads/actions.ts');
+    assert.match(store, /findLatestLoadByFreightBill[\s\S]+neq\('status', 'draft'\)/);
+    assert.match(actions, /importLoadSettlement[\s\S]+neq\('status', CREATE_LOAD_DRAFT_STATUS\)/);
 });
 
 test('New Load opens create, not import', () => {

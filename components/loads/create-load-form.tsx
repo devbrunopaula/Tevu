@@ -66,8 +66,13 @@ export function CreateLoadForm({
     const [resumeOpen, setResumeOpen] = useState(promptResume && initialDrafts.length > 0 && !initialDraftId);
     const [touched, setTouched] = useState<Partial<Record<keyof CreateLoadFormValue, boolean>>>({});
     const [publishErrors, setPublishErrors] = useState<ReturnType<typeof validateCreateLoadPublish>>({});
-    const [saveState, setSaveState] = useState<SaveState>('idle');
-    const [savedAt, setSavedAt] = useState<string | null>(null);
+    const [saveState, setSaveState] = useState<SaveState>(initialDraftId ? 'saved' : 'idle');
+    const [savedAt, setSavedAt] = useState<string | null>(() => {
+        if (!initialDraftId) {
+            return null;
+        }
+        return initialDrafts.find((item) => item.id === initialDraftId)?.updatedAt ?? new Date().toISOString();
+    });
     const [error, setError] = useState<string | null>(null);
     const [pending, setPending] = useState<'publish' | 'discard' | null>(null);
     const [stopsOpen, setStopsOpen] = useState(false);
@@ -83,7 +88,7 @@ export function CreateLoadForm({
     const delivery = deliveryStop(form);
     const extras = intermediateStops(form);
     const summary = useMemo(() => createLoadSummary(form), [form]);
-    const fieldError = (key: keyof CreateLoadFormValue) => (touched[key] || publishErrors[key] ? validateCreateLoadField(key, form) ?? publishErrors[key] ?? null : null);
+    const fieldError = (key: keyof CreateLoadFormValue) => (touched[key] || publishErrors[key] ? (validateCreateLoadField(key, form) ?? publishErrors[key] ?? null) : null);
 
     const patch = useCallback((partial: Partial<CreateLoadFormValue>) => {
         setForm((current) => ({ ...current, ...partial }));
@@ -233,13 +238,7 @@ export function CreateLoadForm({
                 />
             ) : null}
 
-            <CreateLoadStopsModal
-                open={stopsOpen}
-                stops={form.stops}
-                focusId={stopsFocus}
-                onClose={() => setStopsOpen(false)}
-                onSave={(stops) => patch({ stops })}
-            />
+            <CreateLoadStopsModal open={stopsOpen} stops={form.stops} focusId={stopsFocus} onClose={() => setStopsOpen(false)} onSave={(stops) => patch({ stops })} />
             <CreateLoadLocationModal
                 open={locationKind != null}
                 kind={locationKind ?? 'pickup'}
@@ -255,25 +254,23 @@ export function CreateLoadForm({
                         ← Back to Loads
                     </Link>
                 </div>
-                <div className="hidden items-center gap-2 lg:flex">
-                    <button type="button" className="btn btn-outline-primary h-[38px] min-w-[110px] whitespace-nowrap" onClick={() => void persistDraft('manual')} disabled={pending != null}>
-                        Save Draft
-                    </button>
-                    <button type="button" className="btn btn-outline-primary h-[38px] min-w-[100px] whitespace-nowrap" onClick={cancel}>
-                        Cancel
-                    </button>
-                    <button type="button" className="btn btn-primary h-[38px] min-w-[148px] whitespace-nowrap" onClick={() => void publish()} disabled={pending != null}>
-                        {pending === 'publish' ? <TevuLoader size="sm" centered={false} label="Creating load" /> : 'Create Load'}
-                    </button>
+                <div className="hidden lg:flex lg:flex-col lg:items-end">
+                    <div className="flex items-center gap-2">
+                        <button type="button" className="btn btn-outline-primary h-[38px] min-w-[110px] whitespace-nowrap" onClick={() => void persistDraft('manual')} disabled={pending != null}>
+                            Save Draft
+                        </button>
+                        <button type="button" className="btn btn-outline-primary h-[38px] min-w-[100px] whitespace-nowrap" onClick={cancel}>
+                            Cancel
+                        </button>
+                        <button type="button" className="btn btn-primary h-[38px] min-w-[148px] whitespace-nowrap" onClick={() => void publish()} disabled={pending != null}>
+                            {pending === 'publish' ? <TevuLoader size="sm" centered={false} label="Creating load" /> : 'Create Load'}
+                        </button>
+                    </div>
+                    <p className={`mt-1 min-h-[18px] text-right text-[13px] font-semibold ${saveState === 'error' ? 'text-danger' : 'text-success'}`} aria-live="polite" data-create-load-save-status>
+                        {saveState === 'saved' ? `✓ ${saveStatus}` : saveStatus}
+                    </p>
                 </div>
             </div>
-            {saveStatus ? (
-                <p className={`mt-1 text-right text-[13px] ${saveState === 'error' ? 'text-danger' : 'text-success'}`} aria-live="polite">
-                    {saveState === 'saved' ? `✓ ${saveStatus}` : saveStatus}
-                </p>
-            ) : (
-                <div className="mt-1 h-[18px]" />
-            )}
 
             {error ? (
                 <p className="mb-4 rounded-md border border-danger/40 bg-danger-light px-3 py-2 text-sm font-semibold text-danger" role="alert">
@@ -290,7 +287,7 @@ export function CreateLoadForm({
                     <section className="panel !p-5">
                         <h2 className="text-base font-bold text-[#0e1726] dark:text-white-light">Shipment</h2>
                         <p className="mt-1 text-[13px] text-white-dark">Pickup & Delivery</p>
-                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-3">
                             <EndpointCard kind="pickup" stop={pickup} onOpen={() => setLocationKind('pickup')} />
                             <EndpointCard kind="drop" stop={delivery && delivery.id !== pickup?.id ? delivery : null} onOpen={() => setLocationKind('drop')} />
                         </div>
@@ -323,7 +320,13 @@ export function CreateLoadForm({
                     <section className="panel !p-5">
                         <h2 className="text-base font-bold text-[#0e1726] dark:text-white-light">Customer Information</h2>
                         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <AccountFormField id="create-agency" label="Agency Name" error={fieldError('agencyName') ?? undefined} touched={Boolean(touched.agencyName || publishErrors.agencyName)} value={form.agencyName}>
+                            <AccountFormField
+                                id="create-agency"
+                                label="Agency Name"
+                                error={fieldError('agencyName') ?? undefined}
+                                touched={Boolean(touched.agencyName || publishErrors.agencyName)}
+                                value={form.agencyName}
+                            >
                                 <input
                                     id="create-agency"
                                     className="form-input"
@@ -332,7 +335,13 @@ export function CreateLoadForm({
                                     onChange={(event) => patch({ agencyName: event.target.value })}
                                 />
                             </AccountFormField>
-                            <AccountFormField id="create-contact" label="Contact Name" error={fieldError('contactName') ?? undefined} touched={Boolean(touched.contactName || publishErrors.contactName)} value={form.contactName}>
+                            <AccountFormField
+                                id="create-contact"
+                                label="Contact Name"
+                                error={fieldError('contactName') ?? undefined}
+                                touched={Boolean(touched.contactName || publishErrors.contactName)}
+                                value={form.contactName}
+                            >
                                 <input
                                     id="create-contact"
                                     className="form-input"
@@ -341,7 +350,13 @@ export function CreateLoadForm({
                                     onChange={(event) => patch({ contactName: event.target.value })}
                                 />
                             </AccountFormField>
-                            <AccountFormField id="create-phone" label="Contact Phone" error={fieldError('contactPhone') ?? undefined} touched={Boolean(touched.contactPhone || publishErrors.contactPhone)} value={form.contactPhone}>
+                            <AccountFormField
+                                id="create-phone"
+                                label="Contact Phone"
+                                error={fieldError('contactPhone') ?? undefined}
+                                touched={Boolean(touched.contactPhone || publishErrors.contactPhone)}
+                                value={form.contactPhone}
+                            >
                                 <input
                                     id="create-phone"
                                     type="tel"
@@ -353,7 +368,13 @@ export function CreateLoadForm({
                                     onChange={(event) => patch({ contactPhone: formatCreateLoadPhone(event.target.value) })}
                                 />
                             </AccountFormField>
-                            <AccountFormField id="create-email" label="Contact Email" error={fieldError('contactEmail') ?? undefined} touched={Boolean(touched.contactEmail || publishErrors.contactEmail)} value={form.contactEmail}>
+                            <AccountFormField
+                                id="create-email"
+                                label="Contact Email"
+                                error={fieldError('contactEmail') ?? undefined}
+                                touched={Boolean(touched.contactEmail || publishErrors.contactEmail)}
+                                value={form.contactEmail}
+                            >
                                 <input
                                     id="create-email"
                                     type="email"
@@ -370,7 +391,13 @@ export function CreateLoadForm({
                     <section className="panel !p-5">
                         <h2 className="text-base font-bold text-[#0e1726] dark:text-white-light">Shipment Details</h2>
                         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <AccountFormField id="create-bill" label="Freight Bill #" error={fieldError('loadNumber') ?? undefined} touched={Boolean(touched.loadNumber || publishErrors.loadNumber)} value={form.loadNumber}>
+                            <AccountFormField
+                                id="create-bill"
+                                label="Freight Bill #"
+                                error={fieldError('loadNumber') ?? undefined}
+                                touched={Boolean(touched.loadNumber || publishErrors.loadNumber)}
+                                value={form.loadNumber}
+                            >
                                 <input
                                     id="create-bill"
                                     className="form-input"
@@ -411,7 +438,13 @@ export function CreateLoadForm({
                             </div>
                         </div>
                         <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                            <AccountFormField id="create-weight" label="Weight" error={fieldError('weightLbs') ?? undefined} touched={Boolean(touched.weightLbs || publishErrors.weightLbs)} value={form.weightLbs}>
+                            <AccountFormField
+                                id="create-weight"
+                                label="Weight"
+                                error={fieldError('weightLbs') ?? undefined}
+                                touched={Boolean(touched.weightLbs || publishErrors.weightLbs)}
+                                value={form.weightLbs}
+                            >
                                 <input
                                     id="create-weight"
                                     className="form-input"
@@ -425,7 +458,13 @@ export function CreateLoadForm({
                                     onChange={(event) => patch({ weightLbs: event.target.value })}
                                 />
                             </AccountFormField>
-                            <AccountFormField id="create-dispatch-miles" label="Dispatch Miles" error={fieldError('dispatchMiles') ?? undefined} touched={Boolean(touched.dispatchMiles || publishErrors.dispatchMiles)} value={form.dispatchMiles}>
+                            <AccountFormField
+                                id="create-dispatch-miles"
+                                label="Dispatch Miles"
+                                error={fieldError('dispatchMiles') ?? undefined}
+                                touched={Boolean(touched.dispatchMiles || publishErrors.dispatchMiles)}
+                                value={form.dispatchMiles}
+                            >
                                 <input
                                     id="create-dispatch-miles"
                                     className="form-input"
@@ -439,7 +478,13 @@ export function CreateLoadForm({
                                     onChange={(event) => patch({ dispatchMiles: event.target.value })}
                                 />
                             </AccountFormField>
-                            <AccountFormField id="create-deadhead" label="Deadhead Miles" error={fieldError('deadheadMiles') ?? undefined} touched={Boolean(touched.deadheadMiles || publishErrors.deadheadMiles)} value={form.deadheadMiles}>
+                            <AccountFormField
+                                id="create-deadhead"
+                                label="Deadhead Miles"
+                                error={fieldError('deadheadMiles') ?? undefined}
+                                touched={Boolean(touched.deadheadMiles || publishErrors.deadheadMiles)}
+                                value={form.deadheadMiles}
+                            >
                                 <input
                                     id="create-deadhead"
                                     className="form-input"
@@ -453,7 +498,13 @@ export function CreateLoadForm({
                                     onChange={(event) => patch({ deadheadMiles: event.target.value })}
                                 />
                             </AccountFormField>
-                            <AccountFormField id="create-rate" label="Rate" error={fieldError('rateDollars') ?? undefined} touched={Boolean(touched.rateDollars || publishErrors.rateDollars)} value={form.rateDollars}>
+                            <AccountFormField
+                                id="create-rate"
+                                label="Rate"
+                                error={fieldError('rateDollars') ?? undefined}
+                                touched={Boolean(touched.rateDollars || publishErrors.rateDollars)}
+                                value={form.rateDollars}
+                            >
                                 <input
                                     id="create-rate"
                                     className="form-input"
@@ -586,7 +637,7 @@ export function CreateLoadForm({
                 <button type="button" className="btn btn-primary h-[46px] w-full" onClick={() => void publish()} disabled={pending != null}>
                     {pending === 'publish' ? <TevuLoader size="sm" centered={false} label="Creating load" /> : 'Create Load'}
                 </button>
-                {saveStatus ? <p className="text-center text-[13px] text-success">{saveState === 'saved' ? `✓ ${saveStatus.replace('Draft saved', 'Saved')}` : saveStatus}</p> : null}
+                {saveStatus ? <p className="text-center text-[13px] font-semibold text-success">{saveState === 'saved' ? `✓ ${saveStatus}` : saveStatus}</p> : null}
                 <button type="button" className="btn btn-outline-primary h-11 w-full" onClick={() => void persistDraft('manual')} disabled={pending != null}>
                     Save Draft
                 </button>
@@ -605,29 +656,25 @@ function EndpointCard({ kind, stop, onOpen }: { kind: CreateStopKind; stop: Crea
         <button
             type="button"
             onClick={onOpen}
-            className={`min-h-[132px] rounded-md bg-[#f8faff] p-4 text-left dark:bg-[#0e1726] ${
-                stop && pickup
-                    ? 'border border-primary'
-                    : stop
-                      ? 'border border-[#e0e6ed] dark:border-[#1b2e4b]'
-                      : 'border border-dashed border-[#e0e6ed] dark:border-[#1b2e4b]'
+            className={`min-h-[118px] rounded-md bg-[#f8faff] p-3 text-left sm:min-h-[132px] sm:p-4 dark:bg-[#0e1726] ${
+                stop && pickup ? 'border border-primary' : stop ? 'border border-[#e0e6ed] dark:border-[#1b2e4b]' : 'border border-dashed border-[#e0e6ed] dark:border-[#1b2e4b]'
             }`}
         >
-            <div className="flex items-center gap-2">
-                {pickup ? <IconMapPin className="h-5 w-5 text-primary" /> : <FlagIcon />}
-                <span className="text-sm font-semibold text-[#0e1726] dark:text-white-light">{pickup ? 'Pickup' : 'Delivery'}</span>
-                <span className="inline-flex h-5 items-center rounded bg-primary-light px-2 text-[11px] font-semibold text-primary">{loadType}</span>
-                <span className="ml-auto text-[13px] font-semibold text-primary">Edit</span>
+            <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+                {pickup ? <IconMapPin className="h-4 w-4 shrink-0 text-primary sm:h-5 sm:w-5" /> : <FlagIcon />}
+                <span className="shrink-0 text-sm font-semibold text-[#0e1726] dark:text-white-light">{pickup ? 'Pickup' : 'Delivery'}</span>
+                <span className="inline-flex h-5 shrink-0 items-center rounded bg-primary-light px-1.5 text-[10px] font-semibold text-primary sm:px-2 sm:text-[11px]">{loadType}</span>
+                <span className="ml-auto shrink-0 text-[12px] font-semibold text-primary sm:text-[13px]">Edit</span>
             </div>
             {stop ? (
-                <div className="mt-3">
-                    <p className="text-[13px] font-semibold text-[#0e1726] dark:text-white-light">{stop.locationName || stopCityState(stop)}</p>
-                    <p className="mt-0.5 text-xs text-white-dark">{stop.address || stopCityState(stop)}</p>
-                    <p className="mt-0.5 text-xs text-white-dark">{formatStopDateTime(stop)}</p>
+                <div className="mt-3 min-w-0">
+                    <p className="truncate text-[13px] font-semibold text-[#0e1726] dark:text-white-light">{stop.locationName || stopCityState(stop)}</p>
+                    <p className="mt-0.5 truncate text-xs text-white-dark">{stop.address || stopCityState(stop)}</p>
+                    <p className="mt-0.5 whitespace-nowrap text-xs text-white-dark">{formatStopDateTime(stop)}</p>
                 </div>
             ) : (
-                <div className="mt-6">
-                    <p className="text-[13px] text-white-dark">{pickup ? 'Click to add pickup address & date' : 'Click to add delivery address & date'}</p>
+                <div className="mt-4 sm:mt-6">
+                    <p className="text-[12px] text-white-dark sm:text-[13px]">{pickup ? 'Click to add pickup address & date' : 'Click to add delivery address & date'}</p>
                     <p className="mt-2 text-[13px] font-semibold text-primary">{pickup ? '+ Add pickup' : '+ Add delivery'}</p>
                 </div>
             )}
@@ -638,22 +685,20 @@ function EndpointCard({ kind, stop, onOpen }: { kind: CreateStopKind; stop: Crea
 function StopRow({ index, stop, onEdit }: { index: number; stop: CreateLoadStop; onEdit: () => void }) {
     const trailer = stop.loadType === 'drop_hook' ? trailerBadgeLabel(stop.trailerNumber) : null;
     return (
-        <div className="relative mt-3 flex min-h-[66px] items-center gap-3 rounded-md border border-[#e0e6ed] bg-white px-4 py-3 dark:border-[#1b2e4b] dark:bg-[#0e1726]">
+        <div className="relative mt-3 flex min-h-[66px] items-center gap-2 overflow-hidden rounded-md border border-[#e0e6ed] bg-white px-3 py-3 sm:gap-3 sm:px-4 dark:border-[#1b2e4b] dark:bg-[#0e1726]">
             <span className="grid h-7 w-7 shrink-0 place-content-center rounded-full bg-[#e2a03f] text-[13px] font-bold text-white">{index}</span>
-            <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <p className="text-sm font-semibold text-[#0e1726] dark:text-white-light">{stopCityState(stop)}</p>
-                    <p className="text-xs text-white-dark">{formatStopDateTime(stop)}</p>
+            <div className="min-w-0 flex-1 overflow-hidden">
+                <div className="flex min-w-0 items-center gap-2 overflow-hidden">
+                    <p className="shrink-0 whitespace-nowrap text-sm font-semibold text-[#0e1726] dark:text-white-light">{stopCityState(stop)}</p>
+                    <p className="min-w-0 truncate whitespace-nowrap text-xs text-white-dark">{formatStopDateTime(stop)}</p>
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="inline-flex h-[22px] items-center rounded bg-[#fff9ed] px-2 text-[11px] font-semibold text-[#e2a03f]">{stopKindLabel(stop.kind)}</span>
-                    <span className="inline-flex h-[22px] items-center rounded bg-primary-light px-2 text-[11px] font-semibold text-primary">{loadTypeLabel(stop.loadType)}</span>
+                <div className="mt-1 flex flex-nowrap items-center gap-1.5">
+                    <span className="inline-flex h-[22px] shrink-0 items-center rounded bg-[#fff9ed] px-2 text-[11px] font-semibold text-[#e2a03f]">{stopKindLabel(stop.kind)}</span>
+                    <span className="inline-flex h-[22px] shrink-0 items-center rounded bg-primary-light px-2 text-[11px] font-semibold text-primary">{loadTypeLabel(stop.loadType)}</span>
                 </div>
             </div>
             {trailer ? (
-                <span className="ml-auto inline-flex h-[22px] shrink-0 items-center self-center rounded-full border border-primary px-2.5 text-[11px] font-semibold text-primary">
-                    {trailer}
-                </span>
+                <span className="ml-auto inline-flex h-[22px] shrink-0 items-center self-center rounded-full bg-primary-light px-2.5 text-[11px] font-semibold text-primary">{trailer}</span>
             ) : null}
             <button type="button" className="grid h-10 w-10 shrink-0 place-content-center rounded-md text-primary" onClick={onEdit} aria-label="Edit stop">
                 <IconEdit className="h-5 w-5" />

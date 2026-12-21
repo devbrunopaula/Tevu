@@ -221,7 +221,11 @@ export function formatWeightDisplay(value: string): string {
 }
 
 export function parseWeightLbs(value: string): number | null {
-    const trimmed = value.trim().replace(/lb[s]?/i, '').replace(/,/g, '').trim();
+    const trimmed = value
+        .trim()
+        .replace(/lb[s]?/i, '')
+        .replace(/,/g, '')
+        .trim();
     if (!trimmed) {
         return null;
     }
@@ -233,7 +237,10 @@ export function parseWeightLbs(value: string): number | null {
 }
 
 export function stripMilesUnit(value: string): string {
-    return value.replace(/,/g, '').replace(/\s*mi(?:les)?\s*$/i, '').trim();
+    return value
+        .replace(/,/g, '')
+        .replace(/\s*mi(?:les)?\s*$/i, '')
+        .trim();
 }
 
 export function formatMilesInput(value: string): string {
@@ -458,19 +465,11 @@ export function parsedRateCents(value: string): number | null {
     return parsed.ok ? parsed.cents : null;
 }
 
-export function totalCreateLoadMiles(dispatchMiles: number | null, deadheadMiles: number | null): number | null {
-    if (dispatchMiles == null && deadheadMiles == null) {
+export function estimatedCreateLoadRpm(rateCents: number | null, dispatchMiles: number | null, _deadheadMiles: number | null = null): number | null {
+    if (rateCents == null || dispatchMiles == null || dispatchMiles <= 0) {
         return null;
     }
-    return (dispatchMiles ?? 0) + (deadheadMiles ?? 0);
-}
-
-export function estimatedCreateLoadRpm(rateCents: number | null, dispatchMiles: number | null, deadheadMiles: number | null): number | null {
-    const miles = totalCreateLoadMiles(dispatchMiles, deadheadMiles);
-    if (rateCents == null || miles == null || miles <= 0) {
-        return null;
-    }
-    return roundRpm(rateCents / 100 / miles);
+    return roundRpm(rateCents / 100 / dispatchMiles);
 }
 
 export type CreateLoadSummary = {
