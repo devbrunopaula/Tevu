@@ -144,6 +144,12 @@ function memoryStore(state: MemoryState): InboundMailgunStore {
         async listNotifyMembers(tenantId) {
             return state.members.filter((member) => member.tenantId === tenantId).map((member) => ({ userId: member.userId, role: member.role }));
         },
+        async findDuplicateFuelPurchase() {
+            throw new Error('Rate confirmation inbound tried to query fuel purchases.');
+        },
+        async insertFuelPurchase() {
+            throw new Error('Rate confirmation inbound tried to insert a fuel purchase.');
+        },
     };
 }
 

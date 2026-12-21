@@ -1,3 +1,4 @@
+import type { FuelType } from '@/lib/fuel/types';
 import type { LoadFinancialCents } from '@/lib/mailgun/dedupe';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -36,6 +37,39 @@ export type ExistingLoadForDedupe = {
     load_number: string | null;
 } & LoadFinancialCents;
 
+export type FuelPurchaseDuplicateQuery = {
+    tenantId: string;
+    fuelType: FuelType;
+    receiptNumber: string | null;
+    authCode: string | null;
+    purchasedAt: string;
+};
+
+/** Columns on `public.fuel_purchases`, including the receipt-field migration. */
+export type FuelPurchaseInsertRow = {
+    tenant_id: string;
+    purchased_at: string;
+    gallons: number;
+    total_cents: number;
+    fuel_type: FuelType;
+    vendor: string | null;
+    jurisdiction: string | null;
+    vehicle_external_id: string | null;
+    receipt_number: string | null;
+    invoice_number: string | null;
+    auth_code: string | null;
+    pump_price_per_gallon: number | null;
+    carrier_discount_price_per_gallon: number | null;
+    discount_cents: number | null;
+    payment_method: string | null;
+    station_city: string | null;
+    station_address: string | null;
+    receipt_storage_path: string | null;
+    odometer: number | null;
+};
+
+export type FuelPurchaseInsertResult = { id: string } | { duplicate: true };
+
 export type InboundMailgunStore = {
     findEventBySignatureToken(token: string): Promise<InboundEmailEventRow | null>;
     insertEvent(row: Omit<InboundEmailEventRow, 'id'>): Promise<InboundEmailEventRow>;
@@ -58,7 +92,20 @@ export type InboundMailgunStore = {
         document: { storage_path: string; file_name: string; file_size_bytes: number };
     }): Promise<void>;
     listNotifyMembers(tenantId: string): Promise<Array<{ userId: string; role: string }>>;
+    findDuplicateFuelPurchase(query: FuelPurchaseDuplicateQuery): Promise<string | null>;
+    insertFuelPurchase(row: FuelPurchaseInsertRow): Promise<FuelPurchaseInsertResult>;
 };
+
+function isUniqueViolation(error: { code?: string; message?: string }): boolean {
+    return error.code === '23505' || /duplicate key/i.test(error.message ?? '');
+}
+
+function nextUtcDay(day: string): string {
+    const [year, month, date] = day.split('-').map((part) => Number(part));
+    const utc = new Date(Date.UTC(year, (month ?? 1) - 1, date ?? 1));
+    utc.setUTCDate(utc.getUTCDate() + 1);
+    return utc.toISOString().slice(0, 10);
+}
 
 function freightBillKey(value: string): string {
     return value.trim().toLowerCase();
@@ -214,6 +261,54 @@ export function createInboundMailgunStore(client: SupabaseClient): InboundMailgu
             if (error) {
                 throw new Error('Could not attach revised rate confirmation.');
             }
+        },
+        async findDuplicateFuelPurchase(query) {
+            if (query.receiptNumber) {
+                const { data, error } = await client
+                    .from('fuel_purchases')
+                    .select('id')
+                    .eq('tenant_id', query.tenantId)
+                    .eq('receipt_number', query.receiptNumber)
+                    .eq('fuel_type', query.fuelType)
+                    .limit(1);
+                if (error) {
+                    throw new Error('Could not check fuel receipt duplicates.');
+                }
+                const row = (data as Array<{ id: string }> | null)?.[0];
+                return row?.id ?? null;
+            }
+            if (!query.authCode) {
+                return null;
+            }
+            const day = query.purchasedAt.slice(0, 10);
+            const nextDay = nextUtcDay(day);
+            const { data, error } = await client
+                .from('fuel_purchases')
+                .select('id')
+                .eq('tenant_id', query.tenantId)
+                .eq('auth_code', query.authCode)
+                .eq('fuel_type', query.fuelType)
+                .gte('purchased_at', `${day}T00:00:00.000Z`)
+                .lt('purchased_at', `${nextDay}T00:00:00.000Z`)
+                .limit(1);
+            if (error) {
+                throw new Error('Could not check fuel receipt duplicates.');
+            }
+            const row = (data as Array<{ id: string }> | null)?.[0];
+            return row?.id ?? null;
+        },
+        async insertFuelPurchase(row) {
+            const { data, error } = await client.from('fuel_purchases').insert(row).select('id').single();
+            if (error) {
+                if (isUniqueViolation(error)) {
+                    return { duplicate: true };
+                }
+                throw new Error('Could not save fuel purchase.');
+            }
+            if (!data) {
+                throw new Error('Could not save fuel purchase.');
+            }
+            return { id: (data as { id: string }).id };
         },
         async listNotifyMembers(tenantId) {
             const { data, error } = await client.from('tenant_memberships').select('user_id, role').eq('tenant_id', tenantId).eq('status', 'active');
