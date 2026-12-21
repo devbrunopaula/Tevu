@@ -201,7 +201,7 @@ test('signed-in navigation shows a progress bar and skeletons without touching s
     assert.match(sidebar, /resetToggleSidebar/);
     assert.match(sidebar, /href="\/apps\/chat" prefetch/);
     assert.match(sidebar, /href="\/apps\/mailbox" prefetch/);
-    assert.match(sidebar, /href="\/loads" prefetch/);
+    assert.match(sidebar, /LOADS_SECTION_PATHS\[item\.tab\]/);
     assert.match(read('components/layouts/route-prefetch.tsx'), /CORE_SIGNED_IN_ROUTES/);
     assert.match(read('components/layouts/header.tsx'), /isCoreSignedInRoute/);
 

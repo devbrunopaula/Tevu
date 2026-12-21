@@ -71,7 +71,7 @@ test('legacy account settings URLs map onto the settings pages', () => {
     assert.equal(legacyAccountSettingsHref('?tab=api'), '/settings/api');
     assert.equal(legacyAccountSettingsHref('?tab=API'), '/settings/api');
     assert.equal(initialSidebarMenu('/settings/import'), 'settings');
-    assert.equal(initialSidebarMenu('/loads'), '');
+    assert.equal(initialSidebarMenu('/loads'), 'loads');
 });
 
 test('settings routes keep drivers on account and security only', () => {

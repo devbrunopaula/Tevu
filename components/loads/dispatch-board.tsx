@@ -11,19 +11,20 @@ import IconShare from '@/components/icon/icon-share';
 import IconTrashLines from '@/components/icon/icon-trash-lines';
 import DeleteLoadsConfirmModal, { type DeleteLoadsConfirmState } from '@/components/loads/delete-loads-confirm-modal';
 import DispatchKpiCards from '@/components/loads/dispatch-kpi-cards';
+import { LoadsToolbar } from '@/components/loads/loads-toolbar';
+import { DEFAULT_LOADS_APPLIED_FILTERS, sortDirectionForLoadsOrder, type LoadsAppliedFilters } from '@/lib/loads/filters';
+import { readImportDraftCount } from '@/lib/loads/import-drafts';
 import { DispatchToggle, StatusHoverSelect } from '@/components/loads/load-workflow';
+import { LoadRouteNowrap } from '@/components/loads/load-route-text';
+import { LoadsPlaceLine } from '@/components/loads/loads-place-line';
 import ViewPdfButton from '@/components/loads/view-pdf-button';
 import {
     DISPATCH_COLUMN_ALIGN,
     DISPATCH_COLUMN_LABELS,
-    DISPATCH_PERIODS,
-    DISPATCH_PERIOD_LABELS,
-    LOAD_STATUSES,
-    LOAD_STATUS_LABELS,
+    DISPATCH_COLUMN_WIDTH,
     agentLabel,
-    cityState,
     driverLabel,
-    filterDispatchTable,
+    filterDispatchTableWithFilters,
     formatAppointment,
     nextSort,
     podMark,
@@ -33,6 +34,7 @@ import {
     type DispatchColumn,
     type DispatchLoad,
     type DispatchPeriod,
+    kpiPeriodFromTable,
     type LoadStatus,
     type SortDirection,
 } from '@/lib/loads/dispatch';
@@ -44,6 +46,13 @@ import { MantineProvider, createTheme } from '@mantine/core';
 import '@mantine/core/styles.layer.css';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import 'mantine-datatable/styles.layer.css';
+import { ResizableColumnHeader } from '@/components/table/resizable-column-header';
+import { useFillTableColumnWidths } from '@/hooks/use-fill-table-column-widths';
+import { useLoadsDispatchTablePreferences } from '@/hooks/use-loads-dispatch-table-preferences';
+import { dispatchColumnWidthForBucket } from '@/lib/loads/resizable-table-columns';
+import { filledTableLayoutMode, tableColumnWidthStyle } from '@/lib/table/fill-table-column-layout';
+import type { AppRole } from '@/lib/auth/access';
+import { canSeeLoadsFinancialColumns } from '@/lib/loads/navigation';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -65,19 +74,21 @@ const DispatchBoard = ({
     userId,
     weekDefinition = DEFAULT_WEEK_DEFINITION,
     canDeleteLoads,
+    role,
 }: {
     loads: DispatchLoad[];
     tenantId: string;
     userId: string;
     weekDefinition?: WeekDefinition;
     canDeleteLoads: boolean;
+    role: AppRole;
 }) => {
     const router = useRouter();
     const [rows, setRows] = useState(loads);
     const [query, setQuery] = useState('');
-    const [period, setPeriod] = useState<DispatchPeriod>('all');
-    const [status, setStatus] = useState<LoadStatus | 'all'>('all');
+    const [filters, setFilters] = useState<LoadsAppliedFilters>(DEFAULT_LOADS_APPLIED_FILTERS);
     const [sort, setSort] = useState<{ column: DispatchColumn; direction: SortDirection }>({ column: 'delivery', direction: 'desc' });
+    const [draftCount, setDraftCount] = useState(0);
     const [pendingId, setPendingId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selectedRecords, setSelectedRecords] = useState<DispatchLoad[]>([]);
@@ -90,6 +101,17 @@ const DispatchBoard = ({
     useEffect(() => {
         setRows(loads);
     }, [loads]);
+
+    useEffect(() => {
+        const syncDrafts = () => setDraftCount(readImportDraftCount(tenantId));
+        syncDrafts();
+        window.addEventListener('storage', syncDrafts);
+        window.addEventListener('tevu:loads-draft', syncDrafts);
+        return () => {
+            window.removeEventListener('storage', syncDrafts);
+            window.removeEventListener('tevu:loads-draft', syncDrafts);
+        };
+    }, [tenantId]);
 
     useEffect(() => {
         setSelectedRecords((current) => current.filter((row) => rows.some((item) => item.id === row.id)));
@@ -118,10 +140,22 @@ const DispatchBoard = ({
         return () => observer.disconnect();
     }, []);
 
-    const visible = useMemo(
-        () => sortDispatchLoads(filterDispatchTable(rows, { period, now, query, status, weekDef: weekDefinition }), sort.column, sort.direction),
-        [rows, period, now, query, status, sort, weekDefinition],
-    );
+    const tablePeriod = useMemo((): DispatchPeriod => {
+        const preset = filters.datePreset;
+        if (preset === 'custom' || preset === 'this_quarter') {
+            return 'month';
+        }
+        return preset;
+    }, [filters.datePreset]);
+
+    const visible = useMemo(() => {
+        const filtered = filterDispatchTableWithFilters(rows, { filters, now, query, weekDef: weekDefinition });
+        const dateDirection = sortDirectionForLoadsOrder(filters.sortOrder);
+        if (sort.column === 'delivery') {
+            return sortDispatchLoads(filtered, 'delivery', dateDirection);
+        }
+        return sortDispatchLoads(filtered, sort.column, sort.direction);
+    }, [rows, filters, now, query, sort, weekDefinition]);
 
     const openLoad = (id: string) => {
         router.push(`/loads/${id}`);
@@ -249,14 +283,81 @@ const DispatchBoard = ({
         direction: sort.direction,
     };
 
+    const {
+        getWidth,
+        beginResize,
+        onResizeDoubleClick,
+        activeResizeColumnId,
+        resizableColumnIds,
+        visibility: columnVisibility,
+        setColumnVisible,
+        isColumnVisible,
+        resetTableColumns,
+        bucket: widthBucket,
+        isCustom: widthsCustom,
+    } = useLoadsDispatchTablePreferences({ userId, tenantId, role });
+
+    const sizedDispatchColumns = useMemo(
+        () =>
+            (['freightBill', 'status', 'agent', 'driver', 'dispatch', 'pickup', 'delivery', 'rpm', 'pod', 'rateCon'] as const).filter((key) =>
+                isColumnVisible(key),
+            ),
+        [isColumnVisible],
+    );
+
+    const baseTableWidths = useMemo(() => {
+        const out: Record<string, number> = {};
+        for (const key of sizedDispatchColumns) {
+            out[key] = resizableColumnIds.has(key) ? getWidth(key) : dispatchColumnWidthForBucket(key, widthBucket);
+        }
+        return out;
+    }, [getWidth, resizableColumnIds, sizedDispatchColumns, widthBucket]);
+
+    const { containerRef: tableContainerRef, filledWidths: filledTableWidths, fillToContainer } = useFillTableColumnWidths(
+        baseTableWidths,
+        sizedDispatchColumns,
+        widthBucket === 'desktop' && !widthsCustom,
+        undefined,
+        widthBucket === 'tablet' && !widthsCustom,
+    );
+
+    const columnPixelWidth = (key: DispatchColumn) => filledTableWidths[key] ?? (resizableColumnIds.has(key) ? getWidth(key) : dispatchColumnWidthForBucket(key, widthBucket));
+    const filledColumnSum = useMemo(
+        () => sizedDispatchColumns.reduce((total, key) => total + columnPixelWidth(key), 0),
+        [columnPixelWidth, sizedDispatchColumns],
+    );
+    const columnWidthLayout = filledTableLayoutMode(fillToContainer);
+    const dataTableColumnWidth = (key: DispatchColumn) => {
+        const px = columnPixelWidth(key);
+        if (columnWidthLayout === 'percent') {
+            return `${(px / filledColumnSum) * 100}%`;
+        }
+        return px;
+    };
+
     const columns = useMemo(() => {
-        const col = (key: DispatchColumn) => DISPATCH_COLUMN_LABELS[key];
+        const col = (key: DispatchColumn) => {
+            if (resizableColumnIds.has(key)) {
+                return (
+                    <ResizableColumnHeader
+                        label={DISPATCH_COLUMN_LABELS[key]}
+                        resizable
+                        active={activeResizeColumnId === key}
+                        onResizePointerDown={(event) => beginResize(key, event)}
+                        onResizeDoubleClick={onResizeDoubleClick}
+                    />
+                );
+            }
+            return DISPATCH_COLUMN_LABELS[key];
+        };
         const align = (key: DispatchColumn) => DISPATCH_COLUMN_ALIGN[key];
+        const width = (key: DispatchColumn) => dataTableColumnWidth(key);
         const sortFn = (key: DispatchColumn) => (left: DispatchLoad, right: DispatchLoad) => compareDispatchColumn(left, right, key, sort.direction);
-        return [
+        const defs = [
             {
                 accessor: 'freightBill' as const,
                 title: col('freightBill'),
+                width: width('freightBill'),
                 sortable: true,
                 sortFn: sortFn('freightBill'),
                 textAlign: align('freightBill'),
@@ -270,11 +371,14 @@ const DispatchBoard = ({
             {
                 accessor: 'status' as const,
                 title: col('status'),
+                width: width('status'),
                 sortable: true,
                 sortFn: sortFn('status'),
                 textAlign: align('status'),
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
                 render: (load: DispatchLoad) => (
-                    <div className="flex justify-center" onClick={stopRowNav} onKeyDown={stopRowNav}>
+                    <div className="inline-flex justify-center" onClick={stopRowNav} onKeyDown={stopRowNav}>
                         <StatusHoverSelect
                             value={load.status}
                             disabled={pendingId === load.id}
@@ -287,25 +391,37 @@ const DispatchBoard = ({
             {
                 accessor: 'agent' as const,
                 title: col('agent'),
+                width: width('agent'),
                 sortable: true,
                 sortFn: sortFn('agent'),
                 textAlign: align('agent'),
-                render: (load: DispatchLoad) => <span className="font-semibold text-black dark:text-white-light">{agentLabel(load.agentCode)}</span>,
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
+                render: (load: DispatchLoad) => (
+                    <span className="whitespace-nowrap font-semibold text-black dark:text-white-light">{agentLabel(load.agentCode)}</span>
+                ),
             },
             {
                 accessor: 'driver' as const,
                 title: col('driver'),
+                width: width('driver'),
                 sortable: true,
                 sortFn: sortFn('driver'),
                 textAlign: align('driver'),
-                render: (load: DispatchLoad) => driverLabel(load.driverName),
+                cellsClassName: 'whitespace-nowrap',
+                render: (load: DispatchLoad) => (
+                    <span className="whitespace-nowrap font-semibold text-black dark:text-white-light">{driverLabel(load.driverName)}</span>
+                ),
             },
             {
                 accessor: 'dispatch' as const,
                 title: col('dispatch'),
+                width: width('dispatch'),
                 sortable: true,
                 sortFn: sortFn('dispatch'),
                 textAlign: align('dispatch'),
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
                 render: (load: DispatchLoad) => (
                     <div className="flex justify-center" onClick={stopRowNav} onKeyDown={stopRowNav}>
                         <DispatchToggle
@@ -320,24 +436,29 @@ const DispatchBoard = ({
             {
                 accessor: 'pickup' as const,
                 title: col('pickup'),
+                width: width('pickup'),
                 sortable: true,
                 sortFn: sortFn('pickup'),
                 textAlign: align('pickup'),
-                render: (load: DispatchLoad) => <PlaceLine city={load.originCity} state={load.originState} date={load.pickupDate} timestamp={load.pickupAt} />,
+                render: (load: DispatchLoad) => (
+                    <LoadsPlaceLine city={load.originCity} state={load.originState} date={load.pickupDate} timestamp={load.pickupAt} />
+                ),
             },
             {
                 accessor: 'delivery' as const,
                 title: col('delivery'),
+                width: width('delivery'),
                 sortable: true,
                 sortFn: sortFn('delivery'),
                 textAlign: align('delivery'),
                 render: (load: DispatchLoad) => (
-                    <PlaceLine city={load.destinationCity} state={load.destinationState} date={load.deliveryDate} timestamp={load.deliveryAt} />
+                    <LoadsPlaceLine city={load.destinationCity} state={load.destinationState} date={load.deliveryDate} timestamp={load.deliveryAt} />
                 ),
             },
             {
                 accessor: 'rpm' as const,
                 title: col('rpm'),
+                width: width('rpm'),
                 sortable: true,
                 sortFn: sortFn('rpm'),
                 textAlign: align('rpm'),
@@ -346,17 +467,23 @@ const DispatchBoard = ({
             {
                 accessor: 'pod' as const,
                 title: col('pod'),
+                width: width('pod'),
                 sortable: true,
                 sortFn: sortFn('pod'),
                 textAlign: align('pod'),
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
                 render: (load: DispatchLoad) => <PodMark load={load} />,
             },
             {
                 accessor: 'rateCon' as const,
                 title: col('rateCon'),
+                width: width('rateCon'),
                 sortable: true,
                 sortFn: sortFn('rateCon'),
                 textAlign: align('rateCon'),
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
                 render: (load: DispatchLoad) =>
                     load.rateConfirmationId ? <ViewPdfButton documentId={load.rateConfirmationId} compact /> : <span className="text-white-dark">—</span>,
             },
@@ -426,7 +553,20 @@ const DispatchBoard = ({
                 ),
             },
         ];
-    }, [canDeleteLoads, deletePending, pendingId, shareFeedbackId, sort.direction]);
+        return defs.filter((column) => isColumnVisible(column.accessor as DispatchColumn));
+    }, [
+        activeResizeColumnId,
+        beginResize,
+        canDeleteLoads,
+        dataTableColumnWidth,
+        deletePending,
+        isColumnVisible,
+        onResizeDoubleClick,
+        pendingId,
+        resizableColumnIds,
+        shareFeedbackId,
+        sort.direction,
+    ]);
 
     const selectedCount = selectedRecords.length;
     const bulkTrashDisabled = selectedCount === 0 || !canDeleteLoads || deletePending;
@@ -434,61 +574,35 @@ const DispatchBoard = ({
 
     return (
         <div>
-            <DispatchKpiCards loads={rows} tablePeriod={period} weekDefinition={weekDefinition} now={now} />
-            <div className="panel">
-                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-                    <div className="relative w-56 shrink-0">
-                        <input
-                            type="text"
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                            placeholder="Search Freight Bill #"
-                            aria-label="Search Freight Bill #"
-                            className="form-input w-56 pe-8"
-                        />
-                        {query ? (
-                            <button type="button" className="absolute end-2 top-1/2 -translate-y-1/2 px-1 text-lg leading-none text-white-dark" aria-label="Clear search" onClick={() => setQuery('')}>
-                                ×
-                            </button>
-                        ) : null}
-                    </div>
-                    <select className="form-select w-40 shrink-0" aria-label="Period" value={period} onChange={(event) => setPeriod(event.target.value as DispatchPeriod)}>
-                        {DISPATCH_PERIODS.map((item) => (
-                            <option key={item} value={item}>
-                                {DISPATCH_PERIOD_LABELS[item]}
-                            </option>
-                        ))}
-                    </select>
-                    <select
-                        className="form-select w-44 shrink-0"
-                        aria-label="Status"
-                        value={status}
-                        onChange={(event) => setStatus(event.target.value === 'all' ? 'all' : (event.target.value as LoadStatus))}
+            <DispatchKpiCards loads={rows} tablePeriod={kpiPeriodFromTable(tablePeriod)} weekDefinition={weekDefinition} now={now} />
+            <div className="panel !p-3 sm:!p-5">
+                <LoadsToolbar
+                    query={query}
+                    onQueryChange={setQuery}
+                    filters={filters}
+                    onFiltersChange={setFilters}
+                    draftCount={draftCount}
+                    role={role}
+                    columnVisibility={columnVisibility}
+                    onColumnVisibilityChange={setColumnVisible}
+                    onResetTableColumns={resetTableColumns}
+                />
+                <div className="mb-4 flex justify-end">
+                    <button
+                        type="button"
+                        data-loads-toolbar-action="delete-selected"
+                        className="flex items-center p-1 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+                        disabled={bulkTrashDisabled}
+                        aria-label={bulkTrashLabel}
+                        onClick={openBulkDelete}
                     >
-                        <option value="all">All Statuses</option>
-                        {LOAD_STATUSES.map((item) => (
-                            <option key={item} value={item}>
-                                {LOAD_STATUS_LABELS[item]}
-                            </option>
-                        ))}
-                    </select>
-                    <div className="flex shrink-0 items-center">
-                        <button
-                            type="button"
-                            data-loads-toolbar-action="delete-selected"
-                            className="flex items-center p-1 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
-                            disabled={bulkTrashDisabled}
-                            aria-label={bulkTrashLabel}
-                            onClick={openBulkDelete}
-                        >
-                            <IconTrashLines className="shrink-0" />
-                            {selectedCount > 0 ? (
-                                <span className="badge badge-outline-danger ml-1.5 text-xs tabular-nums" aria-hidden>
-                                    {selectedCount}
-                                </span>
-                            ) : null}
-                        </button>
-                    </div>
+                        <IconTrashLines className="shrink-0" />
+                        {selectedCount > 0 ? (
+                            <span className="badge badge-outline-danger ml-1.5 text-xs tabular-nums" aria-hidden>
+                                {selectedCount}
+                            </span>
+                        ) : null}
+                    </button>
                 </div>
                 {error ? (
                     <p className="mb-3 text-sm font-semibold text-danger" role="alert">
@@ -515,11 +629,17 @@ const DispatchBoard = ({
                                     }}
                                     tabIndex={0}
                                 >
-                                    <LoadSummary load={load} pending={pendingId === load.id} onStatus={(next) => void saveStatus(load, next)} onDispatch={(next) => void saveDispatch(load, next)} />
+                                    <LoadSummary
+                                        load={load}
+                                        pending={pendingId === load.id}
+                                        showFinancials={canSeeLoadsFinancialColumns(role)}
+                                        onStatus={(next) => void saveStatus(load, next)}
+                                        onDispatch={(next) => void saveDispatch(load, next)}
+                                    />
                                 </article>
                             ))}
                         </div>
-                        <div className="datatables hidden md:block">
+                        <div ref={tableContainerRef} className="loads-dispatch-datatable datatables hidden min-w-0 w-full overflow-x-auto md:block">
                             <MantineProvider theme={dispatchMantineTheme} forceColorScheme={mantineScheme}>
                                 <DataTable
                                     highlightOnHover
@@ -568,15 +688,6 @@ const DispatchBoard = ({
     );
 };
 
-function PlaceLine({ city, state, date, timestamp }: { city: string | null; state: string | null; date: string | null; timestamp: string | null }) {
-    return (
-        <div>
-            <div className="font-semibold text-black dark:text-white-light">{cityState(city, state)}</div>
-            <div className="whitespace-nowrap text-xs text-white-dark">{formatAppointment(date, timestamp)}</div>
-        </div>
-    );
-}
-
 function RpmValue({ rpm }: { rpm: number | null }) {
     const tone = rpmTone(rpm);
     return (
@@ -609,11 +720,13 @@ function PodMark({ load }: { load: DispatchLoad }) {
 function LoadSummary({
     load,
     pending,
+    showFinancials,
     onStatus,
     onDispatch,
 }: {
     load: DispatchLoad;
     pending: boolean;
+    showFinancials: boolean;
     onStatus: (status: LoadStatus) => void;
     onDispatch: (status: 'not_sent' | 'confirmed') => void;
 }) {
@@ -623,7 +736,12 @@ function LoadSummary({
                 <div>
                     <p className="font-mono text-lg font-bold text-black dark:text-white-light">{load.loadNumber || '—'}</p>
                     <p className="mt-1 text-sm text-white-dark">
-                        {cityState(load.originCity, load.originState)} → {cityState(load.destinationCity, load.destinationState)}
+                        <LoadRouteNowrap
+                            originCity={load.originCity}
+                            originState={load.originState}
+                            destinationCity={load.destinationCity}
+                            destinationState={load.destinationState}
+                        />
                     </p>
                 </div>
                 <StatusHoverSelect value={load.status} disabled={pending} label={`Status for ${load.loadNumber || 'load'}`} onChange={onStatus} />
@@ -645,12 +763,14 @@ function LoadSummary({
                     <dt className="text-white-dark">Delivery</dt>
                     <dd className="font-semibold text-black dark:text-white-light">{formatAppointment(load.deliveryDate, load.deliveryAt)}</dd>
                 </div>
-                <div>
-                    <dt className="text-white-dark">RPM</dt>
-                    <dd>
-                        <RpmValue rpm={load.rpm} />
-                    </dd>
-                </div>
+                {showFinancials ? (
+                    <div>
+                        <dt className="text-white-dark">RPM</dt>
+                        <dd>
+                            <RpmValue rpm={load.rpm} />
+                        </dd>
+                    </div>
+                ) : null}
                 <div>
                     <dt className="text-white-dark">POD</dt>
                     <dd>

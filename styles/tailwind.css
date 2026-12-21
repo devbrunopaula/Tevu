@@ -575,6 +575,56 @@
         @apply !border-white-light/40 !px-3 !py-3 dark:!border-[#191e3a];
     }
 
+    .loads-dispatch-datatable .mantine-datatable-table,
+    .loads-dispatch-datatable table.mantine-datatable-table {
+        width: 100%;
+        min-width: max-content;
+        max-width: none;
+    }
+    .loads-dispatch-datatable .mantine-datatable-header th,
+    .loads-dispatch-datatable .mantine-datatable-row td {
+        @apply !px-2.5 !py-2.5;
+    }
+    .loads-dispatch-datatable table.mantine-datatable-table thead th,
+    .loads-dispatch-datatable table.mantine-datatable-table tbody td {
+        @apply !px-2.5 !py-2.5;
+    }
+    @media (max-width: 1199px) {
+        .loads-dispatch-datatable .mantine-datatable-header th,
+        .loads-dispatch-datatable .mantine-datatable-row td,
+        .loads-dispatch-datatable table.mantine-datatable-table thead th,
+        .loads-dispatch-datatable table.mantine-datatable-table tbody td {
+            @apply !px-2 !py-2.5;
+        }
+    }
+    @media (min-width: 1280px) {
+        .loads-dispatch-datatable .mantine-datatable-header th,
+        .loads-dispatch-datatable .mantine-datatable-row td,
+        .loads-dispatch-datatable table.mantine-datatable-table thead th,
+        .loads-dispatch-datatable table.mantine-datatable-table tbody td {
+            @apply !px-4 !py-3;
+        }
+    }
+
+    .loads-dispatch-datatable .loads-col-header {
+        @apply relative w-full;
+    }
+
+    .loads-col-resize-handle {
+        @apply absolute end-0 top-0 z-[2] h-full w-3 shrink-0 cursor-col-resize touch-none;
+    }
+
+    .loads-col-resize-handle::after {
+        content: '';
+        @apply absolute end-0 top-1 bottom-1 w-0.5 rounded-full bg-transparent transition-colors;
+    }
+
+    .loads-col-resize-handle:hover::after,
+    .loads-col-resize-handle.loads-col-resize-handle--active::after,
+    .loads-col-resize-handle:active::after {
+        @apply bg-[#4361EE];
+    }
+
     /* code hightlight */
     pre {
         direction: ltr;
@@ -1303,6 +1353,158 @@ img.dark-img {
 @container loads (min-width: 501px) {
     .fleet-loads table {
         min-width: 26rem;
+    }
+}
+
+/* Loads dispatch toolbar — layout follows panel content width (sidebar open/closed). */
+.loads-toolbar {
+    container-type: inline-size;
+    container-name: loads-toolbar;
+}
+.loads-toolbar-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+.loads-toolbar-search {
+    width: 100%;
+    min-width: 0;
+}
+.loads-toolbar-secondary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+}
+.loads-toolbar-selects {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.5rem;
+    min-width: 0;
+}
+.loads-toolbar-date,
+.loads-toolbar-status {
+    width: 100%;
+}
+.loads-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+/* 500–639px: search on row 1; compact selects + Drafts + Filter on row 2. */
+@container loads-toolbar (min-width: 500px) and (max-width: 639px) {
+    .loads-toolbar-inner {
+        gap: 0.625rem;
+    }
+    .loads-toolbar-secondary {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 0.5rem;
+        width: 100%;
+        min-width: 0;
+    }
+    .loads-toolbar-selects {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+        flex: 0 0 auto;
+    }
+    .loads-toolbar-date,
+    .loads-toolbar-status {
+        width: auto;
+        max-width: 8.4375rem;
+        flex: 0 0 auto;
+        padding-left: 0.5rem;
+        padding-right: 1.625rem;
+        font-size: 0.8125rem;
+    }
+    .loads-toolbar-actions {
+        margin-left: auto;
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+    }
+    .loads-toolbar-drafts {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        font-size: 0.8125rem;
+    }
+    .loads-toolbar-filter {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        font-size: 0.8125rem;
+    }
+}
+
+/* >=640px: single row (iPad landscape sidebar open ~660px, desktop 1440, etc.). */
+@container loads-toolbar (min-width: 640px) {
+    .loads-toolbar-inner {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 0.5rem;
+        min-width: 0;
+    }
+    .loads-toolbar-search {
+        flex: 1 1 0%;
+        min-width: 11.25rem;
+        width: auto;
+    }
+    .loads-toolbar-secondary {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 0.5rem;
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 0;
+    }
+    .loads-toolbar-selects {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+        flex: 0 0 auto;
+    }
+    .loads-toolbar-date,
+    .loads-toolbar-status {
+        width: auto;
+        max-width: 8.4375rem;
+        flex: 0 0 auto;
+        padding-left: 0.5rem;
+        padding-right: 1.625rem;
+        font-size: 0.8125rem;
+    }
+    .loads-toolbar-actions {
+        margin-left: 0;
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+    }
+    .loads-toolbar-drafts {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        font-size: 0.8125rem;
+    }
+    .loads-toolbar-filter {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        font-size: 0.8125rem;
+    }
+}
+
+/* Desktop-wide toolbar container (~900px+ content): cap search and right-align controls. */
+@container loads-toolbar (min-width: 900px) {
+    .loads-toolbar-search {
+        flex: 1 1 auto;
+        max-width: 22.5rem;
+        min-width: 11.25rem;
+    }
+    .loads-toolbar-secondary {
+        margin-left: auto;
     }
 }
 

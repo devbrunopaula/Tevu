@@ -1,4 +1,4 @@
-import IconBox from '@/components/icon/icon-box';
+import IconTruck from '@/components/icon/icon-truck';
 import IconCashBanknotes from '@/components/icon/icon-cash-banknotes';
 import IconDroplet from '@/components/icon/icon-droplet';
 import IconNotes from '@/components/icon/icon-notes';
@@ -17,7 +17,7 @@ export type NavItem = {
 
 export const navItems: NavItem[] = [
     { href: '/', key: 'dashboard', Icon: IconMenuDashboard },
-    { href: '/loads', key: 'loads', Icon: IconBox },
+    { href: '/loads', key: 'loads', Icon: IconTruck },
     { href: '/fuel', key: 'fuel_ifta', Icon: IconDroplet },
     { href: '/maintenance', key: 'maintenance', Icon: IconWheel },
     { href: '/settlements', key: 'settlements', Icon: IconCashBanknotes },
