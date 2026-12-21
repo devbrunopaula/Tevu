@@ -232,7 +232,7 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
                                     + Add Help Article
                                 </button>
                             </div>
-                            <div className="mt-4 space-y-3 md:hidden">
+                            <div className="mt-4 space-y-3 lg:hidden">
                                 {filtered.length === 0 ? (
                                     <p className="py-6 text-center text-sm text-[#888ea8]">No help articles match that search.</p>
                                 ) : (
@@ -247,15 +247,15 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
                                     ))
                                 )}
                             </div>
-                            <div className="mt-4 hidden w-full min-w-0 md:block">
+                            <div className="mt-4 hidden w-full min-w-0 lg:block">
                                 <table className="w-full table-fixed">
                                     <thead>
                                         <tr className="h-[38px] bg-[#f1f2f3] text-[13px] font-bold text-[#0e1726] dark:bg-[#1a2941] dark:text-white-light">
-                                            <th className="w-[32%] px-2 text-left lg:px-3">Topic</th>
-                                            <th className="w-[16%] px-2 text-left lg:px-3">Category</th>
-                                            <th className="w-[16%] px-2 text-left lg:px-3">Status</th>
-                                            <th className="w-[18%] px-2 text-left lg:px-3">Last Updated</th>
-                                            <th className="w-[18%] px-2 text-left lg:px-3">Actions</th>
+                                            <th className="px-3 text-left">Topic</th>
+                                            <th className="w-[7rem] px-3 text-left">Category</th>
+                                            <th className="w-[6.75rem] px-3 text-left">Status</th>
+                                            <th className="w-[8.25rem] px-3 text-left">Last Updated</th>
+                                            <th className="w-[6.5rem] px-3 text-left">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -291,21 +291,21 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
                                 </span>
                             </div>
                             <p className="mt-1 text-[13px] text-[#888ea8]">Questions Bruno couldn&apos;t answer confidently or that got a thumbs-down. Add an answer to teach him in one click.</p>
-                            <div className="mt-4 space-y-3 md:hidden">
+                            <div className="mt-4 space-y-3 lg:hidden">
                                 {gaps.length === 0 ? (
                                     <p className="py-6 text-center text-sm text-[#888ea8]">No unanswered questions right now.</p>
                                 ) : (
                                     gaps.map((gap) => <GapCard key={gap.latestLogId} gap={gap} onAdd={() => openEditor(draftFromGap(gap))} />)
                                 )}
                             </div>
-                            <div className="mt-4 hidden w-full min-w-0 md:block">
+                            <div className="mt-4 hidden w-full min-w-0 lg:block">
                                 <table className="w-full table-fixed">
                                     <thead>
                                         <tr className="h-9 bg-[#f1f2f3] text-[13px] font-bold text-[#0e1726] dark:bg-[#1a2941] dark:text-white-light">
-                                            <th className="w-[44%] px-2 text-left lg:px-3">Question</th>
-                                            <th className="w-[14%] px-2 text-left lg:px-3">Asked By</th>
-                                            <th className="w-[18%] px-2 text-left lg:px-3">Feedback</th>
-                                            <th className="w-[24%] px-2 text-left lg:px-3">Action</th>
+                                            <th className="px-3 text-left">Question</th>
+                                            <th className="w-[6.5rem] px-3 text-left">Asked By</th>
+                                            <th className="w-[7.5rem] px-3 text-left">Feedback</th>
+                                            <th className="w-[8rem] px-3 text-left">Action</th>
                                         </tr>
                                     </thead>
                                     <tbody>
