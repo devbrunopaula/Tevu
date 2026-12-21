@@ -43,6 +43,15 @@ test('loads page passes canDeleteLoads for carrier owners and platform admins', 
     assert.match(page, /canDeleteLoads=\{access\.role === 'tenant_owner' \|\| access\.role === 'platform_super_admin'\}/);
 });
 
+test('loads toolbar uses container queries for compact selects and row layout', () => {
+    const toolbar = read('components/loads/loads-toolbar.tsx');
+    const css = read('styles/tailwind.css');
+    assert.match(toolbar, /loads-toolbar/);
+    assert.match(css, /container-name: loads-toolbar/);
+    assert.match(css, /@container loads-toolbar \(min-width: 560px\) and \(max-width: 859px\)/);
+    assert.match(css, /@container loads-toolbar \(min-width: 860px\)/);
+});
+
 test('dispatch board uses company week definition for period filters', () => {
     const board = read('components/loads/dispatch-board.tsx');
     const page = read('app/(defaults)/loads/page.tsx');

@@ -42,11 +42,12 @@ mkdirSync(storeDir, { recursive: true });
 
 const prSnapshotNames = [
     'loads-desktop-1440-sidebar-open',
-    'loads-filter-desktop-1440-sidebar-open',
     'loads-ipad-landscape-1024-sidebar-open',
+    'loads-ipad-landscape-1024-sidebar-closed',
+    'loads-ipad-portrait-768-sidebar-open',
     'loads-ipad-portrait-768-sidebar-closed',
     'loads-iphone-portrait-390-sidebar-closed',
-    'loads-filter-iphone-portrait-390-sidebar-closed',
+    'loads-filter-desktop-1440-sidebar-open',
     'loads-filter-iphone-landscape-844-sidebar-closed',
 ];
 
@@ -190,7 +191,7 @@ async function assertNoHorizontalOverflow(pageRef, fixtureName) {
         const doc = document.documentElement;
         const body = document.body;
         const shell = document.querySelector('.main-section');
-        const toolbar = document.querySelector('[aria-label="Search loads"]')?.closest('.mb-4');
+        const toolbar = document.querySelector('.loads-toolbar');
         const regions = [
             { name: 'document', w: doc.scrollWidth, client: doc.clientWidth },
             { name: 'body', w: body.scrollWidth, client: body.clientWidth },
