@@ -1,12 +1,28 @@
 export type FuelType = 'diesel' | 'def' | 'gasoline';
 
+/** Optional receipt / station fields on `public.fuel_purchases` (see receipt-fields migration). */
+export type FuelPurchaseReceiptMetadata = {
+    vehicleExternalId?: string | null;
+    receiptNumber?: string | null;
+    invoiceNumber?: string | null;
+    authCode?: string | null;
+    pumpPricePerGallon?: number | null;
+    carrierDiscountPricePerGallon?: number | null;
+    discountCents?: number | null;
+    paymentMethod?: string | null;
+    stationCity?: string | null;
+    stationAddress?: string | null;
+    receiptStoragePath?: string | null;
+    odometer?: number | null;
+};
+
 export type FuelPurchaseRecord = {
     id: string;
     purchasedAt: Date;
     gallons: number;
     totalCents: number;
     fuelType: FuelType;
-};
+} & FuelPurchaseReceiptMetadata;
 
 export type FuelSnapshotPeriod = 'week' | 'month' | 'last_month' | '30_days' | 'ytd';
 
