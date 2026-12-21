@@ -27,7 +27,9 @@ export const fuelOcrResultSchema = z.object({
     carrier_discount_price_per_gallon: z.number().nullable(),
     discount_cents: z.number().int().nullable(),
     total_cents: z.number().int().nullable(),
+    diesel_total_cents: z.number().int().nullable(),
     def_gallons: z.number().nullable(),
+    def_price_per_gallon: z.number().nullable(),
     def_total_cents: z.number().int().nullable(),
     payment_method: z.string().nullable(),
     receipt_number: z.string().nullable(),
@@ -177,22 +179,37 @@ function normalizeConfidence(value: unknown): z.infer<typeof fuelOcrConfidenceSc
     return parsed.success ? parsed.data : 'low';
 }
 
+function receiptHasSeparateDefLine(record: Record<string, unknown>, fuelType: z.infer<typeof fuelOcrFuelTypeSchema>): boolean {
+    if (fuelType === 'def' || fuelType === 'gasoline') {
+        return false;
+    }
+    return (
+        toNumberOrNull(record.def_gallons) != null ||
+        toNumberOrNull(record.def_price_per_gallon) != null ||
+        toIntOrNull(record.def_total_cents) != null
+    );
+}
+
 export function normalizeFuelOcrResult(raw: unknown): FuelOcrResult {
     const record = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+    const fuelType = normalizeFuelType(record.fuel_type);
+    const combinedDieselAndDef = receiptHasSeparateDefLine(record, fuelType);
     const candidate = {
         vendor: emptyStringToNull(record.vendor),
         purchased_at: emptyStringToNull(record.purchased_at),
         station_city: emptyStringToNull(record.station_city),
         jurisdiction: normalizeJurisdiction(record.jurisdiction),
         station_address: emptyStringToNull(record.station_address),
-        fuel_type: normalizeFuelType(record.fuel_type),
+        fuel_type: combinedDieselAndDef ? 'diesel' : fuelType,
         gallons: toNumberOrNull(record.gallons),
         pump_price_per_gallon: toNumberOrNull(record.pump_price_per_gallon),
         carrier_discount_price_per_gallon: toNumberOrNull(record.carrier_discount_price_per_gallon),
         discount_cents: toIntOrNull(record.discount_cents),
         total_cents: toIntOrNull(record.total_cents),
-        def_gallons: toNumberOrNull(record.def_gallons),
-        def_total_cents: toIntOrNull(record.def_total_cents),
+        diesel_total_cents: combinedDieselAndDef ? toIntOrNull(record.diesel_total_cents) : null,
+        def_gallons: combinedDieselAndDef ? toNumberOrNull(record.def_gallons) : null,
+        def_price_per_gallon: combinedDieselAndDef ? toNumberOrNull(record.def_price_per_gallon) : null,
+        def_total_cents: combinedDieselAndDef ? toIntOrNull(record.def_total_cents) : null,
         payment_method: emptyStringToNull(record.payment_method),
         receipt_number: emptyStringToNull(record.receipt_number),
         invoice_number: emptyStringToNull(record.invoice_number),
@@ -261,9 +278,11 @@ export function buildFuelOcrPrompt(input: { hasReceipt: boolean; hasOdometer: bo
         'You extract structured fuel purchase data from US commercial truck-stop fuel receipts and truck dashboard odometer photos.',
         'Receipts may come from Love\'s, Pilot, Flying J, TA, Petro, Sapp Bros, Speedway, or independent stations.',
         'Return one JSON object only. Use null when a field is missing or unreadable.',
-        'Fields: vendor, purchased_at (YYYY-MM-DD or ISO timestamp), station_city, jurisdiction (2-letter US state, uppercase), station_address, fuel_type (diesel|def|gasoline|reefer|other), gallons, pump_price_per_gallon, carrier_discount_price_per_gallon, discount_cents (integer), total_cents (integer), def_gallons, def_total_cents (integer), payment_method (Comdata, EFS, WEX, Fleet One, Visa, Mastercard, Cash, etc.), receipt_number, invoice_number, auth_code, odometer (integer miles), confidence (high|medium|low), notes.',
-        'Prefer diesel gallons in gallons. Put DEF gallons in def_gallons. Convert dollar totals to integer cents.',
-        'When both carrier discount and pump price appear, populate both price fields and discount_cents when visible.',
+        'Fields: vendor, purchased_at (YYYY-MM-DD or ISO timestamp), station_city, jurisdiction (2-letter US state, uppercase), station_address, fuel_type (diesel|def|gasoline|reefer|other), gallons, pump_price_per_gallon, carrier_discount_price_per_gallon, discount_cents (integer), total_cents (integer grand receipt total in cents), diesel_total_cents (integer diesel line subtotal in cents, or null), def_gallons, def_price_per_gallon, def_total_cents (integer DEF line subtotal in cents, or null), payment_method (Comdata, EFS, WEX, Fleet One, Visa, Mastercard, Cash, etc.), receipt_number, invoice_number, auth_code, odometer (integer miles), confidence (high|medium|low), notes.',
+        'On truck-stop receipts (TA, Petro, Pilot, Flying J, Love\'s, Sapp Bros, and similar), scan every product line. Look for DEF, Diesel Exhaust Fluid, Bulk DEF, Urea, or separate DEF rows in addition to diesel/ULSD.',
+        'When diesel and DEF both appear on the same receipt: set fuel_type to diesel; put diesel gallons ONLY in gallons (never add DEF gallons into gallons — IFTA diesel volume must stay exact); put diesel pump price in pump_price_per_gallon; put diesel line subtotal in diesel_total_cents; put DEF gallons in def_gallons, DEF price per gallon in def_price_per_gallon, and DEF line subtotal in def_total_cents; put the printed receipt grand total (diesel + DEF + tax) in total_cents.',
+        'When the receipt has only one fuel product: set diesel_total_cents, def_gallons, def_price_per_gallon, and def_total_cents to null. For DEF-only purchases use fuel_type def and put DEF gallons in gallons; for diesel-only use fuel_type diesel.',
+        'Convert dollar amounts to integer cents. When both carrier discount and pump price appear, populate both price fields and discount_cents when visible.',
     ];
     if (input.hasReceipt) {
         sections.push('Read the fuel receipt image carefully, including faint thermal print and multi-product lines.');
