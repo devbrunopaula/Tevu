@@ -117,13 +117,13 @@ function footer(id: ReportsColumnId) {
 const COL_WIDTH: Record<ReportsColumnId, string> = {
     truck: '12%',
     loads: '8%',
-    miles: '10%',
-    revenue: '12%',
-    driver: '11%',
-    fuel: '10%',
-    truckCost: '12%',
-    netEarnings: '13%',
-    netPerMile: '12%',
+    miles: '9%',
+    revenue: '11%',
+    driver: '9%',
+    fuel: '8%',
+    truckCost: '14%',
+    netEarnings: '16%',
+    netPerMile: '13%',
 };
 
 function ExportButton() {
@@ -213,7 +213,7 @@ export function LoadsVisualReportsPreview() {
                         <DateField label="To" value="Dec 21, 2026" />
                     </div>
                 </div>
-                <p className="mb-3 text-[12px] text-[#888ea8]">Changing the date range updates the 4 cards above and this truck report.</p>
+                <p className="mb-3 text-[12px] text-[#888ea8]">Changing the date range updates the 4 cards above and this table.</p>
                 <div className="reports-profit-cards space-y-3">
                     {FIGMA_ROWS.map((row) => (
                         <article key={row.id} className="relative rounded-md border border-[#e0e6ed] p-3">
@@ -256,7 +256,14 @@ export function LoadsVisualReportsPreview() {
                             <tr>
                                 {REPORTS_COLUMNS.map((id) => (
                                     <th key={id} style={{ width: COL_WIDTH[id] }} className="text-left">
-                                        <ResizableColumnHeader label={REPORTS_COLUMN_LABELS[id]} resizable active={false} onResizePointerDown={() => {}} onResizeDoubleClick={() => {}} />
+                                        <ResizableColumnHeader
+                                            label={REPORTS_COLUMN_LABELS[id]}
+                                            resizable
+                                            noTruncate
+                                            active={false}
+                                            onResizePointerDown={() => {}}
+                                            onResizeDoubleClick={() => {}}
+                                        />
                                     </th>
                                 ))}
                             </tr>
@@ -287,6 +294,7 @@ export function LoadsVisualReportsPreview() {
                     <p>Each row is one truck for the selected range. Miles = loaded + deadhead (14,920 + 1,840).</p>
                     <p className="sm:text-right">Net Earnings = Revenue − Driver − Fuel − Truck Cost</p>
                 </div>
+                <div className="h-[7.5rem] md:hidden" aria-hidden />
             </div>
         </div>
     );

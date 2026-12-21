@@ -2,6 +2,7 @@
 
 import IconCalendar from '@/components/icon/icon-calendar';
 import { LoadsFilterCalendar } from '@/components/loads/loads-filter-calendar';
+import { LoadsLineTabs } from '@/components/loads/loads-line-tabs';
 import { LOADS_PAGE_TITLE, LoadsTabHeader } from '@/components/loads/loads-tab-header';
 import { ResizableColumnHeader } from '@/components/table/resizable-column-header';
 import { useFillTableColumnWidths } from '@/hooks/use-fill-table-column-widths';
@@ -26,8 +27,6 @@ import {
     formatReportsPickerDate,
     isReportableLoad,
     matchingReportsPreset,
-    reportsCsv,
-    reportsCsvFilename,
     reportsPresetRange,
     reportsRangeForSelection,
     reportsRangeLabel,
@@ -55,27 +54,27 @@ const DESKTOP_WIDTHS: Record<ReportsColumnId, number> = {
 };
 
 const TABLET_WIDTHS: Record<ReportsColumnId, number> = {
-    truck: 108,
-    loads: 72,
-    miles: 84,
-    revenue: 100,
-    driver: 92,
-    fuel: 88,
-    truckCost: 100,
-    netEarnings: 112,
-    netPerMile: 96,
+    truck: 88,
+    loads: 62,
+    miles: 66,
+    revenue: 78,
+    driver: 66,
+    fuel: 58,
+    truckCost: 92,
+    netEarnings: 108,
+    netPerMile: 90,
 };
 
 const MIN_MAX: Record<ReportsColumnId, { minWidth: number; maxWidth: number }> = {
-    truck: { minWidth: 72, maxWidth: 200 },
-    loads: { minWidth: 48, maxWidth: 120 },
+    truck: { minWidth: 76, maxWidth: 200 },
+    loads: { minWidth: 54, maxWidth: 120 },
     miles: { minWidth: 56, maxWidth: 140 },
-    revenue: { minWidth: 64, maxWidth: 180 },
-    driver: { minWidth: 56, maxWidth: 160 },
-    fuel: { minWidth: 56, maxWidth: 160 },
-    truckCost: { minWidth: 64, maxWidth: 180 },
-    netEarnings: { minWidth: 72, maxWidth: 200 },
-    netPerMile: { minWidth: 68, maxWidth: 160 },
+    revenue: { minWidth: 68, maxWidth: 180 },
+    driver: { minWidth: 58, maxWidth: 160 },
+    fuel: { minWidth: 52, maxWidth: 160 },
+    truckCost: { minWidth: 86, maxWidth: 180 },
+    netEarnings: { minWidth: 102, maxWidth: 200 },
+    netPerMile: { minWidth: 84, maxWidth: 160 },
 };
 
 function reportsColumnDefsForBucket(bucket: LayoutWidthBucket): ColumnWidthDef[] {
@@ -119,6 +118,9 @@ export function ReportsBoard({
     hasCarrier,
     tenantId,
     userId,
+    ssrLayoutBucket,
+    ssrTableContainerWidth,
+    visualInlineChrome = false,
 }: {
     loads: DispatchLoad[];
     purchases: SerializedFuelPurchase[];
@@ -128,6 +130,9 @@ export function ReportsBoard({
     hasCarrier: boolean;
     tenantId: string;
     userId: string;
+    ssrLayoutBucket?: LayoutWidthBucket;
+    ssrTableContainerWidth?: number;
+    visualInlineChrome?: boolean;
 }) {
     const now = useMemo(() => new Date(), []);
     const defaultRange = useMemo(() => reportsPresetRange(DEFAULT_REPORTS_DATE_PRESET, now), [now]);
@@ -170,6 +175,7 @@ export function ReportsBoard({
         tenantId,
         columns: reportsColumnDefsForBucket,
         syncToProfile: false,
+        ssrLayoutBucket,
     });
 
     const visibleColumnIds = useMemo(
@@ -189,12 +195,20 @@ export function ReportsBoard({
         baseWidths,
         visibleColumnIds,
         widths.bucket === 'desktop' && !widths.isCustom,
-        undefined,
+        ssrTableContainerWidth,
         widths.bucket === 'tablet' && !widths.isCustom,
     );
-    const sum = visibleColumnIds.reduce((total, id) => total + (filledWidths[id] ?? 0), 0);
+    const clampedWidths = useMemo(() => {
+        const next: Record<string, number> = {};
+        for (const id of visibleColumnIds) {
+            const min = MIN_MAX[id]?.minWidth ?? 0;
+            next[id] = Math.max(min, filledWidths[id] ?? widths.getWidth(id));
+        }
+        return next;
+    }, [filledWidths, visibleColumnIds, widths]);
+    const sum = visibleColumnIds.reduce((total, id) => total + (clampedWidths[id] ?? 0), 0);
     const columnWidth = (id: string) => {
-        const px = filledWidths[id] ?? widths.getWidth(id);
+        const px = clampedWidths[id] ?? widths.getWidth(id);
         return sum > 0 ? `${(px / sum) * 100}%` : px;
     };
 
@@ -247,13 +261,17 @@ export function ReportsBoard({
         return () => window.removeEventListener('pointerdown', onPointer);
     }, [columnsOpen, picker]);
 
-    const exportCsv = () => {
-        const csv = reportsCsv(snapshot.rows, snapshot.totals, visibleColumnIds);
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const exportCsv = async () => {
+        const { exportLoadsReportsCsv } = await import('@/app/(defaults)/loads/reports-actions');
+        const result = await exportLoadsReportsCsv({ fromIso, toIso, columns: visibleColumnIds });
+        if (!result.ok) {
+            return;
+        }
+        const blob = new Blob([result.csv], { type: 'text/csv;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = reportsCsvFilename(range);
+        link.download = result.filename;
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -264,6 +282,7 @@ export function ReportsBoard({
         <ResizableColumnHeader
             label={REPORTS_COLUMN_LABELS[id]}
             resizable
+            noTruncate
             active={widths.activeResizeColumnId === id}
             onResizePointerDown={(event) => widths.beginResize(id, event)}
             onResizeDoubleClick={widths.onResizeDoubleClick}
@@ -355,9 +374,22 @@ export function ReportsBoard({
             ? `Miles = loaded + deadhead (${formatReportMiles(kpis.loadedMiles)} + ${formatReportMiles(kpis.deadheadMiles)})`
             : 'Miles = loaded + deadhead';
 
+    const chromeTitle = <h1 className={LOADS_PAGE_TITLE}>Reports</h1>;
+
     return (
-        <>
-            <LoadsTabHeader title={<h1 className={LOADS_PAGE_TITLE}>Reports</h1>} actions={actions} />
+        <div data-reports-board>
+            {visualInlineChrome ? (
+                <div className="mb-6 flex min-w-0 flex-col gap-4 lg:mb-8">
+                    <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        {chromeTitle}
+                        <div className="hidden min-w-0 justify-end lg:flex">{actions()}</div>
+                    </div>
+                    <LoadsLineTabs role="tenant_owner" />
+                    <div className="flex min-w-0 justify-end lg:hidden">{actions()}</div>
+                </div>
+            ) : (
+                <LoadsTabHeader title={chromeTitle} actions={actions} />
+            )}
             {!hasCarrier ? (
                 <div className="panel">
                     <h2 className="text-lg font-semibold text-black dark:text-white-light">No active carrier</h2>
@@ -486,7 +518,7 @@ export function ReportsBoard({
                                 ) : null}
                             </div>
                         </div>
-                        <p className="mb-3 text-[12px] text-[#888ea8]">Changing the date range updates the 4 cards above and this truck report.</p>
+                        <p className="mb-3 text-[12px] text-[#888ea8]">Changing the date range updates the 4 cards above and this table.</p>
                         {snapshot.rows.length === 0 ? (
                             <p className="text-sm text-white-dark">
                                 {loads.filter(isReportableLoad).length === 0 ? 'No loads to report yet.' : 'No loads in this date range.'}
@@ -552,10 +584,11 @@ export function ReportsBoard({
                             <p>Each row is one truck for the selected range. {milesFootnote}.</p>
                             <p className="sm:text-right">Net Earnings = Revenue − Driver − Fuel − Truck Cost</p>
                         </div>
+                        <div className="h-[7.5rem] md:hidden" aria-hidden />
                     </div>
                 </>
             )}
-        </>
+        </div>
     );
 }
 

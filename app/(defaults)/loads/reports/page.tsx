@@ -3,8 +3,10 @@ import { getTenantCostProfile, getTenantTruckUnitLabel } from '@/lib/cost-profil
 import { requireAccess } from '@/lib/auth/session';
 import { serializeFuelPurchases } from '@/lib/fuel/types';
 import { listTenantFuelPurchases } from '@/lib/fuel/queries';
+import { canSeeLoadsReports } from '@/lib/loads/navigation';
 import { listTenantLoads } from '@/lib/loads/queries';
 import { COST_PROFILE_DEFAULTS } from '@/lib/cost-profile/defaults';
+import { redirect } from 'next/navigation';
 import React from 'react';
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +15,9 @@ const UNAVAILABLE = 'Load reports are not available yet.';
 
 export default async function LoadsReportsPage() {
     const access = await requireAccess('/loads');
+    if (!canSeeLoadsReports(access.role)) {
+        redirect('/loads');
+    }
     if (!access.tenant) {
         return (
             <ReportsBoard

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { COST_PROFILE_DEFAULTS } from '../lib/cost-profile/defaults';
 import { calculateCostProfileMetrics } from '../lib/cost-profile/calculations';
 import type { DispatchLoad } from '../lib/loads/dispatch';
+import { canSeeLoadsReports, reportsExportDeniedMessage, visibleLoadsSectionTabs } from '../lib/loads/navigation';
 import {
     buildReportsSnapshot,
     deadheadMilesFromPayload,
@@ -200,6 +201,8 @@ test('Reports tab mounts an independent screen with TevuLoader and no leftover p
     const tabs = read('components/loads/loads-line-tabs.tsx');
     const css = read('styles/tailwind.css');
     assert.match(page, /ReportsBoard/);
+    assert.match(page, /canSeeLoadsReports/);
+    assert.match(page, /redirect\('\/loads'\)/);
     assert.match(page, /listTenantLoads/);
     assert.match(page, /listTenantFuelPurchases/);
     assert.match(page, /getTenantCostProfile/);
@@ -213,6 +216,11 @@ test('Reports tab mounts an independent screen with TevuLoader and no leftover p
     assert.match(board, /LOADS_PAGE_TITLE/);
     assert.match(board, />Reports</);
     assert.match(board, /Export CSV/);
+    assert.match(board, /exportLoadsReportsCsv/);
+    assert.match(board, /Changing the date range updates the 4 cards above and this table\./);
+    assert.doesNotMatch(board, /this truck report/);
+    assert.match(board, /h-\[7\.5rem\] md:hidden/);
+    assert.match(board, /noTruncate/);
     assert.match(reports, /Last 30 Days/);
     assert.match(board, /REPORTS_DATE_PRESET_LABELS/);
     assert.match(board, /Loaded Miles/);
@@ -224,6 +232,11 @@ test('Reports tab mounts an independent screen with TevuLoader and no leftover p
     assert.match(board, /usePersistentColumnWidths/);
     assert.match(shell, /LoadsLineTabs/);
     assert.match(tabs, /border-primary text-primary/);
+    assert.match(tabs, /canSeeLoadsReports/);
+    assert.match(tabs, /tab === 'reports' && !showReports/);
+    assert.match(read('app/(defaults)/loads/reports-actions.ts'), /reportsExportDeniedMessage/);
+    assert.match(read('app/(defaults)/loads/reports-actions.ts'), /exportLoadsReportsCsv/);
+    assert.match(read('components/layouts/sidebar.tsx'), /canSeeLoadsReports/);
     assert.match(css, /reports-profit-cards/);
     assert.match(css, /reports-profit-table/);
     assert.match(css, /table-layout:\s*fixed/);
@@ -234,6 +247,34 @@ test('Reports tab mounts an independent screen with TevuLoader and no leftover p
     assert.match(preview, /TRK-104/);
     assert.match(preview, /reports-profit-cards/);
     assert.match(preview, /reports-profit-table/);
+    assert.match(preview, /Changing the date range updates the 4 cards above and this table\./);
+    assert.match(preview, /h-\[7\.5rem\] md:hidden/);
+    assert.match(css, /min-width:\s*720px/);
+    assert.match(css, /overflow:\s*visible/);
+    assert.match(read('components/layouts/footer.tsx'), /pb-\[7\.5rem\]/);
+    assert.match(read('components/layouts/footer.tsx'), /data-app-footer/);
+});
+
+test('drivers cannot open Reports or export the CSV', () => {
+    assert.equal(canSeeLoadsReports('driver'), false);
+    assert.equal(canSeeLoadsReports('tenant_owner'), true);
+    assert.equal(canSeeLoadsReports('dispatcher'), true);
+    assert.equal(canSeeLoadsReports('platform_super_admin'), true);
+    assert.equal(canSeeLoadsReports(null), false);
+    assert.equal(reportsExportDeniedMessage('driver'), 'Reports are not available for this account.');
+    assert.equal(reportsExportDeniedMessage('tenant_owner'), null);
+    assert.equal(reportsExportDeniedMessage('dispatcher'), null);
+    assert.equal(reportsExportDeniedMessage('platform_super_admin'), null);
+    assert.deepEqual(visibleLoadsSectionTabs('driver'), ['loads', 'history']);
+    assert.ok(visibleLoadsSectionTabs('tenant_owner').includes('reports'));
+    assert.ok(visibleLoadsSectionTabs('dispatcher').includes('reports'));
+    const page = read('app/(defaults)/loads/reports/page.tsx');
+    const action = read('app/(defaults)/loads/reports-actions.ts');
+    assert.match(page, /if \(!canSeeLoadsReports\(access\.role\)\)/);
+    assert.match(page, /redirect\('\/loads'\)/);
+    assert.match(action, /reportsExportDeniedMessage/);
+    assert.match(action, /if \(denied\)/);
+    assert.match(read('components/loads/reports-board.tsx'), /exportLoadsReportsCsv/);
 });
 
 test('help copy describes Reports instead of an empty shell', () => {

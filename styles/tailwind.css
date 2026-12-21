@@ -825,16 +825,32 @@
     .reports-profit-table.loads-dispatch-datatable .mantine-datatable-table,
     .reports-profit-table.loads-dispatch-datatable table.mantine-datatable-table {
         width: 100%;
-        min-width: 100%;
+        min-width: 720px;
         table-layout: fixed;
     }
-    .reports-profit-table .mantine-datatable-header th,
     .reports-profit-table .mantine-datatable-row td,
     .reports-profit-table .mantine-datatable-footer td,
-    .reports-profit-table table.mantine-datatable-table thead th,
     .reports-profit-table table.mantine-datatable-table tbody td,
     .reports-profit-table table.mantine-datatable-table tfoot td {
         overflow: hidden;
+    }
+    .reports-profit-table .mantine-datatable-header th,
+    .reports-profit-table table.mantine-datatable-table thead th {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: nowrap;
+    }
+    @media (max-width: 1279px) {
+        .reports-profit-table .mantine-datatable-header th,
+        .reports-profit-table table.mantine-datatable-table thead th {
+            @apply !px-1 !py-2 !text-[11px] !leading-tight;
+        }
+        .reports-profit-table .mantine-datatable-row td,
+        .reports-profit-table .mantine-datatable-footer td,
+        .reports-profit-table table.mantine-datatable-table tbody td,
+        .reports-profit-table table.mantine-datatable-table tfoot td {
+            @apply !px-1.5 !py-2;
+        }
     }
     @media (min-width: 768px) and (min-height: 520px) {
         .reports-profit-table {

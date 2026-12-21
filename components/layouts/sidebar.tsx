@@ -19,7 +19,7 @@ import IconMenuDashboard from '@/components/icon/menu/icon-menu-dashboard';
 import IconMenuMailbox from '@/components/icon/menu/icon-menu-mailbox';
 import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { shouldCloseMobileDrawer } from '@/lib/navigation/mobile-sidebar';
-import { LOADS_SECTION_PATHS, LOADS_SIDEBAR_ITEMS, canSeeLoadsBilling, initialLoadsSidebarMenu, isLoadsAreaPath } from '@/lib/loads/navigation';
+import { LOADS_SECTION_PATHS, LOADS_SIDEBAR_ITEMS, canSeeLoadsBilling, canSeeLoadsReports, initialLoadsSidebarMenu, isLoadsAreaPath } from '@/lib/loads/navigation';
 import { SETTINGS_NAV_ITEMS } from '@/lib/settings/navigation';
 import { IRootState } from '@/store';
 import { resetToggleSidebar, toggleSidebar } from '@/store/themeConfigSlice';
@@ -281,7 +281,15 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                     </button>
                                     <AnimateHeight duration={300} height={currentMenu === 'loads' || isLoadsAreaPath(pathname) ? 'auto' : 0}>
                                         <ul className="sub-menu text-gray-500">
-                                            {LOADS_SIDEBAR_ITEMS.filter((item) => item.tab !== 'billing' || canSeeLoadsBilling(account?.role)).map((item) => (
+                                            {LOADS_SIDEBAR_ITEMS.filter((item) => {
+                                                if (item.tab === 'billing') {
+                                                    return canSeeLoadsBilling(account?.role);
+                                                }
+                                                if (item.tab === 'reports') {
+                                                    return canSeeLoadsReports(account?.role);
+                                                }
+                                                return true;
+                                            }).map((item) => (
                                                 <li key={item.tab}>
                                                     <Link href={LOADS_SECTION_PATHS[item.tab]} className={isSidebarLinkActive(pathname, LOADS_SECTION_PATHS[item.tab]) ? 'active' : ''}>
                                                         {item.label}
