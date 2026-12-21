@@ -1754,6 +1754,19 @@ img.dark-img {
     }
 }
 
+@keyframes bruno-blink-lash {
+    0%,
+    100% {
+        opacity: 0;
+        transform: scaleY(0);
+    }
+    42%,
+    58% {
+        opacity: 1;
+        transform: scaleY(1);
+    }
+}
+
 @keyframes bruno-breathe {
     0%,
     100% {
@@ -1874,22 +1887,28 @@ img.dark-img {
     justify-content: center;
 }
 
-.bruno-launcher-pose {
+.bruno-launcher-pose-wrap {
     position: absolute;
     bottom: 0;
     left: 50%;
     height: 100%;
     width: auto;
-    max-width: none;
-    opacity: 0;
     transform: translateX(-50%);
+    opacity: 0;
     transition: opacity 650ms ease;
     pointer-events: none;
 }
 
-.bruno-launcher-pose.is-active {
+.bruno-launcher-pose-wrap.is-active {
     opacity: 1;
     pointer-events: auto;
+}
+
+.bruno-launcher-pose {
+    display: block;
+    height: 100%;
+    width: auto;
+    max-width: none;
 }
 
 .bruno-mascot-launcher {
@@ -1898,19 +1917,22 @@ img.dark-img {
 
 .bruno-launcher-blink {
     position: absolute;
-    bottom: 0;
-    left: 50%;
+    inset: 0;
     z-index: 2;
     height: 100%;
-    aspect-ratio: 216 / 363;
-    width: auto;
+    width: 100%;
     overflow: visible;
-    transform: translateX(-50%);
     pointer-events: none;
 }
 
 .bruno-blink-lid {
-    fill: #f7ede6;
+    transform-box: fill-box;
+    transform-origin: center top;
+    transform: scaleY(0);
+}
+
+.bruno-blink-lash {
+    opacity: 0;
     transform-box: fill-box;
     transform-origin: center top;
     transform: scaleY(0);
@@ -1918,6 +1940,10 @@ img.dark-img {
 
 .bruno-launcher-blink.is-blinking .bruno-blink-lid {
     animation: bruno-blink-lid 160ms ease-in-out;
+}
+
+.bruno-launcher-blink.is-blinking .bruno-blink-lash {
+    animation: bruno-blink-lash 160ms ease-in-out;
 }
 
 .bruno-ground-shadow {
@@ -2476,19 +2502,27 @@ html[dir='rtl'] .bruno-panel {
     .bruno-launcher-body,
     .bruno-launcher-breathe,
     .bruno-launcher-blink,
-    .bruno-launcher-pose,
+    .bruno-blink-lid,
+    .bruno-blink-lash,
+    .bruno-launcher-pose-wrap,
     .bruno-panel,
     .bruno-mascot {
         animation: none !important;
         transition: none !important;
     }
 
-    .bruno-launcher-pose:not(.is-active) {
+    .bruno-launcher-pose-wrap:not(.is-active) {
         opacity: 0 !important;
     }
 
-    .bruno-launcher-pose.is-active {
+    .bruno-launcher-pose-wrap.is-active {
         opacity: 1 !important;
+    }
+
+    .bruno-blink-lid,
+    .bruno-blink-lash {
+        opacity: 0 !important;
+        transform: scaleY(0) !important;
     }
 }
 

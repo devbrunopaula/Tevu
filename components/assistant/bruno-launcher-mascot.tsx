@@ -1,6 +1,7 @@
 'use client';
 
 import { BRUNO_GLOW, BRUNO_STAGE_SRC, type BrunoStage } from '@/components/assistant/bruno-mascot';
+import { BRUNO_BLINK_LASH, BRUNO_LAUNCHER_BLINK, brunoBlinkLashPath, type BrunoMeasuredEye } from '@/lib/assistant/bruno-launcher-blink';
 import {
     BRUNO_LAUNCHER_IDLE_POSES,
     BRUNO_LAUNCHER_MICRO_GESTURE_MS,
@@ -103,6 +104,8 @@ export function BrunoLauncherMascot() {
         };
     }, [reducedMotion]);
 
+    const showBlink = blinking && !reducedMotion;
+
     return (
         <span
             className={`bruno-launcher-body${microGesture && !reducedMotion ? ' is-micro-gesture' : ''}${reducedMotion ? ' is-reduced-motion' : ''}`}
@@ -111,35 +114,47 @@ export function BrunoLauncherMascot() {
             <span className="bruno-launcher-breathe">
                 <span className="bruno-launcher-pose-stack" data-testid="bruno-launcher-poses">
                     {BRUNO_LAUNCHER_IDLE_POSES.map((stage) => (
-                        <LauncherPoseImage key={stage} stage={stage} active={pose === stage} />
+                        <LauncherPoseLayer key={stage} stage={stage} active={pose === stage} blinking={showBlink && pose === stage} />
                     ))}
-                    <svg
-                    className={`bruno-launcher-blink${blinking && !reducedMotion ? ' is-blinking' : ''}`}
-                    viewBox="0 0 216 363"
-                    preserveAspectRatio="xMidYMax meet"
-                    aria-hidden="true"
-                    focusable="false"
-                    data-testid="bruno-launcher-blink"
-                >
-                    <ellipse className="bruno-blink-lid" cx="74" cy="99" rx="15" ry="17" />
-                    <ellipse className="bruno-blink-lid" cx="126" cy="97" rx="15" ry="17" />
-                    </svg>
                 </span>
             </span>
         </span>
     );
 }
 
-function LauncherPoseImage({ stage, active }: { stage: BrunoLauncherIdlePose; active: boolean }) {
+function LauncherPoseLayer({ stage, active, blinking }: { stage: BrunoLauncherIdlePose; active: boolean; blinking: boolean }) {
+    const spec = BRUNO_LAUNCHER_BLINK[stage];
+
     return (
-        <img
-            src={BRUNO_STAGE_SRC[stage]}
-            alt=""
-            draggable={false}
-            data-bruno-stage={stage}
-            data-bruno-launcher-pose-layer={stage}
-            className={`bruno-mascot bruno-mascot-launcher bruno-launcher-pose${active ? ' is-active' : ''}`}
-            style={{ filter: BRUNO_GLOW[stage as BrunoStage] }}
-        />
+        <span className={`bruno-launcher-pose-wrap${active ? ' is-active' : ''}`} data-bruno-launcher-pose-layer={stage}>
+            <img
+                src={BRUNO_STAGE_SRC[stage]}
+                alt=""
+                draggable={false}
+                data-bruno-stage={stage}
+                className="bruno-mascot bruno-mascot-launcher bruno-launcher-pose"
+                style={{ filter: BRUNO_GLOW[stage as BrunoStage] }}
+            />
+            <svg
+                className={`bruno-launcher-blink${blinking ? ' is-blinking' : ''}`}
+                viewBox={`0 0 ${spec.width} ${spec.height}`}
+                preserveAspectRatio="xMidYMax meet"
+                aria-hidden="true"
+                focusable="false"
+                data-testid={stage === 'idle' ? 'bruno-launcher-blink' : undefined}
+            >
+                <BrunoBlinkEye eye={spec.left} skin={spec.skin} />
+                <BrunoBlinkEye eye={spec.right} skin={spec.skin} />
+            </svg>
+        </span>
+    );
+}
+
+function BrunoBlinkEye({ eye, skin }: { eye: BrunoMeasuredEye; skin: string }) {
+    return (
+        <g className="bruno-blink-eye">
+            <ellipse className="bruno-blink-lid" cx={eye.cx} cy={eye.cy} rx={eye.rx} ry={eye.ry} fill={skin} />
+            <path className="bruno-blink-lash" d={brunoBlinkLashPath(eye)} stroke={BRUNO_BLINK_LASH} strokeWidth={1.6} strokeLinecap="round" fill="none" />
+        </g>
     );
 }
