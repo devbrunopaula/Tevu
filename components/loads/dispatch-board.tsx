@@ -490,7 +490,7 @@ const DispatchBoard = ({
     return (
         <div>
             <DispatchKpiCards loads={rows} tablePeriod={kpiPeriodFromTable(tablePeriod)} weekDefinition={weekDefinition} now={now} />
-            <div className="panel">
+            <div className="panel !p-3 sm:!p-5">
                 <LoadsToolbar query={query} onQueryChange={setQuery} filters={filters} onFiltersChange={setFilters} draftCount={draftCount} />
                 <div className="mb-4 flex justify-end">
                     <button

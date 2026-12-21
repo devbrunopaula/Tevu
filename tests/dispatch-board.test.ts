@@ -52,6 +52,10 @@ test('loads table keeps city and state on one nowrap segment', () => {
     assert.match(board, /LoadsPlaceLine/);
     assert.match(board, /LoadRouteNowrap/);
     assert.match(board, /loads-dispatch-datatable datatables hidden min-w-0 overflow-x-auto md:block/);
+    assert.match(board, /panel !p-3 sm:!p-5/);
+    const contentAnimation = read('components/layouts/content-animation.tsx');
+    assert.match(contentAnimation, /pathname\?\.startsWith\('\/loads'\)/);
+    assert.match(contentAnimation, /px-2\.5 pb-5 pt-5 sm:p-6/);
     assert.match(read('lib/loads/dispatch.ts'), /DISPATCH_COLUMN_WIDTH/);
     assert.match(fixture, /originCity: 'Orlando'/);
     assert.match(fixture, /destinationCity: 'Charlotte'/);

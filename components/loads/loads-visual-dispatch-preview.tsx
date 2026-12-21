@@ -19,7 +19,7 @@ export function LoadsVisualDispatchPreview({ loads = LOADS_VISUAL_FIXTURE_LOADS 
 
     return (
         <div>
-            <div className="panel min-w-0 max-w-full overflow-x-hidden">
+            <div className="panel min-w-0 max-w-full overflow-x-hidden !p-3 sm:!p-5">
                 <LoadsToolbar query={query} onQueryChange={setQuery} filters={filters} onFiltersChange={setFilters} draftCount={1} />
                 <section aria-label="Loads table preview" className="loads-dispatch-datatable datatables hidden min-w-0 overflow-x-auto md:block">
                     <table className="mantine-datatable-table w-full table-fixed border-collapse text-sm" style={{ minWidth: '58rem' }}>
