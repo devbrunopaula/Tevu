@@ -57,15 +57,38 @@ function SectionHeading({ label }: { label: string }) {
     );
 }
 
-function SidebarLink({ href, label, Icon, active }: { href: string; label: string; Icon: SidebarIcon; active: boolean }) {
+function SidebarLink({
+    href,
+    label,
+    Icon,
+    active,
+    external,
+}: {
+    href: string;
+    label: string;
+    Icon: SidebarIcon;
+    active: boolean;
+    external?: boolean;
+}) {
+    const className = active ? 'active group' : 'group';
+    const content = (
+        <div className="flex items-center">
+            <Icon className="shrink-0 group-hover:!text-primary" />
+            <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{label}</span>
+        </div>
+    );
+
     return (
         <li className="menu nav-item">
-            <Link href={href} prefetch className={active ? 'active group' : 'group'}>
-                <div className="flex items-center">
-                    <Icon className="shrink-0 group-hover:!text-primary" />
-                    <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{label}</span>
-                </div>
-            </Link>
+            {external ? (
+                <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+                    {content}
+                </a>
+            ) : (
+                <Link href={href} prefetch className={className}>
+                    {content}
+                </Link>
+            )}
         </li>
     );
 }
@@ -91,7 +114,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
             return;
         }
         const anchor = target.closest('a');
-        if (!anchor || anchor.getAttribute('target') === '_blank' || !anchor.getAttribute('href')) {
+        if (!anchor || !anchor.getAttribute('href')) {
             return;
         }
         // Defer drawer close so Link navigation is not raced (touch / mid-click layout shift).
@@ -270,7 +293,9 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
 
                             {canSee('/contacts') ? <SidebarLink href="/contacts" label={t('contacts')} Icon={IconMenuContacts} active={isSidebarLinkActive(pathname, '/contacts')} /> : null}
 
-                            {canSee('/docs') ? <SidebarLink href="/docs" label={t('api_docs')} Icon={IconOpenBook} active={isSidebarLinkActive(pathname, '/docs')} /> : null}
+                            {canSee('/docs') ? (
+                                <SidebarLink href="/docs" label={t('api_docs')} Icon={IconOpenBook} active={isSidebarLinkActive(pathname, '/docs')} external />
+                            ) : null}
 
                             {canSee('/admin/api') ? <SidebarLink href="/admin/api" label={t('admin_api')} Icon={IconServer} active={isSidebarLinkActive(pathname, '/admin/api')} /> : null}
                         </ul>
