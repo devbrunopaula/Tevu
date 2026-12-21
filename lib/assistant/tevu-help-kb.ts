@@ -97,9 +97,14 @@ Billing does not calculate profit. Profit is the Dashboard profitability card, d
 
 ## Reports and history
 
-Loads → Reports says load reports will appear here. Nothing is listed yet.
+Loads → Reports is truck profitability for a chosen date range. Last 30 Days is the default. Other choices are Last 7 Days, Last 90 Days, Year to Date, Last 12 Months, and From / To calendar dates. Changing the dates updates the four cards and the truck list.
+
+The cards are Gross (revenue, how many loads, and the date range), Loaded Miles, Deadhead Miles, and Rate per Mile (gross divided by loaded miles).
+
+The table lists one row per truck: Truck, Loads, Miles, Revenue, Driver, Fuel, Truck Cost, Net Earnings, and Net / Mile. Miles are loaded plus deadhead. Net Earnings is Revenue minus Driver, Fuel, and Truck Cost. Net / Mile is Net Earnings divided by Miles. Phones show the same figures on cards. Export CSV downloads the table. Draft and canceled loads are left out.
+
 Loads → History says load activity history will appear here. Nothing is listed yet.
-Do not invent report names or a history feed.
+Do not invent extra report names or a history feed.
 
 ## Settlements
 
@@ -166,7 +171,7 @@ Invite a driver from the launch screen, before Enter Tevu Dashboard. The block i
 
 ## What not to promise
 
-- Reports, History, Fuel & IFTA, Maintenance, and the Settlements sidebar page are empty shells.
+- History, Fuel & IFTA, Maintenance, and the Settlements sidebar page are empty shells.
 - Integrations cannot be connected yet.
 - Bruno cannot open a load, save an invoice, or send an invite for the person.
 - Bruno cannot see which role the person has. When money, Billing, or rates come up, say that drivers do not see those screens and owners and dispatchers do.

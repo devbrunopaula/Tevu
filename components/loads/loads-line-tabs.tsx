@@ -9,6 +9,7 @@ import {
     LOADS_SECTION_PATHS,
     LOADS_SECTION_TABS,
     canSeeLoadsBilling,
+    canSeeLoadsReports,
     loadsSectionFromPath,
     type LoadsSectionTab,
 } from '@/lib/loads/navigation';
@@ -24,16 +25,17 @@ const TAB_ICONS: Record<LoadsSectionTab, ComponentType<{ className?: string }>> 
     history: IconRestore,
 };
 
-/** Left-aligned compact line tabs; Billing placeholder keeps positions when hidden for drivers. */
+/** Left-aligned compact line tabs; Billing and Reports placeholders keep positions when hidden for drivers. */
 export function LoadsLineTabs({ role }: { role: AppRole | null }) {
     const pathname = usePathname() ?? '/loads';
     const active = loadsSectionFromPath(pathname);
     const showBilling = canSeeLoadsBilling(role);
+    const showReports = canSeeLoadsReports(role);
 
     return (
         <div className="flex w-full min-w-0 flex-nowrap items-stretch justify-between gap-1 border-b border-white-light sm:justify-start sm:gap-2 dark:border-[#191e3a]" role="tablist" aria-label="Loads sections">
             {LOADS_SECTION_TABS.map((tab) => {
-                const hidden = tab === 'billing' && !showBilling;
+                const hidden = (tab === 'billing' && !showBilling) || (tab === 'reports' && !showReports);
                 const selected = active === tab;
                 const Icon = TAB_ICONS[tab];
                 return (
