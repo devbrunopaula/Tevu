@@ -32,3 +32,5 @@ END $$;
 
 COMMENT ON COLUMN public.user_profiles.sidebar_idle_seconds IS
   'Idle seconds before the sidebar auto-collapses when navigation_position is auto-close.';
+
+GRANT UPDATE (sidebar_idle_seconds) ON public.user_profiles TO authenticated;

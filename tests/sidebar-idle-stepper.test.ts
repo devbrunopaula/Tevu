@@ -20,21 +20,38 @@ test('idle seconds stepper steps by five within bounds', () => {
 
 test('touchspin stepper UI is compact with autosave feedback slot', () => {
     const stepper = read('components/users/account-settings/sidebar-idle-seconds-stepper.tsx');
-    assert.match(stepper, /touchspin-input w-14/);
-    assert.match(stepper, /min-w-\[5\.5rem\]/);
+    assert.match(stepper, /touchspin-input w-12/);
+    assert.match(stepper, /touchspin-group/);
+    assert.match(stepper, /touchspin-group-saved/);
+    assert.match(stepper, /touchspin-btn-flash-inc/);
+    assert.match(stepper, /touchspin-btn-flash-dec/);
+    assert.match(stepper, /PRESS_FLASH_MS/);
+    assert.match(stepper, /items-end/);
+
+    assert.match(stepper, /min-w-\[4\.75rem\]/);
     assert.match(stepper, /saveStatus === 'saving'/);
     assert.match(stepper, /saveStatus === 'saved'/);
     assert.match(stepper, /fadeSaved/);
 
     const settings = read('components/users/account-settings/components-users-account-settings-tabs.tsx');
+    assert.match(settings, /alignControlsEnd/);
+    assert.match(settings, /alignEnd/);
     assert.match(settings, /SidebarIdleSecondsStepper/);
     assert.match(settings, /queueSidebarIdleSecondsPersist/);
     assert.match(settings, /400\)/);
 
     const css = read('styles/tailwind.css');
+    assert.match(css, /\.touchspin-group-saved/);
+    assert.match(css, /\.touchspin-btn-flash-inc/);
+    assert.match(css, /\.touchspin-btn-flash-dec/);
     assert.match(css, /\.btn-touch-choice/);
     assert.match(css, /\.btn-touch-tab/);
     assert.match(css, /@media \(hover: hover\) and \(pointer: fine\)/);
+});
+
+test('auto-close migration grants update on sidebar_idle_seconds', () => {
+    const sql = read('supabase/migrations/20270205130000_sidebar_auto_close_navigation.sql');
+    assert.match(sql, /GRANT UPDATE \(sidebar_idle_seconds\) ON public\.user_profiles TO authenticated;/);
 });
 
 test('preference nav choices use touch-safe hover gating', () => {

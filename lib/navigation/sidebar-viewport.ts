@@ -1,3 +1,6 @@
+/** Collapsed slim strip width (icon + 10px label). */
+export const SIDEBAR_SLIM_STRIP_WIDTH_PX = 78;
+
 /** iPhone portrait widths — sidebar is an overlay drawer, never a slim strip. */
 export const SIDEBAR_PHONE_MAX_WIDTH = 767;
 

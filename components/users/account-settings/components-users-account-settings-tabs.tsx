@@ -239,9 +239,21 @@ function PreferenceRow({ id, label, description, checked, onChange }: { id: stri
     );
 }
 
-function ChoiceGroup<T extends string>({ label, value, options, onChange }: { label: string; value: string; options: ReadonlyArray<{ value: T; label: string }>; onChange: (value: T) => void }) {
+function ChoiceGroup<T extends string>({
+    label,
+    value,
+    options,
+    onChange,
+    alignEnd = false,
+}: {
+    label: string;
+    value: string;
+    options: ReadonlyArray<{ value: T; label: string }>;
+    onChange: (value: T) => void;
+    alignEnd?: boolean;
+}) {
     return (
-        <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+        <div className={`flex flex-wrap gap-2 ${alignEnd ? 'w-full justify-end' : ''}`} role="group" aria-label={label}>
             {options.map((option) => {
                 const selected = option.value === value;
                 return (
@@ -254,14 +266,28 @@ function ChoiceGroup<T extends string>({ label, value, options, onChange }: { la
     );
 }
 
-function SettingRow({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+function SettingRow({
+    title,
+    description,
+    children,
+    alignControlsEnd = false,
+}: {
+    title: string;
+    description: string;
+    children: React.ReactNode;
+    alignControlsEnd?: boolean;
+}) {
     return (
-        <div className="flex flex-col gap-3 border-b border-[#ebedf2] py-4 last:border-b-0 dark:border-[#1b2e4b] sm:flex-row sm:items-center sm:justify-between">
+        <div
+            className={`flex flex-col gap-3 border-b border-[#ebedf2] py-4 last:border-b-0 dark:border-[#1b2e4b] sm:flex-row sm:justify-between ${
+                alignControlsEnd ? 'sm:items-start' : 'sm:items-center'
+            }`}
+        >
             <div className="min-w-0 sm:max-w-[28rem]">
                 <p className="font-semibold text-black dark:text-white-light">{title}</p>
                 <p className="text-white-dark">{description}</p>
             </div>
-            <div className="w-full sm:w-auto sm:max-w-full">{children}</div>
+            <div className={`w-full min-w-0 sm:max-w-full ${alignControlsEnd ? 'sm:ml-auto sm:w-auto' : 'sm:w-auto'}`}>{children}</div>
         </div>
     );
 }
@@ -1166,28 +1192,40 @@ const ComponentsUsersAccountSettingsTabs = ({
                     </section>
                     <section className="mt-2 border-t border-[#ebedf2] pt-5 dark:border-[#1b2e4b]">
                         <h6 className="text-xs font-bold uppercase tracking-wide text-white-dark">{t('layout_and_display')}</h6>
-                        <SettingRow title={t('navigation_position')} description={t('navigation_position_description')}>
-                            <ChoiceGroup label={t('navigation_position')} value={liveMenu} options={labeledOptions(NAVIGATION_OPTIONS, NAV_LABEL_KEYS, t)} onChange={(value) => void chooseNavigation(value)} />
-                        </SettingRow>
-                        {liveMenu === 'auto-close' ? (
-                            <SettingRow title={t('sidebar_idle_seconds')} description={t('sidebar_idle_seconds_description')}>
-                                <SidebarIdleSecondsStepper
-                                    ariaLabel={t('sidebar_idle_seconds')}
-                                    secondsLabel={t('sidebar_idle_seconds_unit')}
-                                    savingLabel={t('saving')}
-                                    savedLabel={t('auto_saved')}
-                                    decrementLabel={t('sidebar_idle_decrease')}
-                                    incrementLabel={t('sidebar_idle_increase')}
-                                    inputValue={sidebarIdleSecondsInput}
-                                    committedSeconds={liveSidebarIdleSeconds}
-                                    saveStatus={idleSaveStatus}
-                                    error={sidebarIdleSecondsError}
-                                    onInputChange={setSidebarIdleSecondsInput}
-                                    onCommitInput={commitSidebarIdleSeconds}
-                                    onStep={applySidebarIdleSecondsLive}
+                        <SettingRow title={t('navigation_position')} description={t('navigation_position_description')} alignControlsEnd>
+                            <div className="flex w-full flex-col items-end gap-2.5">
+                                <ChoiceGroup
+                                    alignEnd
+                                    label={t('navigation_position')}
+                                    value={liveMenu}
+                                    options={labeledOptions(NAVIGATION_OPTIONS, NAV_LABEL_KEYS, t)}
+                                    onChange={(value) => void chooseNavigation(value)}
                                 />
-                            </SettingRow>
-                        ) : null}
+                                {liveMenu === 'auto-close' ? (
+                                    <div className="flex w-full flex-col items-end">
+                                        <span id="sidebar-idle-stepper-hint" className="sr-only">
+                                            {t('sidebar_idle_seconds_description')}
+                                        </span>
+                                        <SidebarIdleSecondsStepper
+                                            ariaLabel={t('sidebar_idle_seconds')}
+                                            ariaDescribedBy="sidebar-idle-stepper-hint"
+                                            secondsLabel={t('sidebar_idle_seconds_unit')}
+                                            savingLabel={t('saving')}
+                                            savedLabel={t('auto_saved')}
+                                            decrementLabel={t('sidebar_idle_decrease')}
+                                            incrementLabel={t('sidebar_idle_increase')}
+                                            inputValue={sidebarIdleSecondsInput}
+                                            committedSeconds={liveSidebarIdleSeconds}
+                                            saveStatus={idleSaveStatus}
+                                            error={sidebarIdleSecondsError}
+                                            onInputChange={setSidebarIdleSecondsInput}
+                                            onCommitInput={commitSidebarIdleSeconds}
+                                            onStep={applySidebarIdleSecondsLive}
+                                        />
+                                    </div>
+                                ) : null}
+                            </div>
+                        </SettingRow>
                         <SettingRow title={t('layout_style')} description={t('layout_style_description')}>
                             <ChoiceGroup label={t('layout_style')} value={liveLayout} options={labeledOptions(LAYOUT_STYLE_OPTIONS, LAYOUT_LABEL_KEYS, t)} onChange={(value) => void chooseLayoutStyle(value)} />
                         </SettingRow>

@@ -29,7 +29,7 @@ test('collapsible vertical sidebar width hover is inside the fine-pointer media 
     const section = css.slice(collapsibleStart, boxedStart);
 
     const hoverWidthIdx = section.indexOf('hover:w-[260px]');
-    assert.match(section, /md:w-\[70px\]/);
+    assert.match(section, /md:w-\[78px\]/);
     const mediaIdx = section.lastIndexOf('@media (hover: hover) and (pointer: fine)', hoverWidthIdx);
     assert.ok(hoverWidthIdx > -1, 'collapsible hover width rule exists');
     assert.ok(mediaIdx > -1 && mediaIdx < hoverWidthIdx, 'hover:w is inside @media (hover: hover) and (pointer: fine)');

@@ -91,6 +91,14 @@ test('auto-close navigation maps to collapsible shell and idle hook', () => {
     assert.doesNotMatch(sidebar, /sidebar-pin-toggle/);
     assert.doesNotMatch(sidebar, /IconBookmark/);
     assert.match(sidebar, /sidebar-strip-expand/);
+    assert.match(sidebar, /sidebar-strip-expand-btn/);
+    assert.doesNotMatch(sidebar, /sidebar-strip-expand[\s\S]*border-primary/);
+    assert.match(sidebar, /sidebar-strip-header flex items-center justify-between/);
+    const css = read('styles/tailwind.css');
+    assert.match(css, /md:w-\[78px\]/);
+    assert.match(css, /md:ltr:ml-\[78px\]/);
+    assert.match(css, /md:text-\[10px\]/);
+    assert.match(css, /sidebar-link-text/);
     assert.match(sidebar, /ltr:rotate-90 rtl:-rotate-90/);
     assert.match(sidebar, /ltr:-rotate-90 rtl:rotate-90/);
     assert.match(read('hooks/use-sidebar-idle-collapse.ts'), /themeConfig\.sidebar/);
@@ -118,7 +126,7 @@ test('playwright: slim strip toggle and iPhone landscape hidden sidebar', async 
 
     const slimShellCss = `
 body { margin: 0; }
-.collapsible-vertical .sidebar { width: 70px !important; transform: translateX(0) !important; }
+.collapsible-vertical .sidebar { width: 78px !important; transform: translateX(0) !important; }
 .collapsible-vertical.toggle-sidebar .sidebar { width: 260px !important; }
 @media (max-width: 767px), (max-height: 499px) {
   .collapsible-vertical .sidebar { transform: translateX(-100%) !important; width: 260px !important; }
@@ -149,7 +157,7 @@ body { margin: 0; }
     try {
         await page.goto(`file://${htmlPath}`);
         const slimWidth = await page.$eval('[data-testid="app-sidebar"]', (el) => Math.round(el.getBoundingClientRect().width));
-        assert.ok(slimWidth >= 64 && slimWidth <= 80, `slim width ${slimWidth}`);
+        assert.ok(slimWidth >= 72 && slimWidth <= 86, `slim width ${slimWidth}`);
         await page.evaluate(() => document.querySelector('.main-section')?.classList.add('toggle-sidebar'));
         const expanded = await page.$eval('[data-testid="app-sidebar"]', (el) => el.getBoundingClientRect().width);
         assert.ok(expanded > 200);

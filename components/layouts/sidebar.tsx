@@ -142,6 +142,15 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
         });
     };
 
+    const openMenuSection = (value: string) => {
+        if (slimStripCollapsed) {
+            expandFromStrip();
+            setCurrentMenu(value);
+            return;
+        }
+        toggleMenu(value);
+    };
+
     const findBestSidebarNavLink = (path: string): HTMLAnchorElement | null => {
         const anchors = document.querySelectorAll<HTMLAnchorElement>('.sidebar ul a[href]');
         let best: HTMLAnchorElement | null = null;
@@ -201,21 +210,21 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
             >
                 <div className="h-full bg-white dark:bg-black">
                     {slimStripCollapsed ? (
-                        <div className="sidebar-strip-header flex flex-col items-center gap-2 border-b border-[#ebedf2] px-2 py-3 dark:border-[#1b2e4b]">
+                        <div className="sidebar-strip-header flex items-center justify-between gap-0.5 border-b border-[#ebedf2] px-1.5 py-2.5 dark:border-[#1b2e4b]">
+                            <Link href="/" prefetch className="main-logo flex min-w-0 shrink items-center ltr:pl-0.5 rtl:pr-0.5" title={t('dashboard')}>
+                                <TevuIcon className="h-7 w-7 flex-none" />
+                            </Link>
                             <button
                                 type="button"
                                 data-sidebar-strip-control
                                 data-testid="sidebar-strip-expand"
-                                className="sidebar-strip-toggle btn-touch-choice flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-primary shadow-sm dark:border-primary/50 dark:bg-primary/20"
+                                className="sidebar-strip-expand-btn collapse-icon flex shrink-0 items-center justify-center border-0 bg-transparent p-0 shadow-none outline-none text-black/50 dark:text-white/50"
                                 aria-label={t('sidebar_expand')}
                                 aria-expanded={false}
                                 onClick={onStripControlClick}
                             >
-                                <IconCaretsDown className="h-5 w-5 ltr:rotate-90 rtl:-rotate-90" aria-hidden />
+                                <IconCaretsDown className="h-4 w-4 shrink-0 ltr:rotate-90 rtl:-rotate-90" aria-hidden />
                             </button>
-                            <Link href="/" prefetch className="main-logo flex shrink-0 items-center justify-center" title={t('dashboard')}>
-                                <TevuIcon className="w-8 flex-none" />
-                            </Link>
                         </div>
                     ) : (
                         <div className="flex items-center justify-between px-4 py-3">
@@ -260,11 +269,11 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                     <button
                                         type="button"
                                         className={`${currentMenu === 'loads' || isLoadsAreaPath(pathname) ? 'active' : ''} nav-link group w-full`}
-                                        onClick={() => toggleMenu('loads')}
+                                        onClick={() => openMenuSection('loads')}
                                     >
                                         <div className="flex items-center">
                                             <IconTruck className="shrink-0 group-hover:!text-primary" />
-                                            <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('loads')}</span>
+                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('loads')}</span>
                                         </div>
                                         <div className={currentMenu !== 'loads' && !isLoadsAreaPath(pathname) ? '-rotate-90 rtl:rotate-90' : ''}>
                                             <IconCaretDown />
@@ -293,7 +302,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                     <Link href="/apps/mailbox" prefetch className={isSidebarLinkActive(pathname, '/apps/mailbox') ? 'active group' : 'group'}>
                                         <div className="flex items-center">
                                             <IconMenuMailbox className="shrink-0 group-hover:!text-primary" />
-                                            <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('mailbox')}</span>
+                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('mailbox')}</span>
                                         </div>
                                     </Link>
                                 </li>
@@ -304,7 +313,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                     <Link href="/apps/chat" prefetch className={isSidebarLinkActive(pathname, '/apps/chat') ? 'active group' : 'group'}>
                                         <div className="flex items-center">
                                             <IconMenuChat className="shrink-0 group-hover:!text-primary" />
-                                            <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('chat')}</span>
+                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('chat')}</span>
                                         </div>
                                     </Link>
                                 </li>
@@ -320,10 +329,10 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
 
                             {settingsLinks.length > 0 ? (
                                 <li className="menu nav-item" data-menu="settings">
-                                    <button type="button" className={`${currentMenu === 'settings' ? 'active' : ''} nav-link group w-full`} onClick={() => toggleMenu('settings')}>
+                                    <button type="button" className={`${currentMenu === 'settings' ? 'active' : ''} nav-link group w-full`} onClick={() => openMenuSection('settings')}>
                                         <div className="flex items-center">
                                             <IconSettings className="shrink-0 group-hover:!text-primary" />
-                                            <span className="text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('settings')}</span>
+                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('settings')}</span>
                                         </div>
 
                                         <div className={currentMenu !== 'settings' ? '-rotate-90 rtl:rotate-90' : ''}>

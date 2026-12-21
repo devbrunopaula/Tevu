@@ -191,7 +191,7 @@
 
     /* Collapsible vertical layouts — iPhone (<768) overlay drawer; iPad+ slim strip when idle-collapsed. */
     .collapsible-vertical .sidebar {
-        @apply w-[260px] ltr:left-0 rtl:right-0 max-md:ltr:-translate-x-full max-md:rtl:translate-x-full md:w-[70px] md:ltr:translate-x-0 md:rtl:translate-x-0;
+        @apply w-[260px] ltr:left-0 rtl:right-0 max-md:ltr:-translate-x-full max-md:rtl:translate-x-full md:w-[78px] md:ltr:translate-x-0 md:rtl:translate-x-0;
     }
     .collapsible-vertical.toggle-sidebar .sidebar {
         @apply max-md:ltr:translate-x-0 max-md:rtl:translate-x-0 md:w-[260px];
@@ -210,13 +210,15 @@
         @apply block;
     }
     .collapsible-vertical .main-container .main-content {
-        @apply max-md:w-full max-md:ltr:ml-0 max-md:rtl:mr-0 md:w-[calc(100%-70px)] md:ltr:ml-[70px] md:rtl:mr-[70px] lg:ltr:ml-[70px] lg:rtl:mr-[70px];
+        @apply max-md:w-full max-md:ltr:ml-0 max-md:rtl:mr-0 md:w-[calc(100%-78px)] md:ltr:ml-[78px] md:rtl:mr-[78px] lg:ltr:ml-[78px] lg:rtl:mr-[78px];
     }
     .collapsible-vertical .sidebar .collapse-icon,
     .collapsible-vertical .sidebar .pin-sidebar,
-    .collapsible-vertical .main-logo > span,
-    .collapsible-vertical .sidebar .sidebar-link-text {
+    .collapsible-vertical .main-logo > span {
         @apply transition-opacity duration-300 md:opacity-0;
+    }
+    .collapsible-vertical .sidebar .sidebar-link-text {
+        @apply transition-all duration-300;
     }
     .collapsible-vertical.toggle-sidebar .collapse-icon,
     .collapsible-vertical.toggle-sidebar .pin-sidebar,
@@ -243,13 +245,64 @@
         @apply hidden md:flex;
     }
 
-    .collapsible-vertical .sidebar-strip-toggle {
+    .collapsible-vertical .sidebar-strip-expand-btn {
         @apply md:opacity-100;
     }
 
+    .collapsible-vertical .sidebar-strip-header .main-logo {
+        @apply md:opacity-100;
+    }
+
+    .collapsible-vertical .sidebar-strip-header .sidebar-strip-expand-btn.collapse-icon {
+        @apply md:opacity-100;
+    }
+
+    .sidebar-strip-expand-btn {
+        @apply min-h-0 min-w-0 rounded-none;
+    }
+
+    /* Slim strip — stacked icon + 10px label (collapsed, not hovered). */
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar ul.font-semibold {
+        @apply md:space-y-0.5 md:px-1 md:py-1;
+    }
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar ul > h2 {
+        @apply md:hidden;
+    }
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > a,
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > button.nav-link {
+        @apply md:mb-0 md:flex-col md:items-center md:justify-center md:gap-0.5 md:rounded-lg md:p-1.5 md:whitespace-normal;
+    }
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > a > div,
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > button.nav-link > div:first-child {
+        @apply md:w-full md:flex-col md:items-center md:justify-center md:gap-0.5;
+    }
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > button.nav-link > div:last-child {
+        @apply md:hidden;
+    }
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .sidebar-link-text {
+        @apply md:block md:w-full md:truncate md:px-1 md:text-center md:text-[10px] md:font-medium md:leading-[1.15] md:opacity-100 md:text-slate-500 ltr:md:pl-0 rtl:md:pr-0 dark:md:text-slate-400;
+    }
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item a div:first-child svg,
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item button div:first-child svg {
+        @apply md:h-5 md:w-5 md:shrink-0 md:text-slate-400 dark:md:text-slate-500;
+    }
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > a.active,
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > button.nav-link.active {
+        @apply md:bg-primary/10 md:text-primary dark:md:bg-primary/15;
+    }
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > a.active .sidebar-link-text,
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > button.nav-link.active .sidebar-link-text,
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > a.active > div > span,
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > button.nav-link.active > div:first-child > span {
+        @apply md:!text-primary;
+    }
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > a.active div:first-child svg,
+    .collapsible-vertical:not(.toggle-sidebar) .sidebar .nav-item > button.nav-link.active div:first-child svg {
+        @apply md:!text-primary;
+    }
+
     @media (hover: hover) and (pointer: fine) {
-        .sidebar-strip-toggle:hover,
-        .collapsible-vertical .collapse-icon:hover {
+        .collapsible-vertical .collapse-icon:hover:not(.sidebar-strip-expand-btn) {
             @apply bg-gray-500/10 dark:bg-dark-light/10;
         }
         .collapsible-vertical .sidebar {
@@ -274,6 +327,24 @@
         }
         .collapsible-vertical .sidebar:hover ul > h2 svg {
             @apply hidden;
+        }
+        .collapsible-vertical:not(.toggle-sidebar) .sidebar:hover ul > h2 {
+            @apply md:flex;
+        }
+        .collapsible-vertical:not(.toggle-sidebar) .sidebar:hover .nav-item > a,
+        .collapsible-vertical:not(.toggle-sidebar) .sidebar:hover .nav-item > button.nav-link {
+            @apply md:flex-row md:items-center md:justify-between md:p-2.5 md:whitespace-nowrap;
+        }
+        .collapsible-vertical:not(.toggle-sidebar) .sidebar:hover .nav-item > a > div,
+        .collapsible-vertical:not(.toggle-sidebar) .sidebar:hover .nav-item > button.nav-link > div:first-child {
+            @apply md:w-auto md:flex-row md:items-center md:gap-0;
+        }
+        .collapsible-vertical:not(.toggle-sidebar) .sidebar:hover .nav-item > button.nav-link > div:last-child {
+            @apply md:flex;
+        }
+        .collapsible-vertical:not(.toggle-sidebar) .sidebar:hover .sidebar-link-text {
+            @apply md:px-0 md:text-left md:text-sm ltr:md:pl-3 rtl:md:pr-3;
+            font-weight: 600;
         }
     }
 
@@ -411,6 +482,50 @@
         @apply [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none;
     }
 
+    .touchspin-group {
+        @apply border border-primary shadow-none;
+    }
+
+    .touchspin-group-danger {
+        @apply border-danger;
+    }
+
+    .touchspin-group-saved {
+        @apply border-success;
+    }
+
+    .touchspin-group-saved .touchspin-input {
+        @apply border-y-success;
+    }
+
+    .touchspin-group-danger .touchspin-btn.btn-outline-primary {
+        @apply text-danger;
+    }
+
+    .touchspin-group .touchspin-btn {
+        @apply shrink-0 rounded-none border-0 shadow-none;
+    }
+
+    .touchspin-group .touchspin-btn-decrement {
+        @apply rounded-l-md;
+    }
+
+    .touchspin-group .touchspin-btn-increment {
+        @apply rounded-r-md;
+    }
+
+    .touchspin-group .touchspin-input {
+        @apply rounded-none border-0 border-y border-primary bg-white text-black focus:border-primary focus:ring-0 dark:border-primary dark:bg-[#121e32] dark:text-white-dark dark:focus:border-primary;
+    }
+
+    .touchspin-group-danger .touchspin-input {
+        @apply border-y-danger;
+    }
+
+    .touchspin-group .touchspin-btn.btn-outline-primary {
+        @apply bg-white dark:bg-[#121e32];
+    }
+
     @keyframes fadeSaved {
         0%,
         20% {
@@ -419,6 +534,14 @@
         100% {
             opacity: 0;
         }
+    }
+
+    .touchspin-btn-flash-inc {
+        @apply !border-success !bg-success !text-white;
+    }
+
+    .touchspin-btn-flash-dec {
+        @apply !border-[#1e3a8a] !bg-[#1e3a8a] !text-white;
     }
 
     .btn-touch-choice {
