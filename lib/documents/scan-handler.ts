@@ -1,5 +1,5 @@
 import { readBearerToken } from '@/lib/api/v1-guard';
-import { loadAccount } from '@/lib/auth/account';
+import { loadAccount, type LoadedAccount } from '@/lib/auth/account';
 import { getSupabaseEnv, SupabaseNotConfiguredError } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
 import { createClient as createSupabaseJwtClient } from '@supabase/supabase-js';
@@ -56,6 +56,16 @@ export type DocumentScanGate =
     | { actor: DocumentScanActor; response: null }
     | { actor: null; response: Response };
 
+function documentScanActorFromAccount(userId: string, account: LoadedAccount): DocumentScanActor | null {
+    if (account.role === 'platform_super_admin') {
+        return { userId, tenantId: account.tenant?.id ?? 'platform' };
+    }
+    if (!account.tenant) {
+        return null;
+    }
+    return { userId, tenantId: account.tenant.id };
+}
+
 export async function resolveDocumentScanGate(request: Request): Promise<DocumentScanGate> {
     const env = getSupabaseEnv();
     if (!env) {
@@ -66,24 +76,29 @@ export async function resolveDocumentScanGate(request: Request): Promise<Documen
 
     try {
         if (bearer) {
-            const supabase = createSupabaseJwtClient(env.url, env.anonKey);
+            const supabase = createSupabaseJwtClient(env.url, env.anonKey, {
+                global: { headers: { Authorization: `Bearer ${bearer}` } },
+                auth: { persistSession: false, autoRefreshToken: false },
+            });
             const verified = await supabase.auth.getUser(bearer);
             if (!verified.error && verified.data.user) {
                 const account = await loadAccount(supabase, verified.data.user);
-                if (!account.tenant) {
+                const actor = documentScanActorFromAccount(verified.data.user.id, account);
+                if (!actor) {
                     return { actor: null, response: Response.json({ error: 'No active workspace membership.' }, { status: 403 }) };
                 }
-                return { actor: { userId: verified.data.user.id, tenantId: account.tenant.id }, response: null };
+                return { actor, response: null };
             }
         } else {
             const supabase = createClient();
             const verified = await supabase.auth.getUser();
             if (!verified.error && verified.data.user) {
                 const account = await loadAccount(supabase, verified.data.user);
-                if (!account.tenant) {
+                const actor = documentScanActorFromAccount(verified.data.user.id, account);
+                if (!actor) {
                     return { actor: null, response: Response.json({ error: 'No active workspace membership.' }, { status: 403 }) };
                 }
-                return { actor: { userId: verified.data.user.id, tenantId: account.tenant.id }, response: null };
+                return { actor, response: null };
             }
         }
     } catch (error) {
