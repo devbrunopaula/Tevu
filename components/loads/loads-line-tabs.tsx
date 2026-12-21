@@ -1,5 +1,9 @@
 'use client';
 
+import IconBarChart from '@/components/icon/icon-bar-chart';
+import IconCashBanknotes from '@/components/icon/icon-cash-banknotes';
+import IconRestore from '@/components/icon/icon-restore';
+import IconTruck from '@/components/icon/icon-truck';
 import {
     LOADS_SECTION_LABELS,
     LOADS_SECTION_PATHS,
@@ -11,20 +15,31 @@ import {
 import type { AppRole } from '@/lib/auth/access';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import type { ComponentType } from 'react';
 
-const TAB_SLOT_CLASS = 'min-w-[5.25rem] flex-1 text-center sm:min-w-[6.5rem]';
+const TAB_ICONS: Record<LoadsSectionTab, ComponentType<{ className?: string }>> = {
+    loads: IconTruck,
+    billing: IconCashBanknotes,
+    reports: IconBarChart,
+    history: IconRestore,
+};
 
-/** Pixel-locked line tabs; Billing slot stays in the strip (invisible for drivers) so positions do not shift. */
+/** Left-aligned compact line tabs; Billing placeholder keeps positions when hidden for drivers. */
 export function LoadsLineTabs({ role }: { role: AppRole | null }) {
     const pathname = usePathname() ?? '/loads';
     const active = loadsSectionFromPath(pathname);
     const showBilling = canSeeLoadsBilling(role);
 
     return (
-        <div className="mb-6 flex border-b border-white-light dark:border-[#191e3a]" role="tablist" aria-label="Loads sections">
+        <div
+            className="flex min-w-0 flex-nowrap items-center gap-1 overflow-x-auto border-b border-white-light [scrollbar-width:none] dark:border-[#191e3a] [&::-webkit-scrollbar]:hidden"
+            role="tablist"
+            aria-label="Loads sections"
+        >
             {LOADS_SECTION_TABS.map((tab) => {
                 const hidden = tab === 'billing' && !showBilling;
                 const selected = active === tab;
+                const Icon = TAB_ICONS[tab];
                 return (
                     <Link
                         key={tab}
@@ -33,18 +48,15 @@ export function LoadsLineTabs({ role }: { role: AppRole | null }) {
                         role="tab"
                         aria-selected={selected}
                         aria-current={selected ? 'page' : undefined}
-                        className={`${TAB_SLOT_CLASS} relative -mb-px border-b-2 py-2.5 text-sm font-semibold transition-colors ${
+                        className={`relative -mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${
                             hidden ? 'pointer-events-none invisible' : ''
-                        } ${selected ? 'border-secondary text-secondary' : 'border-transparent text-[#0e1726] hover:text-secondary dark:text-white-dark'}`}
+                        } ${selected ? 'border-primary text-primary' : 'border-transparent text-[#0e1726] hover:text-primary dark:text-white-dark'}`}
                     >
+                        <Icon className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
                         {LOADS_SECTION_LABELS[tab]}
                     </Link>
                 );
             })}
         </div>
     );
-}
-
-export function loadsTabFromPath(pathname: string): LoadsSectionTab {
-    return loadsSectionFromPath(pathname);
 }

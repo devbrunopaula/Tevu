@@ -32,6 +32,8 @@ const owner = {
     avatarUrl: null,
 };
 
+const filterApplied = { ...DEFAULT_LOADS_APPLIED_FILTERS, datePreset: 'custom', customFrom: '2026-12-07', customTo: '2026-12-18' };
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = '/opt/cursor/artifacts/loads-slice1-screens';
 mkdirSync(outDir, { recursive: true });
@@ -50,40 +52,61 @@ function wrap(pathname, node) {
 
 const sidebarHtml = renderToStaticMarkup(wrap('/loads', createElement(Sidebar, { account: owner })));
 
-const loadsMainHtml = renderToStaticMarkup(
-    wrap(
-        '/loads',
-        createElement(LoadsShell, {
-            role: 'tenant_owner',
-            children: createElement(
-                'div',
-                { className: 'panel min-h-[320px]' },
-                createElement(LoadsToolbar, {
-                    query: '',
-                    onQueryChange: () => {},
-                    filters: DEFAULT_LOADS_APPLIED_FILTERS,
-                    onFiltersChange: () => {},
-                    draftCount: 1,
-                }),
-                createElement('p', { className: 'text-sm text-white-dark' }, 'Dispatch table (sample rows omitted for fixture).'),
-            ),
-        }),
-    ),
-);
-
-const filterModalHtml = renderToStaticMarkup(
+const filterOverlayHtml = renderToStaticMarkup(
     wrap(
         '/loads',
         createElement(LoadsFilterModal, {
             open: true,
-            applied: { ...DEFAULT_LOADS_APPLIED_FILTERS, datePreset: 'custom', customFrom: '2026-12-07', customTo: '2026-12-18' },
+            forceVisible: true,
+            applied: filterApplied,
             onClose: () => {},
             onApply: () => {},
         }),
     ),
 );
 
-function page(bodyMain, extra = '') {
+function loadsPanelBody() {
+    return createElement(
+        'div',
+        { className: 'panel min-h-[320px] min-w-0 max-w-full overflow-x-hidden' },
+        createElement(LoadsToolbar, {
+            query: '',
+            onQueryChange: () => {},
+            filters: DEFAULT_LOADS_APPLIED_FILTERS,
+            onFiltersChange: () => {},
+            draftCount: 1,
+        }),
+        createElement('p', { className: 'text-sm text-white-dark' }, 'Dispatch table (sample rows omitted for fixture).'),
+    );
+}
+
+const loadsMainHtml = renderToStaticMarkup(
+    wrap(
+        '/loads',
+        createElement(LoadsShell, {
+            role: 'tenant_owner',
+            children: loadsPanelBody(),
+        }),
+    ),
+);
+
+/** Mirrors App.tsx + theme vertical sidebar rules (toggle-sidebar on mobile open, hide-left-nav on desktop collapsed). */
+function shellClass(width, sidebarOpen) {
+    const parts = ['vertical'];
+    const lg = width >= 1024;
+    if (sidebarOpen) {
+        if (!lg) {
+            parts.push('toggle-sidebar');
+        }
+    } else if (lg) {
+        parts.push('hide-left-nav');
+    }
+    return parts.join(' ');
+}
+
+function page({ width, sidebarOpen, withFilter }) {
+    const shell = shellClass(width, sidebarOpen);
+    const filterBlock = withFilter ? filterOverlayHtml : '';
     return `<!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -91,43 +114,129 @@ function page(bodyMain, extra = '') {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <style>${cssInline}</style>
 </head>
-<body class="vertical overflow-x-clip bg-[#fafafa] text-black">
-  <div class="main-container min-h-screen w-full min-w-0 max-w-full overflow-x-clip">
-    ${sidebarHtml}
-    <div class="main-content flex min-h-screen min-w-0 max-w-full flex-col transition-all duration-300 lg:ltr:ml-[260px]">
-      <header class="sticky top-0 z-40 h-16 shrink-0 border-b border-[#ebedf2] bg-white"></header>
-      <div class="min-w-0 max-w-full p-6">${bodyMain}</div>
+<body class="bg-[#fafafa] text-black">
+  <div class="main-section ${shell} relative w-full max-w-full overflow-x-clip font-nunito text-sm font-normal antialiased">
+    <div class="main-container min-h-screen w-full min-w-0 max-w-full overflow-x-clip">
+      ${sidebarHtml}
+      <div class="main-content flex min-h-screen min-w-0 max-w-full flex-col">
+        <header class="sticky top-0 z-40 h-16 shrink-0 border-b border-[#ebedf2] bg-white"></header>
+        <div class="min-w-0 max-w-full p-6">${loadsMainHtml}</div>
+      </div>
     </div>
   </div>
-  ${extra}
+  ${filterBlock}
 </body>
 </html>`;
 }
 
-const fixtures = [
-    { name: 'loads-desktop-1440', width: 1440, height: 900, html: page(loadsMainHtml) },
-    { name: 'loads-mobile-390', width: 390, height: 844, html: page(loadsMainHtml), device: devices['iPhone 13'] },
-    { name: 'loads-filter-desktop-1440', width: 1440, height: 900, html: page(loadsMainHtml, filterModalHtml) },
-    { name: 'loads-filter-mobile-390', width: 390, height: 844, html: page(loadsMainHtml, filterModalHtml), device: devices['iPhone 13'] },
+const viewports = [
+    { slug: 'desktop-1440', width: 1440, height: 900 },
+    { slug: 'ipad-portrait-768', width: 768, height: 1024, device: devices['iPad Mini'] },
+    { slug: 'ipad-landscape-1024', width: 1024, height: 768, device: devices['iPad Mini'] },
+    { slug: 'iphone-portrait-390', width: 390, height: 844, device: devices['iPhone 13'] },
+    { slug: 'iphone-landscape-844', width: 844, height: 390, device: devices['iPhone 13'] },
 ];
 
+const fixtures = [];
+for (const vp of viewports) {
+    for (const sidebar of ['sidebar-open', 'sidebar-closed']) {
+        const sidebarOpen = sidebar === 'sidebar-open';
+        fixtures.push({
+            name: `loads-${vp.slug}-${sidebar}`,
+            width: vp.width,
+            height: vp.height,
+            device: vp.device,
+            withFilter: false,
+            sidebarOpen,
+        });
+    }
+}
+
+const filterExtra = [
+    { slug: 'desktop-1440', width: 1440, height: 900, sidebarOpen: true },
+    { slug: 'desktop-1440', width: 1440, height: 900, sidebarOpen: false },
+    { slug: 'ipad-portrait-768', width: 768, height: 1024, device: devices['iPad Mini'], sidebarOpen: true },
+    { slug: 'iphone-portrait-390', width: 390, height: 844, device: devices['iPhone 13'], sidebarOpen: true },
+    { slug: 'iphone-portrait-390', width: 390, height: 844, device: devices['iPhone 13'], sidebarOpen: false },
+    { slug: 'iphone-landscape-844', width: 844, height: 390, device: devices['iPhone 13'], sidebarOpen: true },
+    { slug: 'iphone-landscape-844', width: 844, height: 390, device: devices['iPhone 13'], sidebarOpen: false },
+];
+
+for (const row of filterExtra) {
+    fixtures.push({
+        name: `loads-filter-${row.slug}-${row.sidebarOpen ? 'sidebar-open' : 'sidebar-closed'}`,
+        width: row.width,
+        height: row.height,
+        device: row.device,
+        withFilter: true,
+        sidebarOpen: row.sidebarOpen,
+    });
+}
+
+async function assertNoHorizontalOverflow(pageRef, fixtureName) {
+    const overflow = await pageRef.evaluate(() => {
+        const doc = document.documentElement;
+        const body = document.body;
+        const shell = document.querySelector('.main-section');
+        const toolbar = document.querySelector('[aria-label="Search loads"]')?.closest('.mb-4');
+        const regions = [
+            { name: 'document', w: doc.scrollWidth, client: doc.clientWidth },
+            { name: 'body', w: body.scrollWidth, client: body.clientWidth },
+        ];
+        if (shell) {
+            regions.push({ name: 'main-section', w: shell.scrollWidth, client: shell.clientWidth });
+        }
+        if (toolbar) {
+            regions.push({ name: 'loads-toolbar', w: toolbar.scrollWidth, client: toolbar.clientWidth });
+        }
+        const bad = regions.filter((r) => r.w > r.client + 1);
+        return bad;
+    });
+    if (overflow.length > 0) {
+        throw new Error(`Horizontal overflow on ${fixtureName}: ${JSON.stringify(overflow)}`);
+    }
+}
+
 const browser = await chromium.launch();
+const failures = [];
+
 for (const fixture of fixtures) {
+    const html = page({
+        width: fixture.width,
+        sidebarOpen: fixture.sidebarOpen,
+        withFilter: fixture.withFilter,
+    });
     const htmlPath = path.join(outDir, `${fixture.name}.html`);
-    writeFileSync(htmlPath, fixture.html);
+    writeFileSync(htmlPath, html);
     const context = await browser.newContext({
         ...(fixture.device ? { ...fixture.device, viewport: { width: fixture.width, height: fixture.height } } : { viewport: { width: fixture.width, height: fixture.height } }),
         deviceScaleFactor: 2,
     });
     const pageRef = await context.newPage();
-    await pageRef.goto(`file://${htmlPath}`, { waitUntil: 'load' });
-    await pageRef.waitForTimeout(500);
-    const pngPath = path.join(outDir, `${fixture.name}.png`);
-    await pageRef.screenshot({ path: pngPath, fullPage: false });
-    await context.close();
-    if (!existsSync(pngPath)) {
-        throw new Error(`Missing screenshot ${pngPath}`);
+    try {
+        await pageRef.goto(`file://${htmlPath}`, { waitUntil: 'load' });
+        await pageRef.waitForTimeout(600);
+        if (fixture.withFilter) {
+            await pageRef.waitForSelector('[aria-label="Filters"]', { state: 'visible', timeout: 8000 });
+        }
+        await assertNoHorizontalOverflow(pageRef, fixture.name);
+        const pngPath = path.join(outDir, `${fixture.name}.png`);
+        await pageRef.screenshot({ path: pngPath, fullPage: false });
+        if (!existsSync(pngPath)) {
+            throw new Error(`Missing screenshot ${pngPath}`);
+        }
+    } catch (error) {
+        failures.push({ fixture: fixture.name, error: error instanceof Error ? error.message : String(error) });
+    } finally {
+        await context.close();
     }
 }
+
 await browser.close();
-console.log(`Wrote screenshots to ${outDir}`);
+
+if (failures.length > 0) {
+    console.error('Visual capture failures:', failures);
+    process.exit(1);
+}
+
+console.log(`Wrote ${fixtures.length} screenshots to ${outDir}`);

@@ -14,6 +14,8 @@ test('dispatch board renders Vristo KPI cards from a dedicated component', () =>
     const cards = read('components/loads/dispatch-kpi-cards.tsx');
     assert.match(board, /<DispatchKpiCards loads=\{rows\} tablePeriod=/);
     assert.match(board, /<LoadsToolbar/);
+    const tabs = read('components/loads/loads-line-tabs.tsx');
+    assert.match(tabs, /border-primary text-primary/);
     assert.doesNotMatch(board, /function Kpi\(/);
     assert.match(
         cards,
