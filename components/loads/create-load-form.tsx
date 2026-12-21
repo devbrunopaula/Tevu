@@ -287,7 +287,7 @@ export function CreateLoadForm({
                     <section className="panel !p-5">
                         <h2 className="text-base font-bold text-[#0e1726] dark:text-white-light">Shipment</h2>
                         <p className="mt-1 text-[13px] text-white-dark">Pickup & Delivery</p>
-                        <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-3">
+                        <div className="mt-3 grid min-w-0 grid-cols-2 gap-2 sm:gap-3">
                             <EndpointCard kind="pickup" stop={pickup} onOpen={() => setLocationKind('pickup')} />
                             <EndpointCard kind="drop" stop={delivery && delivery.id !== pickup?.id ? delivery : null} onOpen={() => setLocationKind('drop')} />
                         </div>
@@ -656,7 +656,7 @@ function EndpointCard({ kind, stop, onOpen }: { kind: CreateStopKind; stop: Crea
         <button
             type="button"
             onClick={onOpen}
-            className={`min-h-[118px] rounded-md bg-[#f8faff] p-3 text-left sm:min-h-[132px] sm:p-4 dark:bg-[#0e1726] ${
+            className={`flex min-h-[118px] min-w-0 flex-col overflow-hidden rounded-md bg-[#f8faff] p-3 text-left sm:min-h-[132px] sm:p-4 dark:bg-[#0e1726] ${
                 stop && pickup ? 'border border-primary' : stop ? 'border border-[#e0e6ed] dark:border-[#1b2e4b]' : 'border border-dashed border-[#e0e6ed] dark:border-[#1b2e4b]'
             }`}
         >
@@ -664,20 +664,21 @@ function EndpointCard({ kind, stop, onOpen }: { kind: CreateStopKind; stop: Crea
                 {pickup ? <IconMapPin className="h-4 w-4 shrink-0 text-primary sm:h-5 sm:w-5" /> : <FlagIcon />}
                 <span className="shrink-0 text-sm font-semibold text-[#0e1726] dark:text-white-light">{pickup ? 'Pickup' : 'Delivery'}</span>
                 <span className="inline-flex h-5 shrink-0 items-center rounded bg-primary-light px-1.5 text-[10px] font-semibold text-primary sm:px-2 sm:text-[11px]">{loadType}</span>
-                <span className="ml-auto shrink-0 text-[12px] font-semibold text-primary sm:text-[13px]">Edit</span>
+                <span className="ml-auto hidden shrink-0 text-[13px] font-semibold text-primary lg:inline">Edit</span>
             </div>
             {stop ? (
-                <div className="mt-3 min-w-0">
-                    <p className="truncate text-[13px] font-semibold text-[#0e1726] dark:text-white-light">{stop.locationName || stopCityState(stop)}</p>
-                    <p className="mt-0.5 truncate text-xs text-white-dark">{stop.address || stopCityState(stop)}</p>
-                    <p className="mt-0.5 whitespace-nowrap text-xs text-white-dark">{formatStopDateTime(stop)}</p>
+                <div className="mt-3 min-w-0 flex-1">
+                    <p className="break-words text-[13px] font-semibold leading-snug text-[#0e1726] dark:text-white-light">{stop.locationName || stopCityState(stop)}</p>
+                    <p className="mt-0.5 break-words text-xs leading-snug text-white-dark">{stop.address || stopCityState(stop)}</p>
+                    <p className="mt-0.5 break-words text-xs leading-snug text-white-dark">{formatStopDateTime(stop)}</p>
                 </div>
             ) : (
-                <div className="mt-4 sm:mt-6">
-                    <p className="text-[12px] text-white-dark sm:text-[13px]">{pickup ? 'Click to add pickup address & date' : 'Click to add delivery address & date'}</p>
+                <div className="mt-4 min-w-0 flex-1 sm:mt-6">
+                    <p className="break-words text-[12px] leading-snug text-white-dark sm:text-[13px]">{pickup ? 'Click to add pickup address & date' : 'Click to add delivery address & date'}</p>
                     <p className="mt-2 text-[13px] font-semibold text-primary">{pickup ? '+ Add pickup' : '+ Add delivery'}</p>
                 </div>
             )}
+            <span className="mt-2 text-[12px] font-semibold text-primary lg:hidden">Edit</span>
         </button>
     );
 }
@@ -685,21 +686,19 @@ function EndpointCard({ kind, stop, onOpen }: { kind: CreateStopKind; stop: Crea
 function StopRow({ index, stop, onEdit }: { index: number; stop: CreateLoadStop; onEdit: () => void }) {
     const trailer = stop.loadType === 'drop_hook' ? trailerBadgeLabel(stop.trailerNumber) : null;
     return (
-        <div className="relative mt-3 flex min-h-[66px] items-center gap-2 overflow-hidden rounded-md border border-[#e0e6ed] bg-white px-3 py-3 sm:gap-3 sm:px-4 dark:border-[#1b2e4b] dark:bg-[#0e1726]">
+        <div className="relative mt-3 flex min-h-[66px] items-start gap-2 rounded-md border border-[#e0e6ed] bg-white px-3 py-3 sm:items-center sm:gap-3 sm:px-4 dark:border-[#1b2e4b] dark:bg-[#0e1726]">
             <span className="grid h-7 w-7 shrink-0 place-content-center rounded-full bg-[#e2a03f] text-[13px] font-bold text-white">{index}</span>
-            <div className="min-w-0 flex-1 overflow-hidden">
-                <div className="flex min-w-0 items-center gap-2 overflow-hidden">
-                    <p className="shrink-0 whitespace-nowrap text-sm font-semibold text-[#0e1726] dark:text-white-light">{stopCityState(stop)}</p>
-                    <p className="min-w-0 truncate whitespace-nowrap text-xs text-white-dark">{formatStopDateTime(stop)}</p>
+            <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-col gap-0.5 lg:flex-row lg:items-center lg:gap-2">
+                    <p className="whitespace-nowrap text-sm font-semibold text-[#0e1726] dark:text-white-light">{stopCityState(stop)}</p>
+                    <p className="whitespace-nowrap text-xs text-white-dark">{formatStopDateTime(stop)}</p>
                 </div>
-                <div className="mt-1 flex flex-nowrap items-center gap-1.5">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex h-[22px] shrink-0 items-center rounded bg-[#fff9ed] px-2 text-[11px] font-semibold text-[#e2a03f]">{stopKindLabel(stop.kind)}</span>
                     <span className="inline-flex h-[22px] shrink-0 items-center rounded bg-primary-light px-2 text-[11px] font-semibold text-primary">{loadTypeLabel(stop.loadType)}</span>
+                    {trailer ? <span className="inline-flex h-[22px] shrink-0 items-center rounded-full bg-primary-light px-2.5 text-[11px] font-semibold text-primary">{trailer}</span> : null}
                 </div>
             </div>
-            {trailer ? (
-                <span className="ml-auto inline-flex h-[22px] shrink-0 items-center self-center rounded-full bg-primary-light px-2.5 text-[11px] font-semibold text-primary">{trailer}</span>
-            ) : null}
             <button type="button" className="grid h-10 w-10 shrink-0 place-content-center rounded-md text-primary" onClick={onEdit} aria-label="Edit stop">
                 <IconEdit className="h-5 w-5" />
             </button>
@@ -718,7 +717,7 @@ function SummaryRow({ label, value, last }: { label: string; value: string; last
 
 function FlagIcon() {
     return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-[#e7515a]" aria-hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="h-4 w-4 shrink-0 text-[#e7515a] sm:h-5 sm:w-5" aria-hidden>
             <path d="M5 21V4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             <path d="M5 4h9.5l-.8 3.2  .8 3.3H5" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
         </svg>

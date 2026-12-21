@@ -201,8 +201,14 @@ test('create load page matches Figma copy and Vristo loaders', () => {
     assert.match(form, /Trailer #/);
     assert.match(form, /formatMilesInput/);
     assert.match(form, /whitespace-nowrap/);
-    assert.match(form, /grid grid-cols-2/);
-    assert.match(form, /flex-nowrap/);
+    assert.match(form, /grid min-w-0 grid-cols-2/);
+    assert.match(form, /flex flex-wrap items-center gap-1.5/);
+    assert.match(form, /lg:flex-row lg:items-center lg:gap-2/);
+    assert.match(form, /hidden shrink-0 text-\[13px\] font-semibold text-primary lg:inline/);
+    assert.match(form, /mt-2 text-\[12px\] font-semibold text-primary lg:hidden/);
+    assert.match(form, /break-words/);
+    assert.doesNotMatch(form, /flex-nowrap/);
+    assert.doesNotMatch(form, /truncate whitespace-nowrap text-xs text-white-dark/);
     assert.match(form, /rounded-full bg-primary-light/);
     assert.match(form, /data-create-load-save-status/);
     assert.match(form, /initialDraftId \? 'saved'/);
