@@ -1,18 +1,18 @@
 'use client';
 
 import { ResizableColumnHeader } from '@/components/table/resizable-column-header';
-import { LoadsPlaceLine } from '@/components/loads/loads-place-line';
-import { StatusHoverSelect } from '@/components/loads/load-workflow';
+import { CityStateNowrap } from '@/components/loads/load-route-text';
+import { LoadStatusBadge, LoadStatusBar } from '@/components/loads/load-workflow';
 import { useFillTableColumnWidths } from '@/hooks/use-fill-table-column-widths';
 import type { useLoadsDispatchTablePreferences } from '@/hooks/use-loads-dispatch-table-preferences';
-import { DISPATCH_COLUMN_LABELS, agentLabel, driverLabel, isLoadStatus, type DispatchColumn, type DispatchLoad } from '@/lib/loads/dispatch';
+import { DISPATCH_COLUMN_LABELS, agentLabel, driverLabel, type DispatchColumn, type DispatchLoad } from '@/lib/loads/dispatch';
 import {
     LOADS_DISPATCH_RESIZABLE_COLUMN_IDS,
     isLoadsResizableColumn,
     type LoadsResizableColumnId,
 } from '@/lib/loads/resizable-table-columns';
 import { filledTableLayoutMode, tableColumnWidthStyle } from '@/lib/table/fill-table-column-layout';
-import { formatRpm } from '@/lib/ratecon-parser';
+import { roundRpm } from '@/lib/ratecon-parser';
 import { useMemo } from 'react';
 
 type TablePrefs = Pick<
@@ -110,16 +110,15 @@ function PreviewRow({
         <tr className="mantine-datatable-row border-b border-white-light/40 dark:border-[#191e3a]">
             {show('freightBill') ? (
                 <td className={cell} style={colWidth('freightBill')}>
-                    <span className="whitespace-nowrap font-mono text-xs font-bold text-black dark:text-white-light">{load.loadNumber ?? '—'}</span>
+                    <span className="inline-flex items-center gap-2 whitespace-nowrap font-bold text-[#0e1726] dark:text-white-light">
+                        <LoadStatusBar status={load.status} />
+                        {load.loadNumber ?? '—'}
+                    </span>
                 </td>
             ) : null}
             {show('status') ? (
                 <td className={`${cell} text-center`} style={colWidth('status')}>
-                    {isLoadStatus(load.status) ? (
-                        <StatusHoverSelect value={load.status} label={`Status for ${load.loadNumber}`} onChange={() => {}} />
-                    ) : (
-                        <span className="whitespace-nowrap text-sm font-semibold">{load.status}</span>
-                    )}
+                    <LoadStatusBadge status={load.status} />
                 </td>
             ) : null}
             {show('agent') ? (
@@ -134,17 +133,19 @@ function PreviewRow({
             ) : null}
             {show('pickup') ? (
                 <td className={cell} style={colWidth('pickup')}>
-                    <LoadsPlaceLine city={load.originCity} state={load.originState} date={load.pickupDate} timestamp={load.pickupAt} />
+                    <CityStateNowrap city={load.originCity} state={load.originState} />
                 </td>
             ) : null}
             {show('delivery') ? (
                 <td className={cell} style={colWidth('delivery')}>
-                    <LoadsPlaceLine city={load.destinationCity} state={load.destinationState} date={load.deliveryDate} timestamp={load.deliveryAt} />
+                    <CityStateNowrap city={load.destinationCity} state={load.destinationState} />
                 </td>
             ) : null}
             {show('rpm') ? (
                 <td className={`${cell} text-end`} style={colWidth('rpm')}>
-                    <span className="whitespace-nowrap text-sm tabular-nums">{formatRpm(load.rpm)}</span>
+                    <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#0e1726] dark:text-white-light">
+                        {load.rpm == null || !Number.isFinite(load.rpm) ? '—' : `$${roundRpm(load.rpm).toFixed(2)}`}
+                    </span>
                 </td>
             ) : null}
         </tr>

@@ -49,8 +49,9 @@ test('dispatch board wires DataTable selection, hover status, actions, and toolb
     assert.doesNotMatch(board, /mantine-datatable\/styles\.css/);
     assert.match(board, /selectedRecords=\{selectedRecords\}/);
     assert.match(board, /onSelectedRecordsChange=\{setSelectedRecords\}/);
-    assert.match(board, /StatusHoverSelect/);
-    assert.match(board, /IconHorizontalDots/);
+    assert.match(board, /LoadStatusBadge/);
+    assert.doesNotMatch(board, /IconHorizontalDots/);
+    assert.match(board, /title: 'Actions'/);
     assert.match(board, /DeleteLoadsConfirmModal/);
     assert.match(board, /data-loads-toolbar-action="delete-selected"/);
     assert.match(board, /disabled=\{bulkTrashDisabled\}/);
