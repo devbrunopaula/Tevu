@@ -5,6 +5,14 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BrunoAssistantFrame, brunoStage } from '../components/assistant/bruno-assistant';
+import {
+    BRUNO_LAUNCHER_IDLE_POSES,
+    BRUNO_LAUNCHER_MICRO_GESTURE_MS,
+    brunoNextBlinkDelayMs,
+    brunoNextLauncherPose,
+    brunoNextPoseDelayMs,
+} from '../lib/assistant/bruno-launcher-idle';
+import { BRUNO_BLINK_LASH, BRUNO_LAUNCHER_BLINK } from '../lib/assistant/bruno-launcher-blink';
 import { renderBrunoMarkdown } from '../components/assistant/bruno-markdown';
 import { BRUNO_GREETING, BRUNO_STARTER_CHIPS } from '../lib/assistant/copy';
 import { ASSISTANT_MAX_TOKENS, ASSISTANT_MODEL, ASSISTANT_TEMPERATURE, buildModelMessages, postAssistantChat } from '../lib/assistant/chat';
@@ -220,6 +228,15 @@ test('closed launcher is a solo cut-out with a ground shadow and no name pill', 
     assert.match(html, /bruno-stage1\.png/);
     assert.match(html, /bruno-ground-shadow/);
     assert.match(html, /class="bruno-tooltip"/);
+    assert.match(html, /data-testid="bruno-launcher-poses"/);
+    assert.match(html, /data-testid="bruno-launcher-blink"/);
+    assert.match(html, /bruno-launcher-pose-stack/);
+    assert.match(html, /bruno-launcher-breathe/);
+    assert.match(html, /bruno-launcher-pose-wrap/);
+    assert.match(html, /viewBox="0 0 216 363"/);
+    assert.match(html, /bruno-blink-lash/);
+    assert.match(html, /bruno-stage2\.png/);
+    assert.match(html, /bruno-stage4\.png/);
     assert.doesNotMatch(html, /data-testid="bruno-panel"/);
     assert.doesNotMatch(html, /bruno-name-pill/);
     assert.doesNotMatch(html, /rounded-full[^>]*bruno-mascot|bruno-mascot[^>]*rounded-full/);
@@ -227,6 +244,50 @@ test('closed launcher is a solo cut-out with a ground shadow and no name pill', 
     assert.equal(statSync(path.join(root, 'public/assets/images/bruno/bruno-stage2.png')).size > 1000, true);
     assert.equal(statSync(path.join(root, 'public/assets/images/bruno/bruno-stage3.png')).size > 1000, true);
     assert.equal(statSync(path.join(root, 'public/assets/images/bruno/bruno-stage4.png')).size > 1000, true);
+});
+
+test('launcher blink geometry matches measured per-pose eye ovals', () => {
+    assert.ok(statSync(path.join(root, 'scripts/measure-bruno-eyes.mjs')).isFile());
+    assert.equal(BRUNO_LAUNCHER_BLINK.idle.width, 216);
+    assert.equal(BRUNO_LAUNCHER_BLINK.listening.width, 235);
+    assert.equal(BRUNO_LAUNCHER_BLINK.ready.width, 275);
+    assert.deepEqual(BRUNO_LAUNCHER_BLINK.idle.left, { cx: 96, cy: 144.5, rx: 14.5, ry: 13.9 });
+    assert.deepEqual(BRUNO_LAUNCHER_BLINK.idle.right, { cx: 156, cy: 136.6, rx: 10.8, ry: 14.2 });
+    assert.equal(BRUNO_LAUNCHER_BLINK.idle.skin, '#e4d1c0');
+    assert.equal(BRUNO_BLINK_LASH, '#2b1e16');
+});
+
+test('launcher idle timing helpers stay within playful but calm bounds', () => {
+    assert.deepEqual([...BRUNO_LAUNCHER_IDLE_POSES], ['idle', 'listening', 'ready']);
+    assert.equal(BRUNO_LAUNCHER_MICRO_GESTURE_MS, 14_000);
+    for (let index = 0; index < 20; index += 1) {
+        const poseDelay = brunoNextPoseDelayMs(() => index / 20);
+        assert.equal(poseDelay >= 8_000 && poseDelay < 12_000, true);
+        const blinkDelay = brunoNextBlinkDelayMs(() => index / 20);
+        assert.equal(blinkDelay >= 4_000 && blinkDelay < 6_000, true);
+        const next = brunoNextLauncherPose('idle', () => 0);
+        assert.notEqual(next, 'idle');
+        assert.equal(BRUNO_LAUNCHER_IDLE_POSES.includes(next), true);
+    }
+});
+
+test('launcher css includes float, sway, blink, and reduced-motion guards', () => {
+    const css = read('styles/tailwind.css');
+    assert.match(css, /@keyframes bruno-float[\s\S]*translate3d\(0, -4px, 0\)/);
+    assert.match(css, /@keyframes bruno-shadow[\s\S]*scaleX\(0\.92\)/);
+    assert.match(css, /bruno-float 3\.6s ease-in-out infinite/);
+    assert.match(css, /@keyframes bruno-blink-lid/);
+    assert.match(css, /\.bruno-launcher-blink\.is-blinking \.bruno-blink-lid/);
+    assert.match(css, /\.bruno-blink-lash/);
+    assert.match(css, /@keyframes bruno-blink-lash/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.bruno-blink-lid/);
+    assert.match(css, /\.bruno-launcher-pose-wrap\.is-active/);
+    assert.match(css, /@keyframes bruno-micro-gesture/);
+    assert.match(css, /@keyframes bruno-breathe[\s\S]*scale\(1\.006, 1\.012\)/);
+    assert.match(css, /bruno-breathe 4\.9s ease-in-out infinite/);
+    assert.match(css, /\.bruno-launcher-breathe[\s\S]*transform-origin: center bottom/);
+    assert.match(css, /animation-play-state: paused/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.bruno-launcher-blink/);
 });
 
 test('open drawer greets with starter chips and a cut-out header', () => {

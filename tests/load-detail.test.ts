@@ -9,16 +9,21 @@ import LoadDetail from '../components/loads/load-detail';
 import {
     applyMarkDelivered,
     applyMarkPickedUp,
+    assertLoadStatusMutationAllowed,
+    canMarkLoadProgress,
     canSignLoadDocument,
+    canUpdateLoadStatus,
     canViewLoadFinancials,
     driverPayloadExposesSecrets,
     driverStatusAction,
     formatDetailTimestamp,
     loadVisibleToActor,
+    mergeWorkflowUpdate,
     presentLoadDetail,
     revenuePerMile,
     stepperForStatus,
     totalRevenueCents,
+    workflowStatusTimestampPatch,
     type LoadDetailInput,
     type LoadDetailView,
 } from '../lib/loads/detail';
@@ -128,6 +133,8 @@ test('office roles see the rate confirmation, revenue, and settled pill', () => 
         assert.equal(view.financials?.accessorials, '$75.00');
         assert.equal(view.financials?.totalRevenue, '$2,165.00');
         assert.equal(view.financials?.ratePerMile, '$2.41');
+        assert.equal(view.financials?.deadheadMiles, '—');
+        assert.equal(view.hazmat, false);
         assert.equal(view.documents.find((document) => document.kind === 'rate_confirmation')?.pill?.label, 'Reviewed');
         assert.equal(view.documents.find((document) => document.kind === 'pod')?.pill?.label, 'POD Uploaded');
         assert.equal(view.statusPill.label, 'Delivered');
@@ -187,6 +194,51 @@ test('one carrier cannot read another carrier load', () => {
     assert.equal(loadVisibleToActor({ role: 'driver', tenantId: null }, TENANT_A), false);
 });
 
+test('load status RBAC allows owners and dispatchers within tenant only', () => {
+    for (const role of ['tenant_owner', 'dispatcher'] as const) {
+        assert.equal(canUpdateLoadStatus(role), true);
+        assert.equal(canMarkLoadProgress(role), true);
+        assert.equal(
+            assertLoadStatusMutationAllowed({ role, tenantId: TENANT_A }, TENANT_A, 'workflow'),
+            true,
+        );
+        assert.equal(
+            assertLoadStatusMutationAllowed({ role, tenantId: TENANT_A }, TENANT_B, 'workflow'),
+            false,
+        );
+        assert.equal(
+            assertLoadStatusMutationAllowed({ role, tenantId: TENANT_A }, TENANT_A, 'progress'),
+            true,
+        );
+    }
+    assert.equal(canUpdateLoadStatus('platform_super_admin'), true);
+    assert.equal(canMarkLoadProgress('driver'), true);
+    assert.equal(canUpdateLoadStatus('driver'), false);
+    assert.equal(
+        assertLoadStatusMutationAllowed({ role: 'driver', tenantId: TENANT_A }, TENANT_A, 'progress'),
+        true,
+    );
+    assert.equal(
+        assertLoadStatusMutationAllowed({ role: 'driver', tenantId: TENANT_A }, TENANT_B, 'progress'),
+        false,
+    );
+    assert.equal(
+        assertLoadStatusMutationAllowed({ role: 'driver', tenantId: TENANT_A }, TENANT_A, 'workflow'),
+        false,
+    );
+});
+
+test('workflow status changes backfill recorded instants once', () => {
+    const now = '2026-12-24T12:00:00.000Z';
+    assert.deepEqual(workflowStatusTimestampPatch({ status: 'booked', picked_up_at: null, delivered_at: null }, 'picked_up', now), {
+        picked_up_at: now,
+    });
+    assert.deepEqual(workflowStatusTimestampPatch({ status: 'in_route', picked_up_at: now, delivered_at: null }, 'delivered', now), {
+        delivered_at: now,
+    });
+    assert.deepEqual(mergeWorkflowUpdate({ status: 'settled', picked_up_at: now, delivered_at: now }, 'settled', now), { status: 'settled' });
+});
+
 test('driver screens show the next cab action and hide billing', () => {
     const booked = render(createElement(LoadDetail, { view: presentLoadDetail(sample({ status: 'booked', pickedUpAt: null }), 'driver') }));
     assert.match(booked, /Mark Picked Up/);
@@ -232,8 +284,8 @@ test('driver screens show the next cab action and hide billing', () => {
     assert.match(skipped, /POD Uploaded/);
 });
 
-test('office screens show billing and omit driver action buttons', () => {
-    const view: LoadDetailView = presentLoadDetail(
+test('office screens show billing, workflow status, and progress actions when eligible', () => {
+    const settledView: LoadDetailView = presentLoadDetail(
         sample({
             status: 'settled',
             deliveredAt: '2026-12-24T19:15:00.000Z',
@@ -241,21 +293,32 @@ test('office screens show billing and omit driver action buttons', () => {
         }),
         'dispatcher',
     );
-    const html = render(createElement(LoadDetail, { view }));
-    assert.match(html, /data-load-detail="office"/);
-    assert.match(html, /Financial Summary/);
-    assert.match(html, /Rate Confirmation/);
-    assert.match(html, /View PDF/);
-    assert.match(html, /Rate Confirmed/);
-    assert.match(html, />Settled</);
-    assert.match(html, /\$2,165\.00/);
-    assert.doesNotMatch(html, /Mark Picked Up/);
-    assert.doesNotMatch(html, /Mark Delivered &amp; Scan POD/);
-    assert.doesNotMatch(html, /data-driver-actions/);
-    assert.doesNotMatch(html, /Office only/);
-    assert.doesNotMatch(html, /Hidden from Drivers/);
-    assert.doesNotMatch(html, /Status view only/);
-    assert.doesNotMatch(html, /billing staff only/);
+    assert.equal(settledView.showStatusSelect, true);
+    assert.equal(settledView.showOfficeProgressActions, false);
+    const settledHtml = render(createElement(LoadDetail, { view: settledView }));
+    assert.match(settledHtml, /data-load-detail="office"/);
+    assert.match(settledHtml, /data-load-status-select/);
+    assert.match(settledHtml, /Financial Summary/);
+    assert.match(settledHtml, /Rate Confirmation/);
+    assert.match(settledHtml, /View PDF/);
+    assert.match(settledHtml, /Rate Confirmed/);
+    assert.match(settledHtml, />Settled</);
+    assert.match(settledHtml, /\$2,165\.00/);
+    assert.match(settledHtml, /Deadhead Miles/);
+    assert.doesNotMatch(settledHtml, /Mark Picked Up/);
+    assert.doesNotMatch(settledHtml, /Mark Delivered &amp; Scan POD/);
+    assert.doesNotMatch(settledHtml, /data-driver-actions/);
+    assert.doesNotMatch(settledHtml, /Office only/);
+    assert.doesNotMatch(settledHtml, /Hidden from Drivers/);
+    assert.doesNotMatch(settledHtml, /Status view only/);
+    assert.doesNotMatch(settledHtml, /billing staff only/);
+
+    const bookedView = presentLoadDetail(sample({ status: 'booked', pickedUpAt: null }), 'tenant_owner');
+    assert.equal(bookedView.showOfficeProgressActions, true);
+    const bookedHtml = render(createElement(LoadDetail, { view: bookedView }));
+    assert.match(bookedHtml, /Mark Picked Up/);
+    assert.match(bookedHtml, /data-office-progress="mark-picked-up"/);
+    assert.doesNotMatch(bookedHtml, /data-driver-actions/);
 });
 
 test('load detail wiring strips billing on the server and denies rate confirmation links', () => {
@@ -276,6 +339,10 @@ test('load detail wiring strips billing on the server and denies rate confirmati
     assert.match(actions, /applyMarkDelivered\(row\.status\)/);
     assert.match(actions, /picked_up_at: row\.picked_up_at/);
     assert.match(actions, /delivered_at: row\.delivered_at/);
+    assert.match(actions, /canMarkLoadProgress/);
+    assert.match(actions, /canUpdateLoadStatus/);
+    assert.match(actions, /mergeWorkflowUpdate/);
+    assert.match(actions, /assertLoadStatusMutationAllowed/);
     assert.match(actions, /access\.role === 'driver' && nextStatus != null/);
     assert.match(actions, /Skip for now|uploadLoadPod/);
     assert.match(migration, /picked_up_at timestamptz/);
@@ -290,6 +357,8 @@ test('load detail wiring strips billing on the server and denies rate confirmati
     assert.match(detail, /whitespace-nowrap/);
     assert.match(detail, /Skip for now/);
     assert.match(detail, /capture="environment"/);
+    assert.match(detail, /updateLoadWorkflow/);
+    assert.match(detail, /data-load-status-select/);
     assert.doesNotMatch(detail, /tenant_id|RLS|multi-tenant|Office only/);
     assert.equal((detail.match(/label="Settled"/g) ?? []).length, 1);
     assert.doesNotMatch(detail, /Settled tag/);

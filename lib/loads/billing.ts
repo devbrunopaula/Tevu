@@ -90,6 +90,9 @@ export function openBalanceCents(load: DispatchLoad): number {
 }
 
 export function isOnBillingBoard(load: DispatchLoad): boolean {
+    if (load.status === 'draft') {
+        return false;
+    }
     if (load.paymentDue) {
         return true;
     }

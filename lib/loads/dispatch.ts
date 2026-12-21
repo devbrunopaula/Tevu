@@ -158,8 +158,9 @@ export type DispatchLoad = LoadSearchExtras & {
     /** Instant recorded when a driver marks delivery. Distinct from the appointment in deliveryAt. */
     deliveredAt?: string | null;
     loadedMiles: number | null;
-    /** Empty miles from the saved payload when present. Missing values are treated as zero on Reports. */
+    /** Empty miles from `deadhead_miles` or the saved payload. Missing values are treated as zero on Reports. */
     deadheadMiles?: number | null;
+    hazmat?: boolean;
     linehaulCents: number | null;
     fscCents: number | null;
     accessorialsCents: number | null;
@@ -715,10 +716,11 @@ function sumGrossCents(loads: readonly DispatchLoad[]): number | null {
 
 /** Four Loads-tab cards: This Week, This Month, Delivered, Settled. */
 export function loadsBoardKpis(loads: readonly DispatchLoad[], now: Date, weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION): LoadsBoardKpis {
-    const week = loadsInPeriod(loads, 'week', now, weekDef);
-    const month = loadsInPeriod(loads, 'month', now, weekDef);
-    const delivered = loads.filter((load) => load.status === 'delivered');
-    const settled = loads.filter((load) => load.status === 'settled');
+    const countable = loads.filter((load) => load.status !== 'draft');
+    const week = loadsInPeriod(countable, 'week', now, weekDef);
+    const month = loadsInPeriod(countable, 'month', now, weekDef);
+    const delivered = countable.filter((load) => load.status === 'delivered');
+    const settled = countable.filter((load) => load.status === 'settled');
     return {
         weekCount: week.length,
         weekCents: sumGrossCents(week),
@@ -843,6 +845,9 @@ export function filterDispatchTableWithFilters(
 ): DispatchLoad[] {
     const { customFrom, customTo, status, datePreset } = input.filters;
     return loadsInDatePreset(loads, datePreset, input.now, input.weekDef, { from: customFrom, to: customTo }).filter((load) => {
+        if (load.status === 'draft') {
+            return false;
+        }
         if (status !== 'all' && load.status !== status) {
             return false;
         }

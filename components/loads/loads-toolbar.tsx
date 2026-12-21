@@ -102,7 +102,7 @@ export function LoadsToolbar({
                             {deleteAction}
                             {draftCount > 0 ? (
                                 <Link
-                                    href="/loads/import"
+                                    href="/loads/create"
                                     className="loads-toolbar-drafts inline-flex h-[38px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] border border-[#e2a03f] bg-[#fff9ed] px-3 text-sm font-semibold text-[#e2a03f] shadow-none hover:bg-[#fff4dc]"
                                 >
                                     Drafts

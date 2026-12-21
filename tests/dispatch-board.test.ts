@@ -33,6 +33,8 @@ test('dispatch board renders Vristo KPI cards from a dedicated component', () =>
 test('loads page passes canDeleteLoads for carrier owners and platform admins', () => {
     const page = read('app/(defaults)/loads/page.tsx');
     assert.match(page, /canDeleteLoads=\{access\.role === 'tenant_owner' \|\| access\.role === 'platform_super_admin'\}/);
+    assert.match(page, /savedDraftCount=\{drafts\.loads\.length\}/);
+    assert.match(read('components/loads/dispatch-board.tsx'), /savedDraftCount \+ readImportDraftCount/);
 });
 
 test('loads table keeps city and state on one nowrap segment', () => {
