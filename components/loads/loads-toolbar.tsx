@@ -94,13 +94,13 @@ export function LoadsToolbar({
                             {draftCount > 0 ? (
                                 <Link
                                     href="/loads/import"
-                                    className="loads-toolbar-drafts inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full border border-[#e2a03f]/40 bg-[#fff8eb] px-4 text-sm font-semibold text-[#b45309] shadow-none hover:bg-[#fff1d6] dark:border-warning/35 dark:bg-warning/10 dark:text-warning max-[559px]:flex-1"
+                                    className="loads-toolbar-drafts inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#e2a03f]/40 bg-[#fff8eb] px-3 text-sm font-semibold text-[#b45309] shadow-none hover:bg-[#fff1d6] dark:border-warning/35 dark:bg-warning/10 dark:text-warning max-[499px]:flex-1 sm:px-4"
                                 >
                                     Drafts
                                     <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-[#e2a03f] px-1 text-xs font-bold text-white">{draftCount}</span>
                                 </Link>
                             ) : null}
-                            <button type="button" className="loads-toolbar-filter btn btn-outline-primary relative min-h-[44px] shrink-0 max-[559px]:flex-1" onClick={() => setFilterOpen(true)}>
+                            <button type="button" className="loads-toolbar-filter btn btn-outline-primary relative min-h-[44px] shrink-0 whitespace-nowrap max-[499px]:flex-1" onClick={() => setFilterOpen(true)}>
                                 <IconFilter className="ltr:mr-2 rtl:ml-2" />
                                 Filter
                                 {filterCount > 0 ? (

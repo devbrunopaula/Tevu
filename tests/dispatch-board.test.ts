@@ -48,8 +48,8 @@ test('loads toolbar uses container queries for compact selects and row layout', 
     const css = read('styles/tailwind.css');
     assert.match(toolbar, /loads-toolbar/);
     assert.match(css, /container-name: loads-toolbar/);
-    assert.match(css, /@container loads-toolbar \(min-width: 560px\) and \(max-width: 859px\)/);
-    assert.match(css, /@container loads-toolbar \(min-width: 860px\)/);
+    assert.match(css, /@container loads-toolbar \(min-width: 500px\) and \(max-width: 639px\)/);
+    assert.match(css, /@container loads-toolbar \(min-width: 640px\)/);
 });
 
 test('dispatch board uses company week definition for period filters', () => {

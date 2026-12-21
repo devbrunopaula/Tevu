@@ -1319,6 +1319,7 @@ img.dark-img {
 }
 .loads-toolbar-search {
     width: 100%;
+    min-width: 0;
 }
 .loads-toolbar-secondary {
     display: flex;
@@ -1330,6 +1331,7 @@ img.dark-img {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 0.5rem;
+    min-width: 0;
 }
 .loads-toolbar-date,
 .loads-toolbar-status {
@@ -1339,9 +1341,11 @@ img.dark-img {
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    min-width: 0;
 }
 
-@container loads-toolbar (min-width: 560px) and (max-width: 859px) {
+/* 500–639px: search on row 1; compact selects + Drafts + Filter on row 2. */
+@container loads-toolbar (min-width: 500px) and (max-width: 639px) {
     .loads-toolbar-inner {
         gap: 0.625rem;
     }
@@ -1349,40 +1353,55 @@ img.dark-img {
         flex-direction: row;
         flex-wrap: nowrap;
         align-items: center;
-        gap: 0.625rem;
+        gap: 0.5rem;
         width: 100%;
+        min-width: 0;
     }
     .loads-toolbar-selects {
         display: flex;
         flex-direction: row;
         flex-wrap: nowrap;
-        gap: 0.625rem;
+        gap: 0.5rem;
         flex: 0 0 auto;
     }
     .loads-toolbar-date,
     .loads-toolbar-status {
         width: auto;
-        min-width: 8.5rem;
-        max-width: 10.3125rem;
+        max-width: 8.4375rem;
         flex: 0 0 auto;
+        padding-left: 0.5rem;
+        padding-right: 1.625rem;
+        font-size: 0.8125rem;
     }
     .loads-toolbar-actions {
         margin-left: auto;
         flex: 0 0 auto;
         flex-wrap: nowrap;
     }
+    .loads-toolbar-drafts {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        font-size: 0.8125rem;
+    }
+    .loads-toolbar-filter {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        font-size: 0.8125rem;
+    }
 }
 
-@container loads-toolbar (min-width: 860px) {
+/* >=640px: single row (iPad landscape sidebar open ~660px, desktop 1440, etc.). */
+@container loads-toolbar (min-width: 640px) {
     .loads-toolbar-inner {
         flex-direction: row;
         flex-wrap: nowrap;
         align-items: center;
         gap: 0.5rem;
+        min-width: 0;
     }
     .loads-toolbar-search {
         flex: 1 1 0%;
-        min-width: 16.25rem;
+        min-width: 11.25rem;
         width: auto;
     }
     .loads-toolbar-secondary {
@@ -1392,22 +1411,38 @@ img.dark-img {
         gap: 0.5rem;
         flex: 0 0 auto;
         width: auto;
+        min-width: 0;
     }
     .loads-toolbar-selects {
         display: flex;
         flex-direction: row;
         flex-wrap: nowrap;
         gap: 0.5rem;
+        flex: 0 0 auto;
     }
     .loads-toolbar-date,
     .loads-toolbar-status {
-        width: 9.0625rem;
-        min-width: 8.5rem;
-        max-width: 10.3125rem;
+        width: auto;
+        max-width: 8.4375rem;
         flex: 0 0 auto;
+        padding-left: 0.5rem;
+        padding-right: 1.625rem;
+        font-size: 0.8125rem;
     }
     .loads-toolbar-actions {
         margin-left: 0;
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+    }
+    .loads-toolbar-drafts {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        font-size: 0.8125rem;
+    }
+    .loads-toolbar-filter {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        font-size: 0.8125rem;
     }
 }
 
