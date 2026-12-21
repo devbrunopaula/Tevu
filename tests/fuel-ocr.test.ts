@@ -13,6 +13,7 @@ import {
     parseFuelOcrJsonText,
     parseGeminiGenerateContentPayload,
     readGeminiApiKey,
+    resolveFuelOcrActorFromAccount,
     resolveFuelOcrGate,
     runFuelOcr,
     stripBase64DataUrl,
@@ -58,6 +59,53 @@ test('fuelOcrRequestSchema requires at least one image field', () => {
 
     const odometerOnly = fuelOcrRequestSchema.safeParse({ odometerImageBase64: tinyPngBase64 });
     assert.equal(odometerOnly.success, true);
+});
+
+test('fuelOcrRequestSchema accepts camelCase and snake_case mobile payload keys', () => {
+    const snake = fuelOcrRequestSchema.safeParse({
+        receipt_image_base64: tinyPngBase64,
+        receipt_mime_type: 'image/png',
+        odometer_image_base64: tinyPngBase64,
+        odometer_mime_type: 'image/webp',
+    });
+    assert.equal(snake.success, true);
+    if (snake.success) {
+        assert.equal(snake.data.receiptImageBase64, tinyPngBase64);
+        assert.equal(snake.data.receiptMimeType, 'image/png');
+        assert.equal(snake.data.odometerImageBase64, tinyPngBase64);
+        assert.equal(snake.data.odometerMimeType, 'image/webp');
+    }
+
+    const camel = fuelOcrRequestSchema.safeParse({
+        receiptImageBase64: tinyPngBase64,
+        receiptMimeType: 'image/jpeg',
+    });
+    assert.equal(camel.success, true);
+});
+
+test('resolveFuelOcrActorFromAccount allows tenants and platform super admins', () => {
+    const tenantActor = resolveFuelOcrActorFromAccount('user-1', {
+        role: 'tenant_owner',
+        tenant: { id: 'tenant-abc', name: 'ABC', slug: 'abc' },
+    });
+    assert.deepEqual(tenantActor, { userId: 'user-1', tenantId: 'tenant-abc' });
+
+    const adminActor = resolveFuelOcrActorFromAccount('admin-1', {
+        role: 'platform_super_admin',
+        tenant: null,
+    });
+    assert.deepEqual(adminActor, { userId: 'admin-1', tenantId: 'platform' });
+
+    const unassigned = resolveFuelOcrActorFromAccount('user-2', { role: 'unassigned', tenant: null });
+    assert.equal(unassigned, null);
+});
+
+test('resolveFuelOcrGate wires Bearer JWT into the Supabase client for RLS', () => {
+    const source = readFileSync('lib/fuel-ocr.ts', 'utf8');
+    assert.match(source, /createSupabaseJwtClient\(env\.url, env\.anonKey,\s*\{/);
+    assert.match(source, /global:\s*\{\s*headers:\s*\{\s*Authorization:\s*`Bearer \$\{bearer\}`/);
+    assert.match(source, /persistSession:\s*false/);
+    assert.match(source, /autoRefreshToken:\s*false/);
 });
 
 test('normalizeFuelOcrResult coerces enums, cents, jurisdiction, and odometer', () => {

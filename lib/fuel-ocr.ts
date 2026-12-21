@@ -1,5 +1,5 @@
 import { readBearerToken } from '@/lib/api/v1-guard';
-import { loadAccount } from '@/lib/auth/account';
+import { loadAccount, type LoadedAccount } from '@/lib/auth/account';
 import { getSupabaseEnv, SupabaseNotConfiguredError } from '@/lib/supabase/env';
 import { createClient } from '@/lib/supabase/server';
 import { createClient as createSupabaseJwtClient } from '@supabase/supabase-js';
@@ -40,7 +40,20 @@ export const fuelOcrResultSchema = z.object({
 
 export type FuelOcrResult = z.infer<typeof fuelOcrResultSchema>;
 
-export const fuelOcrRequestSchema = z
+function normalizeFuelOcrRequestBody(value: unknown): unknown {
+    if (typeof value !== 'object' || value === null) {
+        return value;
+    }
+    const record = value as Record<string, unknown>;
+    return {
+        receiptImageBase64: record.receiptImageBase64 ?? record.receipt_image_base64,
+        receiptMimeType: record.receiptMimeType ?? record.receipt_mime_type,
+        odometerImageBase64: record.odometerImageBase64 ?? record.odometer_image_base64,
+        odometerMimeType: record.odometerMimeType ?? record.odometer_mime_type,
+    };
+}
+
+const fuelOcrRequestObjectSchema = z
     .object({
         receiptImageBase64: z.string().min(1).optional(),
         receiptMimeType: z.enum(ALLOWED_IMAGE_MIME).default('image/jpeg'),
@@ -56,6 +69,8 @@ export const fuelOcrRequestSchema = z
             });
         }
     });
+
+export const fuelOcrRequestSchema = z.preprocess(normalizeFuelOcrRequestBody, fuelOcrRequestObjectSchema);
 
 export type FuelOcrRequest = z.infer<typeof fuelOcrRequestSchema>;
 
@@ -428,6 +443,16 @@ export type FuelOcrActor = {
     tenantId: string;
 };
 
+export function resolveFuelOcrActorFromAccount(
+    userId: string,
+    account: Pick<LoadedAccount, 'role' | 'tenant'>,
+): FuelOcrActor | null {
+    if (account.role !== 'platform_super_admin' && account.tenant == null) {
+        return null;
+    }
+    return { userId, tenantId: account.tenant?.id ?? 'platform' };
+}
+
 export type FuelOcrGate =
     | { actor: FuelOcrActor; response: null }
     | { actor: null; response: Response };
@@ -466,24 +491,29 @@ export async function resolveFuelOcrGate(request: Request): Promise<FuelOcrGate>
 
     try {
         if (bearer) {
-            const supabase = createSupabaseJwtClient(env.url, env.anonKey);
+            const supabase = createSupabaseJwtClient(env.url, env.anonKey, {
+                global: { headers: { Authorization: `Bearer ${bearer}` } },
+                auth: { persistSession: false, autoRefreshToken: false },
+            });
             const verified = await supabase.auth.getUser(bearer);
             if (!verified.error && verified.data.user) {
                 const account = await loadAccount(supabase, verified.data.user);
-                if (!account.tenant) {
+                const actor = resolveFuelOcrActorFromAccount(verified.data.user.id, account);
+                if (!actor) {
                     return { actor: null, response: Response.json({ error: 'No active workspace membership.' }, { status: 403 }) };
                 }
-                return { actor: { userId: verified.data.user.id, tenantId: account.tenant.id }, response: null };
+                return { actor, response: null };
             }
         } else {
             const supabase = createClient();
             const verified = await supabase.auth.getUser();
             if (!verified.error && verified.data.user) {
                 const account = await loadAccount(supabase, verified.data.user);
-                if (!account.tenant) {
+                const actor = resolveFuelOcrActorFromAccount(verified.data.user.id, account);
+                if (!actor) {
                     return { actor: null, response: Response.json({ error: 'No active workspace membership.' }, { status: 403 }) };
                 }
-                return { actor: { userId: verified.data.user.id, tenantId: account.tenant.id }, response: null };
+                return { actor, response: null };
             }
         }
     } catch (error) {
