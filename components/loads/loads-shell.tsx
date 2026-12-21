@@ -10,7 +10,7 @@ const LOAD_DETAIL_PATH = /^\/loads\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89
 
 export function LoadsShell({ role, children }: { role: AppRole | null; children: ReactNode }) {
     const pathname = usePathname();
-    if (LOAD_DETAIL_PATH.test(pathname ?? '')) {
+    if (LOAD_DETAIL_PATH.test(pathname ?? '') || pathname === '/loads/create' || (pathname ?? '').startsWith('/loads/create/')) {
         return <div className="min-w-0 max-w-full overflow-x-hidden">{children}</div>;
     }
     return (

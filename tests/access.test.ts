@@ -231,6 +231,10 @@ test('nested routes follow the parent rule, including the BCO/driver page', () =
     assert.equal(canAccessPath('dispatcher', '/loads/import'), true);
     assert.equal(canAccessPath('tenant_owner', '/loads/import'), true);
     assert.equal(canAccessPath('unassigned', '/loads/import'), false);
+    assert.equal(canAccessPath('driver', '/loads/create'), true);
+    assert.equal(canAccessPath('dispatcher', '/loads/create'), true);
+    assert.equal(canAccessPath('tenant_owner', '/loads/create'), true);
+    assert.equal(canAccessPath('unassigned', '/loads/create'), false);
     assert.equal(canAccessPath('driver', '/bco-driver-test/detail'), true);
     assert.equal(canAccessPath('platform_super_admin', '/bco-driver-test/detail'), false);
     assert.equal(canAccessPath('dispatcher', '/bco-driver-test'), false);

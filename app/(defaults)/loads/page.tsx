@@ -2,7 +2,7 @@ import DispatchBoard from '@/components/loads/dispatch-board';
 import { LoadsSectionHeader } from '@/components/loads/loads-section-header';
 import { requireAccess } from '@/lib/auth/session';
 import { DEFAULT_WEEK_DEFINITION } from '@/lib/account/week-definition';
-import { getTenantWeekDefinition, listTenantLoads } from '@/lib/loads/queries';
+import { getTenantWeekDefinition, listTenantDraftLoads, listTenantLoads } from '@/lib/loads/queries';
 import React from 'react';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 const LoadsPage = async () => {
     const access = await requireAccess('/loads');
     const listed = access.tenant ? await listTenantLoads(access.tenant.id) : { loads: [], error: null };
+    const drafts = access.tenant ? await listTenantDraftLoads(access.tenant.id) : { loads: [], error: null };
     const weekDefinition = access.tenant ? await getTenantWeekDefinition(access.tenant.id) : null;
 
     if (!access.tenant) {
@@ -45,6 +46,7 @@ const LoadsPage = async () => {
             weekDefinition={weekDefinition ?? DEFAULT_WEEK_DEFINITION}
             canDeleteLoads={access.role === 'tenant_owner' || access.role === 'platform_super_admin'}
             role={access.role}
+            savedDraftCount={drafts.loads.length}
         />
         </>
     );

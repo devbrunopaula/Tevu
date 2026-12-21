@@ -1,8 +1,9 @@
 'use client';
 
-import { createLoadDocumentUrl, markLoadDelivered, markLoadPickedUp, uploadLoadBol, uploadLoadPod } from '@/app/(defaults)/loads/actions';
+import { createLoadDocumentUrl, markLoadDelivered, markLoadPickedUp, updateLoadWorkflow, uploadLoadBol, uploadLoadPod } from '@/app/(defaults)/loads/actions';
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import IconCamera from '@/components/icon/icon-camera';
+import { StatusSelect } from '@/components/loads/load-workflow';
 import {
     driverStatusAction,
     formatDetailTimestamp,
@@ -10,6 +11,7 @@ import {
     type DetailStep,
     type LoadDetailView,
 } from '@/lib/loads/detail';
+import { type LoadStatus } from '@/lib/loads/dispatch';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -26,7 +28,7 @@ const PILL_CLASS: Record<DetailPillTone, string> = {
 
 const LoadDetail = ({ view }: { view: LoadDetailView }) => {
     const router = useRouter();
-    const [pending, setPending] = useState<'pickup' | 'delivery' | 'upload' | 'open' | null>(null);
+    const [pending, setPending] = useState<'pickup' | 'delivery' | 'upload' | 'open' | 'status' | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [podOpen, setPodOpen] = useState(false);
     const [podRequired, setPodRequired] = useState(false);
@@ -73,6 +75,26 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
             router.refresh();
         } catch {
             setError('Could not record the pickup time.');
+        } finally {
+            setPending(null);
+        }
+    };
+
+    const changeStatus = async (status: LoadStatus) => {
+        if (status === view.status) {
+            return;
+        }
+        setPending('status');
+        setError(null);
+        try {
+            const result = await updateLoadWorkflow(view.id, { status });
+            if (!result.ok) {
+                setError(result.error);
+                return;
+            }
+            router.refresh();
+        } catch {
+            setError('Could not update that status.');
         } finally {
             setPending(null);
         }
@@ -131,6 +153,7 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
                     </div>
                     <div className="flex shrink-0 items-center gap-2 pt-1">
                         <Pill label={view.statusPill.label} tone={view.statusPill.tone} />
+                        {view.hazmat ? <span className="inline-flex h-6 items-center rounded px-2 text-[11px] font-bold uppercase tracking-wide text-white bg-[#e7515a]">HAZMAT</span> : null}
                         {view.showSettledPill ? <Pill label="Settled" tone="muted" /> : null}
                     </div>
                 </header>
@@ -138,7 +161,10 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
                 <section className="panel mt-3 !p-4">
                     <div className="flex items-start justify-between gap-3">
                         <p className="text-xs text-white-dark">Load Detail</p>
-                        <Pill label={view.statusPill.label} tone={view.statusPill.tone} />
+                        <div className="flex items-center gap-2">
+                            <Pill label={view.statusPill.label} tone={view.statusPill.tone} />
+                            {view.hazmat ? <span className="inline-flex h-6 items-center rounded px-2 text-[11px] font-bold uppercase tracking-wide text-white bg-[#e7515a]">HAZMAT</span> : null}
+                        </div>
                     </div>
                     <h1 className="mt-0.5 text-[22px] font-bold leading-tight text-black dark:text-white-light">Load #{view.loadNumber}</h1>
                     <RouteLine view={view} office={false} />
@@ -157,48 +183,30 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
                         <h2 className="text-base font-bold text-black dark:text-white-light">Load Status</h2>
                         <Stepper steps={view.steps} />
                         <TimestampStrip view={view} office={view.showFinancials} />
-                        {view.showDriverActions ? (
-                            <div className="mt-4 xl:hidden" data-driver-actions={action}>
-                                {action === 'mark-picked-up' ? (
-                                    <>
-                                        <button
-                                            type="button"
-                                            className="inline-flex h-14 w-full items-center justify-center rounded-md bg-primary px-4 text-base font-semibold text-white disabled:opacity-70"
-                                            onClick={() => void markPickedUp()}
-                                            disabled={pending != null}
-                                        >
-                                            {pending === 'pickup' ? <TevuLoader size="sm" centered={false} label="Saving pickup" /> : 'Mark Picked Up'}
-                                        </button>
-                                        <p className="mt-2 text-center text-xs leading-5 text-white-dark">
-                                            Records the pickup date & time automatically, then moves the load to En Route.
-                                        </p>
-                                    </>
-                                ) : null}
-                                {action === 'mark-delivered' ? (
-                                    <>
-                                        <button
-                                            type="button"
-                                            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-base font-semibold text-white disabled:opacity-70"
-                                            onClick={() => void markDelivered()}
-                                            disabled={pending != null}
-                                        >
-                                            {pending === 'delivery' ? (
-                                                <TevuLoader size="sm" centered={false} label="Saving delivery" />
-                                            ) : (
-                                                <>
-                                                    <IconCamera className="h-[22px] w-[22px] shrink-0 text-white" />
-                                                    <span className="whitespace-nowrap">Mark Delivered & Scan POD</span>
-                                                </>
-                                            )}
-                                        </button>
-                                        <p className="mt-2 text-center text-xs leading-5 text-white-dark">
-                                            Records the delivery date & time automatically, then opens the camera for the signed POD.
-                                        </p>
-                                    </>
-                                ) : null}
-                                {action === 'delivered-banner' ? (
-                                    <div className="flex h-12 w-full items-center justify-center rounded-md bg-success-light text-sm font-semibold text-success">Delivered</div>
-                                ) : null}
+                        {view.showStatusSelect ? (
+                            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-load-status-select="">
+                                <span className="text-sm font-semibold text-black dark:text-white-light">Workflow status</span>
+                                <StatusSelect
+                                    label="Load workflow status"
+                                    value={view.status}
+                                    disabled={pending != null}
+                                    onChange={(status) => void changeStatus(status)}
+                                />
+                            </div>
+                        ) : null}
+                        {view.showDriverActions || view.showOfficeProgressActions ? (
+                            <div
+                                className={`mt-4 ${view.showDriverActions ? 'xl:hidden' : ''}`}
+                                data-driver-actions={view.showDriverActions ? action : undefined}
+                                data-office-progress={view.showOfficeProgressActions ? action : undefined}
+                            >
+                                <ProgressActions
+                                    action={action}
+                                    pending={pending}
+                                    onMarkPickedUp={() => void markPickedUp()}
+                                    onMarkDelivered={() => void markDelivered()}
+                                    office={view.showOfficeProgressActions && !view.showDriverActions}
+                                />
                             </div>
                         ) : null}
                     </section>
@@ -305,6 +313,7 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
                                     <MoneyRow label="Fuel Surcharge" value={view.financials.fuelSurcharge} />
                                     <MoneyRow label="Accessorials" value={view.financials.accessorials} />
                                     <MoneyRow label="Total Revenue" value={view.financials.totalRevenue} strong />
+                                    <MoneyRow label="Deadhead Miles" value={view.financials.deadheadMiles} />
                                     <MoneyRow label="Rate per Mile" value={view.financials.ratePerMile} last />
                                 </dl>
                             </section>
@@ -324,6 +333,59 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
         </div>
     );
 };
+
+function ProgressActions({
+    action,
+    pending,
+    onMarkPickedUp,
+    onMarkDelivered,
+    office,
+}: {
+    action: ReturnType<typeof driverStatusAction>;
+    pending: 'pickup' | 'delivery' | 'upload' | 'open' | 'status' | null;
+    onMarkPickedUp: () => void;
+    onMarkDelivered: () => void;
+    office: boolean;
+}) {
+    const buttonClass = office
+        ? 'inline-flex h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-white disabled:opacity-70 sm:w-auto'
+        : 'inline-flex h-14 w-full items-center justify-center rounded-md bg-primary px-4 text-base font-semibold text-white disabled:opacity-70';
+    if (action === 'mark-picked-up') {
+        return (
+            <>
+                <button type="button" className={buttonClass} onClick={onMarkPickedUp} disabled={pending != null}>
+                    {pending === 'pickup' ? <TevuLoader size="sm" centered={false} label="Saving pickup" /> : 'Mark Picked Up'}
+                </button>
+                <p className={`mt-2 text-xs leading-5 text-white-dark ${office ? '' : 'text-center'}`}>
+                    Records the pickup date & time automatically, then moves the load to En Route.
+                </p>
+            </>
+        );
+    }
+    if (action === 'mark-delivered') {
+        return (
+            <>
+                <button type="button" className={`${buttonClass} gap-2`} onClick={onMarkDelivered} disabled={pending != null}>
+                    {pending === 'delivery' ? (
+                        <TevuLoader size="sm" centered={false} label="Saving delivery" />
+                    ) : (
+                        <>
+                            <IconCamera className="h-[22px] w-[22px] shrink-0 text-white" />
+                            <span className="whitespace-nowrap">Mark Delivered & Scan POD</span>
+                        </>
+                    )}
+                </button>
+                <p className={`mt-2 text-xs leading-5 text-white-dark ${office ? '' : 'text-center'}`}>
+                    Records the delivery date & time automatically, then opens the camera for the signed POD.
+                </p>
+            </>
+        );
+    }
+    if (action === 'delivered-banner') {
+        return <div className="flex h-12 w-full items-center justify-center rounded-md bg-success-light text-sm font-semibold text-success">Delivered</div>;
+    }
+    return null;
+}
 
 function RouteLine({ view, office }: { view: LoadDetailView; office: boolean }) {
     if (office) {

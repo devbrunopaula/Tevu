@@ -60,6 +60,7 @@ const DispatchBoard = ({
     weekDefinition = DEFAULT_WEEK_DEFINITION,
     canDeleteLoads,
     role,
+    savedDraftCount = 0,
 }: {
     loads: DispatchLoad[];
     tenantId: string;
@@ -67,13 +68,14 @@ const DispatchBoard = ({
     weekDefinition?: WeekDefinition;
     canDeleteLoads: boolean;
     role: AppRole;
+    savedDraftCount?: number;
 }) => {
     const router = useRouter();
     const [rows, setRows] = useState(loads);
     const [query, setQuery] = useState('');
     const [filters, setFilters] = useState<LoadsAppliedFilters>(DEFAULT_LOADS_APPLIED_FILTERS);
     const [sort, setSort] = useState<{ column: DispatchColumn; direction: SortDirection }>({ column: 'delivery', direction: 'desc' });
-    const [draftCount, setDraftCount] = useState(0);
+    const [draftCount, setDraftCount] = useState(savedDraftCount);
     const [error, setError] = useState<string | null>(null);
     const [selectedRecords, setSelectedRecords] = useState<DispatchLoad[]>([]);
     const [deletePrompt, setDeletePrompt] = useState<DeleteLoadsConfirmState | null>(null);
@@ -86,7 +88,7 @@ const DispatchBoard = ({
     }, [loads]);
 
     useEffect(() => {
-        const syncDrafts = () => setDraftCount(readImportDraftCount(tenantId));
+        const syncDrafts = () => setDraftCount(savedDraftCount + readImportDraftCount(tenantId));
         syncDrafts();
         window.addEventListener('storage', syncDrafts);
         window.addEventListener('tevu:loads-draft', syncDrafts);
@@ -94,7 +96,7 @@ const DispatchBoard = ({
             window.removeEventListener('storage', syncDrafts);
             window.removeEventListener('tevu:loads-draft', syncDrafts);
         };
-    }, [tenantId]);
+    }, [tenantId, savedDraftCount]);
 
     useEffect(() => {
         setSelectedRecords((current) => current.filter((row) => rows.some((item) => item.id === row.id)));

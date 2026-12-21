@@ -164,6 +164,7 @@ export class SupabaseApiStore implements ControlStore {
     async listLoads(tenantId: string, query: ListLoadsQuery): Promise<{ rows: LoadRecord[]; total: number }> {
         let request = this.client.from('loads').select(LOAD_COLUMNS, { count: 'exact' }).eq('tenant_id', tenantId);
         if (query.status) request = request.eq('status', query.status);
+        else request = request.neq('status', 'draft');
         if (query.loadNumber) request = request.eq('load_number', query.loadNumber);
         if (query.pickupFrom) request = request.gte('pickup_date', query.pickupFrom);
         if (query.pickupTo) request = request.lte('pickup_date', query.pickupTo);
@@ -176,7 +177,7 @@ export class SupabaseApiStore implements ControlStore {
     }
 
     async getLoad(tenantId: string, id: string): Promise<LoadRecord | null> {
-        const { data, error } = await this.client.from('loads').select(LOAD_COLUMNS).eq('tenant_id', tenantId).eq('id', id).maybeSingle();
+        const { data, error } = await this.client.from('loads').select(LOAD_COLUMNS).eq('tenant_id', tenantId).eq('id', id).neq('status', 'draft').maybeSingle();
         assertOk(error, 'read a load');
         return data ? mapLoad(data as Record<string, unknown>) : null;
     }
