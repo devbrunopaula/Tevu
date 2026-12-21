@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolveFuelOcrGate } from '../app/api/fuel/ocr/route';
 import {
     buildFuelOcrPrompt,
     decodeFuelOcrImage,
@@ -12,6 +11,7 @@ import {
     parseFuelOcrJsonText,
     parseGeminiGenerateContentPayload,
     readGeminiApiKey,
+    resolveFuelOcrGate,
     runFuelOcr,
     stripBase64DataUrl,
 } from '../lib/fuel-ocr';
