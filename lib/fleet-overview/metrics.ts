@@ -174,11 +174,7 @@ export function deriveFuelAndCostCents(totalGrossCents: number | null, netProfit
 
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
-export function weeklyProfitDays(
-    loads: readonly DispatchLoad[],
-    now: Date,
-    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
-): FleetWeeklyProfitDay[] {
+export function weeklyProfitDays(loads: readonly DispatchLoad[], now: Date, weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION): FleetWeeklyProfitDay[] {
     const bounds = periodInstantRange('week', now, weekDef);
     if (!bounds) {
         return WEEKDAY_LABELS.map((label, index) => ({ key: `d-${index}`, label, revenueCents: 0, fuelAndCostCents: 0 }));
@@ -297,10 +293,7 @@ export function buildComplianceAlerts(source: ComplianceSource, now: Date): Flee
 
 export type FleetMemberLookup = Map<string, { userId: string; name: string; avatarUrl: string | null }>;
 
-function resolveDriver(
-    driverName: string | null,
-    members: FleetMemberLookup,
-): { name: string; userId: string | null; avatarUrl: string | null } {
+function resolveDriver(driverName: string | null, members: FleetMemberLookup): { name: string; userId: string | null; avatarUrl: string | null } {
     const trimmed = driverName?.trim() ?? '';
     if (!trimmed) {
         return { name: 'Unassigned', userId: null, avatarUrl: null };
@@ -332,7 +325,7 @@ export function buildLatestLoadRows(loads: readonly DispatchLoad[], members: Fle
             route: `${load.originCity ?? '—'}, ${load.originState ?? '—'} → ${load.destinationCity ?? '—'}, ${load.destinationState ?? '—'}`,
             status: load.status,
             agent: load.agentCode && /^[A-Z]{3}$/.test(load.agentCode) ? load.agentCode : '—',
-            deliveryLabel: formatDeliveryLabel(load),
+            deliveryLabel: formatDeliveryLabel(load, 'load'),
             truckLabel: truckLabel ? `T-${truckLabel.replace(/^T-?/i, '')}` : '—',
             driverName: driver.name,
             driverUserId: driver.userId,
@@ -345,7 +338,7 @@ export function buildLatestLoadRows(loads: readonly DispatchLoad[], members: Fle
     return rows;
 }
 
-function formatDeliveryLabel(load: Pick<DispatchLoad, 'deliveryAt' | 'deliveryDate'>): string {
+function formatDeliveryLabel(load: Pick<DispatchLoad, 'deliveryAt' | 'deliveryDate'>, style: 'load' | 'document'): string {
     const timestamp = load.deliveryAt ?? load.deliveryDate;
     if (!timestamp) {
         return '—';
@@ -353,12 +346,15 @@ function formatDeliveryLabel(load: Pick<DispatchLoad, 'deliveryAt' | 'deliveryDa
     const day = timestamp.slice(0, 10);
     const timeMatch = /(?:T|\s)(\d{2}:\d{2})/.exec(timestamp);
     const parsed = new Date(`${day}T12:00:00`);
-    const dateLabel = parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    if (Number.isNaN(parsed.getTime())) {
+        return '—';
+    }
+    if (style === 'document') {
+        return parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    const dateLabel = parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     if (timeMatch) {
-        const [hour, minute] = timeMatch[1].split(':').map(Number);
-        const clock = new Date(2000, 0, 1, hour, minute);
-        const timeLabel = clock.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-        return `${dateLabel} · ${timeLabel}`;
+        return `${dateLabel} · ${timeMatch[1]}`;
     }
     return dateLabel;
 }
@@ -376,7 +372,7 @@ export function buildRecentDocuments(loads: readonly DispatchLoad[], limit = 3):
             const prefix = document.docType === 'rate_confirmation' ? 'RC' : 'POD';
             const fileName = document.fileName || `${prefix}-${loadNumber}.pdf`;
             const subtitleType = document.docType === 'rate_confirmation' ? 'Rate Confirmation' : 'Proof of Delivery';
-            const subtitleDate = formatDeliveryLabel(load);
+            const subtitleDate = formatDeliveryLabel(load, 'document');
             items.push({
                 sortMs: anchor,
                 row: {

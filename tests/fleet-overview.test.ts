@@ -7,14 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Provider } from 'react-redux';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime.js';
 import ComponentsDashboardFleetOverview from '../components/dashboard/components-dashboard-fleet-overview';
-import {
-    buildComplianceAlerts,
-    buildFleetOverviewMetrics,
-    buildLatestLoadRows,
-    buildRecentDocuments,
-    formatCompactMoney,
-    sumNetProfitCents,
-} from '../lib/fleet-overview/metrics';
+import { buildComplianceAlerts, buildFleetOverviewMetrics, buildLatestLoadRows, buildRecentDocuments, formatCompactMoney, sumNetProfitCents } from '../lib/fleet-overview/metrics';
 import { compareNumericPeriods, type DispatchLoad } from '../lib/loads/dispatch';
 import store from '../store';
 
@@ -147,6 +140,15 @@ test('fleet overview dashboard renders core sections and TevuLoader usage', () =
     assert.match(component, /FleetComplianceAlerts/);
     assert.match(component, /FleetLatestLoads/);
     assert.match(component, /FleetProfitability/);
+    assert.match(component, /xl:col-span-8/);
+    assert.match(component, /xl:col-span-4/);
+    assert.match(component, /xl:col-span-7/);
+    assert.match(component, /xl:col-span-5/);
+    assert.match(read('components/dashboard/fleet-overview/fleet-kpi-row.tsx'), /grid-cols-2/);
+    assert.match(read('components/dashboard/fleet-overview/fleet-kpi-row.tsx'), /whitespace-nowrap/);
+    assert.match(read('components/dashboard/fleet-overview/fleet-profitability.tsx'), /Weekly Profit/);
+    assert.match(read('components/dashboard/fleet-overview/fleet-profitability.tsx'), /#F4F6FF/);
+    assert.match(read('components/dashboard/fleet-overview/fleet-profitability.tsx'), /#EEF1F7/);
     assert.match(read('components/dashboard/fleet-overview/fleet-shared.tsx'), /TevuLoader/);
 });
 

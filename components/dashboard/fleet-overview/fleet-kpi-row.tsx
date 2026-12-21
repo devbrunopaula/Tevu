@@ -2,152 +2,154 @@
 
 import IconBox from '@/components/icon/icon-box';
 import IconSquareCheck from '@/components/icon/icon-square-check';
-import IconWheel from '@/components/icon/icon-wheel';
-import {
-    deliveredRadialPercent,
-    formatDeltaBadge,
-    trucksRadialPercent,
-    type FleetOverviewMetrics,
-} from '@/lib/fleet-overview/metrics';
-import type { ApexOptions } from 'apexcharts';
-import { useEffect, useMemo, useState } from 'react';
-import { FleetChartSlot, FleetDeltaBadge, FleetIconTile, FleetPeriodButton } from './fleet-shared';
+import { deliveredRadialPercent, formatDeltaBadge, trucksRadialPercent, type FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
+import type { ReactNode } from 'react';
+import { FleetDeltaBadge, FleetIconTile, FleetPeriodButton, FleetTruckIcon } from './fleet-shared';
 
-function donutOptions(percent: number, color: string): ApexOptions {
-    return {
-        chart: { type: 'donut', sparkline: { enabled: true } },
-        colors: [color, '#ebedf2'],
-        stroke: { width: 0 },
-        plotOptions: {
-            pie: {
-                donut: {
-                    size: '72%',
-                },
-            },
-        },
-        dataLabels: { enabled: false },
-        tooltip: { enabled: false },
-        states: { hover: { filter: { type: 'none' } }, active: { filter: { type: 'none' } } },
-    };
+function fourBars(values: number[]): number[] {
+    const source = values.length > 0 ? values : [0, 0, 0, 0];
+    const size = Math.max(1, Math.ceil(source.length / 4));
+    return [0, 1, 2, 3].map((index) => source.slice(index * size, index * size + size).reduce((sum, value) => sum + value, 0));
 }
 
-function barSparkOptions(color: string): ApexOptions {
-    return {
-        chart: { type: 'bar', sparkline: { enabled: true }, toolbar: { show: false } },
-        colors: [color],
-        plotOptions: { bar: { columnWidth: '45%', borderRadius: 2 } },
-        dataLabels: { enabled: false },
-        tooltip: { enabled: false },
-        grid: { padding: { left: 0, right: 0, top: -10, bottom: -10 } },
-    };
+function RadialRing({ percent }: { percent: number }) {
+    const size = 58;
+    const stroke = 7;
+    const radius = (size - stroke) / 2;
+    const center = size / 2;
+    const circumference = 2 * Math.PI * radius;
+    const visual = percent <= 0 ? 0 : Math.min(percent, 100) >= 100 ? 92 : Math.max(percent, 8);
+    const dash = (visual / 100) * circumference;
+    return (
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0" aria-hidden>
+            <circle cx={center} cy={center} r={radius} fill="none" stroke="#E7ECF5" strokeWidth={stroke} className="dark:stroke-[#1B2338]" />
+            {visual > 0 ? (
+                <circle
+                    cx={center}
+                    cy={center}
+                    r={radius}
+                    fill="none"
+                    stroke="#4361EE"
+                    strokeWidth={stroke}
+                    strokeLinecap="round"
+                    strokeDasharray={`${dash} ${circumference - dash}`}
+                    transform={`rotate(-90 ${center} ${center})`}
+                />
+            ) : null}
+        </svg>
+    );
+}
+
+function MiniBars({ values }: { values: number[] }) {
+    const bars = fourBars(values);
+    const max = Math.max(...bars, 0);
+    return (
+        <div className="flex h-11 items-end gap-1" aria-hidden>
+            {bars.map((value, index) => {
+                const height = max <= 0 ? 16 + index * 4 : Math.max(14, Math.round((value / max) * 44));
+                return <span key={index} className="w-[7px] rounded-full" style={{ height, background: max <= 0 ? '#E6EAF2' : '#4361EE' }} />;
+            })}
+        </div>
+    );
+}
+
+function KpiCard({
+    icon,
+    title,
+    period,
+    value,
+    delta,
+    deltaTone,
+    chart,
+    className = '',
+}: {
+    icon: ReactNode;
+    title: string;
+    period: string;
+    value: ReactNode;
+    delta: string | null;
+    deltaTone: 'primary' | 'success';
+    chart: ReactNode;
+    className?: string;
+}) {
+    return (
+        <div className={`panel relative flex h-full min-h-[118px] flex-col justify-between !rounded-2xl !p-3.5 xl:min-h-[132px] xl:!p-4 ${className}`}>
+            <div className="flex items-start gap-2 xl:pr-16">
+                {icon}
+                <div>
+                    <h5 className="whitespace-nowrap text-[13px] font-semibold leading-4 tracking-tight text-black dark:text-white-light">{title}</h5>
+                    <div className="mt-0.5">
+                        <FleetPeriodButton label={period} />
+                    </div>
+                </div>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="whitespace-nowrap text-xl font-bold leading-none tabular-nums text-[#4361EE] xl:text-2xl">{value}</div>
+                    {delta ? <FleetDeltaBadge label={delta} tone={deltaTone} /> : null}
+                </div>
+                <div className="origin-right scale-[0.82] xl:hidden">{chart}</div>
+            </div>
+            <div className="absolute right-4 top-1/2 hidden -translate-y-1/2 xl:block">{chart}</div>
+        </div>
+    );
 }
 
 export default function FleetKpiRow({ metrics, loadsSparkSource }: { metrics: FleetOverviewMetrics; loadsSparkSource: number[] }) {
-    const [ready, setReady] = useState(false);
-
-    useEffect(() => {
-        setReady(true);
-    }, []);
-
     const trucksPercent = trucksRadialPercent(metrics.trucksInRoute.active, metrics.trucksInRoute.fleetSize);
     const deliveredPercent = deliveredRadialPercent(metrics.deliveredLoads.count, Math.max(metrics.totalLoads.count, metrics.deliveredLoads.count, 1));
-
     const trucksDelta = formatDeltaBadge(metrics.trucksInRoute.comparison);
     const loadsDelta = formatDeltaBadge(metrics.totalLoads.comparison);
     const deliveredDelta = formatDeltaBadge(metrics.deliveredLoads.comparison);
-
-    const barSeries = useMemo(() => [{ data: loadsSparkSource }], [loadsSparkSource]);
+    const fleetLabel = metrics.trucksInRoute.fleetSize > 0 ? metrics.trucksInRoute.fleetSize : '—';
 
     return (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="panel flex items-center justify-between gap-3 !p-5">
-                <div className="min-w-0">
-                    <div className="mb-3 flex items-center gap-3">
-                        <FleetIconTile tone="primary">
-                            <IconWheel className="h-5 w-5" />
-                        </FleetIconTile>
-                        <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                                <h5 className="text-sm font-semibold text-black dark:text-white-light">Trucks in Route</h5>
-                                <FleetPeriodButton label="This week" />
-                            </div>
-                        </div>
-                    </div>
-                    <div className="flex flex-wrap items-end gap-2">
-                        <div className="text-3xl font-bold tabular-nums text-primary">
-                            {metrics.trucksInRoute.active}
-                            <span className="text-xl text-white-dark">
-                                {' '}
-                                / {metrics.trucksInRoute.fleetSize > 0 ? metrics.trucksInRoute.fleetSize : '—'}
-                            </span>
-                        </div>
-                        {trucksDelta ? <FleetDeltaBadge label={trucksDelta} tone="primary" /> : null}
-                    </div>
-                </div>
-                <div className="w-24 shrink-0">
-                    <FleetChartSlot
-                        ready={ready}
-                        height={72}
-                        type="donut"
-                        chartKey={`trucks-${trucksPercent}`}
-                        series={[Math.max(trucksPercent, metrics.trucksInRoute.active > 0 ? 8 : 0), Math.max(0, 100 - trucksPercent)]}
-                        options={donutOptions(trucksPercent, '#4361ee')}
-                    />
-                </div>
-            </div>
-
-            <div className="panel flex items-center justify-between gap-3 !p-5">
-                <div className="min-w-0">
-                    <div className="mb-3 flex items-center gap-3">
-                        <FleetIconTile tone="primary">
-                            <IconBox className="h-5 w-5" />
-                        </FleetIconTile>
-                        <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                                <h5 className="text-sm font-semibold text-black dark:text-white-light">Total Loads</h5>
-                                <FleetPeriodButton label="30 days" />
-                            </div>
-                        </div>
-                    </div>
-                    <div className="flex flex-wrap items-end gap-2">
-                        <div className="text-3xl font-bold tabular-nums text-[#0e1726] dark:text-white-light">{metrics.totalLoads.count}</div>
-                        {loadsDelta ? <FleetDeltaBadge label={loadsDelta} tone="success" /> : null}
-                    </div>
-                </div>
-                <div className="w-28 shrink-0">
-                    <FleetChartSlot ready={ready} height={58} type="bar" chartKey={`loads-${barSeries[0].data.join('-')}`} series={barSeries} options={barSparkOptions('#4361ee')} />
-                </div>
-            </div>
-
-            <div className="panel flex items-center justify-between gap-3 !p-5 sm:col-span-2 lg:col-span-1">
-                <div className="min-w-0">
-                    <div className="mb-3 flex items-center gap-3">
-                        <FleetIconTile tone="success">
-                            <IconSquareCheck className="h-5 w-5" />
-                        </FleetIconTile>
-                        <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                                <h5 className="text-sm font-semibold text-black dark:text-white-light">Delivered Loads</h5>
-                                <FleetPeriodButton label="This year" />
-                            </div>
-                        </div>
-                    </div>
-                    <div className="flex flex-wrap items-end gap-2">
-                        <div className="text-3xl font-bold tabular-nums text-[#0e1726] dark:text-white-light">{metrics.deliveredLoads.count}</div>
-                        {deliveredDelta ? <FleetDeltaBadge label={deliveredDelta} tone="success" /> : null}
-                    </div>
-                </div>
-                <div className="w-24 shrink-0">
-                    <FleetChartSlot
-                        ready={ready}
-                        height={72}
-                        type="donut"
-                        chartKey={`delivered-${deliveredPercent}`}
-                        series={[Math.max(deliveredPercent, metrics.deliveredLoads.count > 0 ? 12 : 0), Math.max(0, 100 - deliveredPercent)]}
-                        options={donutOptions(deliveredPercent, '#4361ee')}
-                    />
-                </div>
-            </div>
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-3 xl:gap-5">
+            <KpiCard
+                icon={
+                    <FleetIconTile tone="primary">
+                        <FleetTruckIcon className="h-5 w-5" />
+                    </FleetIconTile>
+                }
+                title="Trucks in Route"
+                period="This week"
+                delta={trucksDelta}
+                deltaTone="primary"
+                chart={<RadialRing percent={trucksPercent} />}
+                value={
+                    <>
+                        {metrics.trucksInRoute.active}
+                        <span className="text-lg font-semibold text-[#4361EE]/45"> / {fleetLabel}</span>
+                    </>
+                }
+            />
+            <KpiCard
+                icon={
+                    <FleetIconTile tone="primary">
+                        <IconBox className="h-5 w-5" />
+                    </FleetIconTile>
+                }
+                title="Total Loads"
+                period="30 days"
+                delta={loadsDelta}
+                deltaTone="success"
+                chart={<MiniBars values={loadsSparkSource} />}
+                value={metrics.totalLoads.count}
+            />
+            <KpiCard
+                className="col-span-2 xl:col-span-1"
+                icon={
+                    <FleetIconTile tone="success">
+                        <IconSquareCheck className="h-5 w-5" />
+                    </FleetIconTile>
+                }
+                title="Delivered Loads"
+                period="This year"
+                delta={deliveredDelta}
+                deltaTone="success"
+                chart={<RadialRing percent={deliveredPercent} />}
+                value={metrics.deliveredLoads.count}
+            />
         </div>
     );
 }

@@ -31,70 +31,37 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
                 </li>
             </ul>
 
-            <div className="grid grid-cols-1 gap-6 pt-5 xl:grid-cols-12">
-                <FleetKpiSection metrics={metrics} />
+            <div className="grid grid-cols-1 items-stretch gap-5 pt-5 xl:grid-cols-12">
+                <div className="order-1 min-w-0 xl:col-span-8 xl:col-start-1 xl:row-start-1">
+                    <FleetKpiRow metrics={metrics} loadsSparkSource={metrics.totalLoads.sparkline} />
+                </div>
 
-                <FleetProfitabilitySection metrics={metrics} />
+                <div className="order-2 min-w-0 xl:col-span-4 xl:col-start-9 xl:row-span-3 xl:row-start-1">
+                    <FleetProfitability metrics={metrics} showDocuments />
+                </div>
 
-                <FleetTrackingSection metrics={metrics} />
+                <div className="order-3 min-w-0 xl:col-span-8 xl:col-start-1 xl:row-start-2">
+                    <div className="grid h-full grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
+                        <div className="min-w-0 xl:col-span-7">
+                            <FleetLiveTracking metrics={metrics} />
+                        </div>
+                        <div className="min-w-0 xl:col-span-5">
+                            <FleetComplianceAlerts metrics={metrics} />
+                        </div>
+                    </div>
+                </div>
 
-                <FleetAlertsSection metrics={metrics} />
+                <div className="order-5 min-w-0 xl:col-span-8 xl:col-start-1 xl:row-start-3">
+                    <FleetLatestLoads metrics={metrics} />
+                </div>
 
-                <FleetLatestLoadsSection metrics={metrics} />
-
-                <FleetMobileDocumentsSection metrics={metrics} />
+                <div className="panel order-6 min-w-0 !rounded-2xl !p-5 xl:hidden">
+                    <h6 className="mb-3 text-sm font-semibold text-black dark:text-white-light">Recent Documents</h6>
+                    <FleetRecentDocuments items={metrics.recentDocuments} />
+                </div>
             </div>
         </div>
     );
 };
-
-function FleetKpiSection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="xl:col-span-12">
-            <FleetKpiRow metrics={metrics} loadsSparkSource={metrics.totalLoads.sparkline} />
-        </div>
-    );
-}
-
-function FleetProfitabilitySection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="order-2 xl:order-none xl:col-span-3 xl:row-span-2">
-            <FleetProfitability metrics={metrics} showDocuments />
-        </div>
-    );
-}
-
-function FleetTrackingSection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="order-3 xl:order-none xl:col-span-7">
-            <FleetLiveTracking metrics={metrics} />
-        </div>
-    );
-}
-
-function FleetAlertsSection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="order-4 xl:order-none xl:col-span-2">
-            <FleetComplianceAlerts metrics={metrics} />
-        </div>
-    );
-}
-
-function FleetLatestLoadsSection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="order-5 xl:order-none xl:col-span-9">
-            <FleetLatestLoads metrics={metrics} />
-        </div>
-    );
-}
-
-function FleetMobileDocumentsSection({ metrics }: { metrics: FleetOverviewMetrics }) {
-    return (
-        <div className="panel order-6 !p-5 xl:hidden">
-            <h6 className="mb-3 text-sm font-semibold text-black dark:text-white-light">Recent Documents</h6>
-            <FleetRecentDocuments items={metrics.recentDocuments} />
-        </div>
-    );
-}
 
 export default ComponentsDashboardFleetOverview;
