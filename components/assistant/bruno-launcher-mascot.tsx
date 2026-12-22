@@ -39,10 +39,6 @@ export function BrunoLauncherMascot() {
     }, []);
 
     useEffect(() => {
-        if (reducedMotion) {
-            return;
-        }
-
         let poseTimer: ReturnType<typeof setTimeout> | undefined;
         let blinkTimer: ReturnType<typeof setTimeout> | undefined;
         let gestureTimer: ReturnType<typeof setTimeout> | undefined;
@@ -92,7 +88,9 @@ export function BrunoLauncherMascot() {
 
         schedulePose();
         scheduleBlink();
-        scheduleGesture();
+        if (!reducedMotion) {
+            scheduleGesture();
+        }
 
         return () => {
             disposed = true;
@@ -104,7 +102,7 @@ export function BrunoLauncherMascot() {
         };
     }, [reducedMotion]);
 
-    const showBlink = blinking && !reducedMotion;
+    const showBlink = blinking;
 
     return (
         <span
