@@ -326,7 +326,9 @@ export function BillingBoard({
                             </div>
                             <button
                                 type="button"
-                                className={`btn btn-outline-primary h-[38px] sm:ml-auto ${filterOpen ? '!border-[#4361ee] !bg-[#eaf1ff]' : ''}`}
+                                className={`btn btn-outline-primary h-[38px] sm:ml-auto ${
+                                    filterOpen ? '!border-[#4361ee] !bg-[#eaf1ff] dark:!border-[#7c93ff]/50 dark:!bg-primary/20 dark:!text-[#7c93ff]' : ''
+                                }`}
                                 onClick={() => setFilterOpen((open) => !open)}
                                 aria-expanded={filterOpen}
                             >

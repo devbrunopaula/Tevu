@@ -913,6 +913,38 @@
     body.dark a.text-primary:not(.btn):not([class*='btn-']):hover {
         color: #9aaaff;
     }
+
+    body.dark .text-primary {
+        color: #7c93ff;
+    }
+
+    body.dark .btn-primary,
+    body.dark .btn-primary.text-primary {
+        color: #ffffff;
+    }
+
+    body.dark .border-primary {
+        border-color: #7c93ff;
+    }
+
+    body.dark .btn.btn-primary {
+        border-color: #4361ee;
+    }
+
+    body.dark .btn-outline-primary {
+        border-color: #7c93ff;
+        color: #7c93ff;
+    }
+
+    body.dark .btn-outline-primary:hover:not(:disabled) {
+        border-color: #4361ee;
+        background-color: #4361ee;
+        color: #ffffff;
+    }
+
+    body.dark .hover\:text-primary:hover {
+        color: #7c93ff;
+    }
 }
 
 /* perfect scrollbar */
