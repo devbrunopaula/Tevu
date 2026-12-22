@@ -273,7 +273,7 @@ export function CreateLoadForm({
             </div>
 
             {error ? (
-                <p className="mb-4 rounded-md border border-danger/40 bg-danger-light px-3 py-2 text-sm font-semibold text-danger" role="alert">
+                <p className="mb-4 rounded-md border border-danger/40 bg-danger-light px-3 py-2 text-sm font-semibold text-danger dark:bg-danger-dark-light" role="alert">
                     {error}
                 </p>
             ) : null}
@@ -663,7 +663,9 @@ function EndpointCard({ kind, stop, onOpen }: { kind: CreateStopKind; stop: Crea
             <div className="flex min-w-0 items-center gap-1 sm:gap-2">
                 {pickup ? <IconMapPin className="h-4 w-4 shrink-0 text-primary sm:h-5 sm:w-5" /> : <FlagIcon />}
                 <span className="shrink-0 text-sm font-semibold text-[#0e1726] dark:text-white-light">{pickup ? 'Pickup' : 'Delivery'}</span>
-                <span className="inline-flex h-5 shrink-0 items-center rounded bg-primary-light px-1.5 text-[10px] font-semibold text-primary sm:px-2 sm:text-[11px]">{loadType}</span>
+                <span className="inline-flex h-5 shrink-0 items-center rounded bg-primary-light px-1.5 text-[10px] font-semibold text-primary dark:bg-primary-dark-light dark:text-[#7c93ff] sm:px-2 sm:text-[11px]">
+                    {loadType}
+                </span>
                 <span className="ml-auto hidden shrink-0 text-[13px] font-semibold text-primary lg:inline">Edit</span>
             </div>
             {stop ? (
@@ -695,8 +697,14 @@ function StopRow({ index, stop, onEdit }: { index: number; stop: CreateLoadStop;
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <span className="inline-flex h-[22px] shrink-0 items-center rounded bg-[#fff9ed] px-2 text-[11px] font-semibold text-[#e2a03f]">{stopKindLabel(stop.kind)}</span>
-                    <span className="inline-flex h-[22px] shrink-0 items-center rounded bg-primary-light px-2 text-[11px] font-semibold text-primary">{loadTypeLabel(stop.loadType)}</span>
-                    {trailer ? <span className="inline-flex h-[22px] shrink-0 items-center rounded-full bg-primary-light px-2.5 text-[11px] font-semibold text-primary">{trailer}</span> : null}
+                    <span className="inline-flex h-[22px] shrink-0 items-center rounded bg-primary-light px-2 text-[11px] font-semibold text-primary dark:bg-primary-dark-light dark:text-[#7c93ff]">
+                        {loadTypeLabel(stop.loadType)}
+                    </span>
+                    {trailer ? (
+                        <span className="inline-flex h-[22px] shrink-0 items-center rounded-full bg-primary-light px-2.5 text-[11px] font-semibold text-primary dark:bg-primary-dark-light dark:text-[#7c93ff]">
+                            {trailer}
+                        </span>
+                    ) : null}
                 </div>
             </div>
             <button type="button" className="grid h-10 w-10 shrink-0 place-content-center rounded-md text-primary" onClick={onEdit} aria-label="Edit stop">

@@ -251,7 +251,12 @@ export default function BrunoArticleEditor({
                                         Cancel
                                     </button>
                                     <div className="flex gap-3">
-                                        <button type="button" className="btn h-[38px] min-w-[110px] whitespace-nowrap border border-[#e0e6ed] bg-white px-4 py-0 text-[#3b3f5c] shadow-none" disabled={pending} onClick={() => submit('draft')}>
+                                        <button
+                                            type="button"
+                                            className="btn h-[38px] min-w-[110px] whitespace-nowrap border border-[#e0e6ed] bg-white px-4 py-0 text-[#3b3f5c] shadow-none dark:border-[#1b2e4b] dark:bg-[#121e32] dark:text-[#e0e6ed]"
+                                            disabled={pending}
+                                            onClick={() => submit('draft')}
+                                        >
                                             Save Draft
                                         </button>
                                         <button type="button" className="btn btn-primary h-[38px] min-w-[160px] whitespace-nowrap py-0 shadow-[0_6px_12px_0_#4361ee59]" disabled={pending || extracting} onClick={() => submit('published')}>
@@ -270,7 +275,11 @@ export default function BrunoArticleEditor({
 
 function ToolbarButton({ label, className, onClick }: { label: string; className?: string; onClick: () => void }) {
     return (
-        <button type="button" className={`h-7 rounded border border-[#e0e6ed] bg-white text-[14px] font-semibold text-[#3b3f5c] ${className ?? ''}`} onClick={onClick}>
+        <button
+            type="button"
+            className={`h-7 rounded border border-[#e0e6ed] bg-white text-[14px] font-semibold text-[#3b3f5c] dark:border-[#1b2e4b] dark:bg-[#121e32] dark:text-[#e0e6ed] ${className ?? ''}`}
+            onClick={onClick}
+        >
             {label}
         </button>
     );

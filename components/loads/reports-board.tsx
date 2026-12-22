@@ -39,6 +39,7 @@ import { MantineProvider, createTheme } from '@mantine/core';
 import '@mantine/core/styles.layer.css';
 import { DataTable } from 'mantine-datatable';
 import 'mantine-datatable/styles.layer.css';
+import { useBodyDarkMantineScheme } from '@/hooks/use-body-dark-mantine-scheme';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const DESKTOP_WIDTHS: Record<ReportsColumnId, number> = {
@@ -134,6 +135,7 @@ export function ReportsBoard({
     ssrTableContainerWidth?: number;
     visualInlineChrome?: boolean;
 }) {
+    const mantineScheme = useBodyDarkMantineScheme();
     const now = useMemo(() => new Date(), []);
     const defaultRange = useMemo(() => reportsPresetRange(DEFAULT_REPORTS_DATE_PRESET, now), [now]);
     const [preset, setPreset] = useState<ReportsDatePreset>(DEFAULT_REPORTS_DATE_PRESET);
@@ -564,7 +566,7 @@ export function ReportsBoard({
                                     </article>
                                 </div>
                                 <div ref={containerRef} className="reports-profit-table loads-dispatch-datatable datatables min-w-0 w-full overflow-x-auto">
-                                    <MantineProvider theme={mantineTheme}>
+                                    <MantineProvider theme={mantineTheme} forceColorScheme={mantineScheme}>
                                         <DataTable
                                             highlightOnHover
                                             withTableBorder={false}

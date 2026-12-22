@@ -172,7 +172,7 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
             )}
 
             {error ? (
-                <p className="mt-4 rounded-md border border-danger/40 bg-danger-light px-3 py-2 text-sm font-semibold text-danger" role="alert">
+                <p className="mt-4 rounded-md border border-danger/40 bg-danger-light px-3 py-2 text-sm font-semibold text-danger dark:bg-danger-dark-light" role="alert">
                     {error}
                 </p>
             ) : null}
@@ -382,7 +382,11 @@ function ProgressActions({
         );
     }
     if (action === 'delivered-banner') {
-        return <div className="flex h-12 w-full items-center justify-center rounded-md bg-success-light text-sm font-semibold text-success">Delivered</div>;
+        return (
+            <div className="flex h-12 w-full items-center justify-center rounded-md bg-success-light text-sm font-semibold text-success dark:bg-success-dark-light dark:text-success">
+                Delivered
+            </div>
+        );
     }
     return null;
 }

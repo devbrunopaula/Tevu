@@ -1,6 +1,7 @@
 import { createSlice } from '@reduxjs/toolkit';
 import themeConfig from '@/theme.config';
 import { clampSidebarIdleSeconds, writeSidebarIdleSecondsToStorage } from '@/lib/navigation/sidebar-idle';
+import { applyDocumentDarkAppearance } from '@/lib/theme/document-appearance';
 import { effectiveTheme, isDarkAppearance, isThemePreference } from '@/lib/theme/preference';
 
 const initialState = {
@@ -32,7 +33,7 @@ const themeConfigSlice = createSlice({
             const systemDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : false;
             state.theme = next;
             state.isDarkMode = isDarkAppearance(next, systemDark);
-            document.querySelector('body')?.classList.toggle('dark', state.isDarkMode);
+            applyDocumentDarkAppearance(state.isDarkMode);
         },
         toggleMenu(state, { payload }) {
             payload = payload || state.menu; // vertical, collapsible-vertical, horizontal

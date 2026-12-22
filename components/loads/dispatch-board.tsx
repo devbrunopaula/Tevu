@@ -39,6 +39,7 @@ import { filledTableLayoutMode, tableColumnWidthStyle } from '@/lib/table/fill-t
 import type { AppRole } from '@/lib/auth/access';
 import { canSeeLoadsFinancialColumns } from '@/lib/loads/navigation';
 import { useRouter } from 'next/navigation';
+import { useBodyDarkMantineScheme } from '@/hooks/use-body-dark-mantine-scheme';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const stopRowNav = (event: React.MouseEvent | React.KeyboardEvent) => {
@@ -80,7 +81,7 @@ const DispatchBoard = ({
     const [selectedRecords, setSelectedRecords] = useState<DispatchLoad[]>([]);
     const [deletePrompt, setDeletePrompt] = useState<DeleteLoadsConfirmState | null>(null);
     const [deletePending, setDeletePending] = useState(false);
-    const [mantineScheme, setMantineScheme] = useState<'light' | 'dark'>('light');
+    const mantineScheme = useBodyDarkMantineScheme();
     const now = useMemo(() => new Date(), []);
 
     useEffect(() => {
@@ -115,15 +116,6 @@ const DispatchBoard = ({
             },
         });
     }, [router, tenantId, userId]);
-
-    useEffect(() => {
-        const root = document.documentElement;
-        const sync = () => setMantineScheme(root.classList.contains('dark') ? 'dark' : 'light');
-        sync();
-        const observer = new MutationObserver(sync);
-        observer.observe(root, { attributes: true, attributeFilter: ['class'] });
-        return () => observer.disconnect();
-    }, []);
 
     const visible = useMemo(() => {
         const filtered = filterDispatchTableWithFilters(rows, { filters, now, query, weekDef: weekDefinition });

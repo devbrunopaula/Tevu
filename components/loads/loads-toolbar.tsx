@@ -112,7 +112,9 @@ export function LoadsToolbar({
                             <button
                                 ref={filterButtonRef}
                                 type="button"
-                                className={`loads-toolbar-filter btn btn-outline-primary relative h-[38px] shrink-0 whitespace-nowrap ${filterOpen ? '!border-[#4361ee] !bg-[#eaf1ff]' : ''}`}
+                                className={`loads-toolbar-filter btn btn-outline-primary relative h-[38px] shrink-0 whitespace-nowrap ${
+                                    filterOpen ? '!border-[#4361ee] !bg-[#eaf1ff] dark:!border-[#7c93ff]/50 dark:!bg-primary/20 dark:!text-[#7c93ff]' : ''
+                                }`}
                                 onClick={() => setFilterOpen((open) => !open)}
                                 aria-expanded={filterOpen}
                             >

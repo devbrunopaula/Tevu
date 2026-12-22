@@ -70,7 +70,7 @@ function SidebarLink({ href, label, Icon, active }: { href: string; label: strin
             <Link href={href} prefetch className={active ? 'active group' : 'group'} title={label} data-sidebar-tooltip={label}>
                 <div className="flex items-center">
                     <Icon className="shrink-0 group-hover:!text-primary" />
-                    <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{label}</span>
+                    <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{label}</span>
                 </div>
             </Link>
         </li>
@@ -258,7 +258,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                 <Link href="/" prefetch className={isSidebarLinkActive(pathname, '/') ? 'active group' : 'group'} title={t('dashboard')} data-sidebar-tooltip={t('dashboard')}>
                                     <div className="flex items-center">
                                         <IconMenuDashboard className="shrink-0 group-hover:!text-primary" />
-                                        <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('dashboard')}</span>
+                                        <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{t('dashboard')}</span>
                                     </div>
                                 </Link>
                             </li>
@@ -274,7 +274,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                     >
                                         <div className="flex items-center">
                                             <IconTruck className="shrink-0 group-hover:!text-primary" />
-                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('loads')}</span>
+                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{t('loads')}</span>
                                         </div>
                                         <div className={currentMenu !== 'loads' && !isLoadsAreaPath(pathname) ? '-rotate-90 rtl:rotate-90' : ''}>
                                             <IconCaretDown />
@@ -311,7 +311,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                     <Link href="/apps/mailbox" prefetch className={isSidebarLinkActive(pathname, '/apps/mailbox') ? 'active group' : 'group'}>
                                         <div className="flex items-center">
                                             <IconMenuMailbox className="shrink-0 group-hover:!text-primary" />
-                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('mailbox')}</span>
+                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{t('mailbox')}</span>
                                         </div>
                                     </Link>
                                 </li>
@@ -322,7 +322,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                     <Link href="/apps/chat" prefetch className={isSidebarLinkActive(pathname, '/apps/chat') ? 'active group' : 'group'}>
                                         <div className="flex items-center">
                                             <IconMenuChat className="shrink-0 group-hover:!text-primary" />
-                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('chat')}</span>
+                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{t('chat')}</span>
                                         </div>
                                     </Link>
                                 </li>
@@ -341,7 +341,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                     <button type="button" className={`${currentMenu === 'settings' ? 'active' : ''} nav-link group w-full`} onClick={() => openMenuSection('settings')}>
                                         <div className="flex items-center">
                                             <IconSettings className="shrink-0 group-hover:!text-primary" />
-                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{t('settings')}</span>
+                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{t('settings')}</span>
                                         </div>
 
                                         <div className={currentMenu !== 'settings' ? '-rotate-90 rtl:rotate-90' : ''}>

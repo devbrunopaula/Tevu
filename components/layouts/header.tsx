@@ -243,7 +243,11 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                                                 <div className="min-w-0 ltr:pl-4 rtl:pr-4">
                                                     <h4 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
                                                         <span className="truncate">{account?.name ?? t('account')}</span>
-                                                        {account ? <span className="rounded bg-success-light px-1 text-xs font-semibold text-success">{account.roleLabel}</span> : null}
+                                                        {account ? (
+                                                            <span className="rounded bg-success-light px-1 text-xs font-semibold text-success dark:bg-success-dark-light dark:text-success">
+                                                                {account.roleLabel}
+                                                            </span>
+                                                        ) : null}
                                                     </h4>
                                                     <p className="truncate text-xs font-normal text-black/60 dark:text-dark-light/60">{account?.email ?? t('not_signed_in')}</p>
                                                 </div>

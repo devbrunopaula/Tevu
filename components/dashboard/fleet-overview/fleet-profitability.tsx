@@ -119,7 +119,7 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
                     <h5 className="text-[17px] font-bold text-black dark:text-white-light">Profitability</h5>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Link href="/settlements" className="inline-flex h-7 items-center rounded-md bg-primary-light px-3.5 text-xs font-semibold text-primary">
+                    <Link href="/settlements" className="inline-flex h-7 items-center rounded-md bg-primary-light px-3.5 text-xs font-semibold text-primary dark:bg-primary-dark-light dark:text-[#7c93ff]">
                         Details
                     </Link>
                     <FleetDotsMenu items={['This month', 'Last month', 'YTD']} />

@@ -10,6 +10,7 @@ import {
     type WeekDefinition,
     type WeekStartDay,
 } from '@/lib/account/week-definition';
+import { useBodyDarkMantineScheme } from '@/hooks/use-body-dark-mantine-scheme';
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -44,7 +45,7 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
     const [saveError, setSaveError] = useState('');
     const [touched, setTouched] = useState(false);
     const [savedSnapshot, setSavedSnapshot] = useState(JSON.stringify(initial));
-    const [mantineScheme, setMantineScheme] = useState<'light' | 'dark'>('light');
+    const mantineScheme = useBodyDarkMantineScheme();
 
     useEffect(() => {
         if (!hydrated) {
@@ -55,15 +56,6 @@ export function WeekPeriodDefinitionCard({ tenantId, initial, hydrated, panelCla
         setTouched(false);
         setSaveError('');
     }, [hydrated, initial]);
-
-    useEffect(() => {
-        const root = document.documentElement;
-        const sync = () => setMantineScheme(root.classList.contains('dark') ? 'dark' : 'light');
-        sync();
-        const observer = new MutationObserver(sync);
-        observer.observe(root, { attributes: true, attributeFilter: ['class'] });
-        return () => observer.disconnect();
-    }, []);
 
     const errors = useMemo(() => validateWeekDefinitionForm({ weekStartDay }), [weekStartDay]);
     const periodSummary = useMemo(() => describeWeekPeriod({ weekStartDay }), [weekStartDay]);
