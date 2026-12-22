@@ -277,7 +277,7 @@ test('launcher idle timing helpers stay within playful but calm bounds', () => {
     }
 });
 
-test('launcher css includes float, sway, blink, and reduced-motion guards', () => {
+test('launcher css includes float, sway, blink, and reduced-motion fallbacks', () => {
     const css = read('styles/tailwind.css');
     assert.match(css, /@keyframes bruno-float[\s\S]*translate3d\(0, -4px, 0\)/);
     assert.match(css, /@keyframes bruno-shadow[\s\S]*scaleX\(0\.92\)/);
@@ -286,14 +286,21 @@ test('launcher css includes float, sway, blink, and reduced-motion guards', () =
     assert.match(css, /\.bruno-launcher-blink\.is-blinking \.bruno-blink-lid/);
     assert.match(css, /\.bruno-blink-lash/);
     assert.match(css, /@keyframes bruno-blink-lash/);
-    assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.bruno-blink-lid/);
     assert.match(css, /\.bruno-launcher-pose-wrap\.is-active/);
     assert.match(css, /@keyframes bruno-micro-gesture/);
     assert.match(css, /@keyframes bruno-breathe[\s\S]*scale\(1\.006, 1\.012\)/);
     assert.match(css, /bruno-breathe 4\.9s ease-in-out infinite/);
     assert.match(css, /\.bruno-launcher-breathe[\s\S]*transform-origin: center bottom/);
     assert.match(css, /animation-play-state: paused/);
-    assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.bruno-launcher-blink/);
+    assert.match(css, /@keyframes bruno-reduced-pulse/);
+    const reducedLauncher = css.match(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\n\}/g);
+    assert.ok(reducedLauncher);
+    const reduceBlock = reducedLauncher!.join('\n');
+    assert.match(reduceBlock, /\.bruno-launcher-float[\s\S]*animation: none !important/);
+    assert.match(reduceBlock, /\.bruno-ground-shadow[\s\S]*bruno-reduced-pulse 4\.5s ease-in-out infinite/);
+    assert.match(reduceBlock, /\.bruno-launcher-pose-wrap[\s\S]*transition: opacity 650ms ease/);
+    assert.doesNotMatch(reduceBlock, /\.bruno-blink-lid[\s\S]*opacity: 0 !important/);
+    assert.doesNotMatch(reduceBlock, /\.bruno-launcher-blink[\s\S]*animation: none/);
 });
 
 test('open drawer greets with starter chips and a cut-out header', () => {
