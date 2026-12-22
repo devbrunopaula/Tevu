@@ -699,7 +699,7 @@
     }
     table thead tr,
     table tfoot tr {
-        @apply border-b-0 !bg-[#f6f8fa]  dark:!bg-[#1a2941];
+        @apply border-b-0 !bg-[#f6f8fa] dark:!bg-[#1a2941] dark:!text-[#e0e6ed];
     }
     table thead tr th,
     table tfoot tr th,
@@ -711,18 +711,18 @@
         @apply font-semibold;
     }
     table tbody tr {
-        @apply border-b !border-white-light/40 dark:!border-[#191e3a];
+        @apply border-b !border-white-light/40 dark:!border-[#17263c];
     }
     table.table-hover tbody tr {
-        @apply hover:!bg-white-light/20 dark:hover:!bg-[#1a2941]/40;
+        @apply hover:!bg-white-light/20 dark:hover:!bg-[#1b2e4b];
     }
     table.table-striped tbody tr:nth-child(odd) {
-        @apply !bg-white-light/20 dark:!bg-[#1a2941]/40;
+        @apply !bg-white-light/20 dark:!bg-[#0e1726];
     }
 
     table.dataTable-table tbody tr th,
     table.dataTable-table tbody tr td {
-        @apply border-b border-white-light/40 px-4 py-3 ltr:text-left rtl:text-right dark:border-[#191e3a];
+        @apply border-b border-white-light/40 px-4 py-3 ltr:text-left rtl:text-right dark:border-[#17263c];
     }
     table.dataTable-table tbody tr:last-child td {
         @apply border-b-0;
@@ -738,19 +738,46 @@
         --mantine-datatable-highlight-on-hover-color: rgb(67 97 238 / 0.06);
     }
     .dark .datatables .mantine-datatable {
-        --mantine-datatable-highlight-on-hover-color: rgb(26 41 65 / 0.5);
+        --mantine-datatable-highlight-on-hover-color: #1b2e4b;
+        --mantine-datatable-row-selected-background-color: rgb(124 147 255 / 0.14);
+        background-color: #0e1726;
+        color: #e0e6ed;
+    }
+    .dark .datatables .mantine-datatable-table {
+        background-color: #0e1726;
+    }
+    .dark .datatables .mantine-datatable-row {
+        background-color: #0e1726;
+        border-color: #17263c;
+    }
+    .dark .datatables .mantine-datatable-row:hover {
+        background-color: #1b2e4b;
+    }
+    .dark .datatables .mantine-datatable-row[data-selected='true'] {
+        background-color: rgb(124 147 255 / 0.14);
     }
     .datatables .mantine-datatable-table {
         @apply !bg-transparent;
     }
     .datatables .mantine-datatable-header th {
-        @apply !border-white-light/40 !bg-[#f6f8fa] !px-3 !py-3 !text-xs !font-semibold dark:!border-[#191e3a] dark:!bg-[#1a2941];
+        @apply !border-white-light/40 !bg-[#f6f8fa] !px-3 !py-3 !text-xs !font-semibold dark:!border-[#1b2e4b] dark:!bg-[#1a2941] dark:!text-[#e0e6ed];
+    }
+    .dark .datatables .mantine-datatable-header th {
+        color: #e0e6ed;
+        border-color: #1b2e4b;
     }
     .datatables .mantine-datatable-row td {
-        @apply !border-white-light/40 !px-3 !py-3 dark:!border-[#191e3a];
+        @apply !border-white-light/40 !px-3 !py-3 dark:!border-[#17263c] dark:!text-[#e0e6ed];
+    }
+    .dark .datatables .mantine-datatable-row td {
+        color: #e0e6ed;
     }
     .datatables .mantine-datatable-footer td {
-        @apply !border-white-light/40 !bg-[#f6f8fa] !px-3 !py-3 !font-bold dark:!border-[#191e3a] dark:!bg-[#1a2941];
+        @apply !border-white-light/40 !bg-[#f6f8fa] !px-3 !py-3 !font-bold dark:!border-[#1b2e4b] dark:!bg-[#1a2941] dark:!text-[#e0e6ed];
+    }
+    .dark .datatables .mantine-datatable-footer td {
+        color: #e0e6ed;
+        border-color: #1b2e4b;
     }
 
     .loads-dispatch-datatable .mantine-datatable-table,
@@ -872,6 +899,19 @@
     /* code hightlight */
     pre {
         direction: ltr;
+    }
+
+    /* Unified high-contrast dark palette (light mode unchanged) */
+    body.dark .text-white-dark {
+        color: #a0a8c0;
+    }
+
+    body.dark a.text-primary:not(.btn):not([class*='btn-']) {
+        color: #7c93ff;
+    }
+
+    body.dark a.text-primary:not(.btn):not([class*='btn-']):hover {
+        color: #9aaaff;
     }
 }
 

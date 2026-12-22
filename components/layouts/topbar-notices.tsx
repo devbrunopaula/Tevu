@@ -127,14 +127,14 @@ function AlertIcon({ type }: { type: TopbarNotification['type'] }) {
     }
     if (type === 'plan_upgraded') {
         return (
-            <span className="grid h-9 w-9 shrink-0 place-content-center rounded-full bg-success-light text-success">
+            <span className="grid h-9 w-9 shrink-0 place-content-center rounded-full bg-success-light text-success dark:bg-success-dark-light dark:text-success">
                 <IconCircleCheck className="h-[18px] w-[18px]" />
             </span>
         );
     }
     if (type === 'plan_switched') {
         return (
-            <span className="grid h-9 w-9 shrink-0 place-content-center rounded-full bg-info-light text-info">
+            <span className="grid h-9 w-9 shrink-0 place-content-center rounded-full bg-info-light text-info dark:bg-info-dark-light dark:text-info">
                 <IconCaretDown className="h-[18px] w-[18px]" />
             </span>
         );
@@ -526,7 +526,7 @@ export default function TopbarNotices({ role }: { role: AppRole | null }) {
                                 {payload.alerts.length === 0 ? (
                                     <div className="grid min-h-[161px] place-items-center px-6 py-6 text-center">
                                         <div>
-                                            <div className="relative mx-auto grid h-12 w-12 place-content-center rounded-full bg-success-light text-success">
+                                            <div className="relative mx-auto grid h-12 w-12 place-content-center rounded-full bg-success-light text-success dark:bg-success-dark-light dark:text-success">
                                                 <IconBell className="h-6 w-6" />
                                                 <span className="absolute -right-0.5 -top-0.5 grid h-4 w-4 place-content-center rounded-full bg-success text-white">
                                                     <IconCircleCheck className="h-3 w-3" />

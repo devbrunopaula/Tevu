@@ -510,11 +510,11 @@ function ArticleRow({
     return (
         <tr className="h-[39px] border-b border-[#e0e6ed] dark:border-[#191e3a]">
             <td className="px-2 text-sm font-semibold break-words text-[#3b3f5c] lg:px-3 dark:text-white-light">{article.title}</td>
-            <td className="px-2 text-[13px] text-[#3b3f5c] lg:px-3">{article.category}</td>
+            <td className="px-2 text-[13px] text-[#3b3f5c] lg:px-3 dark:text-[#a0a8c0]">{article.category}</td>
             <td className="px-2 lg:px-3">
                 <StatusBadge published={published} />
             </td>
-            <td className="px-2 text-[13px] whitespace-nowrap text-[#3b3f5c] lg:px-3">{formatArticleDate(article.updatedAt)}</td>
+            <td className="px-2 text-[13px] whitespace-nowrap text-[#3b3f5c] lg:px-3 dark:text-[#a0a8c0]">{formatArticleDate(article.updatedAt)}</td>
             <td className="px-2 lg:px-3">
                 <ArticleActions title={article.title} published={published} pending={pending} onEdit={onEdit} onToggle={onToggle} />
             </td>
@@ -540,7 +540,7 @@ function ArticleCard({
                 <p className="min-w-0 text-sm font-semibold text-[#3b3f5c] dark:text-white-light">{article.title}</p>
                 <ArticleActions title={article.title} published={published} pending={pending} onEdit={onEdit} onToggle={onToggle} />
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-[#3b3f5c]">
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-[#3b3f5c] dark:text-[#a0a8c0]">
                 <span>{article.category}</span>
                 <StatusBadge published={published} />
                 <span>{formatArticleDate(article.updatedAt)}</span>
@@ -594,7 +594,7 @@ function GapRow({ gap, onAdd }: { gap: BrunoGap; onAdd: () => void }) {
     return (
         <tr className="border-b border-[#e0e6ed] dark:border-[#191e3a]">
             <td className="px-2 py-2 text-[13px] font-semibold break-words text-[#3b3f5c] lg:px-3 dark:text-white-light">{gap.question}</td>
-            <td className="px-2 py-2 text-[13px] whitespace-nowrap text-[#3b3f5c] lg:px-3">
+            <td className="px-2 py-2 text-[13px] whitespace-nowrap text-[#3b3f5c] lg:px-3 dark:text-[#a0a8c0]">
                 {gap.askedCount} {gap.askedCount === 1 ? 'time' : 'times'}
             </td>
             <td className={`px-2 py-2 text-[13px] font-semibold lg:px-3 ${gap.feedback === 'not_helpful' ? 'text-danger' : 'text-warning'}`}>

@@ -233,7 +233,7 @@ const RateconWorkbench = ({ tenantId, tenantName, canSave }: { tenantId: string 
     return (
         <div className="space-y-6">
             {parseBanner ? (
-                <div role="status" className="rounded-md border border-success/40 bg-success-light px-4 py-3 text-sm text-success">
+                <div role="status" className="rounded-md border border-success/40 bg-success-light px-4 py-3 text-sm text-success dark:bg-success-dark-light dark:text-success">
                     <p className="font-semibold">Rate confirmation parsed</p>
                     <p className="mt-1">
                         {parseBanner.fileName === 'Synthetic sample' ? 'Synthetic sample parsed.' : `${parseBanner.fileName} uploaded and parsed.`} {parseBanner.filled}{' '}
@@ -243,7 +243,7 @@ const RateconWorkbench = ({ tenantId, tenantName, canSave }: { tenantId: string 
                 </div>
             ) : null}
             {saved ? (
-                <div role="status" className="rounded-md border border-success/40 bg-success-light px-4 py-3 text-sm text-success">
+                <div role="status" className="rounded-md border border-success/40 bg-success-light px-4 py-3 text-sm text-success dark:bg-success-dark-light dark:text-success">
                     <p className="font-semibold">Load {saved.loadNumber} saved.</p>
                     <p className="mt-2 flex flex-wrap gap-4 font-semibold">
                         <Link href={`/loads/${saved.loadId}`} className="underline">

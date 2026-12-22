@@ -15,7 +15,7 @@ export default function FleetRecentDocuments({ items }: { items: FleetDocumentRo
             {items.map((item, index) => {
                 const body = (
                     <div className="flex items-center gap-3">
-                        <div className="grid h-10 w-10 shrink-0 place-content-center rounded-lg bg-primary-light text-primary">
+                        <div className="grid h-10 w-10 shrink-0 place-content-center rounded-lg bg-primary-light text-primary dark:bg-primary-dark-light dark:text-[#7c93ff]">
                             <IconTxtFile className="h-5 w-5" />
                         </div>
                         <div className="min-w-0 flex-1">

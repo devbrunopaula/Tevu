@@ -31,7 +31,7 @@ function SortControl({ value, onChange }: { value: LoadsSortOrder; onChange: (ne
             <button
                 type="button"
                 className={`flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[5px] text-sm font-semibold ${
-                    active ? 'bg-[#4361ee] text-white' : 'text-[#3b3f5c]'
+                    active ? 'bg-[#4361ee] text-white' : 'text-[#3b3f5c] dark:text-[#a0a8c0]'
                 }`}
                 onClick={() => onChange(id)}
             >
@@ -41,7 +41,7 @@ function SortControl({ value, onChange }: { value: LoadsSortOrder; onChange: (ne
         );
     };
     return (
-        <div className="inline-flex h-[38px] w-[220px] items-center rounded-[6px] border border-[#e0e6ed] bg-[#f6f8fa] p-[3px]">
+        <div className="inline-flex h-[38px] w-[220px] items-center rounded-[6px] border border-[#e0e6ed] bg-[#f6f8fa] p-[3px] dark:border-[#1b2e4b] dark:bg-[#121e32]">
             {item('newest', 'Newest', '↓')}
             {item('oldest', 'Oldest', '↑')}
         </div>

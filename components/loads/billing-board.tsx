@@ -42,6 +42,7 @@ import { MantineProvider, createTheme } from '@mantine/core';
 import '@mantine/core/styles.layer.css';
 import { DataTable } from 'mantine-datatable';
 import 'mantine-datatable/styles.layer.css';
+import { useBodyDarkMantineScheme } from '@/hooks/use-body-dark-mantine-scheme';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 
@@ -99,6 +100,7 @@ export function BillingBoard({
     weekDefinition: WeekDefinition;
 }) {
     const router = useRouter();
+    const mantineScheme = useBodyDarkMantineScheme();
     const now = useMemo(() => new Date(), []);
     const today = localIsoDate(now);
     const [query, setQuery] = useState('');
@@ -445,7 +447,7 @@ export function BillingBoard({
                                     })}
                                 </div>
                                 <div ref={containerRef} className="loads-dispatch-datatable datatables hidden min-w-0 w-full overflow-x-auto md:block">
-                                    <MantineProvider theme={mantineTheme}>
+                                    <MantineProvider theme={mantineTheme} forceColorScheme={mantineScheme}>
                                         <DataTable
                                             highlightOnHover
                                             withTableBorder={false}
@@ -526,15 +528,36 @@ function BillingPager({
         <div className="mt-3 flex items-center justify-between gap-3">
             <p className="text-sm text-[#3b3f5c] dark:text-white-dark">{total === 0 ? 'Showing 0' : `Showing ${from} to ${to} of ${total}`}</p>
             <div className="flex items-center gap-1.5">
-                <button type="button" className="grid h-8 w-8 place-content-center rounded border border-[#e0e6ed]" aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+                <button
+                    type="button"
+                    className="grid h-8 w-8 place-content-center rounded border border-[#e0e6ed] text-[#3b3f5c] hover:bg-[#f6f8fa] disabled:opacity-40 dark:border-[#1b2e4b] dark:text-[#e0e6ed] dark:hover:bg-[#1b2e4b]"
+                    aria-label="Previous page"
+                    disabled={page <= 1}
+                    onClick={() => onPage(page - 1)}
+                >
                     ‹
                 </button>
                 {pages.map((item) => (
-                    <button key={item} type="button" className={`grid h-8 w-8 place-content-center rounded text-sm font-semibold ${item === page ? 'bg-[#4361ee] text-white' : 'border border-[#e0e6ed]'}`} onClick={() => onPage(item)}>
+                    <button
+                        key={item}
+                        type="button"
+                        className={`grid h-8 w-8 place-content-center rounded text-sm font-semibold ${
+                            item === page
+                                ? 'bg-[#4361ee] text-white'
+                                : 'border border-[#e0e6ed] text-[#3b3f5c] hover:bg-[#f6f8fa] dark:border-[#1b2e4b] dark:text-[#e0e6ed] dark:hover:bg-[#1b2e4b]'
+                        }`}
+                        onClick={() => onPage(item)}
+                    >
                         {item}
                     </button>
                 ))}
-                <button type="button" className="grid h-8 w-8 place-content-center rounded border border-[#e0e6ed]" aria-label="Next page" disabled={page >= pageCount} onClick={() => onPage(page + 1)}>
+                <button
+                    type="button"
+                    className="grid h-8 w-8 place-content-center rounded border border-[#e0e6ed] text-[#3b3f5c] hover:bg-[#f6f8fa] disabled:opacity-40 dark:border-[#1b2e4b] dark:text-[#e0e6ed] dark:hover:bg-[#1b2e4b]"
+                    aria-label="Next page"
+                    disabled={page >= pageCount}
+                    onClick={() => onPage(page + 1)}
+                >
                     ›
                 </button>
             </div>

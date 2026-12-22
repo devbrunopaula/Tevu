@@ -70,7 +70,7 @@ function SidebarLink({ href, label, Icon, active }: { href: string; label: strin
             <Link href={href} prefetch className={active ? 'active group' : 'group'} title={label} data-sidebar-tooltip={label}>
                 <div className="flex items-center">
                     <Icon className="shrink-0 group-hover:!text-primary" />
-                    <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#506690] dark:group-hover:text-white-dark">{label}</span>
+                    <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{label}</span>
                 </div>
             </Link>
         </li>

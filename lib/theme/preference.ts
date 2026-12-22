@@ -41,4 +41,4 @@ export function usesDeviceTheme(pathname: string): boolean {
  * Runs before paint. Device and system modes follow the operating system.
  * This script does not read stored preferences.
  */
-export const COLOR_SCHEME_BOOT = `(function(){try{var body=document.body;if(!body)return;var mode=body.getAttribute('data-color-scheme');var dark=mode==='dark'||((mode==='device'||mode==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);body.classList.toggle('dark',dark);}catch(e){}})();`;
+export const COLOR_SCHEME_BOOT = `(function(){try{var body=document.body;if(!body)return;var root=document.documentElement;var mode=body.getAttribute('data-color-scheme');var dark=mode==='dark'||((mode==='device'||mode==='system')&&window.matchMedia('(prefers-color-scheme: dark)').matches);body.classList.toggle('dark',dark);root.setAttribute('data-mantine-color-scheme',dark?'dark':'light');}catch(e){}})();`;
