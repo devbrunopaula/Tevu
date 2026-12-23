@@ -30,8 +30,8 @@ test('the web manifest is a standalone Tevu app with the existing 192 and 512 ic
     assert.equal(body.scope, '/');
     assert.equal(body.display, 'standalone');
     assert.equal(body.orientation, 'portrait-primary');
-    assert.equal(body.background_color, '#fafafa');
-    assert.equal(body.theme_color, '#4361ee');
+    assert.equal(body.background_color, '#ffffff');
+    assert.equal(body.theme_color, '#2889FE');
     assert.deepEqual(body.icons, [
         { src: TEVU_MANIFEST_ICON_192, sizes: '192x192', type: 'image/png', purpose: 'any' },
         { src: TEVU_MANIFEST_ICON_512, sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -43,7 +43,7 @@ test('the web manifest is a standalone Tevu app with the existing 192 and 512 ic
     assert.match(layout, /appleWebApp:\s*\{[\s\S]*capable:\s*true[\s\S]*title:\s*'Tevu'[\s\S]*statusBarStyle:\s*'default'/);
     assert.match(layout, /viewportFit:\s*'cover'/);
     assert.match(layout, /initialScale:\s*1/);
-    assert.match(layout, /themeColor:\s*\[[\s\S]*#ffffff[\s\S]*#0e1726/);
+    assert.match(layout, /themeColor:\s*\[[\s\S]*#ffffff[\s\S]*#001C56/);
     assert.doesNotMatch(layout, /userScalable|maximumScale/);
     assert.match(read('styles/tailwind.css'), /@media \(display-mode: standalone\)/);
     assert.match(read('styles/tailwind.css'), /env\(safe-area-inset-bottom\)/);

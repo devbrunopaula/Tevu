@@ -70,7 +70,7 @@ test('Dashboard renders as a direct home link with no submenu and no caret', () 
     assert.match(link, /href="\/"/);
     assert.match(link, /\bactive\b/);
     assert.match(html, /class="main-logo/);
-    assert.match(html, /alt="tevu"/);
+    assert.match(html, /aria-label="tevu"/);
     assert.equal(item.includes('<button'), false);
     assert.equal(item.includes('sub-menu'), false);
     assert.equal(item.includes(caretPath), false);

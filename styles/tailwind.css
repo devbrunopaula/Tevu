@@ -4,6 +4,9 @@
 /* form element */
 @import './form-elements.css';
 
+/* Tevu Option 1 loader animation */
+@import './tevu-loader.css';
+
 @layer base, mantine, mantine-datatable, components, utilities;
 
 @tailwind base;

@@ -5,6 +5,7 @@ import { IPAD_SPLASH_BACKGROUND, IPAD_STARTUP_IMAGES } from '../lib/pwa/ipad-sta
 
 const root = process.cwd();
 const logoPath = path.join(root, 'public/brand/tevu-logo/tevu-horizontal-lockup-for-light-backgrounds-transparent.png');
+/** Regenerate brand assets first: npx tsx scripts/generate-option1-brand-assets.ts */
 const outDir = path.join(root, 'public/splash');
 
 async function main() {

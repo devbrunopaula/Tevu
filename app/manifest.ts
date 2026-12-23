@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 export const TEVU_MANIFEST_ICON_192 = '/brand/tevu-logo/tevu-tab-icon-192.png';
-export const TEVU_MANIFEST_ICON_512 = '/brand/tevu-logo/tevu-app-icon-light-512-transparent.png';
+export const TEVU_MANIFEST_ICON_512 = '/brand/tevu-logo/tevu-app-icon-dark-512-transparent.png';
 
 export default function manifest(): MetadataRoute.Manifest {
     return {
@@ -12,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
         scope: '/',
         display: 'standalone',
         orientation: 'portrait-primary',
-        background_color: '#fafafa',
-        theme_color: '#4361ee',
+        background_color: '#ffffff',
+        theme_color: '#2889FE',
         icons: [
             { src: TEVU_MANIFEST_ICON_192, sizes: '192x192', type: 'image/png', purpose: 'any' },
             { src: TEVU_MANIFEST_ICON_512, sizes: '512x512', type: 'image/png', purpose: 'any' },

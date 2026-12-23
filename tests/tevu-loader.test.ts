@@ -12,18 +12,26 @@ function read(relativePath: string) {
     return readFileSync(path.join(root, relativePath), 'utf8');
 }
 
-test('TevuLoader exposes status semantics and the Vristo ring spinner', () => {
+test('TevuLoader exposes status semantics and the Option 1 animated T mark', () => {
     const html = renderToStaticMarkup(createElement(TevuLoader, { label: 'Loading company settings' }));
     assert.match(html, /role="status"/);
-    assert.match(html, /animate-spin/);
-    assert.match(html, /border-primary/);
-    assert.match(html, /border-l-transparent/);
+    assert.match(html, /data-tevu-loader/);
+    assert.match(html, /data-tevu-t-mark="animated"/);
+    assert.match(html, /tevu-loader-animated/);
+    assert.match(html, /2889FE|#2889FE/i);
+    assert.doesNotMatch(html, /animate-spin/);
+    assert.doesNotMatch(html, /border-primary/);
     assert.match(html, /sr-only/);
     assert.match(html, /Loading company settings/);
 
     const inline = renderToStaticMarkup(createElement(TevuLoader, { centered: false, size: 'sm' }));
     assert.doesNotMatch(inline, /class="panel /);
-    assert.match(inline, /h-4 w-4/);
+    assert.match(inline, /h-4 w-auto/);
+
+    const fullscreen = renderToStaticMarkup(createElement(TevuLoader, { fullscreen: true, centered: false, label: 'Loading' }));
+    assert.match(fullscreen, /bg-white/);
+    assert.match(fullscreen, /dark:bg-\[#001C56\]/);
+    assert.doesNotMatch(fullscreen, /#fafafa/);
 });
 
 test('company tab uses TevuLoader and account settings preloads truck setup', () => {
@@ -34,4 +42,12 @@ test('company tab uses TevuLoader and account settings preloads truck setup', ()
     assert.match(settings, /fetchCompanyTruckSetup/);
     assert.match(settings, /shouldPreloadCompanySettings/);
     assert.match(settings, /preload=\{companyPreload\}/);
+});
+
+test('App hydration loader uses TevuLoader instead of the indigo Vristo dots', () => {
+    const loading = read('components/layouts/loading.tsx');
+    assert.match(loading, /TevuLoader/);
+    assert.doesNotMatch(loading, /#4361ee/);
+    assert.doesNotMatch(loading, /screen_loader/);
+    assert.match(read('App.tsx'), /from '@\/components\/layouts\/loading'/);
 });
