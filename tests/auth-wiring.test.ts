@@ -146,6 +146,8 @@ test('sign-in layout locks to the viewport on tablet and reserves space above th
     assert.match(cover, /pb-28/);
     assert.match(cover, /sm:pb-32/);
     assert.match(cover, /isSignIn \? 'h-16 sm:h-20 md:h-24'/);
+    assert.match(cover, /isSignIn \? 'my-4 py-4 sm:my-5 sm:py-5'/);
+    assert.match(cover, /isSignIn \? \([\s\S]*block w-max max-w-\[min\(100%,32rem\)\] shrink-0 py-4/);
     assert.match(read('components/brand/tevu-mark.tsx'), /h-full w-auto max-h-full shrink-0/);
     const wordmark = read('components/brand/tevu-wordmark-svg.tsx');
     assert.match(wordmark, />\s*tevu\s*</);
