@@ -29,9 +29,11 @@ test('TevuLoader exposes status semantics and the Option 1 animated T mark', () 
     assert.match(inline, /h-4 w-auto/);
 
     const fullscreen = renderToStaticMarkup(createElement(TevuLoader, { fullscreen: true, centered: false, label: 'Loading' }));
-    assert.match(fullscreen, /bg-white/);
-    assert.match(fullscreen, /dark:bg-\[#001C56\]/);
+    assert.match(fullscreen, /bg-\[#001C56\]/);
+    assert.match(fullscreen, /fill="#FFFFFF"/);
+    assert.doesNotMatch(fullscreen, /bg-white/);
     assert.doesNotMatch(fullscreen, /#fafafa/);
+    assert.doesNotMatch(fullscreen, /block dark:hidden/);
 });
 
 test('company tab uses TevuLoader and account settings preloads truck setup', () => {

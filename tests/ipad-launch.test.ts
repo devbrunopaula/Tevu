@@ -27,7 +27,7 @@ function pngSize(relativePath: string) {
 }
 
 test('startup images cover modern iPads in both orientations on the Tevu background', async () => {
-    assert.equal(IPAD_SPLASH_BACKGROUND, '#ffffff');
+    assert.equal(IPAD_SPLASH_BACKGROUND, '#001C56');
     assert.equal(IPAD_STARTUP_IMAGES.length >= 14, true);
     const seen = new Set<string>();
     for (const image of IPAD_STARTUP_IMAGES) {
@@ -47,7 +47,7 @@ test('startup images cover modern iPads in both orientations on the Tevu backgro
             .extract({ left: 0, top: 0, width: 1, height: 1 })
             .raw()
             .toBuffer();
-        assert.deepEqual([corner[0], corner[1], corner[2]], [255, 255, 255]);
+        assert.deepEqual([corner[0], corner[1], corner[2]], [0, 28, 86]);
     }
     assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 744px')), true);
     assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 810px')), true);
@@ -202,8 +202,9 @@ test('the first HTML shell streams the Option 1 Tevu loader instead of waiting o
     assert.match(html, /role="status"/);
     assert.match(html, /data-tevu-t-mark="animated"/);
     assert.match(html, /tevu-loader-animated/);
-    assert.match(html, /bg-white/);
-    assert.match(html, /dark:bg-\[#001C56\]/);
+    assert.match(html, /bg-\[#001C56\]/);
+    assert.match(html, /fill="#FFFFFF"/);
+    assert.doesNotMatch(html, /bg-white/);
     assert.doesNotMatch(html, /animate-spin/);
     assert.doesNotMatch(html, /bg-\[#fafafa\]/);
     assert.doesNotMatch(html, /#4361ee/);

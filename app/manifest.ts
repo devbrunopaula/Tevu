@@ -12,7 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
         scope: '/',
         display: 'standalone',
         orientation: 'portrait-primary',
-        background_color: '#ffffff',
+        background_color: '#001C56',
         theme_color: '#2889FE',
         icons: [
             { src: TEVU_MANIFEST_ICON_192, sizes: '192x192', type: 'image/png', purpose: 'any' },

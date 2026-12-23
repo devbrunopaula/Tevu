@@ -30,7 +30,7 @@ test('the web manifest is a standalone Tevu app with the existing 192 and 512 ic
     assert.equal(body.scope, '/');
     assert.equal(body.display, 'standalone');
     assert.equal(body.orientation, 'portrait-primary');
-    assert.equal(body.background_color, '#ffffff');
+    assert.equal(body.background_color, '#001C56');
     assert.equal(body.theme_color, '#2889FE');
     assert.deepEqual(body.icons, [
         { src: TEVU_MANIFEST_ICON_192, sizes: '192x192', type: 'image/png', purpose: 'any' },
