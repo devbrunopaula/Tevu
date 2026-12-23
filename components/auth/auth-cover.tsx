@@ -1,6 +1,7 @@
 'use client';
 
 import { TevuLockup, TevuLockupOnDark } from '@/components/brand/tevu-mark';
+import { TevuTMarkAdaptive } from '@/components/brand/tevu-t-mark';
 import { useTranslation } from '@/components/i18n/use-translation';
 import LanguageDropdown from '@/components/language-dropdown';
 import { SIGN_IN_PANEL_LOGO_CLASS } from '@/lib/auth/passkey-styles';
@@ -27,10 +28,13 @@ type AuthCoverProps = {
     copyrightKey?: string;
 };
 
-const watermarkSrc = '/brand/tevu-logo/tevu-app-icon-dark-1024-transparent.png';
-
 function TevuWatermark({ className, opacityClassName }: { className: string; opacityClassName: string }) {
-    return <img src={watermarkSrc} alt="" aria-hidden="true" className={`pointer-events-none select-none ${opacityClassName} ${className}`} />;
+    return (
+        <TevuTMarkAdaptive
+            aria-hidden
+            className={`pointer-events-none h-auto w-full max-w-full select-none ${opacityClassName} ${className}`}
+        />
+    );
 }
 
 export function AuthFooterLink({ prefixKey, linkKey, href }: { prefixKey?: string; linkKey: string; href: string }) {
@@ -118,7 +122,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                             }`}
                         >
                             {isSignIn ? (
-                                <Link href="/" className="block w-max max-w-[min(100%,32rem)] shrink-0">
+                                <Link href="/" className="block w-max max-w-[min(100%,32rem)] shrink-0 pt-4 pb-8">
                                     <TevuLockupOnDark className={SIGN_IN_PANEL_LOGO_CLASS} />
                                 </Link>
                             ) : isSignUp ? (
@@ -152,9 +156,12 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                     >
                         {showCompactWatermark ? <TevuWatermark opacityClassName={watermarkOpacity} className="absolute left-0 top-1/2 w-[min(70vw,18rem)] -translate-y-1/2 lg:hidden" /> : null}
                         <LanguageDropdown className="absolute end-4 top-4 z-50 sm:end-6 sm:top-6" variant={compactViewport ? 'sign-in' : 'default'} />
-                        <Link href="/" className={`mx-auto block w-max shrink-0 lg:hidden ${isSignIn ? 'mt-2 sm:mt-6' : compactViewport ? 'mt-0 sm:mt-1' : 'mt-12 sm:mt-14'}`}>
+                        <Link
+                            href="/"
+                            className={`mx-auto block w-max shrink-0 lg:hidden ${isSignIn ? 'mt-4 mb-8 pt-4 pb-6 sm:mt-5 sm:mb-10 sm:pt-5 sm:pb-8' : compactViewport ? 'mt-0 sm:mt-1' : 'mt-12 sm:mt-14'}`}
+                        >
                             <TevuLockup
-                                className={`max-w-full translate-x-[1.49px] md:max-w-none md:translate-x-[2.99px] ${isSignIn ? 'h-20 md:h-32' : compactViewport ? 'h-14 md:h-[4rem]' : 'h-16 md:h-32'}`}
+                                className={`max-w-full translate-x-[1.49px] md:max-w-none md:translate-x-[2.99px] ${isSignIn ? 'h-16 sm:h-20 md:h-24' : compactViewport ? 'h-14 md:h-[4rem]' : 'h-16 md:h-32'}`}
                             />
                         </Link>
                         <div className={`relative z-10 w-full max-w-[440px] ${isSignIn ? 'lg:mt-4' : compactViewport ? 'lg:mt-0 xl:mt-2' : 'lg:mt-16'}`}>

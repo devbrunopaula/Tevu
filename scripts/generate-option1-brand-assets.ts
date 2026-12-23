@@ -1,21 +1,26 @@
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import sharp from 'sharp';
-import {
-    TEVU_MARK_VIEWBOX,
-    TEVU_T_POLYGON,
-    TEVU_WING_POLYGON,
-} from '../lib/brand/option1-geometry';
+import { TEVU_T_POLYGON, TEVU_WING_POLYGON } from '../lib/brand/option1-geometry';
 import { TEVU_BRIGHT_BLUE, TEVU_DEEP_NAVY, TEVU_WHITE } from '../lib/brand/palette';
 
+const execFileAsync = promisify(execFile);
 const root = process.cwd();
 const brandDir = path.join(root, 'public/brand/tevu-logo');
-const appDir = path.join(root, 'app');
+const viewW = 221.59;
+const viewH = 210;
 
-function markSvg(tFill: string, size = 512, padding = 48) {
-    const inner = 512 - padding * 2;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${TEVU_MARK_VIEWBOX}">
-  <g transform="translate(${padding / 2}, ${padding / 2}) scale(${inner / 221.59})">
+/** Lockup / composite marks: square canvas with correct viewBox aspect (no PR #188 stretch). */
+function markSvg(tFill: string, size = 512) {
+    const inner = size * 0.58;
+    const scale = inner / viewW;
+    const scaledH = viewH * scale;
+    const dx = (size - viewW * scale) / 2;
+    const dy = (size - scaledH) / 2;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+  <g transform="translate(${dx}, ${dy}) scale(${scale})">
     <polygon points="${TEVU_T_POLYGON}" fill="${tFill}"/>
     <polygon points="${TEVU_WING_POLYGON}" fill="${TEVU_BRIGHT_BLUE}"/>
   </g>
@@ -23,11 +28,8 @@ function markSvg(tFill: string, size = 512, padding = 48) {
 }
 
 function wordmarkSvg(letterFill: string, width = 640, height = 180) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 168 48">
-    <text x="0" y="38" fill="${letterFill}" font-family="Nunito, Arial, sans-serif" font-size="42" font-weight="700" letter-spacing="-0.02em">t</text>
-    <rect x="0" y="11" width="18" height="5.5" rx="1" fill="${TEVU_BRIGHT_BLUE}"/>
-    <text x="22" y="38" fill="${letterFill}" font-family="Nunito, Arial, sans-serif" font-size="42" font-weight="700" letter-spacing="-0.02em">evu</text>
-    <text x="132" y="38" fill="${TEVU_BRIGHT_BLUE}" font-family="Nunito, Arial, sans-serif" font-size="42" font-weight="700">.</text>
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 92 46">
+    <text x="0" y="36" fill="${letterFill}" font-family="Nunito, Arial, sans-serif" font-size="40" font-weight="700" letter-spacing="-0.02em">tevu</text>
   </svg>`;
 }
 
@@ -46,7 +48,7 @@ async function writeWebpFromPng(pngPath: string) {
 
 async function lockupPng(markFill: string, wordFill: string, outPath: string) {
     const markSize = 220;
-    const markBuf = await sharp(Buffer.from(markSvg(markFill, markSize, 8)))
+    const markBuf = await sharp(Buffer.from(markSvg(markFill, markSize)))
         .png()
         .toBuffer();
     const wordBuf = await sharp(Buffer.from(wordmarkSvg(wordFill, 520, 120)))
@@ -72,37 +74,14 @@ async function lockupPng(markFill: string, wordFill: string, outPath: string) {
         .toFile(outPath);
 }
 
-async function writeIco(sizes: number[], outPath: string, markFill: string) {
-    const pngBuffers = await Promise.all(
-        sizes.map((size) =>
-            sharp(Buffer.from(markSvg(markFill, size, Math.round(size * 0.08))))
-                .resize(size, size)
-                .png()
-                .toBuffer(),
-        ),
-    );
-    // Minimal multi-size ICO: use the 32px PNG as favicon when ICO encoder unavailable.
-    await writeFile(outPath, pngBuffers[1] ?? pngBuffers[0]);
-}
-
 async function main() {
     await mkdir(brandDir, { recursive: true });
 
-    const rasterPlan: Array<{ file: string; svg: string; w?: number; h?: number }> = [
-        { file: 'tevu-app-icon-dark-512-transparent.png', svg: markSvg(TEVU_DEEP_NAVY, 512), w: 512, h: 512 },
-        { file: 'tevu-app-icon-dark-1024-transparent.png', svg: markSvg(TEVU_DEEP_NAVY, 1024), w: 1024, h: 1024 },
-        { file: 'tevu-app-icon-light-512-transparent.png', svg: markSvg(TEVU_WHITE, 512), w: 512, h: 512 },
-        { file: 'tevu-app-icon-light-1024-transparent.png', svg: markSvg(TEVU_WHITE, 1024), w: 1024, h: 1024 },
-        { file: 'tevu-tab-icon-32.png', svg: markSvg(TEVU_DEEP_NAVY, 64), w: 32, h: 32 },
-        { file: 'tevu-tab-icon-180.png', svg: markSvg(TEVU_DEEP_NAVY, 256), w: 180, h: 180 },
-        { file: 'tevu-tab-icon-192.png', svg: markSvg(TEVU_DEEP_NAVY, 256), w: 192, h: 192 },
-        { file: 'tevu-apple-touch-icon-light-180.png', svg: markSvg(TEVU_DEEP_NAVY, 256), w: 180, h: 180 },
-        { file: 'tevu-favicon-dark-16.png', svg: markSvg(TEVU_DEEP_NAVY, 32), w: 16, h: 16 },
-        { file: 'tevu-favicon-dark-32.png', svg: markSvg(TEVU_DEEP_NAVY, 64), w: 32, h: 32 },
-        { file: 'tevu-favicon-dark-48.png', svg: markSvg(TEVU_DEEP_NAVY, 96), w: 48, h: 48 },
-        { file: 'tevu-favicon-dark-64.png', svg: markSvg(TEVU_DEEP_NAVY, 128), w: 64, h: 64 },
-        { file: 'tevu-favicon-dark-180.png', svg: markSvg(TEVU_DEEP_NAVY, 256), w: 180, h: 180 },
-        { file: 'tevu-favicon-dark-192.png', svg: markSvg(TEVU_DEEP_NAVY, 256), w: 192, h: 192 },
+    const rasterScript = path.join(root, 'scripts/option1_rasterize.py');
+    const { stdout: brandOut } = await execFileAsync('python3', [rasterScript, '--brand'], { cwd: root });
+    if (brandOut.trim()) console.log(brandOut.trim());
+
+    const wordmarkPlan: Array<{ file: string; svg: string; w?: number; h?: number }> = [
         { file: 'tevu-wordmark-for-light-backgrounds-transparent.png', svg: wordmarkSvg(TEVU_DEEP_NAVY, 640, 180), w: 640, h: 180 },
         { file: 'tevu-wordmark-for-dark-backgrounds-transparent.png', svg: wordmarkSvg(TEVU_WHITE, 640, 180), w: 640, h: 180 },
         { file: 'tevu-wordmark-all-navy-transparent.png', svg: wordmarkSvg(TEVU_DEEP_NAVY, 640, 180), w: 640, h: 180 },
@@ -110,7 +89,7 @@ async function main() {
         { file: 'tevu-wordmark-monochrome-white-transparent.png', svg: wordmarkSvg('#ffffff', 640, 180), w: 640, h: 180 },
     ];
 
-    for (const item of rasterPlan) {
+    for (const item of wordmarkPlan) {
         const target = path.join(brandDir, item.file);
         await writePng(item.svg, target, item.w, item.h);
         await writeWebpFromPng(target);
@@ -129,12 +108,6 @@ async function main() {
         console.log('wrote', name);
     }
 
-    const icoPath = path.join(brandDir, 'tevu-favicon.ico');
-    await writeIco([16, 32, 48], icoPath, TEVU_DEEP_NAVY);
-    await copyFile(icoPath, path.join(appDir, 'favicon.ico'));
-    await copyFile(path.join(brandDir, 'tevu-app-icon-dark-512-transparent.png'), path.join(appDir, 'icon.png'));
-    await copyFile(path.join(brandDir, 'tevu-apple-touch-icon-light-180.png'), path.join(appDir, 'apple-icon.png'));
-    console.log('updated app favicon.ico, icon.png, apple-icon.png');
 }
 
 main().catch((error) => {

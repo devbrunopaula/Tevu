@@ -1,9 +1,16 @@
-import { TevuTMarkAdaptive } from '@/components/brand/tevu-t-mark';
+import { TevuTMark, TevuTMarkAdaptive } from '@/components/brand/tevu-t-mark';
 import { TevuWordmarkSvg } from '@/components/brand/tevu-wordmark-svg';
 
 type MarkProps = {
     className?: string;
 };
+
+const LOCKUP_CHILD = 'block h-full w-auto max-h-full shrink-0';
+
+function lockupRootClass(className: string) {
+    const hasHeight = /\bh-/.test(className);
+    return ['inline-flex max-h-full items-center gap-[0.35em]', hasHeight ? null : 'h-9', className].filter(Boolean).join(' ');
+}
 
 export function TevuIcon({ className = '' }: MarkProps) {
     return <TevuTMarkAdaptive className={className} />;
@@ -19,25 +26,27 @@ export function TevuWordmark({ className = '' }: MarkProps) {
 }
 
 export function TevuLockup({ className = '' }: MarkProps) {
+    const root = lockupRootClass(className);
     return (
         <>
-            <div className={`inline-flex items-center gap-3 dark:hidden ${className}`} aria-label="tevu">
-                <TevuTMarkAdaptive className="h-9 w-auto shrink-0" />
-                <TevuWordmarkSvg className="h-9 w-auto" tone="light-bg" />
+            <div className={`${root} dark:hidden`} aria-label="tevu">
+                <TevuTMarkAdaptive className={LOCKUP_CHILD} />
+                <TevuWordmarkSvg className={LOCKUP_CHILD} tone="light-bg" />
             </div>
-            <div className={`hidden items-center gap-3 dark:inline-flex ${className}`} aria-label="tevu">
-                <TevuTMarkAdaptive className="h-9 w-auto shrink-0" />
-                <TevuWordmarkSvg className="h-9 w-auto" tone="dark-bg" />
+            <div className={`hidden ${root} dark:inline-flex`} aria-label="tevu">
+                <TevuTMarkAdaptive className={LOCKUP_CHILD} />
+                <TevuWordmarkSvg className={LOCKUP_CHILD} tone="dark-bg" />
             </div>
         </>
     );
 }
 
+/** Lockup for deep navy / gradient panels — always white T + blue wing (not theme-adaptive). */
 export function TevuLockupOnDark({ className = '' }: MarkProps) {
     return (
-        <div className={`inline-flex items-center gap-3 ${className}`} aria-label="tevu">
-            <TevuTMarkAdaptive className="h-9 w-auto shrink-0" />
-            <TevuWordmarkSvg className="h-9 w-auto" tone="dark-bg" />
+        <div className={lockupRootClass(className)} aria-label="tevu">
+            <TevuTMark className={LOCKUP_CHILD} tone="dark-bg" />
+            <TevuWordmarkSvg className={LOCKUP_CHILD} tone="dark-bg" />
         </div>
     );
 }
