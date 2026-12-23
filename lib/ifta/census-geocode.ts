@@ -8,9 +8,18 @@ type CensusGeocodeResponse = {
     };
 };
 
-export async function censusGeocodeOneLineAddress(addressLine: string): Promise<ResolvedCoordinate | null> {
+/** US Census oneline geocoder is reliable for street addresses; city-only strings usually return no match. */
+export function isUsStreetAddress(addressLine: string): boolean {
     const trimmed = addressLine.trim();
     if (!trimmed) {
+        return false;
+    }
+    return /^\d{1,6}\s+\S/.test(trimmed);
+}
+
+export async function censusGeocodeOneLineAddress(addressLine: string): Promise<ResolvedCoordinate | null> {
+    const trimmed = addressLine.trim();
+    if (!trimmed || !isUsStreetAddress(trimmed)) {
         return null;
     }
     const url = new URL('https://geocoding.geo.census.gov/geocoder/locations/onelineaddress');
