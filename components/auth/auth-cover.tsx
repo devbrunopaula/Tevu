@@ -122,7 +122,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                             }`}
                         >
                             {isSignIn ? (
-                                <Link href="/" className="block w-max max-w-[min(100%,32rem)] shrink-0 py-4">
+                                <Link href="/" className="block w-max max-w-[min(100%,32rem)] shrink-0 pt-4 pb-8">
                                     <TevuLockupOnDark className={SIGN_IN_PANEL_LOGO_CLASS} />
                                 </Link>
                             ) : isSignUp ? (
@@ -158,7 +158,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                         <LanguageDropdown className="absolute end-4 top-4 z-50 sm:end-6 sm:top-6" variant={compactViewport ? 'sign-in' : 'default'} />
                         <Link
                             href="/"
-                            className={`mx-auto block w-max shrink-0 lg:hidden ${isSignIn ? 'my-4 py-4 sm:my-5 sm:py-5' : compactViewport ? 'mt-0 sm:mt-1' : 'mt-12 sm:mt-14'}`}
+                            className={`mx-auto block w-max shrink-0 lg:hidden ${isSignIn ? 'mt-4 mb-8 pt-4 pb-6 sm:mt-5 sm:mb-10 sm:pt-5 sm:pb-8' : compactViewport ? 'mt-0 sm:mt-1' : 'mt-12 sm:mt-14'}`}
                         >
                             <TevuLockup
                                 className={`max-w-full translate-x-[1.49px] md:max-w-none md:translate-x-[2.99px] ${isSignIn ? 'h-16 sm:h-20 md:h-24' : compactViewport ? 'h-14 md:h-[4rem]' : 'h-16 md:h-32'}`}
