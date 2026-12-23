@@ -54,6 +54,8 @@ const PUBLIC_PATHS = [
     '/docs',
     '/api/auth/passkey/authenticate',
     '/api/auth/session',
+    // Cron routes authorize with CRON_SECRET inside the handler.
+    '/api/cron',
     '/sw.js',
     '/manifest.webmanifest',
     '/splash',

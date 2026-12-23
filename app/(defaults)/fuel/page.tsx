@@ -1,37 +1,47 @@
-import PlaceholderPage from '@/components/placeholder-page';
+import { FuelScreen } from '@/components/fuel/fuel-screen';
 import { requireAccess } from '@/lib/auth/session';
+import { loadDieselPriceSnapshot } from '@/lib/fuel/sync-state-diesel';
+import { createClient } from '@/lib/supabase/server';
+import { createServiceRoleClient } from '@/lib/supabase/service-role';
+import { BillingConfigError } from '@/lib/stripe/errors';
 import { Metadata } from 'next';
-import Link from 'next/link';
-import React from 'react';
 
 export const metadata: Metadata = {
-    title: 'Fuel & IFTA',
+    title: 'Fuel',
 };
+
+export const dynamic = 'force-dynamic';
 
 const FuelPage = async () => {
     await requireAccess('/fuel');
 
-    return (
-        <PlaceholderPage
-            eyebrow="Placeholder"
-            title="Fuel & IFTA"
-            description="Fuel purchases and IFTA mileage for an independent carrier. This screen is an empty shell until fuel records are connected."
-        >
-            <div className="panel space-y-4">
-                <div className="rounded-md border border-primary/25 bg-primary/5 px-4 py-3">
-                    <h2 className="text-base font-semibold text-black dark:text-white-light">Compare direct vs multi-stop mileage</h2>
-                    <p className="mt-1 text-sm text-white-dark">Run heavy-truck routes on a saved trip and see state-by-state mileage for quarterly fuel tax reporting.</p>
-                    <Link href="/fuel/route-compare" className="btn btn-primary btn-sm mt-3 inline-flex text-white">
-                        Open route comparison
-                    </Link>
-                </div>
-                <div>
-                    <h2 className="text-lg font-semibold">No fuel entries yet</h2>
-                    <p className="mt-2 text-white-dark">Gallons, jurisdiction miles, and quarterly IFTA summaries will be listed here. No quantities are shown yet.</p>
-                </div>
+    let reader = null;
+    let admin = null;
+    try {
+        reader = createClient();
+    } catch {
+        reader = null;
+    }
+    try {
+        admin = createServiceRoleClient();
+    } catch (error) {
+        if (!(error instanceof BillingConfigError)) {
+            throw error;
+        }
+        admin = null;
+    }
+
+    const loaded = await loadDieselPriceSnapshot(reader, admin);
+    if (!loaded.ok) {
+        return (
+            <div className="panel">
+                <h1 className="text-2xl font-bold text-black dark:text-white-light">Fuel</h1>
+                <p className="mt-2 text-white-dark">Diesel prices are unavailable right now. Try again in a few minutes.</p>
             </div>
-        </PlaceholderPage>
-    );
+        );
+    }
+
+    return <FuelScreen snapshot={loaded.snapshot} />;
 };
 
 export default FuelPage;
