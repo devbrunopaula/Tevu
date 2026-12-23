@@ -116,13 +116,18 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                         <div className="absolute inset-y-0 w-8 from-primary/10 via-transparent to-transparent ltr:-right-10 ltr:bg-gradient-to-r rtl:-left-10 rtl:bg-gradient-to-l lg:w-16 ltr:lg:-right-20 rtl:lg:-left-20"></div>
                         <div
                             className={`relative z-10 w-full min-w-0 ltr:lg:-skew-x-[14deg] rtl:lg:skew-x-[14deg] ${
-                                isSignIn || isSignUp
-                                    ? 'flex h-full min-h-0 flex-col items-center justify-center px-6 ltr:lg:translate-x-8 rtl:lg:-translate-x-8'
-                                    : ''
+                                isSignIn
+                                    ? 'flex h-full min-h-0 flex-col items-center justify-center px-8 ltr:lg:translate-x-4 rtl:lg:-translate-x-4 xl:px-10'
+                                    : isSignUp
+                                      ? 'flex h-full min-h-0 flex-col items-center justify-center px-6 ltr:lg:translate-x-8 rtl:lg:-translate-x-8'
+                                      : ''
                             }`}
                         >
                             {isSignIn ? (
-                                <Link href="/" className="block w-max max-w-[min(100%,32rem)] shrink-0 pt-4 pb-8">
+                                <Link
+                                    href="/"
+                                    className="block w-max max-w-[min(100%,18rem)] shrink-0 self-center pt-2 pb-6 ltr:lg:me-4 rtl:lg:ms-4 xl:max-w-[min(100%,20rem)] xl:pb-8"
+                                >
                                     <TevuLockupOnDark className={SIGN_IN_PANEL_LOGO_CLASS} />
                                 </Link>
                             ) : isSignUp ? (
@@ -135,7 +140,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                                 </Link>
                             )}
                             <div
-                                className={`${isSignUp ? 'hidden' : isSignIn ? 'mt-8' : 'mt-24'} hidden w-full min-w-0 max-w-[430px] lg:block`}
+                                className={`${isSignUp ? 'hidden' : isSignIn ? 'mt-6 xl:mt-8' : 'mt-24'} hidden w-full min-w-0 max-w-[430px] lg:block`}
                             >
                                 <img
                                     src={illustration}
