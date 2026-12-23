@@ -6,7 +6,7 @@ Approved Option 1 mark: `T` + bright blue right wing from Figma node `4724:8`.
 Wordmark: lowercase `tevu.` in Nunito Bold; period `#2889FE`; `t` crossbar `#2889FE`.
 Palette: only `#001C56`, `#2889FE`, and `#FFFFFF` in logo and loader assets.
 
-Regenerate rasters: `npx tsx scripts/generate-option1-brand-assets.ts` then `npx tsx scripts/generate-ipad-splash.ts`.
+Regenerate rasters: `npx tsx scripts/generate-option1-brand-assets.ts` then `npx tsx scripts/generate-ipad-splash.ts` (mark polygons via `scripts/option1_rasterize.py` / Pillow). Verify: `python3 scripts/option1_rasterize.py --verify`.
 
 All PNG and WebP logo files below have transparent backgrounds.
 

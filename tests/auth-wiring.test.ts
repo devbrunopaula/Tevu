@@ -145,7 +145,7 @@ test('sign-in layout locks to the viewport on tablet and reserves space above th
     assert.match(cover, /md:px-10 md:py-8/);
     assert.match(cover, /pb-28/);
     assert.match(cover, /sm:pb-32/);
-    assert.match(cover, /h-20 md:h-32/);
+    assert.match(cover, /h-\[5\.5rem\] sm:h-24 md:h-\[8\.5rem\]/);
     assert.doesNotMatch(cover, /isSignIn[\s\S]*!h-\[8rem\]/);
 });
 

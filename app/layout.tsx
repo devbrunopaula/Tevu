@@ -26,11 +26,11 @@ export const metadata: Metadata = {
     },
     icons: {
         icon: [
-            { url: '/brand/tevu-logo/tevu-tab-icon-32.png', sizes: '32x32', type: 'image/png' },
-            { url: '/brand/tevu-logo/tevu-tab-icon-192.png', sizes: '192x192', type: 'image/png' },
-            { url: '/favicon.ico', sizes: 'any' },
+            { url: '/brand/tevu-logo/tevu-tab-icon-32.png?v=2', sizes: '32x32', type: 'image/png' },
+            { url: '/brand/tevu-logo/tevu-tab-icon-192.png?v=2', sizes: '192x192', type: 'image/png' },
+            { url: '/favicon.ico?v=2', sizes: 'any' },
         ],
-        apple: [{ url: '/brand/tevu-logo/tevu-tab-icon-180.png', sizes: '180x180', type: 'image/png' }],
+        apple: [{ url: '/brand/tevu-logo/tevu-tab-icon-180.png?v=2', sizes: '180x180', type: 'image/png' }],
         shortcut: [{ url: '/favicon.ico' }],
     },
 };
