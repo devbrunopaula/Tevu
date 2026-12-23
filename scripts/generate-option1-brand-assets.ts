@@ -28,11 +28,8 @@ function markSvg(tFill: string, size = 512) {
 }
 
 function wordmarkSvg(letterFill: string, width = 640, height = 180) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 168 48">
-    <text x="0" y="38" fill="${letterFill}" font-family="Nunito, Arial, sans-serif" font-size="42" font-weight="700" letter-spacing="-0.02em">t</text>
-    <rect x="0" y="11" width="18" height="5.5" rx="1" fill="${TEVU_BRIGHT_BLUE}"/>
-    <text x="22" y="38" fill="${letterFill}" font-family="Nunito, Arial, sans-serif" font-size="42" font-weight="700" letter-spacing="-0.02em">evu</text>
-    <text x="132" y="38" fill="${TEVU_BRIGHT_BLUE}" font-family="Nunito, Arial, sans-serif" font-size="42" font-weight="700">.</text>
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 92 46">
+    <text x="0" y="36" fill="${letterFill}" font-family="Nunito, Arial, sans-serif" font-size="40" font-weight="700" letter-spacing="-0.02em">tevu</text>
   </svg>`;
 }
 

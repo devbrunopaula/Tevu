@@ -158,7 +158,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                         <LanguageDropdown className="absolute end-4 top-4 z-50 sm:end-6 sm:top-6" variant={compactViewport ? 'sign-in' : 'default'} />
                         <Link href="/" className={`mx-auto block w-max shrink-0 lg:hidden ${isSignIn ? 'mt-2 sm:mt-6' : compactViewport ? 'mt-0 sm:mt-1' : 'mt-12 sm:mt-14'}`}>
                             <TevuLockup
-                                className={`max-w-full translate-x-[1.49px] md:max-w-none md:translate-x-[2.99px] ${isSignIn ? 'h-[5.5rem] sm:h-24 md:h-[8.5rem]' : compactViewport ? 'h-14 md:h-[4rem]' : 'h-16 md:h-32'}`}
+                                className={`max-w-full translate-x-[1.49px] md:max-w-none md:translate-x-[2.99px] ${isSignIn ? 'h-16 sm:h-20 md:h-24' : compactViewport ? 'h-14 md:h-[4rem]' : 'h-16 md:h-32'}`}
                             />
                         </Link>
                         <div className={`relative z-10 w-full max-w-[440px] ${isSignIn ? 'lg:mt-4' : compactViewport ? 'lg:mt-0 xl:mt-2' : 'lg:mt-16'}`}>
