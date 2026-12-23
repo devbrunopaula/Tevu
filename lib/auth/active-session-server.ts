@@ -7,6 +7,7 @@ import {
     activeSessionCookieOptions,
     authCookieNamesToClear,
     expiredAuthCookieOptions,
+    isSingleSessionDisabled,
     readNonce,
     secureCookie,
     sessionClaimsFromAccessToken,
@@ -76,6 +77,9 @@ export function clearActiveSessionCookies(secure: boolean) {
 type SessionCookieWriter = (name: string, value: string, options: ReturnType<typeof activeSessionCookieOptions>) => void;
 
 export async function stampSignInSessionWithWriter(supabase: SupabaseClient, writeCookie: SessionCookieWriter, secure: boolean): Promise<void> {
+    if (isSingleSessionDisabled()) {
+        return;
+    }
     const verified = await supabase.auth.getUser();
     const user = verified.data.user;
     if (verified.error || !user) {

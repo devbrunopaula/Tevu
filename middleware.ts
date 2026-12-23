@@ -7,6 +7,7 @@ import {
     expiredAuthCookieOptions,
     isAuthVerificationUnavailable,
     isManualSignOutMarker,
+    isSingleSessionDisabled,
     MANUAL_SIGNOUT_COOKIE,
     OTHER_DEVICE_REASON,
     secureCookie,
@@ -96,7 +97,7 @@ export async function middleware(request: NextRequest) {
         void hintedAccount.catch(() => undefined);
     }
 
-    const enforceSession = shouldEnforceActiveSession(pathname);
+    const enforceSession = !isSingleSessionDisabled() && shouldEnforceActiveSession(pathname);
     const hintedNonce =
         enforceSession && hinted
             ? client.supabase.from('user_active_sessions').select('session_nonce').eq('user_id', hinted.id).maybeSingle()

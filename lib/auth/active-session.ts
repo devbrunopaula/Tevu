@@ -25,6 +25,11 @@ export const OTHER_DEVICE_REASON = 'signed_out_other_device';
 
 export const OTHER_DEVICE_SIGN_IN_PATH = '/auth/boxed-signin';
 
+/** Opt-in dev/local toggle to pause single-session enforcement (production default: off). */
+export function isSingleSessionDisabled(): boolean {
+    return process.env.TEVU_DISABLE_SINGLE_SESSION === 'true';
+}
+
 const NONCE_PATTERN = /^[A-Za-z0-9_-]{43,128}$/;
 
 const SESSION_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

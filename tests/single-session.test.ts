@@ -17,18 +17,44 @@ import {
     isAuthVerificationUnavailable,
     isManualSignOutMarker,
     isOtherDeviceSignOut,
+    isSingleSessionDisabled,
     nonceMatches,
     otherDeviceSignInLocation,
     readNonce,
     sessionClaimsFromAccessToken,
     shouldEnforceActiveSession,
 } from '../lib/auth/active-session';
+import { SessionStampError, stampSignInSessionWithWriter } from '../lib/auth/active-session-server';
+import { activeSessionAllows } from '../lib/auth/session-check';
 import { hasSupabaseAuthCookie } from '../lib/auth/session-hint';
 import store from '../store';
 
 const root = process.cwd();
 const nonceA = 'a'.repeat(43);
 const nonceB = 'b'.repeat(43);
+
+async function withEnv<T>(values: Record<string, string | undefined>, fn: () => Promise<T> | T): Promise<T> {
+    const previous = new Map<string, string | undefined>();
+    for (const [name, value] of Object.entries(values)) {
+        previous.set(name, process.env[name]);
+        if (value === undefined) {
+            delete process.env[name];
+        } else {
+            process.env[name] = value;
+        }
+    }
+    try {
+        return await fn();
+    } finally {
+        previous.forEach((value, name) => {
+            if (value === undefined) {
+                delete process.env[name];
+            } else {
+                process.env[name] = value;
+            }
+        });
+    }
+}
 
 function read(relativePath: string) {
     return readFileSync(path.join(root, relativePath), 'utf8');
@@ -151,11 +177,14 @@ test('password and passkey sign-in both stamp the active session and revoke the 
     assert.match(passkeys, /verifyOtp\(\{ token_hash: tokenHash, type: 'magiclink' \}\)/);
 
     const stamp = read('lib/auth/active-session-server.ts');
+    assert.match(stamp, /isSingleSessionDisabled/);
     assert.match(stamp, /rotate_active_session/);
     assert.match(stamp, /signOut\(\{ scope: 'others' \}\)/);
+    assert.match(read('lib/auth/session-check.ts'), /isSingleSessionDisabled/);
     const cookie = read('lib/auth/active-session.ts');
     assert.match(cookie, /httpOnly: true/);
     assert.match(cookie, /sameSite: 'lax'/);
+    assert.match(read('middleware.ts'), /!isSingleSessionDisabled\(\) && shouldEnforceActiveSession/);
     assert.match(read('middleware.ts'), /decideActiveSession/);
     assert.match(read('middleware.ts'), /decideDisplacedSession/);
     assert.match(read('middleware.ts'), /MANUAL_SIGNOUT_COOKIE|manualSignOut/);
@@ -224,6 +253,78 @@ test('the other-device notice dismisses when the user types in the password or e
     const passwordOnChange = form.match(/id="password"[\s\S]*?onChange=\{\(value\) => \{[\s\S]*?\}\}/);
     assert.ok(passwordOnChange, 'password field onChange handler');
     assert.match(passwordOnChange![0], /setDismissedNotice\(true\)/);
+});
+
+test('TEVU_DISABLE_SINGLE_SESSION defaults off and only true disables enforcement', async () => {
+    await withEnv({ TEVU_DISABLE_SINGLE_SESSION: undefined }, () => {
+        assert.equal(isSingleSessionDisabled(), false);
+    });
+    await withEnv({ TEVU_DISABLE_SINGLE_SESSION: 'false' }, () => {
+        assert.equal(isSingleSessionDisabled(), false);
+    });
+    await withEnv({ TEVU_DISABLE_SINGLE_SESSION: '1' }, () => {
+        assert.equal(isSingleSessionDisabled(), false);
+    });
+    await withEnv({ TEVU_DISABLE_SINGLE_SESSION: 'true' }, () => {
+        assert.equal(isSingleSessionDisabled(), true);
+    });
+
+    const deviceA = { authenticated: true, pathname: '/loads', cookieNonce: nonceA, storedNonce: nonceB };
+    assert.deepEqual(decideActiveSession(deviceA), { type: 'redirect', location: '/auth/boxed-signin?reason=signed_out_other_device' });
+
+    await withEnv({ TEVU_DISABLE_SINGLE_SESSION: 'true' }, async () => {
+        const supabaseProbe = {
+            from() {
+                throw new Error('user_active_sessions should not be queried when disabled');
+            },
+        };
+        assert.equal(await activeSessionAllows(supabaseProbe as never, '00000000-0000-4000-8000-000000000001'), true);
+
+        let signOutCalled = false;
+        const supabaseStamp = {
+            auth: {
+                getUser() {
+                    throw new Error('getUser should not run when disabled');
+                },
+                getSession() {
+                    throw new Error('getSession should not run when disabled');
+                },
+                signOut() {
+                    signOutCalled = true;
+                    return Promise.resolve();
+                },
+            },
+            from() {
+                throw new Error('from should not run when disabled');
+            },
+        };
+        let cookieWritten = false;
+        await stampSignInSessionWithWriter(
+            supabaseStamp as never,
+            () => {
+                cookieWritten = true;
+            },
+            false,
+        );
+        assert.equal(signOutCalled, false);
+        assert.equal(cookieWritten, false);
+    });
+
+    await withEnv({ TEVU_DISABLE_SINGLE_SESSION: undefined }, async () => {
+        let getUserCalled = false;
+        const supabaseStamp = {
+            auth: {
+                async getUser() {
+                    getUserCalled = true;
+                    return { data: { user: null }, error: { message: 'no user' } };
+                },
+            },
+        };
+        await assert.rejects(() => stampSignInSessionWithWriter(supabaseStamp as never, () => undefined, false), (error: unknown) => {
+            return error instanceof SessionStampError && error.status === 401;
+        });
+        assert.equal(getUserCalled, true);
+    });
 });
 
 test('RLS isolates active sessions and only the newest sign-in wins', async () => {
