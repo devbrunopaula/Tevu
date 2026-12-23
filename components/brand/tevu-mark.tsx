@@ -1,28 +1,19 @@
-const iconOnLight = '/brand/tevu-logo/tevu-app-icon-dark-512-transparent.png';
-const iconOnDark = '/brand/tevu-logo/tevu-app-icon-light-512-transparent.png';
-const wordmarkOnLight = '/brand/tevu-logo/tevu-wordmark-for-light-backgrounds-transparent.png';
-const wordmarkOnDark = '/brand/tevu-logo/tevu-wordmark-for-dark-backgrounds-transparent.png';
-const lockupOnLight = '/brand/tevu-logo/tevu-horizontal-lockup-for-light-backgrounds-transparent.png';
-const lockupOnDark = '/brand/tevu-logo/tevu-horizontal-lockup-for-dark-backgrounds-transparent.png';
+import { TevuTMarkAdaptive } from '@/components/brand/tevu-t-mark';
+import { TevuWordmarkSvg } from '@/components/brand/tevu-wordmark-svg';
 
 type MarkProps = {
     className?: string;
 };
 
 export function TevuIcon({ className = '' }: MarkProps) {
-    return (
-        <>
-            <img src={iconOnLight} alt="" className={`light-img ${className}`} />
-            <img src={iconOnDark} alt="" className={`dark-img ${className}`} />
-        </>
-    );
+    return <TevuTMarkAdaptive className={className} />;
 }
 
 export function TevuWordmark({ className = '' }: MarkProps) {
     return (
         <>
-            <img src={wordmarkOnLight} alt="tevu" className={`light-img block w-auto ${className}`} />
-            <img src={wordmarkOnDark} alt="tevu" className={`dark-img block w-auto ${className}`} />
+            <TevuWordmarkSvg className={`block w-auto dark:hidden ${className}`} tone="light-bg" />
+            <TevuWordmarkSvg className={`hidden w-auto dark:block ${className}`} tone="dark-bg" />
         </>
     );
 }
@@ -30,12 +21,23 @@ export function TevuWordmark({ className = '' }: MarkProps) {
 export function TevuLockup({ className = '' }: MarkProps) {
     return (
         <>
-            <img src={lockupOnLight} alt="tevu" className={`light-img w-auto ${className}`} />
-            <img src={lockupOnDark} alt="tevu" className={`dark-img w-auto ${className}`} />
+            <div className={`inline-flex items-center gap-3 dark:hidden ${className}`} aria-label="tevu">
+                <TevuTMarkAdaptive className="h-9 w-auto shrink-0" />
+                <TevuWordmarkSvg className="h-9 w-auto" tone="light-bg" />
+            </div>
+            <div className={`hidden items-center gap-3 dark:inline-flex ${className}`} aria-label="tevu">
+                <TevuTMarkAdaptive className="h-9 w-auto shrink-0" />
+                <TevuWordmarkSvg className="h-9 w-auto" tone="dark-bg" />
+            </div>
         </>
     );
 }
 
 export function TevuLockupOnDark({ className = '' }: MarkProps) {
-    return <img src={lockupOnDark} alt="tevu" className={`w-auto ${className}`} />;
+    return (
+        <div className={`inline-flex items-center gap-3 ${className}`} aria-label="tevu">
+            <TevuTMarkAdaptive className="h-9 w-auto shrink-0" />
+            <TevuWordmarkSvg className="h-9 w-auto" tone="dark-bg" />
+        </div>
+    );
 }

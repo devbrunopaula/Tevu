@@ -342,7 +342,7 @@ test('thinking, listening, and ready states use the matching cut-out', () => {
     assert.match(thinking, /data-testid="bruno-thinking"/);
     assert.match(thinking, /bruno-stage3\.png/);
     assert.match(thinking, /role="status"/);
-    assert.match(thinking, /animate-spin/);
+    assert.match(thinking, /data-tevu-t-mark="animated"/);
     assert.match(thinking, /Bruno is thinking/);
     assert.doesNotMatch(thinking, /Loading\.\.\./);
 

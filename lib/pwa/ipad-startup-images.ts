@@ -1,4 +1,4 @@
-export const IPAD_SPLASH_BACKGROUND = '#fafafa';
+export const IPAD_SPLASH_BACKGROUND = '#001C56';
 
 export type IpadStartupImage = {
     url: string;

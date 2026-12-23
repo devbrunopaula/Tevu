@@ -27,7 +27,7 @@ function pngSize(relativePath: string) {
 }
 
 test('startup images cover modern iPads in both orientations on the Tevu background', async () => {
-    assert.equal(IPAD_SPLASH_BACKGROUND, '#fafafa');
+    assert.equal(IPAD_SPLASH_BACKGROUND, '#001C56');
     assert.equal(IPAD_STARTUP_IMAGES.length >= 14, true);
     const seen = new Set<string>();
     for (const image of IPAD_STARTUP_IMAGES) {
@@ -47,7 +47,7 @@ test('startup images cover modern iPads in both orientations on the Tevu backgro
             .extract({ left: 0, top: 0, width: 1, height: 1 })
             .raw()
             .toBuffer();
-        assert.deepEqual([corner[0], corner[1], corner[2]], [250, 250, 250]);
+        assert.deepEqual([corner[0], corner[1], corner[2]], [0, 28, 86]);
     }
     assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 744px')), true);
     assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 810px')), true);
@@ -196,12 +196,18 @@ test('local JWT claims keep the signed-in user and the email gate', () => {
     assert.equal(isEmailVerified(userFromAccessClaims(accessClaims({ email_verified: true }))), true);
 });
 
-test('the first HTML shell streams a Vristo spinner instead of waiting on the dashboard', () => {
+test('the first HTML shell streams the Option 1 Tevu loader instead of waiting on the dashboard', () => {
     const html = renderToStaticMarkup(createElement(LaunchLoader));
     assert.match(html, /data-launch-loader="true"/);
     assert.match(html, /role="status"/);
-    assert.match(html, /animate-spin/);
-    assert.match(html, /bg-\[#fafafa\]/);
+    assert.match(html, /data-tevu-t-mark="animated"/);
+    assert.match(html, /tevu-loader-animated/);
+    assert.match(html, /bg-\[#001C56\]/);
+    assert.match(html, /fill="#FFFFFF"/);
+    assert.doesNotMatch(html, /bg-white/);
+    assert.doesNotMatch(html, /animate-spin/);
+    assert.doesNotMatch(html, /bg-\[#fafafa\]/);
+    assert.doesNotMatch(html, /#4361ee/);
     assert.equal(html.includes('>Loading...<'), false);
     assert.doesNotMatch(html, /Landstar/);
 
