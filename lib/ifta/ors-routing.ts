@@ -1,34 +1,17 @@
-import { censusGeocodeOneLineAddress } from '@/lib/ifta/census-geocode';
+import { censusGeocodeOneLineAddress, isUsStreetAddress } from '@/lib/ifta/census-geocode';
 import { HEIGIT_OPENROUTESERVICE_HOST } from '@/lib/ifta/constants';
-import type { ComputedTruckRoute } from '@/lib/ifta/types';
+import { RouteCompareError } from '@/lib/ifta/errors';
+import { nominatimGeocodeOneLineAddress } from '@/lib/ifta/nominatim-geocode';
+import type { ComputedTruckRoute, ResolvedCoordinate } from '@/lib/ifta/types';
 import { OPENROUTESERVICE_CONFIG_CODE } from '@/lib/ifta/types';
 import { milesFromMeters, sanityCheckStateMiles, splitMileageByState } from '@/lib/ifta/state-mileage';
 
-import type { ResolvedCoordinate } from '@/lib/ifta/types';
-
 export type { ResolvedCoordinate };
 
-type OrsClientArgs = { api_key: string; host?: string };
+export const HEIGIT_PELIAS_GEOCODE_URL = 'https://api.heigit.org/pelias/v1/search';
 
-type OrsModule = {
-    Geocode: new (args: OrsClientArgs) => {
-        geocode: (args: { text: string; boundary_country?: string; size?: number }) => Promise<OrsGeocodeResponse>;
-    };
-    Directions: new (args: OrsClientArgs) => {
-        calculate: (args: {
-            coordinates: [number, number][];
-            profile: string;
-            format: string;
-            units: string;
-            geometry?: boolean;
-            instructions?: boolean;
-        }) => Promise<OrsDirectionsGeoJson>;
-    };
-};
-
-type OrsGeocodeResponse = {
-    features?: Array<{ geometry?: { coordinates?: [number, number] } }>;
-};
+const GEOCODE_TIMEOUT_MS = 10_000;
+const DIRECTIONS_TIMEOUT_MS = 20_000;
 
 type OrsDirectionsGeoJson = {
     features?: Array<{
@@ -39,14 +22,9 @@ type OrsDirectionsGeoJson = {
     }>;
 };
 
-let orsModulePromise: Promise<OrsModule> | null = null;
-
-async function loadOrs(): Promise<OrsModule> {
-    if (!orsModulePromise) {
-        orsModulePromise = import('openrouteservice-js').then((mod) => (mod.default ?? mod) as OrsModule);
-    }
-    return orsModulePromise;
-}
+type PeliasGeocodeResponse = {
+    features?: Array<{ geometry?: { coordinates?: [number, number] } }>;
+};
 
 export function readOpenRouteServiceApiKey(): string | null {
     const key = process.env.OPENROUTESERVICE_API_KEY?.trim();
@@ -57,16 +35,24 @@ export function openRouteServiceConfigError(): { error: string; code: string } {
     return { error: OPENROUTESERVICE_CONFIG_CODE, code: 'ors_not_configured' };
 }
 
-function orsClientArgs(apiKey: string): OrsClientArgs {
-    return { api_key: apiKey, host: HEIGIT_OPENROUTESERVICE_HOST };
-}
-
-async function geocodeWithOpenRouteService(addressLine: string, apiKey: string): Promise<ResolvedCoordinate | null> {
-    const Ors = await loadOrs();
-    const geocoder = new Ors.Geocode(orsClientArgs(apiKey));
-    const response = await geocoder.geocode({ text: addressLine, boundary_country: 'US', size: 1 });
-    const feature = response.features?.[0];
-    const coords = feature?.geometry?.coordinates;
+export async function geocodeWithPelias(addressLine: string, apiKey: string): Promise<ResolvedCoordinate | null> {
+    const trimmed = addressLine.trim();
+    if (!trimmed) {
+        return null;
+    }
+    const url = new URL(HEIGIT_PELIAS_GEOCODE_URL);
+    url.searchParams.set('text', trimmed);
+    url.searchParams.set('boundary.country', 'USA');
+    url.searchParams.set('size', '1');
+    const response = await fetch(url.toString(), {
+        headers: { Authorization: apiKey },
+        signal: AbortSignal.timeout(GEOCODE_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+        return null;
+    }
+    const body = (await response.json()) as PeliasGeocodeResponse;
+    const coords = body.features?.[0]?.geometry?.coordinates;
     if (!coords || coords.length < 2) {
         return null;
     }
@@ -74,19 +60,33 @@ async function geocodeWithOpenRouteService(addressLine: string, apiKey: string):
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
         return null;
     }
-    return { label: addressLine, lat, lon };
+    return { label: trimmed, lat, lon };
 }
 
 export async function geocodeAddressLine(addressLine: string, apiKey: string): Promise<ResolvedCoordinate | null> {
     try {
-        const ors = await geocodeWithOpenRouteService(addressLine, apiKey);
-        if (ors) {
-            return ors;
+        const pelias = await geocodeWithPelias(addressLine, apiKey);
+        if (pelias) {
+            return pelias;
         }
     } catch {
-        // Pelias miss or transient ORS error — try Census next.
+        // Pelias miss or transient error — try Census / Nominatim next.
     }
-    return censusGeocodeOneLineAddress(addressLine);
+    if (isUsStreetAddress(addressLine)) {
+        try {
+            const census = await censusGeocodeOneLineAddress(addressLine);
+            if (census) {
+                return census;
+            }
+        } catch {
+            // Census miss — fall through to Nominatim.
+        }
+    }
+    try {
+        return await nominatimGeocodeOneLineAddress(addressLine);
+    } catch {
+        return null;
+    }
 }
 
 export async function resolveCoordinates(
@@ -101,7 +101,11 @@ export async function resolveCoordinates(
         }
         const geocoded = await geocodeAddressLine(waypoint.addressLine, apiKey);
         if (!geocoded) {
-            throw new Error(`Could not locate "${waypoint.label}". Check the address and try again.`);
+            throw new RouteCompareError(
+                `We could not find a location for "${waypoint.label}". Check the address and try again.`,
+                422,
+                'waypoint_not_found',
+            );
         }
         resolved.push({ label: waypoint.label, lat: geocoded.lat, lon: geocoded.lon });
     }
@@ -110,20 +114,27 @@ export async function resolveCoordinates(
 
 export async function calculateTruckRoute(coordinates: ResolvedCoordinate[], apiKey: string): Promise<ComputedTruckRoute> {
     if (coordinates.length < 2) {
-        throw new Error('At least two locations are required to build a route.');
+        throw new RouteCompareError('At least two locations are required to build a route.', 400, 'insufficient_coordinates');
     }
-    const Ors = await loadOrs();
-    const directions = new Ors.Directions(orsClientArgs(apiKey));
     const requestCoords: [number, number][] = coordinates.map((point) => [point.lon, point.lat]);
-    const response = await directions.calculate({
-        coordinates: requestCoords,
-        profile: 'driving-hgv',
-        format: 'geojson',
-        units: 'm',
-        geometry: true,
-        instructions: false,
+    const directionsUrl = `${HEIGIT_OPENROUTESERVICE_HOST}/v2/directions/driving-hgv/geojson`;
+    const response = await fetch(directionsUrl, {
+        method: 'POST',
+        headers: {
+            Authorization: apiKey,
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            coordinates: requestCoords,
+            units: 'm',
+        }),
+        signal: AbortSignal.timeout(DIRECTIONS_TIMEOUT_MS),
     });
-    const feature = response.features?.[0];
+    if (!response.ok) {
+        throw new RouteCompareError('The routing service could not build a truck route. Try again in a moment.', 502, 'routing_failed');
+    }
+    const payload = (await response.json()) as OrsDirectionsGeoJson;
+    const feature = payload.features?.[0];
     const geometry = feature?.geometry?.coordinates ?? requestCoords;
     const summary = feature?.properties?.summary;
     const distanceMeters = typeof summary?.distance === 'number' ? summary.distance : 0;

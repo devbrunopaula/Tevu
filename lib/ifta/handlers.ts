@@ -1,6 +1,7 @@
 import type { AppRole } from '@/lib/auth/access';
 import { buildRouteCompareDelta } from '@/lib/ifta/compare';
 import { buildWaypointChain, directEndpoints, summarizeTrip, type FuelStopRow } from '@/lib/ifta/load-chain';
+import { RouteCompareError } from '@/lib/ifta/errors';
 import { calculateTruckRoute, openRouteServiceConfigError, readOpenRouteServiceApiKey, resolveCoordinates } from '@/lib/ifta/ors-routing';
 import type { RouteCompareResult, RouteWaypoint, SavedTripSummary } from '@/lib/ifta/types';
 import { OPENROUTESERVICE_CONFIG_CODE } from '@/lib/ifta/types';
@@ -8,22 +9,13 @@ import type { DispatchLoad } from '@/lib/loads/dispatch';
 import { getLoadParsedPayload, getTenantLoad, listTenantLoads } from '@/lib/loads/queries';
 import { createClient } from '@/lib/supabase/server';
 
-export class RouteCompareError extends Error {
-    readonly status: number;
-    readonly code: string;
-
-    constructor(message: string, status = 400, code = 'route_compare_error') {
-        super(message);
-        this.name = 'RouteCompareError';
-        this.status = status;
-        this.code = code;
-    }
-}
+export { RouteCompareError } from '@/lib/ifta/errors';
 
 export function routeCompareFailureResponse(error: unknown): Response {
     if (error instanceof RouteCompareError) {
         return Response.json({ error: error.message, code: error.code }, { status: error.status });
     }
+    console.error('[ifta] route compare failed', error instanceof Error ? error.message : error);
     return Response.json({ error: 'Could not compare routes. Try again in a moment.' }, { status: 500 });
 }
 
@@ -77,7 +69,7 @@ async function fuelStopsForLoad(tenantId: string, load: DispatchLoad): Promise<F
         const supabase = createClient();
         let query = supabase
             .from('fuel_purchases')
-            .select('id, purchased_at, station_city, station_address, jurisdiction')
+            .select('id, purchased_at, station_city, station_address, jurisdiction, gallons')
             .eq('tenant_id', tenantId)
             .gte('purchased_at', startBound)
             .order('purchased_at', { ascending: true });
@@ -94,6 +86,7 @@ async function fuelStopsForLoad(tenantId: string, load: DispatchLoad): Promise<F
             stationCity: typeof row.station_city === 'string' ? row.station_city : null,
             stationAddress: typeof row.station_address === 'string' ? row.station_address : null,
             jurisdiction: typeof row.jurisdiction === 'string' ? row.jurisdiction : null,
+            gallons: typeof row.gallons === 'number' && Number.isFinite(row.gallons) ? row.gallons : null,
         }));
     } catch {
         return [];
