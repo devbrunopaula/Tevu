@@ -122,7 +122,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                             }`}
                         >
                             {isSignIn ? (
-                                <Link href="/" className="block w-max max-w-[min(100%,32rem)] shrink-0 pt-4 pb-8">
+                                <Link href="/" className="flex w-full max-w-[min(100%,19rem)] shrink-0 justify-center pt-4 pb-8 xl:max-w-[min(100%,22rem)] 2xl:max-w-[min(100%,26rem)]">
                                     <TevuLockupOnDark className={SIGN_IN_PANEL_LOGO_CLASS} />
                                 </Link>
                             ) : isSignUp ? (
