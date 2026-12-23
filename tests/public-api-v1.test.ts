@@ -6,7 +6,9 @@ import { createCompanyKey, mutateAdminControl, readAdminControl, revokeCompanyKe
 import { handleCreateDocument, handleCreateLoad, handleGetLoad, handleListDocuments, handleListLoads, handlePatchLoad } from '../lib/api/v1/handlers';
 import { generateApiKey, hashApiKey, newId } from '../lib/api/v1/keys';
 import { MemoryApiStore } from '../lib/api/v1/memory-store';
+import { GET as apiV1Status } from '../app/api/v1/route';
 import { GET as openApiJson } from '../app/api/v1/openapi.json/route';
+import { buildApiStatusPayload } from '../lib/api/v1/status';
 import { openApiDocument, openApiServerUrl } from '../lib/api/v1/openapi';
 import { permissionBadges } from '../lib/api/v1/present';
 import type { ApiKeyRecord, ApiScope } from '../lib/api/v1/types';
@@ -261,10 +263,16 @@ test('plaintext keys are hashed and admin controls reject non-admins', async () 
 test('OpenAPI uses the Tevu app base URL and routes stay public for API keys', () => {
     assert.equal(openApiDocument.servers[0]?.url, PUBLIC_API_BASE_URL);
     assert.equal(PUBLIC_API_BASE_URL, 'https://tevu.app/api/v1');
-    assert.match(readFileSync(path.join(process.cwd(), 'components/api/api-docs.tsx'), 'utf8'), /url: '\/api\/v1\/openapi.json'/);
+    assert.match(readFileSync(path.join(process.cwd(), 'components/api/api-docs.tsx'), 'utf8'), /ScalarApiReference/);
+    assert.match(readFileSync(path.join(process.cwd(), 'components/api/docs/scalar-api-reference.tsx'), 'utf8'), /url: '\/api\/v1\/openapi.json'/);
     assert.equal(openApiDocument.openapi, '3.1.0');
+    assert.ok(openApiDocument.paths['/']);
+    assert.ok(openApiDocument.paths['/openapi.json']);
     assert.ok(openApiDocument.paths['/loads']);
     assert.ok(openApiDocument.paths['/loads/{id}/documents']);
+    assert.ok(openApiDocument.paths['/fuel/entries']);
+    assert.equal((openApiDocument.paths['/loads'].get as { 'x-status'?: string })['x-status'], 'live');
+    assert.equal((openApiDocument.paths['/fuel/entries'].get as { 'x-status'?: string })['x-status'], 'planned');
     assert.equal(isPublicPath('/api/v1/loads'), true);
     assert.equal(isPublicPath('/api/v1/openapi.json'), true);
     assert.equal(isPublicPath('/docs'), true);
@@ -293,6 +301,21 @@ function customerCopy(source: string): string {
     return Array.from(source.matchAll(/`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g)).map((match) => match[0]).join('\n');
 }
 
+test('GET /api/v1 returns discovery JSON', async () => {
+    const payload = buildApiStatusPayload(new Request('https://dev.tevu.app/api/v1'));
+    assert.equal(payload.name, 'Tevu Public API');
+    assert.equal(payload.status, 'operational');
+    assert.equal(payload.base_url, 'https://dev.tevu.app/api/v1');
+    assert.match(payload.live_endpoints.join(','), /\/loads/);
+
+    const response = await apiV1Status(new Request('https://dev.tevu.app/api/v1'));
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.openapi_url, 'https://dev.tevu.app/api/v1/openapi.json');
+    assert.equal(isPublicPath('/api/v1'), true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/api/v1' }).allow, true);
+});
+
 test('OpenAPI server URL follows the request origin', async () => {
     assert.equal(openApiServerUrl(new Request('https://dev.tevu.app/api/v1/openapi.json')), 'https://dev.tevu.app/api/v1');
     assert.equal(openApiServerUrl(new Request('https://tevu.app/docs')), 'https://tevu.app/api/v1');
@@ -311,6 +334,7 @@ test('customer and admin screens avoid internal jargon', () => {
         'components/api/api-keys-screen.tsx',
         'components/api/admin-api-screen.tsx',
         'components/api/api-docs.tsx',
+        'components/api/docs/docs-portal.tsx',
         'app/(defaults)/settings/api/page.tsx',
         'app/(defaults)/admin/api/page.tsx',
         'components/admin/bruno-ai-screen.tsx',
