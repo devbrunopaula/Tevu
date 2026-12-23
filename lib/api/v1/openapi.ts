@@ -1,0 +1,49 @@
+import { PUBLIC_API_BASE_URL } from '@/lib/api/v1/types';
+import { openApiComponents } from '@/lib/api/v1/openapi-components';
+import { openApiPaths } from '@/lib/api/v1/openapi-paths';
+
+/** Spec server URL follows the caller so docs on each host test that host. */
+export function openApiServerUrl(request: Pick<Request, 'url'>): string {
+    try {
+        const origin = new URL(request.url).origin;
+        if (!origin || origin === 'null') {
+            return PUBLIC_API_BASE_URL;
+        }
+        return `${origin}/api/v1`;
+    } catch {
+        return PUBLIC_API_BASE_URL;
+    }
+}
+
+export const openApiDocument = {
+    openapi: '3.1.0',
+    info: {
+        title: 'Tevu Public API',
+        version: '1.0.0',
+        description:
+            'Tevu Inc. REST API for loads, fuel, ELD ingestion, IFTA, settlements, and webhooks. Operations marked **Live** are available today; **Planned** operations are documented for roadmap visibility.',
+        contact: {
+            name: 'Tevu Inc.',
+            url: 'https://tevu.app',
+            email: 'api@tevu.app',
+        },
+        license: {
+            name: 'Proprietary',
+            url: 'https://tevu.app/terms',
+        },
+    },
+    servers: [{ url: PUBLIC_API_BASE_URL, description: 'Production' }],
+    security: [{ bearerAuth: [] }],
+    tags: [
+        { name: 'System', description: 'Discovery and specification. **Live**', 'x-status': 'live' },
+        { name: 'Loads', description: 'Freight loads for your company. **Live**', 'x-status': 'live' },
+        { name: 'Documents', description: 'Rate confirmations, BOLs, and PODs on loads. **Live**', 'x-status': 'live' },
+        { name: 'Fuel', description: 'Fuel entries, receipt OCR, and MPG summaries. **Planned**', 'x-status': 'planned' },
+        { name: 'ELD Ingestion', description: 'FMCSA CSV and ELD PDF imports. **Planned**', 'x-status': 'planned' },
+        { name: 'IFTA', description: 'Quarterly IFTA reports and filings. **Planned**', 'x-status': 'planned' },
+        { name: 'Settlements', description: 'Driver settlements and deductions. **Planned**', 'x-status': 'planned' },
+        { name: 'Webhooks', description: 'Signed outbound event delivery. **Planned**', 'x-status': 'planned' },
+    ],
+    components: openApiComponents,
+    paths: openApiPaths,
+} as const;

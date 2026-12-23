@@ -1,0 +1,523 @@
+export type EndpointStatus = 'live' | 'planned';
+
+export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+export type DocsExample = {
+    curl: string;
+    javascript: string;
+};
+
+export type DocsEndpoint = {
+    id: string;
+    method: HttpMethod;
+    path: string;
+    title: string;
+    description: string;
+    status: EndpointStatus;
+    scope?: string;
+    requestSchema?: string;
+    responseSchema?: string;
+    examples: DocsExample;
+};
+
+export type DocsResourceGroup = {
+    id: string;
+    title: string;
+    status: EndpointStatus;
+    description: string;
+    endpoints: DocsEndpoint[];
+};
+
+export const API_SCOPES_DOCS = [
+    { id: 'loads:read', label: 'Loads: read' },
+    { id: 'loads:write', label: 'Loads: write' },
+    { id: 'fuel:read', label: 'Fuel: read' },
+    { id: 'fuel:write', label: 'Fuel: write' },
+    { id: 'eld:write', label: 'ELD: write imports' },
+    { id: 'ifta:read', label: 'IFTA: read reports' },
+    { id: 'settlements:read', label: 'Settlements: read' },
+    { id: 'settlements:approve', label: 'Settlements: approve' },
+    { id: 'webhooks:manage', label: 'Webhooks: manage' },
+] as const;
+
+export const PLAN_LIMITS = [
+    { plan: 'Solo', api: 'Disabled', rate: '—', keys: '—' },
+    { plan: 'Fleet', api: 'Enabled', rate: '60 req / min', keys: 'Up to 3 keys' },
+    { plan: 'Enterprise', api: 'Enabled', rate: '300 req / min', keys: 'Unlimited keys' },
+] as const;
+
+export const ERROR_CODES = [
+    { status: 400, code: 'invalid_request', meaning: 'Malformed JSON or request validation failed (all live endpoints).' },
+    { status: 401, code: 'unauthorized', meaning: 'Missing or invalid API key.' },
+    { status: 401, code: 'revoked', meaning: 'The API key was revoked.' },
+    { status: 401, code: 'expired', meaning: 'The API key expired.' },
+    { status: 403, code: 'forbidden', meaning: 'Missing scope for this operation.' },
+    { status: 403, code: 'company_paused', meaning: 'API access paused for your company.' },
+    { status: 403, code: 'plan_required', meaning: 'Your plan does not include API access.' },
+    { status: 404, code: 'not_found', meaning: 'Resource not found or not visible to your key.' },
+    { status: 409, code: 'conflict', meaning: 'State conflict (duplicate or illegal transition).' },
+    { status: 422, code: 'unprocessable', meaning: 'Planned: file/ELD/receipt parsing could not interpret the upload (not used on live load endpoints).' },
+    { status: 429, code: 'rate_limited', meaning: 'Per-key rate limit exceeded; retry after Retry-After.' },
+    { status: 500, code: 'internal_error', meaning: 'Unexpected server error.' },
+    { status: 503, code: 'api_paused', meaning: 'Global API maintenance pause.' },
+] as const;
+
+export const WEBHOOK_EVENTS = [
+    'load.created',
+    'load.status_changed',
+    'fuel.entry_created',
+    'eld.import_completed',
+    'ifta.report_ready',
+    'settlement.approved',
+] as const;
+
+const loadExample = `{
+  "load_number": "TVU-1042",
+  "status": "booked",
+  "origin_city": "Dallas",
+  "origin_state": "TX",
+  "destination_city": "Atlanta",
+  "destination_state": "GA",
+  "pickup_date": "2026-01-15",
+  "linehaul_cents": 285000
+}`;
+
+const baseProd = 'https://tevu.app/api/v1';
+const baseDev = 'https://dev.tevu.app/api/v1';
+
+function ex(method: HttpMethod, path: string, body?: string, auth = true): DocsExample {
+    const url = `${baseProd}${path}`;
+    const headers = auth ? `-H "Authorization: Bearer tv_live_YOUR_KEY" \\\n  ` : '';
+    const data = body ? `-d '${body.replace(/\n/g, '')}' \\\n  ` : '';
+    const curl = `curl -s -X ${method} "${url}" \\\n  ${headers}-H "Content-Type: application/json"${body ? ` \\\n  ${data}` : ''}`;
+    const init: string[] = [`method: '${method}'`];
+    if (body) {
+        init.push(`body: JSON.stringify(${body})`);
+    }
+    if (auth) {
+        init.push(`headers: { Authorization: 'Bearer tv_live_YOUR_KEY', 'Content-Type': 'application/json' }`);
+    }
+    const javascript = `const response = await fetch('${url}', {\n  ${init.join(',\n  ')},\n});\nconst json = await response.json();\nconsole.log(json);`;
+    return { curl: curl.trim(), javascript };
+}
+
+export const RESOURCE_GROUPS: DocsResourceGroup[] = [
+    {
+        id: 'system',
+        title: 'System',
+        status: 'live',
+        description: 'Discovery endpoints. No API key required.',
+        endpoints: [
+            {
+                id: 'get-status',
+                method: 'GET',
+                path: '/',
+                title: 'API status',
+                description: 'Returns service name, version, operational status, and links to docs and live routes.',
+                status: 'live',
+                responseSchema: `{
+  "name": "Tevu Public API",
+  "version": "v1",
+  "status": "operational",
+  "base_url": "${baseProd}",
+  "docs_url": "https://tevu.app/docs",
+  "openapi_url": "${baseProd}/openapi.json",
+  "live_endpoints": ["..."]
+}`,
+                examples: ex('GET', '', undefined, false),
+            },
+            {
+                id: 'get-openapi',
+                method: 'GET',
+                path: '/openapi.json',
+                title: 'OpenAPI specification',
+                description: 'OpenAPI 3.1 JSON document for code generation and tooling.',
+                status: 'live',
+                examples: ex('GET', '/openapi.json', undefined, false),
+            },
+        ],
+    },
+    {
+        id: 'loads',
+        title: 'Loads',
+        status: 'live',
+        description: 'Create, list, and update freight loads for your company.',
+        endpoints: [
+            {
+                id: 'list-loads',
+                method: 'GET',
+                path: '/loads',
+                title: 'List loads',
+                description: 'Paginated list with optional filters on status and pickup/delivery dates.',
+                status: 'live',
+                scope: 'loads:read',
+                responseSchema: `{ "data": [Load], "page": 1, "per_page": 25, "total": 42 }`,
+                examples: ex('GET', '/loads?page=1&per_page=25'),
+            },
+            {
+                id: 'create-load',
+                method: 'POST',
+                path: '/loads',
+                title: 'Create load',
+                description: 'Create a new load. Unknown fields are rejected.',
+                status: 'live',
+                scope: 'loads:write',
+                requestSchema: loadExample,
+                responseSchema: `{ "data": Load }`,
+                examples: ex('POST', '/loads', loadExample),
+            },
+            {
+                id: 'get-load',
+                method: 'GET',
+                path: '/loads/{id}',
+                title: 'Get load',
+                description: 'Fetch a single load by UUID.',
+                status: 'live',
+                scope: 'loads:read',
+                examples: ex('GET', '/loads/550e8400-e29b-41d4-a716-446655440000'),
+            },
+            {
+                id: 'patch-load',
+                method: 'PATCH',
+                path: '/loads/{id}',
+                title: 'Update load',
+                description: 'Partial update of load fields or status.',
+                status: 'live',
+                scope: 'loads:write',
+                requestSchema: `{ "status": "picked_up" }`,
+                examples: ex('PATCH', '/loads/550e8400-e29b-41d4-a716-446655440000', `{ "status": "picked_up" }`),
+            },
+            {
+                id: 'list-documents',
+                method: 'GET',
+                path: '/loads/{id}/documents',
+                title: 'List documents',
+                description: 'Documents with short-lived signed download URLs.',
+                status: 'live',
+                scope: 'documents:read (today) / loads scope roadmap',
+                examples: ex('GET', '/loads/550e8400-e29b-41d4-a716-446655440000/documents'),
+            },
+            {
+                id: 'upload-document',
+                method: 'POST',
+                path: '/loads/{id}/documents',
+                title: 'Upload document',
+                description: 'JSON body with base64 file or multipart form upload.',
+                status: 'live',
+                scope: 'documents:write',
+                requestSchema: `{
+  "file_name": "ratecon.pdf",
+  "mime_type": "application/pdf",
+  "doc_type": "rate_confirmation",
+  "content_base64": "..."
+}`,
+                examples: ex(
+                    'POST',
+                    '/loads/550e8400-e29b-41d4-a716-446655440000/documents',
+                    `{"file_name":"ratecon.pdf","mime_type":"application/pdf","doc_type":"rate_confirmation","content_base64":"JVBERi0..."}`,
+                ),
+            },
+        ],
+    },
+    {
+        id: 'fuel',
+        title: 'Fuel',
+        status: 'planned',
+        description: 'Fuel entries, receipt scanning, and MPG summaries for IFTA.',
+        endpoints: [
+            {
+                id: 'fuel-list',
+                method: 'GET',
+                path: '/fuel/entries',
+                title: 'List fuel entries',
+                description: 'Filter by date range.',
+                status: 'planned',
+                scope: 'fuel:read',
+                examples: ex('GET', '/fuel/entries?from=2026-01-01&to=2026-01-31'),
+            },
+            {
+                id: 'fuel-create',
+                method: 'POST',
+                path: '/fuel/entries',
+                title: 'Create fuel entry',
+                description: 'Record gallons, price, and purchase state.',
+                status: 'planned',
+                scope: 'fuel:write',
+                requestSchema: `{
+  "purchased_at": "2026-01-10T14:22:00Z",
+  "gallons": 142.5,
+  "total_cents": 51240,
+  "state": "TX",
+  "odometer_miles": 128400
+}`,
+                examples: ex(
+                    'POST',
+                    '/fuel/entries',
+                    `{"purchased_at":"2026-01-10T14:22:00Z","gallons":142.5,"total_cents":51240,"state":"TX"}`,
+                ),
+            },
+            {
+                id: 'fuel-scan',
+                method: 'POST',
+                path: '/fuel/receipts/scan',
+                title: 'Scan fuel receipt',
+                description: 'Multipart receipt upload for OCR.',
+                status: 'planned',
+                scope: 'fuel:write',
+                examples: {
+                    curl: `curl -s -X POST "${baseProd}/fuel/receipts/scan" \\\n  -H "Authorization: Bearer tv_live_YOUR_KEY" \\\n  -F "file=@receipt.jpg"`,
+                    javascript: `const form = new FormData();\nform.append('file', fileInput.files[0]);\nconst response = await fetch('${baseProd}/fuel/receipts/scan', {\n  method: 'POST',\n  headers: { Authorization: 'Bearer tv_live_YOUR_KEY' },\n  body: form,\n});`,
+                },
+            },
+            {
+                id: 'fuel-summary',
+                method: 'GET',
+                path: '/fuel/mileage-summary',
+                title: 'Mileage summary',
+                description: 'MPG and gallons by state for a range.',
+                status: 'planned',
+                scope: 'fuel:read',
+                examples: ex('GET', '/fuel/mileage-summary?from=2026-01-01&to=2026-03-31'),
+            },
+        ],
+    },
+    {
+        id: 'eld',
+        title: 'ELD ingestion',
+        status: 'planned',
+        description: 'Import FMCSA 49 CFR 395 CSV exports and 8–14 day ELD log PDFs.',
+        endpoints: [
+            {
+                id: 'eld-csv',
+                method: 'POST',
+                path: '/eld/imports/csv',
+                title: 'Import ELD CSV',
+                description: 'Universal FMCSA CSV from any certified ELD.',
+                status: 'planned',
+                scope: 'eld:write',
+                examples: {
+                    curl: `curl -s -X POST "${baseProd}/eld/imports/csv" \\\n  -H "Authorization: Bearer tv_live_YOUR_KEY" \\\n  -F "file=@eld-export.csv"`,
+                    javascript: `const form = new FormData();\nform.append('file', csvFile);\nawait fetch('${baseProd}/eld/imports/csv', { method: 'POST', headers: { Authorization: 'Bearer tv_live_YOUR_KEY' }, body: form });`,
+                },
+            },
+            {
+                id: 'eld-pdf',
+                method: 'POST',
+                path: '/eld/imports/pdf',
+                title: 'Import ELD PDF',
+                description: '8–14 day driver log PDF.',
+                status: 'planned',
+                scope: 'eld:write',
+                examples: {
+                    curl: `curl -s -X POST "${baseProd}/eld/imports/pdf" \\\n  -H "Authorization: Bearer tv_live_YOUR_KEY" \\\n  -F "file=@driver-log.pdf"`,
+                    javascript: `const form = new FormData();\nform.append('file', pdfFile);\nawait fetch('${baseProd}/eld/imports/pdf', { method: 'POST', headers: { Authorization: 'Bearer tv_live_YOUR_KEY' }, body: form });`,
+                },
+            },
+            {
+                id: 'eld-list',
+                method: 'GET',
+                path: '/eld/imports',
+                title: 'List imports',
+                description: 'Recent import job status.',
+                status: 'planned',
+                scope: 'eld:write',
+                examples: ex('GET', '/eld/imports'),
+            },
+            {
+                id: 'eld-mileage',
+                method: 'GET',
+                path: '/eld/state-mileage',
+                title: 'State mileage',
+                description: 'Miles by state for a quarter.',
+                status: 'planned',
+                scope: 'eld:write',
+                examples: ex('GET', '/eld/state-mileage?quarter=2026-Q1'),
+            },
+        ],
+    },
+    {
+        id: 'ifta',
+        title: 'IFTA',
+        status: 'planned',
+        description: 'Quarterly fuel tax reports, rates, and filing exports.',
+        endpoints: [
+            {
+                id: 'ifta-list',
+                method: 'GET',
+                path: '/ifta/reports',
+                title: 'List reports',
+                description: 'Quarterly IFTA report summaries for your company.',
+                status: 'planned',
+                scope: 'ifta:read',
+                examples: ex('GET', '/ifta/reports'),
+            },
+            {
+                id: 'ifta-get',
+                method: 'GET',
+                path: '/ifta/reports/{quarter}',
+                title: 'Get report',
+                description: 'Detailed mileage and fuel tax data for one quarter.',
+                status: 'planned',
+                scope: 'ifta:read',
+                examples: ex('GET', '/ifta/reports/2026-Q1'),
+            },
+            {
+                id: 'ifta-rates',
+                method: 'GET',
+                path: '/ifta/tax-rates',
+                title: 'Tax rates',
+                description: 'Published IFTA tax rates by state and quarter.',
+                status: 'planned',
+                scope: 'ifta:read',
+                examples: ex('GET', '/ifta/tax-rates?quarter=2026-Q1'),
+            },
+            {
+                id: 'ifta-export',
+                method: 'POST',
+                path: '/ifta/filings/{quarter}/export',
+                title: 'Export filing',
+                description: 'Generate a filing package with a signed download URL.',
+                status: 'planned',
+                scope: 'ifta:read',
+                examples: ex('POST', '/ifta/filings/2026-Q1/export', '{}'),
+            },
+        ],
+    },
+    {
+        id: 'settlements',
+        title: 'Settlements',
+        status: 'planned',
+        description: 'Driver settlement periods, deductions, and approvals.',
+        endpoints: [
+            {
+                id: 'settle-list',
+                method: 'GET',
+                path: '/settlements',
+                title: 'List settlements',
+                description: 'Settlement periods and payout status.',
+                status: 'planned',
+                scope: 'settlements:read',
+                examples: ex('GET', '/settlements'),
+            },
+            {
+                id: 'settle-get',
+                method: 'GET',
+                path: '/settlements/{id}',
+                title: 'Get settlement',
+                description: 'Line items and totals for one settlement.',
+                status: 'planned',
+                scope: 'settlements:read',
+                examples: ex('GET', '/settlements/550e8400-e29b-41d4-a716-446655440099'),
+            },
+            {
+                id: 'settle-approve',
+                method: 'POST',
+                path: '/settlements/{id}/approve',
+                title: 'Approve settlement',
+                description: 'Mark a settlement approved for payout.',
+                status: 'planned',
+                scope: 'settlements:approve',
+                examples: ex('POST', '/settlements/550e8400-e29b-41d4-a716-446655440099/approve', '{}'),
+            },
+            {
+                id: 'settle-deductions',
+                method: 'GET',
+                path: '/settlements/deductions',
+                title: 'List deductions',
+                description: 'Recurring and one-off deduction templates.',
+                status: 'planned',
+                scope: 'settlements:read',
+                examples: ex('GET', '/settlements/deductions'),
+            },
+        ],
+    },
+    {
+        id: 'webhooks',
+        title: 'Webhooks',
+        status: 'planned',
+        description: 'Subscribe to HTTPS callbacks for Tevu events.',
+        endpoints: [
+            {
+                id: 'wh-list',
+                method: 'GET',
+                path: '/webhooks',
+                title: 'List webhooks',
+                description: 'Configured HTTPS endpoints and subscribed events.',
+                status: 'planned',
+                scope: 'webhooks:manage',
+                examples: ex('GET', '/webhooks'),
+            },
+            {
+                id: 'wh-create',
+                method: 'POST',
+                path: '/webhooks',
+                title: 'Create webhook',
+                description: 'Register a URL; the signing secret is returned once.',
+                status: 'planned',
+                scope: 'webhooks:manage',
+                requestSchema: `{
+  "url": "https://partner.example.com/tevu/events",
+  "events": ["load.created", "load.status_changed"]
+}`,
+                examples: ex('POST', '/webhooks', `{"url":"https://partner.example.com/tevu/events","events":["load.created"]}`),
+            },
+            {
+                id: 'wh-delete',
+                method: 'DELETE',
+                path: '/webhooks/{id}',
+                title: 'Delete webhook',
+                description: 'Remove a subscription permanently.',
+                status: 'planned',
+                scope: 'webhooks:manage',
+                examples: ex('DELETE', '/webhooks/550e8400-e29b-41d4-a716-4466554400aa', undefined),
+            },
+        ],
+    },
+];
+
+export const WEBHOOK_VERIFY_SNIPPET = `import crypto from 'node:crypto';
+
+export function verifyTevuSignature(payload: string, signatureHeader: string | null, secret: string) {
+  if (!signatureHeader?.startsWith('sha256=')) {
+    return false;
+  }
+  const expected = crypto.createHmac('sha256', secret).update(payload, 'utf8').digest('hex');
+  const received = signatureHeader.slice('sha256='.length);
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(received));
+}
+
+// Tevu sends:
+// X-Tevu-Signature: sha256=<hex>
+// X-Tevu-Event: load.status_changed
+// X-Tevu-Delivery-Id: <uuid>`;
+
+export const OAUTH_SNIPPET = `// Authorization code (partner apps with a user sign-in)
+// GET https://tevu.app/oauth/authorize?client_id=...&redirect_uri=...&response_type=code&scope=loads:read
+
+// Exchange code for tokens
+const tokenResponse = await fetch('https://tevu.app/oauth/token', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    grant_type: 'authorization_code',
+    code: authorizationCode,
+    client_id: clientId,
+    client_secret: clientSecret,
+    redirect_uri: redirectUri,
+  }),
+});
+
+// Client credentials (machine-to-machine)
+const m2m = await fetch('https://tevu.app/oauth/token', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    grant_type: 'client_credentials',
+    client_id: clientId,
+    client_secret: clientSecret,
+    scope: 'loads:read loads:write',
+  }),
+});`;
+
+export const DEV_BASE = baseDev;
+export const PROD_BASE = baseProd;
