@@ -513,6 +513,16 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
                 examples: ex('GET', '/settlements/550e8400-e29b-41d4-a716-446655440099'),
             },
             {
+                id: 'settle-pdf',
+                method: 'GET',
+                path: '/settlements/{id}/pdf',
+                title: 'Download settlement PDF',
+                description: 'US Letter settlement statement PDF. Append ?inline=1 for inline preview. Browser sessions and API keys are supported.',
+                status: 'live',
+                scope: 'settlements:read',
+                examples: ex('GET', '/settlements/550e8400-e29b-41d4-a716-446655440099/pdf'),
+            },
+            {
                 id: 'settle-patch',
                 method: 'PATCH',
                 path: '/settlements/{id}',

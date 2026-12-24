@@ -1,5 +1,6 @@
 'use client';
 
+import { SettlementPdfDownloadLink } from '@/components/settlements/settlement-pdf-download-link';
 import { SettlementStatusPill } from '@/components/settlements/status-pill';
 import { formatCents } from '@/lib/ratecon-parser';
 import type { SettlementRecord } from '@/lib/settlements/types';
@@ -26,18 +27,19 @@ export function MyPayView({ settlements, driverName }: { settlements: Settlement
             </div>
             <div className="settlements-my-pay-list">
                 {settlements.map((row) => (
-                    <Link key={row.id} href={`/settlements/${row.id}`} className="panel settlements-my-pay-row">
-                        <div className="min-w-0">
+                    <div key={row.id} className="panel settlements-my-pay-row flex items-center justify-between gap-3">
+                        <Link href={`/settlements/${row.id}`} className="min-w-0 flex-1">
                             <p className="font-semibold text-black dark:text-white-light">{row.statementNumber}</p>
                             <p className="text-sm text-white-dark">
                                 {row.periodStart} → {row.periodEnd}
                             </p>
-                        </div>
-                        <div className="text-right">
+                        </Link>
+                        <div className="flex shrink-0 flex-col items-end gap-2">
                             <p className="font-bold tabular-nums">{formatCents(row.netPayCents)}</p>
                             <SettlementStatusPill status={row.status} />
+                            <SettlementPdfDownloadLink settlementId={row.id} className="text-sm text-primary hover:underline" />
                         </div>
-                    </Link>
+                    </div>
                 ))}
             </div>
         </div>

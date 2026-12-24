@@ -637,6 +637,45 @@ export const openApiPaths = {
             },
         },
     },
+    '/settlements/{id}/pdf': {
+        get: {
+            tags: ['Settlements'],
+            operationId: 'getSettlementPdf',
+            summary: 'Download settlement PDF',
+            description:
+                'Generates a US Letter settlement statement PDF for the statement. Browser sessions and API keys are supported; office roles (`tenant_owner`, `dispatcher`) may download tenant statements, while drivers may only download their own. Requires `settlements:read` for API key access.',
+            'x-status': 'live',
+            parameters: [
+                { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+                {
+                    name: 'inline',
+                    in: 'query',
+                    required: false,
+                    schema: { type: 'string', enum: ['1'] },
+                    description: 'When `1`, returns `Content-Disposition: inline` for preview instead of attachment download.',
+                },
+            ],
+            responses: {
+                '200': {
+                    description: 'Settlement statement PDF.',
+                    content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+                    headers: {
+                        'Content-Disposition': {
+                            schema: { type: 'string' },
+                            description: 'attachment or inline filename for the PDF.',
+                        },
+                        'Cache-Control': {
+                            schema: { type: 'string' },
+                            description: 'Always `private, no-store`.',
+                        },
+                    },
+                },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+    },
     '/webhooks': {
         get: {
             tags: ['Webhooks'],
