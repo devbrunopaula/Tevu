@@ -126,8 +126,14 @@ test('cost profile screen wiring uses TevuLoader, parent back link, and settings
     assert.match(panel, /\/api\/settings\/cost-profile/);
     assert.match(panel, /Back to Settings/);
     assert.match(panel, /Cost Per Mile/);
+    const errorState = panel.slice(panel.indexOf("load.status === 'error'"), panel.indexOf('const miles = previewProfile.monthlyMiles'));
+    assert.match(errorState, /Back to Settings/);
+    assert.match(errorState, /Cost Per Mile/);
+    assert.match(errorState, /Try again/);
     assert.match(panel, /Tap a padlock to unlock/);
     assert.match(panel, /Save Cost Profile/);
+    assert.match(page, /pb-28/);
+    assert.match(page, /xl:pb-32/);
     assert.match(summary, /Profit Map Tiers/);
     assert.doesNotMatch(panel, /style=\{\{/);
     assert.match(sidebar, /SETTINGS_NAV_ITEMS/);

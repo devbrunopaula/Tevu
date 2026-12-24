@@ -11,14 +11,16 @@ const CostProfilePage = async () => {
     const tenantId = access.tenant?.id;
     if (!tenantId) {
         return (
-            <div className="panel">
-                <p className="text-white-dark">Choose a workspace to edit cost settings.</p>
+            <div className="flex min-w-0 flex-col pb-28 xl:pb-32">
+                <div className="panel">
+                    <p className="text-white-dark">Choose a workspace to edit cost settings.</p>
+                </div>
             </div>
         );
     }
 
     return (
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-col pb-28 xl:pb-32">
             <CostProfilePanel tenantId={tenantId} />
         </div>
     );

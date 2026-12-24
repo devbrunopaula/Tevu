@@ -367,11 +367,19 @@ export function CostProfilePanel({ tenantId }: { tenantId: string }) {
 
     if (load.status === 'error') {
         return (
-            <div className="panel">
-                <p className="text-danger">{load.message}</p>
-                <button type="button" className="btn btn-primary mt-4" onClick={() => void loadProfile()}>
-                    Try again
-                </button>
+            <div className="-mt-5 pt-[10px] sm:-mt-6 xl:-mt-6">
+                <div className="mb-[10px]">
+                    <Link href="/settings" className="tevu-page-back !mb-[10px]">
+                        ← Back to Settings
+                    </Link>
+                    <h1 className="tevu-page-title">Cost Per Mile</h1>
+                </div>
+                <div className="panel">
+                    <p className="text-danger">{load.message}</p>
+                    <button type="button" className="btn btn-primary mt-4" onClick={() => void loadProfile()}>
+                        Try again
+                    </button>
+                </div>
             </div>
         );
     }
