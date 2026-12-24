@@ -53,7 +53,24 @@ async function writeProfile(profile: LoadsTablePreferencesProfile): Promise<Save
     if (!supabase) {
         return { ok: false, error: 'Account storage is not configured.' };
     }
-    const payload = emptyProfilePayload(profile);
+    // Re-read the stored JSONB so sibling keys (e.g. dashboard_latest_loads_columns)
+    // survive when the /loads table saves its own widths or hidden columns.
+    const { data: current, error: readError } = await supabase.from('user_profiles').select('loads_column_widths').eq('id', user.id).maybeSingle();
+    if (readError) {
+        return { ok: false, error: readError.message || 'Could not load column preferences.' };
+    }
+    const stored = (current as { loads_column_widths?: unknown } | null)?.loads_column_widths;
+    const preserved: Record<string, unknown> = {};
+    if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+        for (const [key, value] of Object.entries(stored as Record<string, unknown>)) {
+            if (key !== 'v' && key !== 'byTenant') {
+                preserved[key] = value;
+            }
+        }
+    }
+    const nextPayload = emptyProfilePayload(profile);
+    const payload: Record<string, unknown> =
+        Object.keys(preserved).length === 0 ? nextPayload : { ...preserved, ...nextPayload };
     const { error: writeError } = await supabase.from('user_profiles').update({ loads_column_widths: payload }).eq('id', user.id);
     if (writeError) {
         return { ok: false, error: writeError.message || 'Could not save column preferences.' };
@@ -86,4 +103,48 @@ export async function saveLoadsHiddenColumns(tenantId: string, hiddenColumns: Lo
     }
     const next = patchLoadsHiddenColumnsProfile(row.profile, tenantId, hiddenColumns);
     return writeProfile(next);
+}
+
+export async function fetchDashboardLatestLoadsColumns(): Promise<string[] | null> {
+    const user = await ownUserId();
+    if ('error' in user) {
+        return null;
+    }
+    const supabase = createBrowserSupabaseClient();
+    if (!supabase) {
+        return null;
+    }
+    const { data, error } = await supabase.from('user_profiles').select('loads_column_widths').eq('id', user.id).maybeSingle();
+    if (error) {
+        return null;
+    }
+    const raw = (data as { loads_column_widths?: Record<string, unknown> | null } | null)?.loads_column_widths;
+    if (!raw || typeof raw !== 'object') {
+        return null;
+    }
+    const cols = raw.dashboard_latest_loads_columns;
+    return Array.isArray(cols) ? cols.filter((c): c is string => typeof c === 'string') : null;
+}
+
+export async function saveDashboardLatestLoadsColumns(columns: string[]): Promise<SaveResult> {
+    const user = await ownUserId();
+    if ('error' in user) {
+        return { ok: false, error: user.error };
+    }
+    const supabase = createBrowserSupabaseClient();
+    if (!supabase) {
+        return { ok: false, error: 'Account storage is not configured.' };
+    }
+    const { data } = await supabase.from('user_profiles').select('loads_column_widths').eq('id', user.id).maybeSingle();
+    const existing =
+        (data as { loads_column_widths?: Record<string, unknown> | null } | null)?.loads_column_widths ?? {};
+    const merged = {
+        ...(typeof existing === 'object' && existing !== null ? existing : {}),
+        dashboard_latest_loads_columns: columns,
+    };
+    const { error: writeError } = await supabase.from('user_profiles').update({ loads_column_widths: merged }).eq('id', user.id);
+    if (writeError) {
+        return { ok: false, error: writeError.message || 'Could not save column preferences.' };
+    }
+    return { ok: true };
 }

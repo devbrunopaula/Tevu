@@ -11,10 +11,19 @@ import { getSupabaseEnv } from '@/lib/supabase/env';
 import { createSupabaseRouteHandlerClient } from '@/lib/supabase/route-handler';
 import { NextRequest, NextResponse } from 'next/server';
 
+function publicOrigin(request: NextRequest, fallback: string) {
+    const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+    const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+    if (forwardedHost) {
+        return `${forwardedProto || 'https'}://${forwardedHost}`;
+    }
+    return fallback;
+}
+
 async function completeAuthCallback(request: NextRequest, requestUrl: URL, nextParam: string | null) {
     const client = createSupabaseRouteHandlerClient(request);
     if (!client) {
-        return NextResponse.redirect(new URL('/setup', requestUrl.origin));
+        return NextResponse.redirect(new URL('/setup', publicOrigin(request, requestUrl.origin)));
     }
 
     const code = requestUrl.searchParams.get('code');
@@ -42,7 +51,7 @@ async function completeAuthCallback(request: NextRequest, requestUrl: URL, nextP
 
     if (success) {
         const destination = resolveAuthCallbackSuccessRedirect(nextParam);
-        const redirect = NextResponse.redirect(new URL(destination, requestUrl.origin));
+        const redirect = NextResponse.redirect(new URL(destination, publicOrigin(request, requestUrl.origin)));
         client.attachCookies(redirect);
         try {
             await stampSignInSessionWithWriter(
@@ -60,13 +69,13 @@ async function completeAuthCallback(request: NextRequest, requestUrl: URL, nextP
     }
 
     const failurePath = resolveAuthCallbackFailureRedirect(nextParam, { attemptedEmailConfirmation });
-    return NextResponse.redirect(new URL(failurePath, requestUrl.origin));
+    return NextResponse.redirect(new URL(failurePath, publicOrigin(request, requestUrl.origin)));
 }
 
 export async function GET(request: NextRequest) {
     const requestUrl = new URL(request.url);
     if (!getSupabaseEnv()) {
-        return NextResponse.redirect(new URL('/setup', requestUrl.origin));
+        return NextResponse.redirect(new URL('/setup', publicOrigin(request, requestUrl.origin)));
     }
 
     const nextParam = requestUrl.searchParams.get('next');
@@ -78,7 +87,7 @@ export async function GET(request: NextRequest) {
         const failurePath = resolveAuthCallbackFailureRedirect(nextParam, {
             attemptedEmailConfirmation: isEmailConfirmationCallbackNext(safeNextPath(nextParam)),
         });
-        return NextResponse.redirect(new URL(failurePath, requestUrl.origin));
+        return NextResponse.redirect(new URL(failurePath, publicOrigin(request, requestUrl.origin)));
     }
 
     return completeAuthCallback(request, requestUrl, nextParam);

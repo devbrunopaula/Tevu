@@ -12,11 +12,11 @@ export function CostProfilePreviewBanner({ profile }: { profile: CostProfileReco
     const averageLabel = `${formatRateTier(metrics.averageMinPerMile)}–${formatRateTier(metrics.averageMaxPerMile)}/mi`;
 
     return (
-        <div className="panel border border-[#e0e6ed] p-0 shadow-[0_2px_3px_rgba(0,0,0,0.04)]">
+        <div className="panel border border-[#e0e6ed] dark:border-[#1b2e4b] p-0 shadow-[0_2px_3px_rgba(0,0,0,0.04)]">
             <div className="relative overflow-hidden rounded-md">
                 <div className="absolute bottom-0 left-0 top-0 w-1 bg-primary" aria-hidden />
                 <div className="grid grid-cols-1 gap-0 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
-                    <div className="space-y-1 border-[#e0e6ed] p-5 md:border-r">
+                    <div className="space-y-1 border-[#e0e6ed] dark:border-[#1b2e4b] p-5 md:border-r">
                         <div className="flex items-start gap-3">
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                                 <IconDollarSignCircle className="h-5 w-5" />
@@ -31,9 +31,9 @@ export function CostProfilePreviewBanner({ profile }: { profile: CostProfileReco
                         </div>
                     </div>
 
-                    <div className="hidden w-px bg-[#e0e6ed] md:block" aria-hidden />
+                    <div className="hidden w-px bg-[#e0e6ed] dark:bg-[#1b2e4b] md:block" aria-hidden />
 
-                    <div className="space-y-1 border-t border-[#e0e6ed] p-5 md:border-t-0 md:border-r">
+                    <div className="space-y-1 border-t border-[#e0e6ed] dark:border-[#1b2e4b] p-5 md:border-t-0 md:border-r">
                         <div className="flex items-start gap-3">
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                                 <IconChartSquare className="h-5 w-5" />
@@ -46,9 +46,9 @@ export function CostProfilePreviewBanner({ profile }: { profile: CostProfileReco
                         </div>
                     </div>
 
-                    <div className="hidden w-px bg-[#e0e6ed] md:block" aria-hidden />
+                    <div className="hidden w-px bg-[#e0e6ed] dark:bg-[#1b2e4b] md:block" aria-hidden />
 
-                    <div className="border-t border-[#e0e6ed] p-5 md:border-t-0">
+                    <div className="border-t border-[#e0e6ed] dark:border-[#1b2e4b] p-5 md:border-t-0">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="flex items-start gap-3">
                                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">

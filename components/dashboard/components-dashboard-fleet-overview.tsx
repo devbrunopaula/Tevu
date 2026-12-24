@@ -5,6 +5,7 @@ import FleetLatestLoads from '@/components/dashboard/fleet-overview/fleet-latest
 import FleetMiniProfitMap from '@/components/dashboard/fleet-overview/fleet-mini-profit-map';
 import FleetProfitability from '@/components/dashboard/fleet-overview/fleet-profitability';
 import FleetRecentDocuments from '@/components/dashboard/fleet-overview/fleet-recent-documents';
+import FleetRevenueProfit from '@/components/dashboard/fleet-overview/fleet-revenue-profit';
 import FleetStatistics from '@/components/dashboard/fleet-overview/fleet-statistics';
 import { useTranslation } from '@/components/i18n/use-translation';
 import type { FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
@@ -20,17 +21,6 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
 
     return (
         <div>
-            <ul className={`flex space-x-2 rtl:space-x-reverse ${showBreadcrumb ? '' : 'invisible'}`} aria-hidden={showBreadcrumb ? undefined : true}>
-                <li>
-                    <Link href="/" className="text-primary hover:underline">
-                        {t('dashboard')}
-                    </Link>
-                </li>
-                <li className="before:content-['/'] ltr:before:mr-1 rtl:before:ml-1">
-                    <span>{t('fleet_overview')}</span>
-                </li>
-            </ul>
-
             <div className="fleet-overview">
                 <div className="fleet-overview-grid">
                 <div className="fleet-span-main">
@@ -45,6 +35,9 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
                     <div className="fleet-split">
                         <div className="fleet-span-map">
                             <FleetMiniProfitMap states={metrics.stateProfits} />
+                        </div>
+                        <div className="fleet-span-revenue">
+                            <FleetRevenueProfit metrics={metrics} />
                         </div>
                         <div className="fleet-span-stats">
                             <FleetStatistics metrics={metrics} />

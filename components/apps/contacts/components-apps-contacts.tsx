@@ -2,6 +2,7 @@
 
 import { ContactConfirmDialog } from '@/components/apps/contacts/contact-confirm-dialog';
 import { ContactFormModal } from '@/components/apps/contacts/contact-form-modal';
+import Link from 'next/link';
 import IconLayoutGrid from '@/components/icon/icon-layout-grid';
 import IconListCheck from '@/components/icon/icon-list-check';
 import IconSearch from '@/components/icon/icon-search';
@@ -75,8 +76,18 @@ export function ComponentsAppsContacts({ contacts: initialContacts }: { contacts
 
     return (
         <div>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                <h2 className="text-xl">Contacts</h2>
+            <ul className="tevu-page-breadcrumb">
+                <li>
+                    <Link href="/" className="text-primary hover:underline">
+                        Dashboard
+                    </Link>
+                </li>
+                <li className="before:content-['/'] ltr:before:mr-2 rtl:before:ml-2">
+                    <span className="text-white-dark">Contacts</span>
+                </li>
+            </ul>
+            <div className="tevu-page-header flex-wrap items-start justify-between gap-4 sm:flex-row sm:items-center">
+                <h1 className="tevu-page-title">Contacts</h1>
                 <div className="flex w-full flex-col gap-4 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
                     <div className="flex gap-3">
                         <button type="button" className="btn btn-primary" onClick={() => setEditor({ mode: 'add', contact: null })}>
@@ -102,7 +113,7 @@ export function ComponentsAppsContacts({ contacts: initialContacts }: { contacts
             {banner ? <p className="mt-4 text-sm text-danger">{banner}</p> : null}
 
             {view === 'list' ? (
-                <div className="panel mt-5 overflow-hidden border-0 p-0">
+                <div className="panel overflow-hidden border-0 p-0">
                     <div className="table-responsive">
                         <table className="table-hover table-striped">
                             <thead>

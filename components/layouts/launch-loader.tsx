@@ -4,7 +4,7 @@ import { TevuLoader } from '@/components/elements/tevu-loader';
 export function LaunchLoader() {
     return (
         <div data-launch-loader="true">
-            <TevuLoader fullscreen centered={false} size="lg" label="Loading" />
+            <TevuLoader fullscreen size="lg" label="Loading" />
         </div>
     );
 }

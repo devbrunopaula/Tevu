@@ -141,12 +141,12 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
 
     return (
         <div data-load-detail={view.showFinancials ? 'office' : 'driver'} className="min-w-0 max-w-full">
-            <Link href="/loads" className="inline-flex items-center text-sm font-semibold text-primary">
+            <Link href="/loads" className="tevu-page-back">
                 ← Back to Loads
             </Link>
 
             {view.showFinancials ? (
-                <header className="mt-3 flex min-w-0 items-start justify-between gap-3">
+                <header className="tevu-page-header flex min-w-0 items-start justify-between gap-3">
                     <div className="min-w-0">
                         <h1 className="text-[22px] font-bold leading-tight text-black dark:text-white-light xl:text-[28px]">Load #{view.loadNumber}</h1>
                         <RouteLine view={view} office />
@@ -158,7 +158,7 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
                     </div>
                 </header>
             ) : (
-                <section className="panel mt-3 !p-4">
+                <section className="panel mb-6 !p-4 lg:mb-8">
                     <div className="flex items-start justify-between gap-3">
                         <p className="text-xs text-white-dark">Load Detail</p>
                         <div className="flex items-center gap-2">

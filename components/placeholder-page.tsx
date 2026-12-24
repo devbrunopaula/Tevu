@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ReactNode } from 'react';
 
 type PlaceholderPageProps = {
@@ -10,9 +11,18 @@ type PlaceholderPageProps = {
 const PlaceholderPage = ({ eyebrow, title, description, children }: PlaceholderPageProps) => {
     return (
         <div>
-            <div className="mb-6">
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">{eyebrow}</p>
-                <h1 className="mt-1 text-2xl font-bold text-black dark:text-white-light">{title}</h1>
+            <ul className="tevu-page-breadcrumb">
+                <li>
+                    <Link href="/" className="text-primary hover:underline">
+                        Dashboard
+                    </Link>
+                </li>
+                <li className="before:content-['/'] ltr:before:mr-2 rtl:before:ml-2">
+                    <span className="text-white-dark">{title}</span>
+                </li>
+            </ul>
+            <div className="tevu-page-header">
+                <h1 className="tevu-page-title">{title}</h1>
                 <p className="mt-2 max-w-3xl text-white-dark">{description}</p>
             </div>
             {children}

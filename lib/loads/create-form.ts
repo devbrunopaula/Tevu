@@ -374,9 +374,6 @@ export function createLoadFormHasContent(form: CreateLoadFormValue): boolean {
         'referenceNumber',
         'poNumber',
         'pickupNumber',
-        'driverName',
-        'truckNumber',
-        'trailerNumber',
     ];
     if (form.hazmat) {
         return true;

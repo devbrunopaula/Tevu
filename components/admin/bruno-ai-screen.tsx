@@ -124,13 +124,12 @@ export default function BrunoAiScreen({ initial, unavailable }: { initial: Bruno
     const showPersonality = tab === 'overview' || tab === 'personality';
 
     return (
-        <div className="-m-6 min-w-0 space-y-5 overflow-x-clip px-3 py-4 md:px-4 md:py-5 xl:m-0 xl:overflow-visible xl:p-0">
-            <p className="text-sm">
-                <Link href="/admin" className="text-primary">
-                    Tevu Admin
+        <div className="min-w-0 space-y-5 overflow-x-clip">
+            <div>
+                <Link href="/admin" className="tevu-page-back">
+                    ← Back to Admin
                 </Link>
-                <span className="text-[#888ea8]"> / Bruno AI</span>
-            </p>
+            </div>
 
             <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                 <div className="min-w-0">

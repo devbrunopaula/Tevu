@@ -153,12 +153,11 @@ export default function ApiKeysScreen({
 
     return (
         <div className="space-y-6">
-            <p className="text-sm">
-                <Link href="/settings" className="text-primary">
-                    Settings
+            <div className="mb-[15px]">
+                <Link href="/settings" className="tevu-page-back !mb-0">
+                    ← Back to Settings
                 </Link>
-                <span className="text-white-dark"> / API</span>
-            </p>
+            </div>
 
             {unavailable ? <p className="panel text-danger">{unavailable}</p> : null}
             {!unavailable && !planEnabled ? (

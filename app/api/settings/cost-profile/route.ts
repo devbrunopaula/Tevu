@@ -12,7 +12,7 @@ import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
 const SELECT_COLUMNS =
-    'tenant_id, mode, estimated_annual_miles, insurance_monthly, permits_annual, truck_trailer_payment_monthly, eld_software_monthly, fuel_price_per_gallon, fuel_mpg, maintenance_per_mile, tires_per_mile, driver_pay_per_mile, target_margin_percent, solo_all_other_per_mile';
+    'tenant_id, mode, monthly_miles, estimated_annual_miles, truck_trailer_payment_monthly, insurance_monthly, license_plates_monthly, permits_prepass_monthly, permits_annual, eld_software_monthly, fuel_monthly, food_monthly, freight_costs_monthly, maintenance_tires_monthly, misc_variable_monthly, fuel_price_per_gallon, fuel_mpg, maintenance_per_mile, tires_per_mile, driver_pay_per_mile, target_margin_percent, solo_all_other_per_mile';
 
 async function assertTenantMember(supabase: ReturnType<typeof createClient>, tenantId: string) {
     const [member, admin] = await Promise.all([

@@ -10,6 +10,7 @@ import {
     MANUAL_SIGNOUT_COOKIE,
     OTHER_DEVICE_REASON,
     secureCookie,
+    isSingleSessionDisabled,
     shouldEnforceActiveSession,
     type ActiveSessionDecision,
 } from '@/lib/auth/active-session';
@@ -25,6 +26,15 @@ import { getSupabaseEnv } from '@/lib/supabase/env';
 import { createMiddlewareClient } from '@/lib/supabase/middleware';
 import type { User } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
+
+function publicOrigin(request: NextRequest) {
+    const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+    const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+    if (forwardedHost) {
+        return `${forwardedProto || 'https'}://${forwardedHost}`;
+    }
+    return request.nextUrl.origin;
+}
 
 function rewriteSetup(request: NextRequest) {
     const url = request.nextUrl.clone();
@@ -51,7 +61,7 @@ function clearReplacedSession(request: NextRequest, response: NextResponse) {
 
 function respondToSessionDecision(request: NextRequest, requestHeaders: Headers, decision: ActiveSessionDecision) {
     if (decision.type === 'redirect') {
-        return clearReplacedSession(request, NextResponse.redirect(new URL(decision.location, request.url)));
+        return clearReplacedSession(request, NextResponse.redirect(new URL(decision.location, publicOrigin(request))));
     }
     if (decision.type === 'unauthorized') {
         return clearReplacedSession(
@@ -96,7 +106,7 @@ export async function middleware(request: NextRequest) {
         void hintedAccount.catch(() => undefined);
     }
 
-    const enforceSession = shouldEnforceActiveSession(pathname);
+    const enforceSession = !isSingleSessionDisabled() && shouldEnforceActiveSession(pathname);
     const hintedNonce =
         enforceSession && hinted
             ? client.supabase.from('user_active_sessions').select('session_nonce').eq('user_id', hinted.id).maybeSingle()
@@ -241,11 +251,8 @@ export async function middleware(request: NextRequest) {
                 NextResponse.json({ error: { code: status === 401 ? 'unauthorized' : 'forbidden', message } }, { status, headers: { 'cache-control': 'no-store' } }),
             );
         }
-        const redirectUrl = new URL(decision.redirectTo, request.url);
-        const url = request.nextUrl.clone();
-        url.pathname = redirectUrl.pathname;
-        url.search = redirectUrl.search;
-        return withSessionCookies(client.getResponse(), NextResponse.redirect(url));
+        const redirectUrl = new URL(decision.redirectTo, publicOrigin(request));
+        return withSessionCookies(client.getResponse(), NextResponse.redirect(redirectUrl));
     }
 
     if (sessionDowngraded) {

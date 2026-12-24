@@ -259,3 +259,7 @@ export function sessionClaimsFromAccessToken(token: string | null | undefined): 
         return null;
     }
 }
+
+export function isSingleSessionDisabled(): boolean {
+    return process.env.TEVU_DISABLE_SINGLE_SESSION === 'true';
+}

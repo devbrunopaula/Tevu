@@ -28,11 +28,11 @@ test('collapsible vertical sidebar width hover is inside the fine-pointer media 
     const boxedStart = css.indexOf('/* boxed-layout');
     const section = css.slice(collapsibleStart, boxedStart);
 
-    const hoverWidthIdx = section.indexOf('hover:w-[260px]');
-    assert.match(section, /md:w-\[78px\]/);
+    const hoverWidthIdx = section.indexOf(':hover {');
+    assert.match(section, /md:w-\[100px\]/);
     const mediaIdx = section.lastIndexOf('@media (hover: hover) and (pointer: fine)', hoverWidthIdx);
-    assert.ok(hoverWidthIdx > -1, 'collapsible hover width rule exists');
-    assert.ok(mediaIdx > -1 && mediaIdx < hoverWidthIdx, 'hover:w is inside @media (hover: hover) and (pointer: fine)');
+    assert.ok(hoverWidthIdx > -1, 'collapsible hover expand rule exists');
+    assert.ok(mediaIdx > -1 && mediaIdx < hoverWidthIdx, 'hover expand is inside @media (hover: hover) and (pointer: fine)');
 });
 
 test('sidebar uses native scrolling instead of PerfectScrollbar', () => {

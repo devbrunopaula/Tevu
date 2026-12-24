@@ -82,6 +82,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
     const { t } = useTranslation();
     const pathname = usePathname();
     const [currentMenu, setCurrentMenu] = useState<string>(() => initialSidebarMenu(pathname));
+    const [suppressHoverExpand, setSuppressHoverExpand] = useState(false);
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const semidark = useSelector((state: IRootState) => state.themeConfig.semidark);
     const navRef = useRef<HTMLElement | null>(null);
@@ -129,8 +130,10 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
         event.stopPropagation();
         if (autoCloseEnabled || slimStripActive) {
             if (themeConfig.sidebar) {
+                setSuppressHoverExpand(true);
                 collapseNow();
             } else {
+                setSuppressHoverExpand(false);
                 expandFromStrip();
             }
             return;
@@ -206,8 +209,12 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
             <nav
                 ref={navRef}
                 data-testid="app-sidebar"
+                data-hover-suppressed={suppressHoverExpand ? 'true' : undefined}
                 className={`sidebar fixed bottom-0 top-0 z-50 h-full min-h-screen shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
                 onClick={onSidebarShellClick}
+                onPointerLeave={() => {
+                    if (suppressHoverExpand) setSuppressHoverExpand(false);
+                }}
             >
                 <div className="h-full bg-white dark:bg-black">
                     {slimStripCollapsed ? (
