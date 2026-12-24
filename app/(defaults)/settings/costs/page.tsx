@@ -1,10 +1,9 @@
 import { CostProfilePanel } from '@/components/settings/cost-profile/cost-profile-panel';
-import { SettingsBreadcrumb } from '@/components/settings/settings-breadcrumb';
 import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-    title: 'Cost Profile',
+    title: 'Cost Per Mile',
 };
 
 const CostProfilePage = async () => {
@@ -20,7 +19,6 @@ const CostProfilePage = async () => {
 
     return (
         <div className="flex min-w-0 flex-col">
-            <SettingsBreadcrumb current="costs" />
             <CostProfilePanel tenantId={tenantId} />
         </div>
     );

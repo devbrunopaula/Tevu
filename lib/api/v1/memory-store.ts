@@ -1,3 +1,5 @@
+import { COST_PROFILE_DEFAULTS } from '@/lib/cost-profile/defaults';
+import type { CostProfileRecord } from '@/lib/cost-profile/types';
 import { applyLoadPay, loadFromWrite, mergeLoad } from '@/lib/api/v1/loads';
 import type { ControlStore, RateWindow } from '@/lib/api/v1/store';
 import type {
@@ -39,6 +41,7 @@ export class MemoryApiStore implements ControlStore {
     companies: CompanyRow[] = [];
     pausedCompanies = new Set<string>();
     trafficPaused = false;
+    costProfiles = new Map<string, CostProfileRecord>();
 
     addCompany(id: string, name: string, planTier: PlanTier) {
         this.companies.push({ id, name, planTier });
@@ -126,6 +129,16 @@ export class MemoryApiStore implements ControlStore {
 
     async signDocument(record: DocumentRecord, expiresAt: string): Promise<string> {
         return `https://tevu.app/api/v1/signed/${record.tenantId}/${record.id}?expires=${encodeURIComponent(expiresAt)}`;
+    }
+
+    async getCostProfile(tenantId: string): Promise<CostProfileRecord> {
+        return this.costProfiles.get(tenantId) ?? { ...COST_PROFILE_DEFAULTS };
+    }
+
+    async saveCostProfile(tenantId: string, profile: CostProfileRecord): Promise<CostProfileRecord> {
+        const saved = { ...profile, updatedAt: new Date().toISOString() };
+        this.costProfiles.set(tenantId, saved);
+        return saved;
     }
 
     async listKeys(tenantId: string): Promise<ApiKeyRecord[]> {

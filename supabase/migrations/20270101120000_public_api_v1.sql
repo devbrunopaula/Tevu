@@ -83,8 +83,8 @@ CREATE TABLE public.api_keys (
   key_prefix text NOT NULL CHECK (key_prefix ~ '^tv_live_[0-9a-f]{4}$'),
   key_hash text NOT NULL CHECK (key_hash ~ '^[0-9a-f]{64}$'),
   scopes text[] NOT NULL CHECK (
-    cardinality(scopes) BETWEEN 1 AND 4
-    AND scopes <@ ARRAY['loads:read', 'loads:write', 'documents:read', 'documents:write']::text[]
+    cardinality(scopes) BETWEEN 1 AND 6
+    AND scopes <@ ARRAY['loads:read', 'loads:write', 'documents:read', 'documents:write', 'costs:read', 'costs:write']::text[]
   ),
   expires_at timestamptz,
   rate_limit_per_minute integer NOT NULL CHECK (rate_limit_per_minute BETWEEN 1 AND 10000),

@@ -73,7 +73,7 @@ SELECT public._dashve_test_expect(
   350
 );
 
-UPDATE public.cost_profiles SET fuel_price_per_gallon = 9.99 WHERE tenant_id = '00000000-0000-4000-8000-0000000000a1';
+UPDATE public.cost_profiles SET fuel_price_per_gallon = 9.99, subscriptions_monthly = 175, fuel_price_locked = false WHERE tenant_id = '00000000-0000-4000-8000-0000000000a1';
 
 SELECT public._dashve_test_expect(
   'tenant a owner can update own profile',
@@ -84,6 +84,18 @@ SELECT public._dashve_test_expect(
 SELECT public._dashve_test_expect(
   'tenant a owner cannot update tenant b profile row count',
   (SELECT count(*)::bigint FROM public.cost_profiles WHERE tenant_id = '00000000-0000-4000-8000-0000000000b2' AND fuel_price_per_gallon = 9.99),
+  0
+);
+
+SELECT public._dashve_test_expect(
+  'tenant a owner saved itemized subscription cost',
+  (SELECT round(subscriptions_monthly::numeric, 0) FROM public.cost_profiles WHERE tenant_id = '00000000-0000-4000-8000-0000000000a1')::bigint,
+  175
+);
+
+SELECT public._dashve_test_expect(
+  'tenant a owner cannot change tenant b lock state',
+  (SELECT count(*)::bigint FROM public.cost_profiles WHERE tenant_id = '00000000-0000-4000-8000-0000000000b2' AND fuel_price_locked = false),
   0
 );
 
