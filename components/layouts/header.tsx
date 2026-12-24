@@ -100,7 +100,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                     <div className="horizontal-logo flex shrink-0 items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
                         <Link href="/" className="main-logo flex shrink-0 items-center">
                             <TevuIcon className="inline h-8 w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
-                            <span className="align-middle hidden transition-all duration-300 ltr:ml-1.5 rtl:mr-1.5 md:inline">
+                            <span className="align-middle hidden transition-all duration-300 ltr:ml-2.5 rtl:mr-2.5 md:inline">
                                 <TevuWordmark className="h-9" />
                             </span>
                         </Link>
