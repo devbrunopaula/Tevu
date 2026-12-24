@@ -25,8 +25,10 @@ export function shouldCollapseSidebarFromMainContentTap(options: {
         return false;
     }
     const target = options.eventTarget;
-    if (target instanceof Element && target.closest(SIDEBAR_MAIN_CONTENT_IGNORE_SELECTOR)) {
-        return false;
+    if (target != null && typeof target === 'object' && 'closest' in target && typeof (target as Element).closest === 'function') {
+        if ((target as Element).closest(SIDEBAR_MAIN_CONTENT_IGNORE_SELECTOR)) {
+            return false;
+        }
     }
     return true;
 }

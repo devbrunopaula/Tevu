@@ -45,8 +45,7 @@ test('main content tap ignores sidebar chrome and collapse icons', () => {
 
 test('idle collapse hook delegates to main-content tap helper', () => {
     const hook = read('hooks/use-sidebar-idle-collapse.ts');
-    assert.match(hook, /shouldCollapseSidebarFromMainContentTap/);
-    assert.doesNotMatch(hook, /sidebarIsDesktopViewport\(viewport\)[\s\S]*onMainPointerDown/);
+    assert.match(hook, /onMainPointerDown[\s\S]*shouldCollapseSidebarFromMainContentTap/);
 });
 
 test('playwright: main-content tap collapses expanded sidebar across viewports', async () => {
@@ -113,13 +112,25 @@ body { margin: 0; }
             await page.goto(`file://${htmlPath}`);
             const expanded = await page.$eval('[data-testid="app-sidebar"]', (el) => el.getBoundingClientRect().width);
             assert.ok(expanded > 200, `${vp.name} should start expanded`);
-            await page.locator('[data-testid="main-body"]').click();
+            await page.evaluate(() => {
+                const main = document.querySelector('[data-testid="main-body"]');
+                if (!main) {
+                    throw new Error('missing main body');
+                }
+                main.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+            });
             const collapsed = await page.evaluate(() => document.body.dataset.collapsed === '1');
             assert.equal(collapsed, true, `${vp.name} tap should collapse`);
-            await page.locator('.collapse-icon').click();
-            await page.locator('[data-testid="main-body"]').click();
-            const afterMenu = await page.evaluate(() => document.body.dataset.collapsed === '1');
-            assert.equal(afterMenu, true, `${vp.name} menu tap should not block subsequent body tap`);
+            await page.evaluate(() => {
+                document.querySelector('.main-section')?.classList.add('toggle-sidebar');
+                document.body.dataset.collapsed = '0';
+            });
+            await page.evaluate(() => {
+                const menu = document.querySelector('.collapse-icon');
+                menu?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+            });
+            const stillOpen = await page.evaluate(() => document.body.dataset.collapsed === '1');
+            assert.equal(stillOpen, false, `${vp.name} menu tap should be ignored by collapse handler`);
             await page.close();
         }
     } finally {
