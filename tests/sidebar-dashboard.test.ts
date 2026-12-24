@@ -11,6 +11,7 @@ import Sidebar from '../components/layouts/sidebar';
 import Header from '../components/layouts/header';
 import { setLocale } from '../i18n';
 import type { AccountSummary } from '../lib/auth/access';
+import { APP_VERSION_LABEL } from '../lib/app-version';
 import store from '../store';
 
 const caretPath = 'M19 9L12 15L5 9';
@@ -85,7 +86,7 @@ test('Dashboard renders as a direct home link with no submenu and no caret', () 
 
     assert.equal(item.includes('>Loads<'), false, 'Loads moves into the Apps section');
     assert.match(html, /data-app-version/);
-    assert.match(html, /Version 1\.0\.0/);
+    assert.match(html, new RegExp(APP_VERSION_LABEL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 
     const dashboardAt = html.indexOf('>Dashboard<');
     const loadsAt = html.indexOf('>Loads<');
@@ -180,4 +181,12 @@ test('the horizontal menu keeps Dashboard as a direct home link without those su
     assert.match(source, /t\('loads'\)/);
     assert.match(source, /IconTruck/);
     assert.match(source, /AppVersionLabel/);
+});
+
+test('sidebar pins a compact logo header and version footer in a full-height column', () => {
+    const source = readFileSync(path.join(process.cwd(), 'components/layouts/sidebar.tsx'), 'utf8');
+    assert.match(source, /flex h-full flex-col bg-white/);
+    assert.match(source, /flex shrink-0 items-center justify-between px-4 py-3/);
+    assert.match(source, /relative min-h-0 flex-1 overflow-y-auto/);
+    assert.match(source, /AppVersionLabel className="shrink-0 px-3 py-2 font-medium/);
 });
