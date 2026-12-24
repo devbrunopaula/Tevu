@@ -33,6 +33,7 @@ test('protected pages enforce access on the server with a literal path', () => {
         ['app/(defaults)/profit-map/page.tsx', "requireAccess('/profit-map')"],
         ['app/(defaults)/equipment/page.tsx', "requireAccess('/equipment')"],
         ['app/(defaults)/maintenance/page.tsx', "requireAccess('/maintenance')"],
+        ['app/(defaults)/maintenance/page.tsx', "redirect('/equipment')"],
         ['app/(defaults)/settlements/page.tsx', "requireAccess('/settlements')"],
         ['app/(defaults)/settlements/new/page.tsx', "requireAccess('/settlements')"],
         ['app/(defaults)/settlements/[id]/page.tsx', "requireAccess('/settlements')"],

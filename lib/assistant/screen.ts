@@ -25,8 +25,8 @@ export function brunoScreenLabel(pathname: string): string {
     if (path.startsWith('/fuel')) {
         return 'Fuel & IFTA';
     }
-    if (path.startsWith('/maintenance')) {
-        return 'Maintenance';
+    if (path.startsWith('/equipment') || path.startsWith('/maintenance')) {
+        return 'Equipment & Maintenance';
     }
     if (path.startsWith('/settlements')) {
         return 'Settlements';

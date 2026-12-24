@@ -16,7 +16,7 @@ const menuItemClass =
 export const QUICK_ADD_ITEMS = [
     { label: 'New Load', href: '/loads/create' },
     { label: 'Log Fuel', href: '/fuel' },
-    { label: 'Add Maintenance', href: '/maintenance' },
+    { label: 'Add Maintenance', href: '/equipment' },
     { label: 'Import RateCon', href: '/loads/import' },
 ] as const;
 

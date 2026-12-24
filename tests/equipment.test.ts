@@ -123,6 +123,8 @@ test('equipment UI copy, toasts, and version ship together', () => {
     assert.match(board, /mt-\[10px\]/);
     assert.doesNotMatch(board, /style=\{\{/);
     assert.match(read('components/layouts/sidebar.tsx'), /href: '\/equipment'/);
+    assert.doesNotMatch(read('components/layouts/sidebar.tsx'), /href: '\/maintenance'/);
+    assert.match(read('app/(defaults)/maintenance/page.tsx'), /redirect\('\/equipment'\)/);
     assert.match(read('lib/app-version.ts'), /1\.2\.0/);
     assert.match(read('lib/api/v1/docs-content.ts'), /equipment\.pm_due/);
     assert.match(read('lib/api/v1/docs-content.ts'), /equipment\.dvir_defect_reported/);

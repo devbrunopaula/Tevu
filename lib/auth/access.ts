@@ -113,7 +113,7 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
 ];
 
-export const NAV_HREFS = ['/', '/loads', '/fuel', '/equipment', '/maintenance', '/settlements', '/settings', '/bco-driver-test', '/admin', '/onboarding'] as const;
+export const NAV_HREFS = ['/', '/loads', '/fuel', '/equipment', '/settlements', '/settings', '/bco-driver-test', '/admin', '/onboarding'] as const;
 
 const ROLE_RANK: Record<TenantRole, number> = {
     tenant_owner: 3,
