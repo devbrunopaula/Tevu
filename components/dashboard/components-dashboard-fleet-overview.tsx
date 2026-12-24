@@ -22,7 +22,7 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
             <div className="fleet-overview">
                 <div className="fleet-overview-grid">
                     <div className="fleet-upper min-w-0 max-w-full">
-                        <div className="fleet-span-main flex min-w-0 max-w-full flex-col gap-5">
+                        <div className="fleet-span-main min-w-0 max-w-full">
                             <FleetKpiRow metrics={metrics} />
                             <div className="fleet-split">
                                 <div className="fleet-span-map">
@@ -41,7 +41,7 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
                             </div>
                         </div>
 
-                        <div className="fleet-span-side flex min-w-0 max-w-full flex-col gap-5 overflow-hidden">
+                        <div className="fleet-span-side min-w-0 max-w-full overflow-hidden">
                             <FleetProfitability metrics={metrics} />
                             <FleetPendingSettlement summary={metrics.pendingSettlement} />
                         </div>

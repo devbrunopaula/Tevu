@@ -1437,12 +1437,22 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
+    align-items: stretch;
     min-width: 0;
     max-width: 100%;
 }
 .fleet-span-main,
+.fleet-span-side {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+.fleet-pending-settlement {
+    margin-top: auto;
+}
 .fleet-span-full,
-.fleet-span-side,
 .fleet-span-map,
 .fleet-span-revenue,
 .fleet-span-stats {
@@ -1518,7 +1528,11 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
     color: #7c93ff;
 }
 .fleet-compliance-badge {
-    flex-shrink: 0;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 46%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     border-radius: 9999px;
     padding: 0.125rem 0.5rem;
     font-size: 10px;

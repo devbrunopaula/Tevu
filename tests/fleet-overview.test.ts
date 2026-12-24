@@ -152,7 +152,7 @@ test('fleet overview dashboard renders core sections and TevuLoader usage', () =
     assert.match(component, /FleetLatestLoads/);
     assert.match(component, /FleetProfitability/);
     assert.match(component, /fleet-upper/);
-    assert.match(component, /fleet-span-main[\s\S]*flex-col gap-5[\s\S]*FleetKpiRow[\s\S]*fleet-split/);
+    assert.match(component, /fleet-span-main[\s\S]*FleetKpiRow[\s\S]*fleet-split[\s\S]*fleet-docs-compliance-row/);
     assert.match(component, /fleet-span-side/);
     assert.match(component, /FleetPendingSettlement/);
     assert.match(component, /FleetComplianceMaintenance/);
