@@ -16,17 +16,30 @@ export type TevuTMarkProps = {
     title?: string;
 };
 
+/** Balance Tailwind w-* / h-* so the SVG never keeps a 210px-tall layout box when only width is set. */
+export function tevuTMarkClassName(className = '', animated = false) {
+    const trimmed = className.trim();
+    const hasWidth = /\bw-/.test(trimmed);
+    const hasHeight = /\bh-/.test(trimmed);
+    const balance: string[] = [];
+    if (hasWidth && !hasHeight) {
+        balance.push('h-auto');
+    }
+    if (hasHeight && !hasWidth) {
+        balance.push('w-auto');
+    }
+    return ['h-auto w-auto max-w-full shrink-0', ...balance, animated ? 'tevu-loader-animated' : '', trimmed].filter(Boolean).join(' ');
+}
+
 export function TevuTMark({ className = '', tone = 'light-bg', animated = false, title }: TevuTMarkProps) {
     const tFill = tone === 'dark-bg' ? TEVU_WHITE : TEVU_DEEP_NAVY;
-    const rootClass = [animated ? 'tevu-loader-animated' : '', className].filter(Boolean).join(' ');
+    const rootClass = tevuTMarkClassName(className, animated);
 
     if (animated) {
         return (
             <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox={TEVU_MARK_VIEWBOX}
-                width={221.59}
-                height={210}
                 preserveAspectRatio="xMidYMid meet"
                 className={rootClass}
                 role={title ? 'img' : undefined}
@@ -51,8 +64,6 @@ export function TevuTMark({ className = '', tone = 'light-bg', animated = false,
         <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox={TEVU_MARK_VIEWBOX}
-            width={221.59}
-            height={210}
             preserveAspectRatio="xMidYMid meet"
             className={rootClass}
             role={title ? 'img' : undefined}

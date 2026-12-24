@@ -45,7 +45,7 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
                     </div>
                 </div>
 
-                <div className="fleet-span-main min-w-0 max-w-full overflow-hidden">
+                <div className="fleet-span-full min-w-0 max-w-full overflow-hidden">
                     <FleetLatestLoads metrics={metrics} />
                 </div>
 

@@ -1434,6 +1434,7 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
     padding-top: 0;
 }
 .fleet-span-main,
+.fleet-span-full,
 .fleet-span-side,
 .fleet-span-map,
 .fleet-span-revenue,
@@ -1478,15 +1479,18 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
 @container fleet (min-width: 680px) and (max-width: 919px) {
     .fleet-overview-grid {
         grid-template-columns: minmax(0, 1fr) minmax(250px, 280px);
-        grid-template-rows: auto auto 1fr;
+        grid-template-rows: auto auto auto;
         align-items: start;
     }
     .fleet-span-main {
         grid-column: 1;
     }
+    .fleet-span-full {
+        grid-column: 1 / -1;
+    }
     .fleet-span-side {
         grid-column: 2;
-        grid-row: 1 / span 3;
+        grid-row: 1 / span 2;
     }
     .fleet-docs-inline {
         display: block;
@@ -1591,14 +1595,17 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
 @container fleet (min-width: 920px) {
     .fleet-overview-grid {
         grid-template-columns: minmax(0, 1fr) minmax(340px, 380px);
-        grid-template-rows: auto auto 1fr;
+        grid-template-rows: auto auto auto;
     }
     .fleet-span-main {
         grid-column: 1;
     }
+    .fleet-span-full {
+        grid-column: 1 / -1;
+    }
     .fleet-span-side {
         grid-column: 2;
-        grid-row: 1 / span 3;
+        grid-row: 1 / span 2;
     }
     /* iPad landscape & medium containers (920px–1239px): keep 2 cards side by side + Revenue full width so nothing squishes. */
     .fleet-split {

@@ -152,6 +152,7 @@ test('fleet overview dashboard renders core sections and TevuLoader usage', () =
     assert.match(component, /FleetLatestLoads/);
     assert.match(component, /FleetProfitability/);
     assert.match(component, /fleet-span-side/);
+    assert.match(component, /fleet-span-full[\s\S]*FleetLatestLoads/);
     const kpi = read('components/dashboard/fleet-overview/fleet-kpi-row.tsx');
     assert.match(kpi, /rounded-xl/);
     assert.match(kpi, /whitespace-nowrap/);
@@ -276,7 +277,9 @@ test('fleet overview container queries keep two-column desktop layout with sideb
     assert.doesNotMatch(css, /@container fleet \(min-width: 1100px\)/);
     const wideBlock = css.slice(css.indexOf('@container fleet (min-width: 920px)'));
     assert.match(wideBlock, /\.fleet-span-side \{[^}]*grid-column: 2/);
+    assert.match(wideBlock, /\.fleet-span-side \{[^}]*grid-row:\s*1\s*\/\s*span\s*2/);
     assert.match(wideBlock, /\.fleet-span-main \{[^}]*grid-column: 1/);
+    assert.match(wideBlock, /\.fleet-span-full \{[^}]*grid-column:\s*1\s*\/\s*-1/);
     assert.match(css, /@container fleet \(min-width: 1240px\)/);
     const ipadBlock = css.slice(css.indexOf('@container fleet (min-width: 920px)'), css.indexOf('@container fleet (min-width: 1240px)'));
     assert.match(ipadBlock, /\.fleet-span-revenue \{[^}]*grid-column: span 12/);
@@ -293,7 +296,8 @@ test('fleet overview tablet tier keeps profitability beside main content between
     assert.match(css, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(250px,\s*280px\)/);
     const tabletBlock = css.slice(css.indexOf('@container fleet (min-width: 680px)'), css.indexOf('@container fleet (min-width: 920px)'));
     assert.match(tabletBlock, /\.fleet-span-side \{[^}]*grid-column:\s*2;/);
-    assert.match(tabletBlock, /\.fleet-span-side \{[^}]*grid-row:\s*1\s*\/\s*span\s*3;/);
+    assert.match(tabletBlock, /\.fleet-span-side \{[^}]*grid-row:\s*1\s*\/\s*span\s*2;/);
+    assert.match(tabletBlock, /\.fleet-span-full \{[^}]*grid-column:\s*1\s*\/\s*-1/);
     assert.match(tabletBlock, /\.fleet-span-main \{[^}]*grid-column:\s*1;/);
     assert.match(tabletBlock, /\.fleet-docs-inline \{[^}]*display:\s*block/);
     assert.match(tabletBlock, /\.fleet-docs-stack \{[^}]*display:\s*none/);

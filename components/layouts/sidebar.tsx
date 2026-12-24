@@ -212,7 +212,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                 ref={navRef}
                 data-testid="app-sidebar"
                 data-hover-suppressed={suppressHoverExpand ? 'true' : undefined}
-                className={`sidebar fixed bottom-0 top-0 z-50 h-full min-h-screen shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
+                className={`sidebar fixed bottom-0 top-0 z-50 h-full shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
                 onClick={onSidebarShellClick}
                 onPointerLeave={() => {
                     if (suppressHoverExpand) setSuppressHoverExpand(false);
@@ -220,7 +220,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
             >
                 <div className="flex h-full flex-col bg-white dark:bg-black">
                     {slimStripCollapsed ? (
-                        <div className="sidebar-strip-header relative flex items-center justify-center border-b border-[#ebedf2] px-1.5 py-2.5 dark:border-[#1b2e4b]">
+                        <div className="sidebar-strip-header relative flex shrink-0 items-center justify-center border-b border-[#ebedf2] px-1.5 py-2.5 dark:border-[#1b2e4b]">
                             <Link href="/" prefetch className="main-logo flex items-center justify-center" title={t('dashboard')}>
                                 <TevuIcon className="h-7 w-7 flex-none" />
                             </Link>
@@ -237,9 +237,9 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             </button>
                         </div>
                     ) : (
-                        <div className="flex items-center justify-between px-4 py-3">
+                        <div className="flex shrink-0 items-center justify-between px-4 py-3">
                             <Link href="/" prefetch className="main-logo flex shrink-0 items-center">
-                                <TevuIcon className="ml-[5px] w-8 flex-none" />
+                                <TevuIcon className="ml-[5px] h-8 w-8 flex-none" />
                                 <span className="align-middle ltr:ml-1.5 rtl:mr-1.5 lg:inline">
                                     <TevuWordmark className="h-9" />
                                 </span>
@@ -386,7 +386,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             {canSee('/admin/api') ? <SidebarLink href="/admin/api" label={t('admin_api')} Icon={IconServer} active={isSidebarLinkActive(pathname, '/admin/api')} /> : null}
                         </ul>
                     </div>
-                    <AppVersionLabel className="shrink-0 px-2 pb-3 pt-2 text-[#0e1726]/70 dark:text-white" />
+                    <AppVersionLabel className="shrink-0 px-3 py-2 font-medium text-[#0e1726]/70 dark:text-white" />
                 </div>
             </nav>
         </div>

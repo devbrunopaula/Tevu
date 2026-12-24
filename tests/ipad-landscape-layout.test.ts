@@ -31,8 +31,10 @@ test('splash, loader, chart, KPI, and Latest Loads sources keep iPad landscape c
     assert.doesNotMatch(loader, /w-full h-full/);
     const mark = read('components/brand/tevu-t-mark.tsx');
     assert.match(mark, /preserveAspectRatio="xMidYMid meet"/);
-    assert.match(mark, /width=\{221\.59\}/);
-    assert.match(mark, /height=\{210\}/);
+    assert.doesNotMatch(mark, /width=\{221\.59\}/);
+    assert.doesNotMatch(mark, /height=\{210\}/);
+    assert.match(mark, /tevuTMarkClassName/);
+    assert.match(mark, /h-auto w-auto max-w-full/);
 
     const charts = read('components/dashboard/fleet-overview/fleet-shared.tsx');
     assert.match(charts, /ResizeObserver/);
@@ -212,7 +214,7 @@ body { margin: 0; }
                 </div>
               </div>
             </div>
-            <div class="fleet-span-main min-w-0 max-w-full overflow-hidden">
+            <div class="fleet-span-full min-w-0 max-w-full overflow-hidden">
               <div class="fleet-loads panel min-w-0 max-w-full overflow-hidden !p-0">
                 <div class="fleet-loads-table min-w-0 max-w-full px-4 pb-4">
                   <div class="min-w-0 max-w-full overflow-x-hidden" data-loads-table>
