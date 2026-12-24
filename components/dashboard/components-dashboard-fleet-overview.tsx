@@ -23,36 +23,35 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
         <div>
             <div className="fleet-overview">
                 <div className="fleet-overview-grid">
-                <div className="fleet-span-main min-w-0 max-w-full">
-                    <FleetKpiRow metrics={metrics} />
-                </div>
-
-                <div className="fleet-span-side min-w-0 max-w-full overflow-hidden">
-                    <FleetProfitability metrics={metrics} showDocuments />
-                </div>
-
-                <div className="fleet-span-main min-w-0 max-w-full">
-                    <div className="fleet-split">
-                        <div className="fleet-span-map">
-                            <FleetMiniProfitMap states={metrics.stateProfits} />
+                    <div className="fleet-upper min-w-0 max-w-full">
+                        <div className="fleet-span-main flex min-w-0 max-w-full flex-col gap-5">
+                            <FleetKpiRow metrics={metrics} />
+                            <div className="fleet-split">
+                                <div className="fleet-span-map">
+                                    <FleetMiniProfitMap states={metrics.stateProfits} />
+                                </div>
+                                <div className="fleet-span-revenue">
+                                    <FleetRevenueProfit metrics={metrics} />
+                                </div>
+                                <div className="fleet-span-stats">
+                                    <FleetStatistics metrics={metrics} />
+                                </div>
+                            </div>
                         </div>
-                        <div className="fleet-span-revenue">
-                            <FleetRevenueProfit metrics={metrics} />
-                        </div>
-                        <div className="fleet-span-stats">
-                            <FleetStatistics metrics={metrics} />
+
+                        <div className="fleet-span-side min-w-0 max-w-full overflow-hidden">
+                            <FleetProfitability metrics={metrics} showDocuments />
                         </div>
                     </div>
-                </div>
 
-                <div className="fleet-span-full min-w-0 max-w-full overflow-hidden">
-                    <FleetLatestLoads metrics={metrics} />
-                </div>
+                    <div className="fleet-span-full w-full min-w-0 max-w-full overflow-hidden">
+                        <FleetLatestLoads metrics={metrics} />
+                    </div>
 
-                <div className="fleet-docs-stack panel order-last border border-[#e0e6ed] !p-5 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
-                    <h6 className="mb-4 text-[15px] font-bold text-black dark:text-white-light">Recent Documents</h6>
-                    <FleetRecentDocuments items={metrics.recentDocuments} />
-                </div>
+                    <div className="fleet-docs-stack panel order-last border border-[#e0e6ed] !p-5 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
+                        <h6 className="mb-4 text-[15px] font-bold text-black dark:text-white-light">Recent Documents</h6>
+                        <FleetRecentDocuments items={metrics.recentDocuments} />
+                    </div>
                 </div>
             </div>
         </div>

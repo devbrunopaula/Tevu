@@ -51,9 +51,18 @@ test('company tab uses TevuLoader and account settings preloads truck setup', ()
 
 test('tevuTMarkClassName keeps width-only Tailwind sizes from leaving a 210px SVG box', () => {
     assert.match(tevuTMarkClassName('ml-[5px] w-8 flex-none'), /h-auto/);
+    assert.doesNotMatch(tevuTMarkClassName('ml-[5px] w-8 flex-none'), /\bw-auto\b/);
     assert.match(tevuTMarkClassName('inline w-8 flex-none'), /h-auto/);
+    assert.doesNotMatch(tevuTMarkClassName('inline w-8 flex-none'), /\bw-auto\b/);
     assert.match(tevuTMarkClassName('h-7 w-7 flex-none'), /h-7 w-7/);
+    assert.doesNotMatch(tevuTMarkClassName('h-7 w-7 flex-none'), /\bh-auto\b/);
+    assert.doesNotMatch(tevuTMarkClassName('h-7 w-7 flex-none'), /\bw-auto\b/);
+    assert.match(tevuTMarkClassName('h-8 w-8'), /h-8 w-8/);
+    assert.doesNotMatch(tevuTMarkClassName('h-8 w-8'), /\bh-auto\b/);
+    assert.doesNotMatch(tevuTMarkClassName('h-8 w-8'), /\bw-auto\b/);
+    assert.match(tevuTMarkClassName(''), /h-8 w-8/);
     assert.doesNotMatch(read('components/brand/tevu-t-mark.tsx'), /width=\{221\.59\}/);
+    assert.doesNotMatch(read('components/brand/tevu-t-mark.tsx'), /'h-auto w-auto/);
 });
 
 test('App hydration loader uses TevuLoader instead of the indigo Vristo dots', () => {

@@ -238,9 +238,9 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                         </div>
                     ) : (
                         <div className="flex shrink-0 items-center justify-between px-4 py-3">
-                            <Link href="/" prefetch className="main-logo flex shrink-0 items-center">
+                            <Link href="/" prefetch className="main-logo flex shrink-0 items-center gap-2.5">
                                 <TevuIcon className="ml-[5px] h-8 w-8 flex-none" />
-                                <span className="align-middle ltr:ml-1.5 rtl:mr-1.5 lg:inline">
+                                <span className="align-middle lg:inline">
                                     <TevuWordmark className="h-9" />
                                 </span>
                             </Link>

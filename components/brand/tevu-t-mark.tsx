@@ -28,7 +28,10 @@ export function tevuTMarkClassName(className = '', animated = false) {
     if (hasHeight && !hasWidth) {
         balance.push('w-auto');
     }
-    return ['h-auto w-auto max-w-full shrink-0', ...balance, animated ? 'tevu-loader-animated' : '', trimmed].filter(Boolean).join(' ');
+    if (!hasWidth && !hasHeight) {
+        balance.push('h-8', 'w-8');
+    }
+    return ['max-w-full shrink-0', ...balance, animated ? 'tevu-loader-animated' : '', trimmed].filter(Boolean).join(' ');
 }
 
 export function TevuTMark({ className = '', tone = 'light-bg', animated = false, title }: TevuTMarkProps) {

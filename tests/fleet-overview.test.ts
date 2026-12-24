@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createElement } from 'react';
@@ -151,6 +151,8 @@ test('fleet overview dashboard renders core sections and TevuLoader usage', () =
     assert.match(component, /FleetStatistics/);
     assert.match(component, /FleetLatestLoads/);
     assert.match(component, /FleetProfitability/);
+    assert.match(component, /fleet-upper/);
+    assert.match(component, /fleet-span-main[\s\S]*flex-col gap-5[\s\S]*FleetKpiRow[\s\S]*fleet-split/);
     assert.match(component, /fleet-span-side/);
     assert.match(component, /fleet-span-full[\s\S]*FleetLatestLoads/);
     const kpi = read('components/dashboard/fleet-overview/fleet-kpi-row.tsx');
@@ -276,10 +278,10 @@ test('fleet overview container queries keep two-column desktop layout with sideb
     assert.match(css, /@container fleet \(min-width: 920px\)/);
     assert.doesNotMatch(css, /@container fleet \(min-width: 1100px\)/);
     const wideBlock = css.slice(css.indexOf('@container fleet (min-width: 920px)'));
+    assert.match(wideBlock, /\.fleet-upper \{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(340px,\s*380px\)/);
     assert.match(wideBlock, /\.fleet-span-side \{[^}]*grid-column: 2/);
-    assert.match(wideBlock, /\.fleet-span-side \{[^}]*grid-row:\s*1\s*\/\s*span\s*2/);
+    assert.doesNotMatch(wideBlock, /\.fleet-span-side \{[^}]*grid-row:\s*1\s*\/\s*span\s*2/);
     assert.match(wideBlock, /\.fleet-span-main \{[^}]*grid-column: 1/);
-    assert.match(wideBlock, /\.fleet-span-full \{[^}]*grid-column:\s*1\s*\/\s*-1/);
     assert.match(css, /@container fleet \(min-width: 1240px\)/);
     const ipadBlock = css.slice(css.indexOf('@container fleet (min-width: 920px)'), css.indexOf('@container fleet (min-width: 1240px)'));
     assert.match(ipadBlock, /\.fleet-span-revenue \{[^}]*grid-column: span 12/);
@@ -295,12 +297,82 @@ test('fleet overview tablet tier keeps profitability beside main content between
     assert.match(css, /@container fleet \(min-width: 680px\) and \(max-width: 919px\)/);
     assert.match(css, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(250px,\s*280px\)/);
     const tabletBlock = css.slice(css.indexOf('@container fleet (min-width: 680px)'), css.indexOf('@container fleet (min-width: 920px)'));
+    assert.match(tabletBlock, /\.fleet-upper \{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*minmax\(250px,\s*280px\)/);
     assert.match(tabletBlock, /\.fleet-span-side \{[^}]*grid-column:\s*2;/);
-    assert.match(tabletBlock, /\.fleet-span-side \{[^}]*grid-row:\s*1\s*\/\s*span\s*2;/);
-    assert.match(tabletBlock, /\.fleet-span-full \{[^}]*grid-column:\s*1\s*\/\s*-1/);
+    assert.doesNotMatch(tabletBlock, /\.fleet-span-side \{[^}]*grid-row:\s*1\s*\/\s*span\s*2;/);
     assert.match(tabletBlock, /\.fleet-span-main \{[^}]*grid-column:\s*1;/);
     assert.match(tabletBlock, /\.fleet-docs-inline \{[^}]*display:\s*block/);
     assert.match(tabletBlock, /\.fleet-docs-stack \{[^}]*display:\s*none/);
     assert.match(tabletBlock, /\.fleet-span-side \.fleet-profit-figure/);
     assert.match(tabletBlock, /\.fleet-loads-optional/);
+});
+
+test('playwright: built Next CSS keeps KPI-to-split gap tight and Latest Loads full width at 1180×820', async () => {
+    const cssDir = path.join(root, '.next/static/css');
+    const cssInline = readdirSync(cssDir)
+        .filter((name) => name.endsWith('.css'))
+        .map((name) => readFileSync(path.join(cssDir, name), 'utf8'))
+        .join('\n');
+    assert.ok(cssInline.length > 0, 'missing .next/static/css — run npm run build first');
+
+    const now = new Date(2026, 11, 20, 12, 0, 0);
+    const metrics = buildFleetOverviewMetrics({
+        loads: [sampleLoad({ id: 'only' })],
+        fleetTruckCount: 1,
+        truckUnitLabel: '104',
+        members: new Map(),
+        compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, operators: [] },
+        now,
+    });
+    const body = renderToStaticMarkup(
+        createElement(
+            AppRouterContext.Provider,
+            { value: router as never },
+            createElement(Provider, { store: reduxStore() } as never, createElement(ComponentsDashboardFleetOverview, { metrics, showBreadcrumb: false })),
+        ),
+    );
+
+    const shellCss = `
+body { margin: 0; background: #0e1726; color: #e0e6ed; }
+.main-content { margin-left: 260px; width: calc(100% - 260px); padding: 1.5rem; box-sizing: border-box; }
+`;
+    const htmlPath = path.join(root, '.tmp/dashboard-spacing-1180.html');
+    mkdirSync(path.dirname(htmlPath), { recursive: true });
+    writeFileSync(
+        htmlPath,
+        `<!DOCTYPE html>
+<html lang="en" class="dark"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<style>${cssInline}\n${shellCss}</style></head>
+<body class="dark">${body}</body></html>`,
+    );
+
+    const { chromium } = await import('playwright');
+    const artifactDir = '/opt/cursor/artifacts';
+    mkdirSync(artifactDir, { recursive: true });
+    const browser = await chromium.launch();
+    const page = await browser.newPage({ viewport: { width: 1180, height: 820 }, colorScheme: 'dark' });
+    try {
+        await page.goto(`file://${htmlPath}`);
+        const layout = await page.evaluate(() => {
+            const kpi = document.querySelector('.fleet-kpi');
+            const split = document.querySelector('.fleet-split');
+            const grid = document.querySelector('.fleet-overview-grid');
+            const loads = document.querySelector('.fleet-span-full');
+            if (!kpi || !split || !grid || !loads) {
+                return { ok: false as const, reason: 'missing fleet nodes' };
+            }
+            const gap = split.getBoundingClientRect().top - kpi.getBoundingClientRect().bottom;
+            const gridWidth = grid.getBoundingClientRect().width;
+            const loadsWidth = loads.getBoundingClientRect().width;
+            return { ok: true as const, gap, gridWidth, loadsWidth };
+        });
+        assert.equal(layout.ok, true, !layout.ok ? layout.reason : '');
+        if (layout.ok) {
+            assert.ok(layout.gap <= 28, `KPI to Profit Map gap ${layout.gap}px`);
+            assert.ok(Math.abs(layout.loadsWidth - layout.gridWidth) <= 2, `Latest Loads width ${layout.loadsWidth} vs grid ${layout.gridWidth}`);
+        }
+        await page.screenshot({ path: path.join(artifactDir, 'dashboard-spacing-1180.png'), fullPage: false });
+    } finally {
+        await browser.close();
+    }
 });

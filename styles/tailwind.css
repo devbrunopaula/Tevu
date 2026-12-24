@@ -1433,6 +1433,13 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
     gap: 1.25rem;
     padding-top: 0;
 }
+.fleet-upper {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    min-width: 0;
+    max-width: 100%;
+}
 .fleet-span-main,
 .fleet-span-full,
 .fleet-span-side,
@@ -1477,20 +1484,17 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
 /* Tablet / iPad landscape only (1024px+ viewport) with the 260px sidebar open (~680–919px content container). Portrait stays full-width 1-col. */
 @media (min-width: 1024px) {
 @container fleet (min-width: 680px) and (max-width: 919px) {
-    .fleet-overview-grid {
+    .fleet-upper {
         grid-template-columns: minmax(0, 1fr) minmax(250px, 280px);
-        grid-template-rows: auto auto auto;
         align-items: start;
-    }
-    .fleet-span-main {
-        grid-column: 1;
-    }
-    .fleet-span-full {
-        grid-column: 1 / -1;
     }
     .fleet-span-side {
         grid-column: 2;
-        grid-row: 1 / span 2;
+        grid-row: 1;
+    }
+    .fleet-span-main {
+        grid-column: 1;
+        grid-row: 1;
     }
     .fleet-docs-inline {
         display: block;
@@ -1593,19 +1597,17 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
 }
 
 @container fleet (min-width: 920px) {
-    .fleet-overview-grid {
+    .fleet-upper {
         grid-template-columns: minmax(0, 1fr) minmax(340px, 380px);
-        grid-template-rows: auto auto auto;
+        align-items: start;
     }
     .fleet-span-main {
         grid-column: 1;
-    }
-    .fleet-span-full {
-        grid-column: 1 / -1;
+        grid-row: 1;
     }
     .fleet-span-side {
         grid-column: 2;
-        grid-row: 1 / span 2;
+        grid-row: 1;
     }
     /* iPad landscape & medium containers (920px–1239px): keep 2 cards side by side + Revenue full width so nothing squishes. */
     .fleet-split {
