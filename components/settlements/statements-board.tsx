@@ -1,6 +1,7 @@
 'use client';
 
 import { approveSettlement, markSettlementPaid } from '@/app/(defaults)/settlements/actions';
+import { SettlementPdfDownloadLink } from '@/components/settlements/settlement-pdf-download-link';
 import { SettlementStatusPill } from '@/components/settlements/status-pill';
 import { formatCents } from '@/lib/ratecon-parser';
 import { DRIVER_TYPE_LABELS, SETTLEMENT_STATUSES, type DriverType, type SettlementRecord, type SettlementStatus, type SettlementViewMode } from '@/lib/settlements/types';
@@ -195,9 +196,7 @@ export function StatementsBoard({
                                         Mark Paid
                                     </button>
                                 ) : null}
-                                <Link href={`/settlements/${row.id}?print=1`} className="text-primary hover:underline">
-                                    Print/PDF
-                                </Link>
+                                <SettlementPdfDownloadLink settlementId={row.id} />
                             </div>
                         </div>
                     ))
@@ -259,9 +258,7 @@ export function StatementsBoard({
                                                         Mark Paid
                                                     </button>
                                                 ) : null}
-                                                <Link href={`/settlements/${row.id}?print=1`} className="text-primary hover:underline">
-                                                    Print/PDF
-                                                </Link>
+                                                <SettlementPdfDownloadLink settlementId={row.id} />
                                             </div>
                                         </td>
                                     </tr>

@@ -3182,7 +3182,16 @@ html[dir='rtl'] .bruno-panel {
     }
 }
 
-/* Tevu global toast stack */
+/* Tevu global toast stack — opaque surfaces compiled into production CSS */
+.tevu-toast-host {
+    @apply z-[9999];
+}
+.tevu-toast-item {
+    @apply bg-white dark:bg-[#1B2E4B];
+}
+.tevu-toast-message {
+    @apply text-[#0E1726] dark:text-white;
+}
 .tevu-toast-host .tevu-toast-item {
     animation: tevu-toast-in 220ms ease-out;
 }

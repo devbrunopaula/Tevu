@@ -10,29 +10,29 @@ import clsx from 'clsx';
 import { useSyncExternalStore } from 'react';
 
 const TOAST_PANEL_BASE =
-    'border border-l-4 bg-white text-[#0E1726] shadow-lg dark:bg-[#1B2E4B] dark:text-white dark:border-[#2A3F5F] dark:shadow-xl';
+    'border border-l-4 border-[#e0e6ed] shadow-xl dark:border-[#324667]';
 
 const VARIANT_STYLES: Record<
     ToastVariant,
     { accent: string; icon: string; Icon: typeof IconCircleCheck }
 > = {
     success: {
-        accent: 'border-slate-200 border-l-[#00AB55] dark:border-[#2A3F5F] dark:border-l-[#34D399]',
+        accent: 'border-l-[#00AB55] dark:border-l-[#34D399]',
         icon: 'text-[#00AB55] dark:text-[#34D399]',
         Icon: IconCircleCheck,
     },
     error: {
-        accent: 'border-slate-200 border-l-[#E7515A] dark:border-[#2A3F5F] dark:border-l-[#F87171]',
+        accent: 'border-l-[#E7515A] dark:border-l-[#F87171]',
         icon: 'text-[#E7515A] dark:text-[#F87171]',
         Icon: IconXCircle,
     },
     warning: {
-        accent: 'border-slate-200 border-l-[#E2A03F] dark:border-[#2A3F5F] dark:border-l-[#FBBF24]',
+        accent: 'border-l-[#E2A03F] dark:border-l-[#FBBF24]',
         icon: 'text-[#E2A03F] dark:text-[#FBBF24]',
         Icon: IconInfoTriangle,
     },
     info: {
-        accent: 'border-slate-200 border-l-[#2889FE] dark:border-[#2A3F5F] dark:border-l-[#2889FE]',
+        accent: 'border-l-[#2889FE] dark:border-l-[#2889FE]',
         icon: 'text-[#2889FE] dark:text-[#60A5FA]',
         Icon: IconInfoCircle,
     },
@@ -54,10 +54,10 @@ function ToastItemView({ record }: { record: ToastRecord }) {
             onPointerLeave={() => resumeToast(record.id)}
         >
             <Icon className={clsx('mt-0.5 h-5 w-5 shrink-0', icon)} aria-hidden />
-            <p className="min-w-0 flex-1 text-sm font-semibold leading-snug">{record.message}</p>
+            <p className="tevu-toast-message min-w-0 flex-1 text-sm font-semibold leading-snug text-[#0E1726] dark:text-white">{record.message}</p>
             <button
                 type="button"
-                className="shrink-0 rounded p-0.5 text-[#0E1726]/60 transition hover:text-[#0E1726] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2889FE]/40 dark:text-white/60 dark:hover:text-white"
+                className="tevu-toast-dismiss shrink-0 rounded p-0.5 text-[#506690] transition hover:text-[#0E1726] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2889FE]/40 dark:text-[#e0e6ed] dark:hover:text-white"
                 aria-label="Dismiss notification"
                 onClick={() => dismissToast(record.id)}
             >
@@ -72,7 +72,7 @@ export function TevuToastHost() {
 
     return (
         <div
-            className="tevu-toast-host pointer-events-none fixed z-[70] flex max-h-[min(100dvh,100vh)] flex-col items-center gap-2 overflow-hidden p-0 top-16 left-4 right-4 md:top-4 md:left-auto md:right-4 md:w-full md:max-w-sm md:items-end"
+            className="tevu-toast-host pointer-events-none fixed isolate z-[9999] flex max-h-[min(100dvh,100vh)] flex-col items-center gap-2 overflow-hidden p-0 top-16 left-4 right-4 md:top-4 md:left-auto md:right-4 md:w-full md:max-w-sm md:items-end"
             aria-label="Notifications"
         >
             {toasts.map((record) => (
