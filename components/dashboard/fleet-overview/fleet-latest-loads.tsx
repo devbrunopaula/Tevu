@@ -3,11 +3,13 @@
 import IconBox from '@/components/icon/icon-box';
 import IconCaretDown from '@/components/icon/icon-caret-down';
 import { ResizableColumnHeader } from '@/components/table/resizable-column-header';
+import { useFillTableColumnWidths } from '@/hooks/use-fill-table-column-widths';
 import { usePersistentColumnWidths } from '@/hooks/use-persistent-column-widths';
 import { fetchDashboardLatestLoadsColumns, saveDashboardLatestLoadsColumns } from '@/lib/account/client-loads-column-widths';
 import type { FleetLatestLoadRow, FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
 import type { LoadStatus } from '@/lib/loads/dispatch';
 import type { ColumnWidthDef } from '@/lib/table/column-width-persistence';
+import { filledTableLayoutMode, tableColumnWidthStyle } from '@/lib/table/fill-table-column-layout';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
@@ -39,12 +41,15 @@ const COLUMN_META: Array<{
     { id: 'status', label: 'Status' },
     { id: 'agent', label: 'Agent' },
     { id: 'deliveryLabel', label: 'Delivery' },
-    { id: 'loadedMiles', label: 'Miles' },
-    { id: 'grossCents', label: 'Rate' },
-    { id: 'rpm', label: 'RPM' },
-    { id: 'truckLabel', label: 'Truck' },
-    { id: 'driverName', label: 'Driver', thClass: '!pr-3' },
+    { id: 'loadedMiles', label: 'Miles', thClass: 'fleet-loads-optional' },
+    { id: 'grossCents', label: 'Rate', thClass: 'fleet-loads-optional' },
+    { id: 'rpm', label: 'RPM', thClass: 'fleet-loads-optional' },
+    { id: 'truckLabel', label: 'Truck', thClass: 'fleet-loads-optional' },
+    { id: 'driverName', label: 'Driver', thClass: 'fleet-loads-optional !pr-3' },
 ];
+
+const OPTIONAL_COLUMN_IDS = new Set<LatestLoadSortKey>(['loadedMiles', 'grossCents', 'rpm', 'truckLabel', 'driverName']);
+const COMPACT_LOADS_WIDTH_PX = 640;
 
 function openLoad(router: ReturnType<typeof useRouter>, id: string) {
     router.push(`/loads/${id}`);
@@ -222,7 +227,7 @@ export default function FleetLatestLoads({ metrics }: { metrics: FleetOverviewMe
     };
 
     return (
-        <div className="fleet-loads panel border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
+        <div className="fleet-loads panel min-w-0 max-w-full overflow-hidden border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
             <div className="flex items-center justify-between px-5 py-4">
                 <div className="flex items-center gap-2">
                     <IconBox className="h-5 w-5 text-primary" />
@@ -252,7 +257,7 @@ export default function FleetLatestLoads({ metrics }: { metrics: FleetOverviewMe
                 <LatestLoadsEmpty />
             ) : (
                 <>
-                    <div className="fleet-loads-table px-4 pb-4">
+                    <div className="fleet-loads-table min-w-0 max-w-full px-4 pb-4">
                         <LatestLoadsDesktopTable rows={metrics.latestLoads} visibleColumns={visibleColumns} />
                     </div>
                     <div className="fleet-loads-cards px-3 pb-3">
@@ -341,12 +346,13 @@ function SortableHeaderButton({
 
 function LatestLoadsDesktopTable({ rows, visibleColumns }: { rows: FleetLatestLoadRow[]; visibleColumns: LatestLoadSortKey[] }) {
     const visibleSet = useMemo(() => new Set(visibleColumns), [visibleColumns]);
-    const activeColumns = useMemo(() => COLUMN_META.filter((c) => visibleSet.has(c.id)), [visibleSet]);
+    const usingDefaultColumns = visibleColumns.length === DEFAULT_VISIBLE_COLUMNS.length && DEFAULT_VISIBLE_COLUMNS.every((id) => visibleSet.has(id));
     const router = useRouter();
     const [sortKey, setSortKey] = useState<LatestLoadSortKey | null>(null);
     const [sortDir, setSortDir] = useState<SortDirection>('asc');
+    const [compact, setCompact] = useState(false);
 
-    const { widths, getWidth, beginResize, onResizeDoubleClick, activeResizeColumnId } = usePersistentColumnWidths({
+    const { getWidth, beginResize, onResizeDoubleClick, activeResizeColumnId, isCustom } = usePersistentColumnWidths({
         tableId: 'dashboard-latest-loads',
         userId: 'current',
         tenantId: 'default',
@@ -373,18 +379,70 @@ function LatestLoadsDesktopTable({ rows, visibleColumns }: { rows: FleetLatestLo
         });
     }, [rows, sortKey, sortDir]);
 
-    const hasCustomWidths = Object.keys(widths).length > 0;
+    const activeColumns = useMemo(() => {
+        const selected = COLUMN_META.filter((c) => visibleSet.has(c.id));
+        if (!compact || !usingDefaultColumns) {
+            return selected;
+        }
+        return selected.filter((c) => !OPTIONAL_COLUMN_IDS.has(c.id));
+    }, [compact, usingDefaultColumns, visibleSet]);
+    const layoutSet = useMemo(() => new Set(activeColumns.map((c) => c.id)), [activeColumns]);
+    const layoutColumnIds = useMemo(() => activeColumns.map((col) => col.id), [activeColumns]);
+    const baseWidths = useMemo(() => {
+        const out: Record<string, number> = {};
+        for (const id of layoutColumnIds) {
+            out[id] = getWidth(id);
+        }
+        return out;
+    }, [getWidth, layoutColumnIds]);
+    const { containerRef, filledWidths, fillToContainer } = useFillTableColumnWidths(
+        baseWidths,
+        layoutColumnIds,
+        !isCustom,
+        undefined,
+        !isCustom,
+    );
+
+    useEffect(() => {
+        const element = containerRef.current;
+        if (!element) {
+            return;
+        }
+        const apply = () => setCompact(element.clientWidth > 0 && element.clientWidth < COMPACT_LOADS_WIDTH_PX);
+        apply();
+        const observer = new ResizeObserver(apply);
+        observer.observe(element);
+        window.addEventListener('orientationchange', apply);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('orientationchange', apply);
+        };
+    }, [containerRef]);
+
+    const widthFor = (id: LatestLoadSortKey) => filledWidths[id] ?? getWidth(id);
+    const widthSum = layoutColumnIds.reduce((total, id) => total + widthFor(id), 0);
+    const widthLayout = filledTableLayoutMode(fillToContainer || !isCustom);
+    const colWidth = (id: LatestLoadSortKey) => tableColumnWidthStyle(widthFor(id), widthSum, widthLayout);
+    const tableClass =
+        widthLayout === 'percent'
+            ? 'table-hover w-full table-fixed text-[13px] [&_td]:!px-2 [&_td]:!py-3 [&_th]:!px-2 [&_th]:!py-3 [&_th]:whitespace-nowrap'
+            : 'table-hover w-full text-[13px] [&_td]:!px-2 [&_td]:!py-3 [&_th]:!px-2 [&_th]:!py-3 [&_th]:whitespace-nowrap';
 
     return (
-        <div className={`min-w-0 ${activeResizeColumnId ? 'overflow-x-hidden select-none' : 'overflow-x-auto'}`}>
-            <table className="table-hover w-full text-[13px] [&_td]:!px-2 [&_td]:!py-3 [&_th]:!px-2 [&_th]:!py-3 [&_th]:whitespace-nowrap">
+        <div ref={containerRef} className={`min-w-0 max-w-full ${activeResizeColumnId ? 'overflow-x-hidden select-none' : isCustom ? 'overflow-x-auto' : 'overflow-x-hidden'}`}>
+            <table className={tableClass}>
+                <colgroup>
+                    {activeColumns.map((col) => (
+                        <col key={col.id} className={OPTIONAL_COLUMN_IDS.has(col.id) ? 'fleet-loads-optional' : undefined} style={colWidth(col.id)} />
+                    ))}
+                </colgroup>
                 <thead>
                     <tr>
                         {activeColumns.map((col) => (
                             <th
                                 key={col.id}
                                 className={`${col.thClass ?? ''} !bg-[#f6f8fa] dark:!bg-[#1a2941]`}
-                                style={hasCustomWidths && widths[col.id] ? { width: `${getWidth(col.id)}px` } : undefined}
+                                style={colWidth(col.id)}
                                 aria-sort={sortKey === col.id ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
                             >
                                 <ResizableColumnHeader
@@ -415,7 +473,7 @@ function LatestLoadsDesktopTable({ rows, visibleColumns }: { rows: FleetLatestLo
                             onClick={() => openLoad(router, row.id)}
                             onKeyDown={(event) => loadKeyDown(event, router, row.id)}
                         >
-                            {visibleSet.has('loadNumber') && (
+                            {layoutSet.has('loadNumber') && (
                                 <td className="relative truncate whitespace-nowrap !pl-3">
                                     <StatusTick status={row.status} />
                                     <Link
@@ -427,46 +485,46 @@ function LatestLoadsDesktopTable({ rows, visibleColumns }: { rows: FleetLatestLo
                                     </Link>
                                 </td>
                             )}
-                            {visibleSet.has('route') && (
+                            {layoutSet.has('route') && (
                                 <td className="fleet-loads-route max-w-[240px] truncate whitespace-nowrap font-semibold text-[#3b3f5c] dark:text-white-dark" title={row.route}>
                                     {row.route}
                                 </td>
                             )}
-                            {visibleSet.has('status') && (
+                            {layoutSet.has('status') && (
                                 <td className="overflow-hidden whitespace-nowrap">
                                     <LoadStatusBadge status={row.status} />
                                 </td>
                             )}
-                            {visibleSet.has('agent') && (
+                            {layoutSet.has('agent') && (
                                 <td className="truncate whitespace-nowrap font-semibold text-[#3b3f5c] dark:text-white-dark" title={row.agent}>
                                     {row.agent}
                                 </td>
                             )}
-                            {visibleSet.has('deliveryLabel') && (
+                            {layoutSet.has('deliveryLabel') && (
                                 <td className="truncate whitespace-nowrap font-normal text-[#888ea8]">{row.deliveryLabel}</td>
                             )}
-                            {visibleSet.has('loadedMiles') && (
-                                <td className="truncate whitespace-nowrap font-semibold tabular-nums text-[#3b3f5c] dark:text-white-dark">
+                            {layoutSet.has('loadedMiles') && (
+                                <td className="fleet-loads-optional truncate whitespace-nowrap font-semibold tabular-nums text-[#3b3f5c] dark:text-white-dark">
                                     {row.loadedMiles != null ? `${Math.round(row.loadedMiles).toLocaleString()} mi` : '—'}
                                 </td>
                             )}
-                            {visibleSet.has('grossCents') && (
-                                <td className="truncate whitespace-nowrap font-bold tabular-nums text-[#0e1726] dark:text-white-light">
+                            {layoutSet.has('grossCents') && (
+                                <td className="fleet-loads-optional truncate whitespace-nowrap font-bold tabular-nums text-[#0e1726] dark:text-white-light">
                                     {row.grossCents != null ? `$${Math.round(row.grossCents / 100).toLocaleString()}` : '—'}
                                 </td>
                             )}
-                            {visibleSet.has('rpm') && (
-                                <td className="truncate whitespace-nowrap font-semibold tabular-nums text-success">
+                            {layoutSet.has('rpm') && (
+                                <td className="fleet-loads-optional truncate whitespace-nowrap font-semibold tabular-nums text-success">
                                     {row.rpm != null ? `$${row.rpm.toFixed(2)}/mi` : '—'}
                                 </td>
                             )}
-                            {visibleSet.has('truckLabel') && (
-                                <td className="truncate whitespace-nowrap" title={row.truckLabel}>
+                            {layoutSet.has('truckLabel') && (
+                                <td className="fleet-loads-optional truncate whitespace-nowrap" title={row.truckLabel}>
                                     <span className="font-semibold text-primary">{row.truckLabel}</span>
                                 </td>
                             )}
-                            {visibleSet.has('driverName') && (
-                                <td className="!pr-3">
+                            {layoutSet.has('driverName') && (
+                                <td className="fleet-loads-optional !pr-3">
                                     <DriverAvatar row={row} />
                                 </td>
                             )}

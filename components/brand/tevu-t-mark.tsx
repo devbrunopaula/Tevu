@@ -25,6 +25,9 @@ export function TevuTMark({ className = '', tone = 'light-bg', animated = false,
             <svg
                 xmlns="http://www.w3.org/2000/svg"
                 viewBox={TEVU_MARK_VIEWBOX}
+                width={221.59}
+                height={210}
+                preserveAspectRatio="xMidYMid meet"
                 className={rootClass}
                 role={title ? 'img' : undefined}
                 aria-hidden={title ? undefined : true}
@@ -48,6 +51,9 @@ export function TevuTMark({ className = '', tone = 'light-bg', animated = false,
         <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox={TEVU_MARK_VIEWBOX}
+            width={221.59}
+            height={210}
+            preserveAspectRatio="xMidYMid meet"
             className={rootClass}
             role={title ? 'img' : undefined}
             aria-hidden={title ? undefined : true}

@@ -12,7 +12,7 @@ import { decideAccess, isPublicPath, isUngatedAssetPath } from '../lib/auth/acce
 import { isEmailVerified } from '../lib/auth/verified-email';
 import { documentShellFromAccess } from '../lib/auth/document-shell';
 import { startPair } from '../lib/auth/parallel-lookups';
-import { IPAD_SPLASH_BACKGROUND, IPAD_STARTUP_IMAGES } from '../lib/pwa/ipad-startup-images';
+import { APPLE_STARTUP_IMAGES, IPAD_SPLASH_BACKGROUND, IPAD_STARTUP_IMAGES, IPHONE_STARTUP_IMAGES } from '../lib/pwa/ipad-startup-images';
 import { DEFAULT_LAYOUT } from '../lib/theme/layout';
 
 const root = process.cwd();
@@ -28,28 +28,30 @@ function pngSize(relativePath: string) {
 
 test('startup images cover modern iPads in both orientations on the Tevu background', async () => {
     assert.equal(IPAD_SPLASH_BACKGROUND, '#001C56');
-    assert.equal(IPAD_STARTUP_IMAGES.length, 22);
+    assert.equal(IPAD_STARTUP_IMAGES.length, 39);
     const seen = new Set<string>();
     for (const image of IPAD_STARTUP_IMAGES) {
-        assert.equal(seen.has(image.url), false);
-        seen.add(image.url);
+        const key = `${image.url}|${image.media}`;
+        assert.equal(seen.has(key), false);
+        seen.add(key);
         assert.match(image.url, /^\/splash\/ipad-.+\.png$/);
         assert.match(image.media, /device-width: \d+px/);
         assert.match(image.media, /device-height: \d+px/);
         assert.match(image.media, /-webkit-device-pixel-ratio: 2/);
+        assert.doesNotMatch(image.media, /,/);
         if (image.media.includes('orientation: landscape')) {
-            assert.match(
-                image.media,
-                /device-width: \d+px\) and \(device-height: \d+px\).+orientation: landscape.+device-width: \d+px\) and \(device-height: \d+px\).+orientation: landscape/,
-                `landscape entry must include portrait-ordered and swapped device queries: ${image.url}`,
-            );
+            assert.match(image.media, /orientation: landscape/);
+            assert.equal(image.width > image.height, true, image.url);
         } else {
             assert.match(image.media, /orientation: portrait/);
+            assert.equal(image.height > image.width, true, image.url);
         }
+        const declaredRatio = image.width / image.height;
         assert.equal(image.width % 2, 0);
         assert.equal(image.height % 2, 0);
         const file = pngSize(`public${image.url}`);
         assert.deepEqual({ width: file.width, height: file.height }, { width: image.width, height: image.height });
+        assert.equal(Math.abs(file.width / file.height - declaredRatio) < 0.001, true, image.url);
         assert.equal(file.bytes < 400_000, true, image.url);
         const corner = await sharp(path.join(root, `public${image.url}`))
             .extract({ left: 0, top: 0, width: 1, height: 1 })
@@ -68,6 +70,36 @@ test('startup images cover modern iPads in both orientations on the Tevu backgro
     assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-height: 1384px')), true);
     assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 1192px')), true);
     assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 1202px')), true);
+    assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 768px') && image.media.includes('device-height: 1024px')), true);
+    assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 834px') && image.media.includes('device-height: 1112px')), true);
+    const landscape11 = IPAD_STARTUP_IMAGES.filter((image) => image.url === '/splash/ipad-11-landscape.png');
+    assert.equal(landscape11.length, 2);
+    assert.equal(landscape11.some((image) => image.media.includes('device-width: 834px') && image.media.includes('device-height: 1194px')), true);
+    assert.equal(landscape11.some((image) => image.media.includes('device-width: 1194px') && image.media.includes('device-height: 834px')), true);
+});
+
+test('iPhone startup images keep portrait and landscape aspect ratios without comma media lists', async () => {
+    assert.equal(IPHONE_STARTUP_IMAGES.length, 39);
+    assert.equal(APPLE_STARTUP_IMAGES.length, IPAD_STARTUP_IMAGES.length + IPHONE_STARTUP_IMAGES.length);
+    for (const image of IPHONE_STARTUP_IMAGES) {
+        assert.match(image.url, /^\/splash\/iphone-.+\.png$/);
+        assert.doesNotMatch(image.media, /,/);
+        assert.match(image.media, /-webkit-device-pixel-ratio: [23]/);
+        if (image.media.includes('orientation: landscape')) {
+            assert.equal(image.width > image.height, true, image.url);
+        } else {
+            assert.equal(image.height > image.width, true, image.url);
+        }
+        const file = pngSize(`public${image.url}`);
+        assert.deepEqual({ width: file.width, height: file.height }, { width: image.width, height: image.height });
+        const corner = await sharp(path.join(root, `public${image.url}`))
+            .extract({ left: 0, top: 0, width: 1, height: 1 })
+            .raw()
+            .toBuffer();
+        assert.deepEqual([corner[0], corner[1], corner[2]], [0, 28, 86]);
+    }
+    assert.equal(IPHONE_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 390px') && image.media.includes('device-height: 844px')), true);
+    assert.equal(IPHONE_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 844px') && image.media.includes('device-height: 390px') && image.media.includes('orientation: landscape')), true);
 });
 
 test('the document shell can paint before an access lookup finishes', () => {
@@ -229,7 +261,7 @@ test('the first HTML shell streams the Option 1 Tevu loader instead of waiting o
     assert.doesNotMatch(root, /await getAccessContext|await getShellAccess/);
     assert.match(root, /peekShellAccess/);
     assert.match(root, /<Suspense fallback=\{<LaunchLoader/);
-    assert.match(root, /startupImage: IPAD_STARTUP_IMAGES/);
+    assert.match(root, /startupImage: APPLE_STARTUP_IMAGES/);
     assert.match(read('app/loading.tsx'), /LaunchLoader/);
     assert.doesNotMatch(read('app/loading.tsx'), />Loading\.\.\.</);
 

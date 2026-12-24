@@ -1421,6 +1421,8 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
 .fleet-overview {
     container-type: inline-size;
     container-name: fleet;
+    min-width: 0;
+    max-width: 100%;
 }
 .fleet-overview-grid {
     display: grid;
@@ -1449,6 +1451,20 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
 }
 .fleet-profit {
     container-type: inline-size;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+}
+.fleet-chart-slot {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+}
+.fleet-chart-slot .apexcharts-canvas,
+.fleet-chart-slot .apexcharts-svg,
+.fleet-profit .apexcharts-canvas,
+.fleet-profit .apexcharts-svg {
+    max-width: 100% !important;
 }
 .fleet-profit-figure {
     font-size: clamp(20px, 7.5cqi, 26px);
@@ -1691,7 +1707,7 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
 }
-@container kpi (min-width: 520px) and (max-width: 759px) {
+@container kpi (min-width: 520px) and (max-width: 559px) {
     .fleet-kpi-solo-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -1699,21 +1715,22 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
         grid-column: span 2 / span 2;
     }
 }
-@container kpi (min-width: 760px) {
-    .fleet-kpi-solo-grid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .fleet-kpi-solo-third {
-        grid-column: auto;
-    }
-}
-@media (min-width: 1024px) {
+@container kpi (min-width: 560px) {
     .fleet-kpi-solo-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 0.75rem;
     }
     .fleet-kpi-solo-third {
         grid-column: auto;
+    }
+}
+@container kpi (max-width: 759px) {
+    .fleet-kpi-solo-grid article {
+        min-width: 0;
+    }
+    .fleet-kpi-solo-grid [data-kpi-figure] {
+        font-size: 1rem;
+        line-height: 1.2;
     }
 }
 @media (min-width: 1280px) {
@@ -1766,6 +1783,9 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
 .fleet-loads {
     container-type: inline-size;
     container-name: loads;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
 }
 .fleet-loads-cards {
     display: block;
@@ -1781,7 +1801,7 @@ table.table-hover tbody tr.mailbox-desktop-row:focus-within {
         display: block;
     }
 }
-@container loads (max-width: 560px) {
+@container loads (max-width: 639px) {
     .fleet-loads-optional {
         display: none;
     }

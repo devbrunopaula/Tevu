@@ -7,6 +7,7 @@ import IconHorizontalDots from '@/components/icon/icon-horizontal-dots';
 import { LOAD_STATUS_LABELS, type LoadStatus } from '@/lib/loads/dispatch';
 import type { ApexOptions } from 'apexcharts';
 import dynamic from 'next/dynamic';
+import { useEffect, useRef, useState } from 'react';
 
 const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
@@ -117,21 +118,64 @@ export function FleetChartSlot({
     chartKey: string;
     emptyLabel?: string;
 }) {
+    const slotRef = useRef<HTMLDivElement>(null);
+    const [slotWidth, setSlotWidth] = useState(0);
+
+    useEffect(() => {
+        const element = slotRef.current;
+        if (!element) {
+            return;
+        }
+        const apply = () => {
+            const next = Math.max(0, Math.floor(element.clientWidth));
+            setSlotWidth((current) => (current === next ? current : next));
+        };
+        apply();
+        const observer = new ResizeObserver(apply);
+        observer.observe(element);
+        window.addEventListener('orientationchange', apply);
+        window.addEventListener('resize', apply);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('orientationchange', apply);
+            window.removeEventListener('resize', apply);
+        };
+    }, [ready, height, chartKey]);
+
+    const sizedOptions: ApexOptions = {
+        ...options,
+        chart: {
+            ...options.chart,
+            redrawOnParentResize: true,
+            redrawOnWindowResize: true,
+        },
+    };
+
     if (!ready) {
         return (
-            <div className="grid place-content-center bg-white-light/30 dark:bg-dark dark:bg-opacity-[0.08]" style={{ minHeight: height }}>
+            <div ref={slotRef} className="fleet-chart-slot grid min-w-0 w-full max-w-full place-content-center overflow-hidden bg-white-light/30 dark:bg-dark dark:bg-opacity-[0.08]" style={{ minHeight: height }}>
                 <TevuLoader size="sm" centered={false} label="Loading chart" />
             </div>
         );
     }
     if (emptyLabel && (!series || (Array.isArray(series) && series.every((entry) => (Array.isArray(entry) ? entry.length === 0 : !entry))))) {
         return (
-            <div className="flex items-center justify-center text-xs text-white-dark" style={{ minHeight: height }}>
+            <div ref={slotRef} className="fleet-chart-slot flex min-w-0 w-full max-w-full items-center justify-center overflow-hidden text-xs text-white-dark" style={{ minHeight: height }}>
                 {emptyLabel}
             </div>
         );
     }
-    return <ReactApexChart key={chartKey} series={series} options={options} type={type} height={height} width="100%" />;
+    return (
+        <div ref={slotRef} className="fleet-chart-slot min-w-0 w-full max-w-full overflow-hidden">
+            {slotWidth > 0 ? (
+                <ReactApexChart key={`${chartKey}-${slotWidth}`} series={series} options={sizedOptions} type={type} height={height} width={slotWidth} />
+            ) : (
+                <div className="grid place-content-center" style={{ minHeight: height }}>
+                    <TevuLoader size="sm" centered={false} label="Loading chart" />
+                </div>
+            )}
+        </div>
+    );
 }
 
 export function loadStatusBadgeClass(status: LoadStatus): string {
