@@ -19,7 +19,7 @@ export const navItems: NavItem[] = [
     { href: '/', key: 'dashboard', Icon: IconMenuDashboard },
     { href: '/loads', key: 'loads', Icon: IconTruck },
     { href: '/fuel', key: 'fuel_ifta', Icon: IconDroplet },
-    { href: '/maintenance', key: 'maintenance', Icon: IconWheel },
+    { href: '/equipment', key: 'equipment_maintenance', Icon: IconWheel },
     { href: '/settlements', key: 'settlements', Icon: IconCashBanknotes },
     { href: '/settings', key: 'settings', Icon: IconSettings },
     { href: '/bco-driver-test', key: 'role_test', Icon: IconNotes },

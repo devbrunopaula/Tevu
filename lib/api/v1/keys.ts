@@ -30,7 +30,9 @@ export function isApiScope(value: string): value is ApiScope {
         value === 'costs:read' ||
         value === 'costs:write' ||
         value === 'settlements:read' ||
-        value === 'settlements:write'
+        value === 'settlements:write' ||
+        value === 'equipment:read' ||
+        value === 'equipment:write'
     );
 }
 

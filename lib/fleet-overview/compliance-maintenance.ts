@@ -82,7 +82,7 @@ export function buildComplianceMaintenanceSummary(source: ComplianceSource, now:
             subtitle: `Next service ${formatDueDate(source.pmServiceDueOn)}`,
             badgeLabel: badge.label,
             badgeTone: badge.tone,
-            href: '/maintenance',
+            href: '/equipment',
         });
     } else {
         rows.push({
@@ -91,7 +91,7 @@ export function buildComplianceMaintenanceSummary(source: ComplianceSource, now:
             subtitle: source.truckUnitLabel ? 'No service interval on file' : 'Configure preventive maintenance',
             badgeLabel: 'Not configured',
             badgeTone: 'neutral',
-            href: '/maintenance',
+            href: '/equipment',
         });
     }
 
@@ -104,7 +104,7 @@ export function buildComplianceMaintenanceSummary(source: ComplianceSource, now:
             subtitle: source.truckUnitLabel ? `Truck #${source.truckUnitLabel}` : 'Fleet truck',
             badgeLabel: badge.label,
             badgeTone: badge.tone,
-            href: '/maintenance',
+            href: '/equipment',
         });
     } else {
         rows.push({
@@ -113,7 +113,7 @@ export function buildComplianceMaintenanceSummary(source: ComplianceSource, now:
             subtitle: source.truckUnitLabel ? `Truck #${source.truckUnitLabel}` : 'Add truck details in Quick Setup',
             badgeLabel: source.truckUnitLabel ? 'Not scheduled' : 'Add truck',
             badgeTone: 'neutral',
-            href: '/maintenance',
+            href: '/equipment',
         });
     }
 

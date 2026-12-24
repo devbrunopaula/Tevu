@@ -79,7 +79,7 @@
 
     @media (hover: hover) and (pointer: fine) {
         .sidebar:hover .nav-item > a {
-            @apply w-auto;
+            @apply w-full;
         }
 
         .sidebar .nav-item > button,
@@ -200,7 +200,8 @@
         @apply max-md:ltr:translate-x-0 max-md:rtl:translate-x-0 md:w-[260px];
     }
     .collapsible-vertical.toggle-sidebar .sidebar .nav-item > a {
-        @apply w-auto;
+        @apply w-full;
+        padding-inline-end: 12px;
     }
     .collapsible-vertical.toggle-sidebar .main-container .main-content {
         @apply md:w-[calc(100%-260px)] md:ltr:ml-[260px] md:rtl:mr-[260px] lg:ltr:ml-[260px] lg:rtl:mr-[260px];

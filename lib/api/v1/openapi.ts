@@ -21,7 +21,7 @@ export const openApiDocument = {
         title: 'Tevu Public API',
         version: '1.0.0',
         description:
-            'Tevu Inc. REST API for loads, Profit Map, Cost Per Mile, fuel, ELD ingestion, IFTA, settlements, and webhooks. Operations marked **Live** are available today; **Planned** operations are documented for roadmap visibility.',
+            'Tevu Inc. REST API for loads, Profit Map, Cost Per Mile, fuel, ELD ingestion, IFTA, settlements, equipment and maintenance, and webhooks. Operations marked **Live** are available today; **Planned** operations are documented for roadmap visibility.',
         contact: {
             name: 'Tevu Inc.',
             url: 'https://tevu.app',
@@ -44,6 +44,7 @@ export const openApiDocument = {
         { name: 'ELD Ingestion', description: 'FMCSA CSV and ELD PDF imports. **Planned**', 'x-status': 'planned' },
         { name: 'IFTA', description: 'Quarterly IFTA reports and filings. **Planned**', 'x-status': 'planned' },
         { name: 'Settlements', description: 'Driver settlements, pay plans, and deductions. **Live**', 'x-status': 'live' },
+        { name: 'Equipment', description: 'Trucks, trailers, maintenance logs, PM schedules, and DVIR inspections. **Live**', 'x-status': 'live' },
         { name: 'Webhooks', description: 'Signed outbound event delivery. **Planned**', 'x-status': 'planned' },
     ],
     components: openApiComponents,

@@ -54,7 +54,7 @@ type SidebarIcon = ComponentType<{ className?: string }>;
 
 const APP_LINKS: Array<{ href: string; labelKey: string; Icon: SidebarIcon }> = [
     { href: '/fuel', labelKey: 'fuel_ifta', Icon: IconDroplet },
-    { href: '/maintenance', labelKey: 'maintenance', Icon: IconWheel },
+    { href: '/equipment', labelKey: 'equipment_maintenance', Icon: IconWheel },
     { href: '/settlements', labelKey: 'settlements', Icon: IconCashBanknotes },
 ];
 
@@ -71,9 +71,9 @@ function SidebarLink({ href, label, Icon, active }: { href: string; label: strin
     return (
         <li className="menu nav-item">
             <Link href={href} prefetch className={active ? 'active group' : 'group'} title={label} data-sidebar-tooltip={label}>
-                <div className="flex items-center">
+                <div className="flex min-w-0 w-full items-center">
                     <Icon className="shrink-0 group-hover:!text-primary" />
-                    <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{label}</span>
+                    <span className="sidebar-link-text min-w-0 flex-1 text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{label}</span>
                 </div>
             </Link>
         </li>

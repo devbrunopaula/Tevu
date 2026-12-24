@@ -173,6 +173,65 @@ export async function seedDemoDataForTenant(
         }
     }
 
+    const { data: existingDemoUnits } = await supabase.from('equipment_units').select('id').eq('tenant_id', tenantId).eq('is_demo', true);
+    if ((existingDemoUnits?.length ?? 0) > 0) {
+        counts.equipmentUnits = existingDemoUnits?.length ?? 0;
+        return { counts, error: null };
+    }
+
+    const unitRows = [
+        { tenant_id: tenantId, created_by: userId, unit_number: '101', unit_type: 'tractor', make: 'Freightliner', model: 'Cascadia', model_year: 2022, vin: '1FUJHHDR8NLAA1101', current_odometer: 412880, status: 'active', is_demo: true },
+        { tenant_id: tenantId, created_by: userId, unit_number: '108', unit_type: 'tractor', make: 'Kenworth', model: 'T680', model_year: 2021, vin: '1XKYDP9X8MJ21108', current_odometer: 388210, status: 'in_shop', is_demo: true },
+        { tenant_id: tenantId, created_by: userId, unit_number: '114', unit_type: 'tractor', make: 'Peterbilt', model: '579', model_year: 2023, vin: '1XPBD49X4PD31114', current_odometer: 198440, status: 'pm_due_soon', is_demo: true },
+        { tenant_id: tenantId, created_by: userId, unit_number: 'T-201', unit_type: 'trailer_dry_van', make: 'Utility', model: '4000D-X', model_year: 2020, current_odometer: 0, status: 'active', is_demo: true },
+        { tenant_id: tenantId, created_by: userId, unit_number: 'T-208', unit_type: 'trailer_reefer', make: 'Great Dane', model: 'Everest', model_year: 2022, current_odometer: 0, status: 'active', is_demo: true },
+    ];
+    const { data: insertedUnits, error: unitError } = await supabase.from('equipment_units').insert(unitRows).select('id, unit_number, current_odometer');
+    if (unitError) {
+        return { counts, error: unitError.message };
+    }
+    counts.equipmentUnits = insertedUnits?.length ?? 0;
+    const unitId = (number: string) => ((insertedUnits as { id: string; unit_number: string }[] | null) ?? []).find((row) => row.unit_number === number)?.id;
+    const today = now.toISOString().slice(0, 10);
+    const logRows = [
+        { tenant_id: tenantId, created_by: userId, unit_id: unitId('108'), service_date: today, category: 'brakes', title: 'Steer axle brake job', vendor_name: 'Lone Star Truck Care', odometer_at_service: 388210, cost_cents: 186000, status: 'in_shop', is_demo: true },
+        { tenant_id: tenantId, created_by: userId, unit_id: unitId('101'), service_date: '2026-11-14', category: 'preventive_maintenance', title: 'PM-A Oil & Filters', vendor_name: 'FleetPride', odometer_at_service: 398400, cost_cents: 64200, status: 'completed', is_demo: true },
+        { tenant_id: tenantId, created_by: userId, unit_id: unitId('114'), service_date: '2026-08-03', category: 'tires', title: 'Drive tire replacement', vendor_name: 'Southern Tire Mart', odometer_at_service: 176200, cost_cents: 214800, status: 'completed', is_demo: true },
+        { tenant_id: tenantId, created_by: userId, unit_id: unitId('T-208'), service_date: '2026-12-10', category: 'reefer', title: 'Reefer PM', vendor_name: 'Thermo King Dallas', cost_cents: 89000, status: 'completed', is_demo: true },
+        { tenant_id: tenantId, created_by: userId, unit_id: unitId('101'), service_date: '2026-04-18', category: 'dot_inspection', title: 'Annual DOT Inspection', vendor_name: 'TA Truck Service', odometer_at_service: 361020, cost_cents: 1288000, status: 'completed', is_demo: true },
+    ].filter((row) => row.unit_id);
+    if (logRows.length > 0) {
+        const { data: logs, error: logError } = await supabase.from('equipment_maintenance_logs').insert(logRows).select('id');
+        if (logError) {
+            return { counts, error: logError.message };
+        }
+        counts.equipmentLogs = logs?.length ?? 0;
+    }
+    const pmRows = [
+        { tenant_id: tenantId, unit_id: unitId('101'), service_name: 'PM-A Oil & Filters', interval_miles: 25000, last_performed_odometer: 398400, last_performed_on: '2026-11-14', next_due_odometer: 423400, is_demo: true },
+        { tenant_id: tenantId, unit_id: unitId('114'), service_name: 'PM-A Oil & Filters', interval_miles: 25000, last_performed_odometer: 175000, last_performed_on: '2026-07-02', next_due_odometer: 200000, is_demo: true },
+        { tenant_id: tenantId, unit_id: unitId('T-201'), service_name: 'Annual DOT Inspection', interval_days: 365, last_performed_on: '2026-01-20', next_due_on: '2027-01-20', is_demo: true },
+        { tenant_id: tenantId, unit_id: unitId('T-208'), service_name: 'Reefer PM', interval_days: 90, last_performed_on: '2026-12-10', next_due_on: '2027-03-10', is_demo: true },
+    ].filter((row) => row.unit_id);
+    if (pmRows.length > 0) {
+        const { data: pms, error: pmError } = await supabase.from('equipment_pm_schedules').insert(pmRows).select('id');
+        if (pmError) {
+            return { counts, error: pmError.message };
+        }
+        counts.equipmentPmSchedules = pms?.length ?? 0;
+    }
+    const dvirRows = [
+        { tenant_id: tenantId, unit_id: unitId('101'), driver_user_id: userId, inspection_type: 'pre_trip', odometer: 412880, status: 'pass', defects: [], is_demo: true },
+        { tenant_id: tenantId, unit_id: unitId('108'), driver_user_id: userId, inspection_type: 'post_trip', odometer: 388210, status: 'defects_found', defects: [{ id: 'brakes', label: 'Brakes', checked: true, notes: 'Soft pedal' }], is_demo: true },
+    ].filter((row) => row.unit_id);
+    if (dvirRows.length > 0) {
+        const { data: dvirs, error: dvirError } = await supabase.from('equipment_dvirs').insert(dvirRows).select('id');
+        if (dvirError) {
+            return { counts, error: dvirError.message };
+        }
+        counts.equipmentDvirs = dvirs?.length ?? 0;
+    }
+
     return { counts, error: null };
 }
 
@@ -255,6 +314,15 @@ export async function clearDemoDataForTenant(supabase: SupabaseClient, tenantId:
             counts.truckSetupTagged = 1;
         }
     }
+
+    const { count: dvirDeleted } = await supabase.from('equipment_dvirs').delete({ count: 'exact' }).eq('tenant_id', tenantId).eq('is_demo', true);
+    counts.equipmentDvirs = dvirDeleted ?? 0;
+    const { count: pmDeleted } = await supabase.from('equipment_pm_schedules').delete({ count: 'exact' }).eq('tenant_id', tenantId).eq('is_demo', true);
+    counts.equipmentPmSchedules = pmDeleted ?? 0;
+    const { count: logsDeleted } = await supabase.from('equipment_maintenance_logs').delete({ count: 'exact' }).eq('tenant_id', tenantId).eq('is_demo', true);
+    counts.equipmentLogs = logsDeleted ?? 0;
+    const { count: unitsDeleted } = await supabase.from('equipment_units').delete({ count: 'exact' }).eq('tenant_id', tenantId).eq('is_demo', true);
+    counts.equipmentUnits = unitsDeleted ?? 0;
 
     void before;
     return { counts, error: null };
