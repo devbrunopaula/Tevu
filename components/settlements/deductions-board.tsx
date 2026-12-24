@@ -12,6 +12,7 @@ import {
     type DeductionRuleRecord,
     type SettlementDriverOption,
 } from '@/lib/settlements/types';
+import { toast } from '@/lib/ui/toast';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -37,6 +38,11 @@ export function DeductionsBoard({ rules, drivers }: { rules: DeductionRuleRecord
             isEscrow: category === 'maintenance_escrow',
         });
         setNotice(result.ok ? 'Deduction rule saved.' : result.error);
+        if (result.ok) {
+            toast.success('Deduction rule saved');
+        } else {
+            toast.error(result.error);
+        }
         if (result.ok) {
             setName('');
             router.refresh();
@@ -133,6 +139,11 @@ export function DeductionsBoard({ rules, drivers }: { rules: DeductionRuleRecord
                                                             if (!raw) return;
                                                             const result = await releaseEscrow(rule.id, Math.round(Number(raw) * 100), 'Escrow release');
                                                             setNotice(result.ok ? 'Escrow released.' : result.error);
+                                                            if (result.ok) {
+                                                                toast.success('Escrow released');
+                                                            } else {
+                                                                toast.error(result.error);
+                                                            }
                                                             router.refresh();
                                                         }}
                                                     >
@@ -151,7 +162,12 @@ export function DeductionsBoard({ rules, drivers }: { rules: DeductionRuleRecord
                                                 type="button"
                                                 className="text-primary hover:underline"
                                                 onClick={async () => {
-                                                    await toggleDeductionRule(rule.id, !rule.isActive);
+                                                    const result = await toggleDeductionRule(rule.id, !rule.isActive);
+                                                    if (result.ok) {
+                                                        toast.success(rule.isActive ? 'Rule deactivated' : 'Rule activated');
+                                                    } else {
+                                                        toast.error(result.error);
+                                                    }
                                                     router.refresh();
                                                 }}
                                             >

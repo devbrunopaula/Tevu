@@ -4,6 +4,7 @@ import IconPencil from '@/components/icon/icon-pencil';
 import { companyInitials } from '@/lib/account/company-settings';
 import { uploadCompanyLogo } from '@/lib/account/company-logo-client';
 import { contentTypeFromFileName } from '@/lib/account/settings';
+import { toast } from '@/lib/ui/toast';
 import { useEffect, useRef, useState } from 'react';
 
 const ACCEPT = 'image/jpeg,image/png,image/webp';
@@ -56,8 +57,10 @@ export function CompanyLogoEditor({
         setBusy(false);
         if (!result.ok) {
             setError(result.error);
+            toast.error(result.error);
             return;
         }
+        toast.success('Company logo updated');
         setPreview(result.logoUrl);
         setPath(result.path);
         onUploaded({ path: result.path, logoUrl: result.logoUrl });

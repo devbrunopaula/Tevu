@@ -5,6 +5,7 @@ import { SettlementStatusPill } from '@/components/settlements/status-pill';
 import { formatCents } from '@/lib/ratecon-parser';
 import { breakdownFromItems, statementsToCsv } from '@/lib/settlements/calc';
 import type { PayPlanRecord, SettlementDriverOption, SettlementItemRecord, SettlementRecord, SettlementViewMode } from '@/lib/settlements/types';
+import { toast } from '@/lib/ui/toast';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -77,10 +78,14 @@ export function SettlementBuilder({
         setBusy(false);
         if (!result.ok) {
             setNotice(result.error);
+            toast.error(result.error);
             return;
         }
         setItems(result.items);
-        setNotice(`Pulled ${result.items.filter((item) => item.kind === 'load').length} delivered loads.`);
+        const loadCount = result.items.filter((item) => item.kind === 'load').length;
+        const message = `Pulled ${loadCount} delivered loads.`;
+        setNotice(message);
+        toast.success(loadCount > 0 ? message : 'Loads pulled');
     }
 
     function toggleItem(index: number) {
@@ -114,8 +119,10 @@ export function SettlementBuilder({
         setBusy(false);
         if (!result.ok) {
             setNotice(result.error);
+            toast.error(result.error);
             return;
         }
+        toast.success('Settlement draft saved');
         router.push(`/settlements/${result.id}`);
         router.refresh();
     }
@@ -130,11 +137,17 @@ export function SettlementBuilder({
         if (!saved.ok) {
             setBusy(false);
             setNotice(saved.error);
+            toast.error(saved.error);
             return;
         }
         const result = await approveSettlement(initial.id);
         setBusy(false);
         setNotice(result.ok ? 'Statement approved.' : result.error);
+        if (result.ok) {
+            toast.success('Statement approved');
+        } else {
+            toast.error(result.error);
+        }
         router.refresh();
     }
 
@@ -151,6 +164,11 @@ export function SettlementBuilder({
         const result = await markSettlementPaid(initial.id, method, reference);
         setBusy(false);
         setNotice(result.ok ? 'Statement marked paid.' : result.error);
+        if (result.ok) {
+            toast.success('Statement marked paid');
+        } else {
+            toast.error(result.error);
+        }
         router.refresh();
     }
 

@@ -5,6 +5,7 @@ import { SettlementStatusPill } from '@/components/settlements/status-pill';
 import { formatCents } from '@/lib/ratecon-parser';
 import { DRIVER_TYPE_LABELS, SETTLEMENT_STATUSES, type DriverType, type SettlementRecord, type SettlementStatus, type SettlementViewMode } from '@/lib/settlements/types';
 import Link from 'next/link';
+import { toast } from '@/lib/ui/toast';
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -52,6 +53,11 @@ export function StatementsBoard({
         const result = await approveSettlement(id);
         setBusyId(null);
         setNotice(result.ok ? 'Statement approved.' : result.error);
+        if (result.ok) {
+            toast.success('Statement approved');
+        } else {
+            toast.error(result.error);
+        }
         router.refresh();
     }
 
@@ -65,6 +71,11 @@ export function StatementsBoard({
         const result = await markSettlementPaid(id, method, reference);
         setBusyId(null);
         setNotice(result.ok ? 'Statement marked paid.' : result.error);
+        if (result.ok) {
+            toast.success('Statement marked paid');
+        } else {
+            toast.error(result.error);
+        }
         router.refresh();
     }
 

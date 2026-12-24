@@ -75,7 +75,7 @@ import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
-import Swal from 'sweetalert2';
+import { toast } from '@/lib/ui/toast';
 
 const ReactQuill = dynamic(() => import('react-quill'), { ssr: false });
 
@@ -821,34 +821,32 @@ const ComponentsAppsMailbox = () => {
 
     const inboxUnread = inboxUnreadCount(mailList);
 
-    const showMessage = (msg = '', type = 'success') => {
-        const toast: any = Swal.mixin({
-            toast: true,
-            position: 'top',
-            showConfirmButton: false,
-            timer: 3000,
-            customClass: { container: 'toast' },
-        });
-        toast.fire({
-            icon: type,
-            title: msg,
-            padding: '10px 20px',
-        });
+    const showMessage = (msg = '', type: 'success' | 'error' = 'success') => {
+        const trimmed = msg.trim();
+        if (!trimmed) {
+            return;
+        }
+        if (type === 'error') {
+            toast.error(trimmed);
+            return;
+        }
+        toast.success(trimmed);
     };
 
     const showComposeToast = (msg = '', type: 'success' | 'error' | 'info' = 'success') => {
-        const toast: any = Swal.mixin({
-            toast: true,
-            position: 'top-end',
-            showConfirmButton: false,
-            timer: type === 'info' ? 5000 : 3000,
-            customClass: { container: 'toast' },
-        });
-        toast.fire({
-            icon: type,
-            title: msg,
-            padding: '10px 20px',
-        });
+        const trimmed = msg.trim();
+        if (!trimmed) {
+            return;
+        }
+        if (type === 'error') {
+            toast.error(trimmed);
+            return;
+        }
+        if (type === 'info') {
+            toast.info(trimmed);
+            return;
+        }
+        toast.success(trimmed);
     };
 
     const composeAttachmentsUploading = pendingAttachments.some((row) => row.uploading);

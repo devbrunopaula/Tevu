@@ -5,6 +5,7 @@ import { TevuLoader } from '@/components/elements/tevu-loader';
 import { formatLastSynced } from '@/lib/fuel/diesel-price-view';
 import type { DieselPriceSnapshot } from '@/lib/fuel/state-diesel-types';
 import Link from 'next/link';
+import { toast } from '@/lib/ui/toast';
 import { useMemo, useState } from 'react';
 
 export type FuelTabId = 'fuel' | 'mileage' | 'imports' | 'diesel-map';
@@ -37,10 +38,16 @@ export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPric
                 setSnapshot(body.snapshot);
             }
             if (!response.ok || body.message) {
-                setRefreshNote(body.message ?? null);
+                const message = body.message ?? 'Could not refresh diesel prices.';
+                setRefreshNote(message);
+                toast.error(message);
+                return;
             }
+            toast.success('Diesel prices updated');
         } catch {
-            setRefreshNote('Diesel prices are unavailable right now.');
+            const message = 'Diesel prices are unavailable right now.';
+            setRefreshNote(message);
+            toast.error(message);
         } finally {
             setRefreshing(false);
         }

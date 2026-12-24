@@ -7,6 +7,7 @@ import { useTranslation } from '@/components/i18n/use-translation';
 import { translateKnown } from '@/lib/i18n/known-copy';
 import { contentTypeFromFileName } from '@/lib/account/settings';
 import { AVATAR_UPLOAD_COMPLETE_HOLD_MS, AVATAR_UPLOAD_HALO_FADE_MS, dismissAvatarUploadProgressToast, showAvatarUploadProgressToast, showAvatarUploadSuccessToast } from '@/lib/account/avatar-upload-toast';
+import { toast } from '@/lib/ui/toast';
 import { easedInflightProgress } from '@/lib/account/avatar-upload-progress';
 import { removeAccountAvatar, uploadAccountAvatar } from '@/lib/account/client-settings';
 import { useEffect, useRef, useState } from 'react';
@@ -96,6 +97,7 @@ export default function AvatarEditor({
         await waitMs(AVATAR_UPLOAD_HALO_FADE_MS);
         dismissAvatarUploadProgressToast();
         showAvatarUploadSuccessToast();
+        toast.success('Avatar updated');
         resetUploadRing();
         setBusy(null);
     };
@@ -129,6 +131,7 @@ export default function AvatarEditor({
             resetUploadRing();
             setBusy(null);
             setError(result.error);
+            toast.error(result.error);
             return;
         }
         setPreview(result.avatarUrl);
@@ -147,8 +150,10 @@ export default function AvatarEditor({
         setBusy(null);
         if (!result.ok) {
             setError(result.error);
+            toast.error(result.error);
             return;
         }
+        toast.success('Avatar removed');
         setPreview(null);
         setPath(null);
         onUploaded({ path: null, avatarUrl: null });

@@ -7,6 +7,7 @@ import { computeBcoPay, formatCents, formatRpm, parseRateConfirmation, type Fiel
 import { SAMPLE_RATE_CONFIRMATION_TEXT } from '@/lib/ratecon-sample';
 import Link from 'next/link';
 import { clearImportDraft, persistImportDraft } from '@/lib/loads/import-drafts';
+import { toast } from '@/lib/ui/toast';
 import { DragEvent, useEffect, useMemo, useState } from 'react';
 
 type Draft = {
@@ -163,12 +164,16 @@ const RateconWorkbench = ({ tenantId, tenantName, canSave }: { tenantId: string 
             setPending(null);
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
+            toast.success('Rate confirmation imported');
             applyParsed(result.parsed, nextFile, false);
         } catch {
             setPending(null);
-            setError('Could not read that PDF. Export it as a text-based PDF and try again.');
+            const message = 'Could not read that PDF. Export it as a text-based PDF and try again.';
+            setError(message);
+            toast.error(message);
         }
     };
 
@@ -217,16 +222,20 @@ const RateconWorkbench = ({ tenantId, tenantName, canSave }: { tenantId: string 
             setPending(null);
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
             if (tenantId) {
                 clearImportDraft(tenantId);
                 notifyDraftListeners();
             }
+            toast.success('Load saved');
             setSaved({ loadId: result.loadId, loadNumber: draft.loadNumber || 'Load' });
         } catch {
             setPending(null);
-            setError('Could not save this load to your carrier.');
+            const message = 'Could not save this load to your carrier.';
+            setError(message);
+            toast.error(message);
         }
     };
 

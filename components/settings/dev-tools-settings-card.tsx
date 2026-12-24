@@ -4,6 +4,7 @@ import DevToolsClearConfirmModal from '@/components/settings/dev-tools-clear-con
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import type { DemoDataCounts } from '@/lib/dev-tools/counts';
 import { demoCountsTotal } from '@/lib/dev-tools/counts';
+import { toast } from '@/lib/ui/toast';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -57,17 +58,22 @@ export function DevToolsSettingsCard({ tenantId }: { tenantId: string }) {
             const response = await fetch(`/api/dev-tools/demo-data/seed?${query}`, { method: 'POST' });
             const payload = (await response.json()) as { counts?: DemoDataCounts; error?: string };
             if (!response.ok) {
-                setError(payload.error ?? 'Seed failed.');
+                const message = payload.error ?? 'Seed failed.';
+                setError(message);
+                toast.error(message);
                 return;
             }
             if (payload.counts) {
                 setLastResult({ kind: 'seed', counts: payload.counts });
                 setMessage('Demo dataset inserted.');
+                toast.success('Demo data seeded');
             }
             await refreshCounts();
             router.refresh();
         } catch {
-            setError('Seed failed.');
+            const message = 'Seed failed.';
+            setError(message);
+            toast.error(message);
         } finally {
             setAction('idle');
         }
@@ -82,17 +88,22 @@ export function DevToolsSettingsCard({ tenantId }: { tenantId: string }) {
             const response = await fetch(`/api/dev-tools/demo-data/clear?${query}`, { method: 'POST' });
             const payload = (await response.json()) as { counts?: DemoDataCounts; error?: string };
             if (!response.ok) {
-                setError(payload.error ?? 'Clear failed.');
+                const message = payload.error ?? 'Clear failed.';
+                setError(message);
+                toast.error(message);
                 return;
             }
             if (payload.counts) {
                 setLastResult({ kind: 'clear', counts: payload.counts });
                 setMessage('Demo records removed.');
+                toast.success('Demo data cleared');
             }
             await refreshCounts();
             router.refresh();
         } catch {
-            setError('Clear failed.');
+            const message = 'Clear failed.';
+            setError(message);
+            toast.error(message);
         } finally {
             setAction('idle');
         }

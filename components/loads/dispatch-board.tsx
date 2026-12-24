@@ -8,6 +8,7 @@ import { LoadStatusBadge, LoadStatusBar } from '@/components/loads/load-workflow
 import { LoadsToolbar } from '@/components/loads/loads-toolbar';
 import { DEFAULT_LOADS_APPLIED_FILTERS, sortDirectionForLoadsOrder, type LoadsAppliedFilters } from '@/lib/loads/filters';
 import { readImportDraftCount } from '@/lib/loads/import-drafts';
+import { toast } from '@/lib/ui/toast';
 import { CityStateNowrap, LoadRouteNowrap } from '@/components/loads/load-route-text';
 import {
     DISPATCH_COLUMN_ALIGN,
@@ -172,16 +173,23 @@ const DispatchBoard = ({
             const result = await deleteLoads(ids);
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
             removeRows(result.ids);
             if (result.deleted < ids.length) {
-                setError('Some loads could not be deleted.');
+                const message = 'Some loads could not be deleted.';
+                setError(message);
+                toast.error(message);
+            } else {
+                toast.success(result.deleted === 1 ? 'Load deleted' : 'Loads deleted');
             }
             setDeletePrompt(null);
             router.refresh();
         } catch {
-            setError('Could not delete those loads.');
+            const message = 'Could not delete those loads.';
+            setError(message);
+            toast.error(message);
         } finally {
             setDeletePending(false);
         }

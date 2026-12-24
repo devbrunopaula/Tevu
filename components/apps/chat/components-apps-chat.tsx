@@ -23,6 +23,7 @@ import IconVideo from '@/components/icon/icon-video';
 import PerfectScrollbar from 'react-perfect-scrollbar';
 import { IRootState } from '@/store';
 import { loadChat, markChatRead, markChatUnread, sendChatMessage, toggleChatReaction } from '@/app/(defaults)/apps/chat/actions';
+import { toast } from '@/lib/ui/toast';
 import { ChatComposerEmojiPicker } from '@/components/apps/chat/chat-composer-emoji-picker';
 import {
     ChatReactionBadge,
@@ -744,8 +745,10 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
                     setContacts((current) => removePendingMessage(current, contactUserId, pendingId));
                     setTextMessage(text);
                     showChatError(result.error);
+                    toast.error(result.error);
                     return;
                 }
+                toast.success('Message sent');
                 heldUnreadRef.current.delete(result.message.conversationId);
                 if (conversationId) {
                     heldUnreadRef.current.delete(conversationId);
@@ -772,7 +775,9 @@ const ComponentsAppsChat = ({ initialViewer }: ComponentsAppsChatProps) => {
             .catch(() => {
                 setContacts((current) => removePendingMessage(current, contactUserId, pendingId));
                 setTextMessage(text);
-                showChatError('Could not send that message.');
+                const message = 'Could not send that message.';
+                showChatError(message);
+                toast.error(message);
             });
     };
     const sendMessageHandle = (event: any) => {

@@ -7,6 +7,7 @@ import { passwordMeetsRules, passwordRuleState, type PasswordRuleId } from '@/li
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { formatAuthError } from '@/components/auth/auth-field';
 import IconCircleCheck from '@/components/icon/icon-circle-check';
+import { toast } from '@/lib/ui/toast';
 import { FormEvent, useState } from 'react';
 
 const RULE_KEYS: Record<PasswordRuleId, string> = {
@@ -78,6 +79,7 @@ export function ChangePasswordCard({ email }: { email: string }) {
         setNewPassword('');
         setConfirmPassword('');
         setSuccess(true);
+        toast.success('Password updated');
     };
 
     return (
