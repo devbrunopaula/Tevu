@@ -2845,3 +2845,13 @@ html[dir='rtl'] .bruno-panel {
 .tevu-page-title {
     @apply text-[30px] font-bold leading-none text-[#0e1726] dark:text-white-light lg:text-2xl lg:leading-[33px];
 }
+
+.cpm-share-fixed {
+    width: var(--cpm-fixed, 0%);
+}
+.cpm-share-fuel {
+    width: var(--cpm-fuel, 0%);
+}
+.cpm-share-variable {
+    width: var(--cpm-variable, 0%);
+}

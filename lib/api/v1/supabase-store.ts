@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { LOAD_DOCUMENTS_BUCKET, SIGNED_URL_TTL_SECONDS } from '@/lib/loads/files';
 import { applyLoadPay } from '@/lib/api/v1/loads';
+import { COST_PROFILE_DEFAULTS } from '@/lib/cost-profile/defaults';
+import { COST_PROFILE_SELECT_COLUMNS, costProfileToRow, mapCostProfileRow } from '@/lib/cost-profile/schema';
+import type { CostProfileRecord } from '@/lib/cost-profile/types';
 import type { AdminSnapshot, ControlStore, RateWindow } from '@/lib/api/v1/store';
 import type {
     ApiKeyRecord,
@@ -250,6 +253,19 @@ export class SupabaseApiStore implements ControlStore {
         const signed = await this.client.storage.from(LOAD_DOCUMENTS_BUCKET).createSignedUrl(record.storagePath, SIGNED_URL_TTL_SECONDS);
         assertOk(signed.error, 'sign a document');
         return signed.data?.signedUrl ?? '';
+    }
+
+    async getCostProfile(tenantId: string): Promise<CostProfileRecord> {
+        const { data, error } = await this.client.from('cost_profiles').select(COST_PROFILE_SELECT_COLUMNS).eq('tenant_id', tenantId).maybeSingle();
+        assertOk(error, 'read the cost profile');
+        return data ? mapCostProfileRow(data as Record<string, unknown>) : { ...COST_PROFILE_DEFAULTS };
+    }
+
+    async saveCostProfile(tenantId: string, profile: CostProfileRecord): Promise<CostProfileRecord> {
+        const row = { tenant_id: tenantId, ...costProfileToRow(profile) };
+        const { data, error } = await this.client.from('cost_profiles').upsert(row, { onConflict: 'tenant_id' }).select(COST_PROFILE_SELECT_COLUMNS).single();
+        assertOk(error, 'save the cost profile');
+        return mapCostProfileRow((data as Record<string, unknown>) ?? null);
     }
 
     async listKeys(tenantId: string): Promise<ApiKeyRecord[]> {

@@ -1,3 +1,4 @@
+import type { CostProfileRecord } from '@/lib/cost-profile/types';
 import type { DocumentRecord, ListLoadsQuery, LoadRecord, LoadWrite, UsageLog } from '@/lib/api/v1/types';
 import type { ApiKeyRecord, PlanSetting, RuntimePolicy } from '@/lib/api/v1/types';
 
@@ -19,6 +20,8 @@ export type ApiV1Store = {
     listDocuments(tenantId: string, loadId: string): Promise<DocumentRecord[]>;
     createDocument(record: DocumentRecord, bytes: Uint8Array): Promise<DocumentRecord>;
     signDocument(record: DocumentRecord, expiresAt: string): Promise<string>;
+    getCostProfile(tenantId: string): Promise<CostProfileRecord>;
+    saveCostProfile(tenantId: string, profile: CostProfileRecord): Promise<CostProfileRecord>;
 };
 
 export type CompanyUsage = {

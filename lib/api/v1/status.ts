@@ -5,6 +5,7 @@ export const LIVE_API_SUFFIXES = [
     '/loads',
     '/loads/{id}',
     '/loads/{id}/documents',
+    '/cost-profile',
 ] as const;
 
 export type ApiStatusPayload = {
