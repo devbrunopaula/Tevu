@@ -9,7 +9,6 @@ import type { IRootState } from '@/store';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import FleetFuelMpgSnapshot from './fleet-fuel-mpg-snapshot';
-import FleetRecentDocuments from './fleet-recent-documents';
 import { FleetChartSlot, FleetDotsMenu, FleetPeriodButton } from './fleet-shared';
 
 function barLabel(dollars: number): string {
@@ -129,7 +128,7 @@ function yoySparklineOptions(isDark: boolean): ApexOptions {
     };
 }
 
-export default function FleetProfitability({ metrics, showDocuments = true }: { metrics: FleetOverviewMetrics; showDocuments?: boolean }) {
+export default function FleetProfitability({ metrics }: { metrics: FleetOverviewMetrics }) {
     const isDark = useSelector((state: IRootState) => state.themeConfig.isDarkMode);
     const [ready, setReady] = useState(false);
     const [chartHeight, setChartHeight] = useState(210);
@@ -292,13 +291,6 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
             <div className="border-t border-white-light px-5 py-4 dark:border-[#1b2e4b]">
                 <FleetFuelMpgSnapshot snapshot={metrics.fuelMpgSnapshot} />
             </div>
-
-            {showDocuments ? (
-                <div className="fleet-docs-inline mt-auto border-t border-[#ebedf2] px-5 py-4 dark:border-[#1b2e4b]">
-                    <h6 className="mb-4 text-[15px] font-bold text-black dark:text-white-light">Recent Documents</h6>
-                    <FleetRecentDocuments items={metrics.recentDocuments} />
-                </div>
-            ) : null}
         </div>
     );
 }
