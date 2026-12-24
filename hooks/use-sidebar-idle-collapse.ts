@@ -12,10 +12,10 @@ import {
     sidebarIdleDelay,
     type SidebarIdleState,
 } from '@/lib/navigation/sidebar-idle';
+import { shouldCollapseSidebarFromMainContentTap } from '@/lib/navigation/sidebar-main-content-tap';
 import {
     readSidebarViewport,
     sidebarIsDesktopViewport,
-    sidebarIsTabletViewport,
     sidebarStartsCollapsedByDefault,
     sidebarSupportsSlimStrip,
     sidebarUsesOverlayDrawer,
@@ -244,24 +244,33 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
     }, [applyIdleEvent, autoCloseEnabled, hideLeftNav, menu, sidebarRef]);
 
     useEffect(() => {
-        if (!autoCloseEnabled || hideLeftNav) {
+        if (hideLeftNav || menu === 'horizontal') {
             return;
         }
         const main = document.querySelector('.main-content');
         if (!main) {
             return;
         }
-        const onMainPointerDown = () => {
-            const viewport = viewportFromWindow();
-            if (!sidebarOpen || sidebarIsDesktopViewport(viewport)) {
+        const onMainPointerDown = (event: Event) => {
+            if (
+                !shouldCollapseSidebarFromMainContentTap({
+                    sidebarOpen,
+                    hideLeftNav,
+                    menu,
+                    eventTarget: event.target,
+                })
+            ) {
                 return;
             }
-            applyIdleEvent({ type: 'collapse', at: Date.now() });
+            manualCollapseGuardUntilRef.current = Date.now() + 300;
+            if (autoCloseEnabled) {
+                applyIdleEvent({ type: 'collapse', at: Date.now() });
+            }
             syncReduxSidebar(false, dispatch);
         };
         main.addEventListener('pointerdown', onMainPointerDown);
         return () => main.removeEventListener('pointerdown', onMainPointerDown);
-    }, [applyIdleEvent, autoCloseEnabled, dispatch, hideLeftNav, sidebarOpen]);
+    }, [applyIdleEvent, autoCloseEnabled, dispatch, hideLeftNav, menu, sidebarOpen]);
 
     const expandFromStrip = useCallback(() => {
         if (!autoCloseEnabled) {
