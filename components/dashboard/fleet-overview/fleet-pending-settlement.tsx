@@ -19,7 +19,7 @@ export default function FleetPendingSettlement({ summary }: { summary: FleetPend
         <div className="fleet-pending-settlement panel border border-[#e0e6ed] !p-5 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
             <div className="mb-3 flex items-center justify-between gap-2">
                 <h6 className="text-[15px] font-bold text-black dark:text-white-light">Pending Settlement</h6>
-                <Link href="/loads/billing" className="fleet-card-view-all">
+                <Link href="/settlements" className="fleet-card-view-all">
                     View All
                 </Link>
             </div>

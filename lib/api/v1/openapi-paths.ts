@@ -498,8 +498,8 @@ export const openApiPaths = {
             tags: ['Settlements'],
             operationId: 'listSettlements',
             summary: 'List settlements',
-            description: 'Driver settlement periods. Requires `settlements:read`.',
-            'x-status': 'planned',
+            description: 'Driver settlement statements for the company that owns the API key. Requires `settlements:read`.',
+            'x-status': 'live',
             responses: {
                 '200': {
                     description: 'Settlements.',
@@ -512,6 +512,58 @@ export const openApiPaths = {
                         },
                     },
                 },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+            },
+        },
+        post: {
+            tags: ['Settlements'],
+            operationId: 'createSettlement',
+            summary: 'Create settlement',
+            description: 'Create a draft settlement statement. Requires `settlements:write`. Emits `settlement.created`.',
+            'x-status': 'live',
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/SettlementWrite' } } } },
+            responses: {
+                '201': {
+                    description: 'Settlement created.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/Settlement' } } } } },
+                },
+                '400': { description: 'The body did not match the schema.', content: { [json]: { schema: { $ref: '#/components/schemas/Error' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+            },
+        },
+    },
+    '/settlements/pay-plans': {
+        get: {
+            tags: ['Settlements'],
+            operationId: 'listPayPlans',
+            summary: 'List pay plans',
+            description: 'Pay plan templates. Requires `settlements:read`.',
+            'x-status': 'live',
+            responses: {
+                '200': {
+                    description: 'Pay plans.',
+                    content: {
+                        [json]: {
+                            schema: {
+                                type: 'object',
+                                properties: { data: { type: 'array', items: { $ref: '#/components/schemas/PayPlan' } } },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        post: {
+            tags: ['Settlements'],
+            operationId: 'createPayPlan',
+            summary: 'Create pay plan',
+            description: 'Create a pay plan template. Requires `settlements:write`.',
+            'x-status': 'live',
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/PayPlanWrite' } } } },
+            responses: {
+                '201': { description: 'Pay plan created.', content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/PayPlan' } } } } } },
             },
         },
     },
@@ -521,7 +573,7 @@ export const openApiPaths = {
             operationId: 'listSettlementDeductions',
             summary: 'List settlement deductions',
             description: 'Recurring and one-off deduction templates. Requires `settlements:read`.',
-            'x-status': 'planned',
+            'x-status': 'live',
             responses: {
                 '200': {
                     description: 'Deductions.',
@@ -536,36 +588,52 @@ export const openApiPaths = {
                 },
             },
         },
+        post: {
+            tags: ['Settlements'],
+            operationId: 'createSettlementDeduction',
+            summary: 'Create settlement deduction',
+            description: 'Create a deduction or escrow rule. Requires `settlements:write`.',
+            'x-status': 'live',
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/SettlementDeductionWrite' } } } },
+            responses: {
+                '201': {
+                    description: 'Deduction created.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/SettlementDeduction' } } } } },
+                },
+            },
+        },
     },
     '/settlements/{id}': {
         get: {
             tags: ['Settlements'],
             operationId: 'getSettlement',
             summary: 'Get settlement',
-            description: 'Settlement detail including line items. Requires `settlements:read`.',
-            'x-status': 'planned',
+            description: 'Settlement detail including line items. A statement owned by another company is not found. Requires `settlements:read`.',
+            'x-status': 'live',
             parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
             responses: {
                 '200': {
                     description: 'Settlement.',
                     content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/Settlement' } } } } },
                 },
+                '404': { $ref: '#/components/responses/NotFound' },
             },
         },
-    },
-    '/settlements/{id}/approve': {
-        post: {
+        patch: {
             tags: ['Settlements'],
-            operationId: 'approveSettlement',
-            summary: 'Approve settlement',
-            description: 'Mark a settlement as approved for payout. Requires `settlements:approve`.',
-            'x-status': 'planned',
+            operationId: 'patchSettlement',
+            summary: 'Update settlement',
+            description: 'Update line items or move status to approved or paid. Requires `settlements:write`. Approval emits `settlement.approved`; marking paid emits `settlement.paid`.',
+            'x-status': 'live',
             parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/SettlementPatch' } } } },
             responses: {
                 '200': {
-                    description: 'Approved settlement.',
+                    description: 'Updated settlement.',
                     content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/Settlement' } } } } },
                 },
+                '404': { $ref: '#/components/responses/NotFound' },
+                '409': { description: 'The status change is not allowed.', content: { [json]: { schema: { $ref: '#/components/schemas/Error' } } } },
             },
         },
     },

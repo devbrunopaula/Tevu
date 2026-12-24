@@ -103,7 +103,7 @@ Do not invent extra report names or a history feed.
 
 ## Settlements
 
-The Settlements item in the sidebar is a placeholder: "No settlements yet." Weekly pay is not listed there. To record money received on a load, use Billing → Import Settlement.
+Settlements lists driver statements. Office users can run a settlement, manage deductions and escrow, review fuel deductions, edit pay plans, and open year-end reports. Drivers see My Pay with only their own statements. To record money received on a load, use Billing → Import Settlement.
 
 ## Contacts
 

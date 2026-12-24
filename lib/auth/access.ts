@@ -93,7 +93,7 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/bco-driver-test', roles: ['tenant_owner', 'driver'] },
     { path: '/onboarding/launch', roles: ['tenant_owner'] },
     { path: '/onboarding', roles: ['unassigned'] },
-    { path: '/settlements', roles: ['platform_super_admin', 'tenant_owner'] },
+    { path: '/settlements', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/settings/security', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/settings/account', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/settings', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher'] },

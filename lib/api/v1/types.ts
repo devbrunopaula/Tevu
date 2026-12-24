@@ -1,4 +1,4 @@
-export const API_SCOPES = ['loads:read', 'loads:write', 'documents:read', 'documents:write', 'costs:read', 'costs:write'] as const;
+export const API_SCOPES = ['loads:read', 'loads:write', 'documents:read', 'documents:write', 'costs:read', 'costs:write', 'settlements:read', 'settlements:write'] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];
 

@@ -43,7 +43,7 @@ export const openApiDocument = {
         { name: 'Fuel', description: 'Fuel entries, receipt OCR, and MPG summaries. **Planned**', 'x-status': 'planned' },
         { name: 'ELD Ingestion', description: 'FMCSA CSV and ELD PDF imports. **Planned**', 'x-status': 'planned' },
         { name: 'IFTA', description: 'Quarterly IFTA reports and filings. **Planned**', 'x-status': 'planned' },
-        { name: 'Settlements', description: 'Driver settlements and deductions. **Planned**', 'x-status': 'planned' },
+        { name: 'Settlements', description: 'Driver settlements, pay plans, and deductions. **Live**', 'x-status': 'live' },
         { name: 'Webhooks', description: 'Signed outbound event delivery. **Planned**', 'x-status': 'planned' },
     ],
     components: openApiComponents,

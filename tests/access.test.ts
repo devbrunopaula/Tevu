@@ -156,7 +156,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
             '/loads': null,
             '/fuel': null,
             '/maintenance': null,
-            '/settlements': '/',
+            '/settlements': null,
             '/settings': null,
             '/admin': '/',
             '/onboarding': '/',
@@ -168,7 +168,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
             '/loads': null,
             '/fuel': null,
             '/maintenance': null,
-            '/settlements': '/',
+            '/settlements': null,
             '/settings': '/',
             '/admin': '/',
             '/onboarding': '/',
@@ -274,8 +274,8 @@ test('the analytics address highlights the dashboard and keeps the same role acc
 test('sidebar hrefs match the role matrix and hide the role test from platform admins and dispatchers', () => {
     assert.deepEqual(visibleNavHrefs('platform_super_admin'), ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/admin']);
     assert.deepEqual(visibleNavHrefs('tenant_owner'), ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/bco-driver-test']);
-    assert.deepEqual(visibleNavHrefs('dispatcher'), ['/', '/loads', '/fuel', '/maintenance', '/settings']);
-    assert.deepEqual(visibleNavHrefs('driver'), ['/', '/loads', '/fuel', '/maintenance', '/bco-driver-test']);
+    assert.deepEqual(visibleNavHrefs('dispatcher'), ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings']);
+    assert.deepEqual(visibleNavHrefs('driver'), ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/bco-driver-test']);
     assert.deepEqual(visibleNavHrefs('unassigned'), ['/onboarding']);
     assert.equal(visibleNavHrefs('platform_super_admin').includes('/bco-driver-test'), false);
     assert.equal(visibleNavHrefs('dispatcher').includes('/bco-driver-test'), false);

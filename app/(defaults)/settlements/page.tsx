@@ -1,23 +1,21 @@
-import PlaceholderPage from '@/components/placeholder-page';
+import { MyPayView } from '@/components/settlements/my-pay-view';
+import { StatementsBoard } from '@/components/settlements/statements-board';
 import { requireAccess } from '@/lib/auth/session';
-import { Metadata } from 'next';
+import { canManageSettlements } from '@/lib/settlements/access';
+import { listSettlements } from '@/lib/settlements/queries';
 import React from 'react';
 
-export const metadata: Metadata = {
-    title: 'Settlements',
-};
+export const dynamic = 'force-dynamic';
 
 const SettlementsPage = async () => {
-    await requireAccess('/settlements');
+    const access = await requireAccess('/settlements');
+    const listed = access.tenant ? await listSettlements(access.tenant.id, { role: access.role, userId: access.user.id }) : { settlements: [], error: null };
 
-    return (
-        <PlaceholderPage eyebrow="Placeholder" title="Settlements" description="Carrier settlements and pay summaries. This screen is an empty shell until settlement records are connected.">
-            <div className="panel">
-                <h2 className="text-lg font-semibold">No settlements yet</h2>
-                <p className="mt-2 text-white-dark">Weekly pay, deductions, and net amounts will be listed here. No dollar amounts are shown yet.</p>
-            </div>
-        </PlaceholderPage>
-    );
+    if (!canManageSettlements(access.role)) {
+        return <MyPayView settlements={listed.settlements} driverName={access.account.name} />;
+    }
+
+    return <StatementsBoard settlements={listed.settlements} error={listed.error} hasCarrier={Boolean(access.tenant)} />;
 };
 
 export default SettlementsPage;
