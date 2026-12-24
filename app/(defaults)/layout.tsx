@@ -11,6 +11,7 @@ import Footer from '@/components/layouts/footer';
 import Header from '@/components/layouts/header';
 import MainContainer from '@/components/layouts/main-container';
 import NavigationProgress from '@/components/layouts/navigation-progress';
+import PullToRefresh from '@/components/layouts/pull-to-refresh';
 import Overlay from '@/components/layouts/overlay';
 import RoutePrefetch from '@/components/layouts/route-prefetch';
 import Sidebar from '@/components/layouts/sidebar';
@@ -91,6 +92,7 @@ export default async function DefaultLayout({ children }: { children: React.Reac
             <Suspense fallback={null}>
                 <NavigationProgress />
             </Suspense>
+            <PullToRefresh />
             <RoutePrefetch />
             {/* BEGIN MAIN CONTAINER */}
             <div className="relative">

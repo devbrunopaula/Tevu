@@ -2977,3 +2977,11 @@ html[dir='rtl'] .bruno-panel {
 .cpm-share-variable {
     width: var(--cpm-variable, 0%);
 }
+
+.pull-to-refresh-pill {
+    transform: translateY(calc(var(--ptr-offset, 0px) * 0.35));
+    opacity: clamp(0.35, calc(var(--ptr-progress, 0) * 1.15), 1);
+}
+.pull-to-refresh-icon {
+    transform: rotate(var(--ptr-icon-rotate, 0deg));
+}
