@@ -34,6 +34,8 @@ export function permissionBadges(scopes: readonly ApiScope[], muted: boolean): P
     const loadsWrite = scopes.includes('loads:write');
     const docsRead = scopes.includes('documents:read');
     const docsWrite = scopes.includes('documents:write');
+    const costsRead = scopes.includes('costs:read');
+    const costsWrite = scopes.includes('costs:write');
     if (loadsRead || loadsWrite) {
         badges.push({
             label: loadsRead && loadsWrite ? 'Loads: Read & Write' : loadsWrite ? 'Loads: Write' : 'Loads: Read',
@@ -44,6 +46,12 @@ export function permissionBadges(scopes: readonly ApiScope[], muted: boolean): P
         badges.push({
             label: docsRead && docsWrite ? 'Documents: Read & Write' : docsWrite ? 'Documents: Write' : 'Documents: Read',
             tone: tone(docsWrite ? 'write' : 'read'),
+        });
+    }
+    if (costsRead || costsWrite) {
+        badges.push({
+            label: costsRead && costsWrite ? 'Cost Per Mile: Read & Write' : costsWrite ? 'Cost Per Mile: Write' : 'Cost Per Mile: Read',
+            tone: tone(costsWrite ? 'write' : 'read'),
         });
     }
     return badges;

@@ -132,7 +132,7 @@ Fuel & IFTA in the sidebar, and Quick Add → Log Fuel, open a placeholder. The 
 What does exist:
 
 - The Dashboard profitability card includes a Fuel and MPG snapshot when the company already has fuel figures.
-- Settings → Costs is the Cost Profile: average fuel price, average truck MPG, other costs per mile, target profit margin, estimated annual miles, monthly insurance, annual permits plates and IFTA, truck and trailer payment, and other fixed monthly costs. Save Cost Profile stores the planning numbers. It is not a receipt list.
+- Settings → Costs is the Cost Per Mile calculator: monthly miles, target profit margin, fuel cost, itemized fixed costs, and non-fuel variable costs. Locked fuel fields follow Fuel & IFTA and the EIA U.S. average diesel price. Save Cost Profile stores the planning numbers used by Profit Map. It is not a receipt list.
 - Settings → Integrations shows ELD / Telematics, Fuel Cards, and Accounting. Each card says Coming soon and the button stays disabled.
 
 Do not invent a receipt camera, a fuel table, or a connected fuel card on the Fuel page.
@@ -161,7 +161,7 @@ Preferences → Navigation Position:
 
 Other preferences: Full or Box layout, left-to-right or right-to-left, navbar Sticky, Floating, or Static, route animation, language (English, Portuguese, or Spanish), hide the left navigation, email notifications, settlement alerts, compliance reminders, and maintenance reminders.
 
-Settings → Costs is the Cost Profile above.
+Settings → Costs is the Cost Per Mile calculator above.
 Settings → Import is rate-confirmation forwarding plus the CSV and PDF handoff to the load import screen.
 Settings → Integrations is the Coming soon cards above.
 Settings → Security is where you change your password and manage passkeys.

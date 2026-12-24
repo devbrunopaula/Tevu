@@ -62,7 +62,10 @@ import { mailboxDeepLinkId, shouldOpenMailboxDeepLink } from '@/lib/notification
 import { isOpenedMailInTrash, openedMailHeaderAddresses, printOpenedMailboxMail } from '@/lib/mailbox/opened-message';
 import { formatMailboxListTime, formatMailboxOpenedStamp, formatMailboxRelativeTime } from '@/lib/mailbox/time';
 import { MailboxComposeAttachFooter, MailboxComposeAttachmentList } from '@/components/apps/mailbox/compose-attachments';
+import MailboxRowContextMenu, { type MailboxRowContextMenuState } from '@/components/apps/mailbox/mailbox-row-context-menu';
+import MailboxSwipeRow from '@/components/apps/mailbox/mailbox-swipe-row';
 import MailRecipientPicker from '@/components/apps/mailbox/recipient-field';
+import { isMailboxRowArchiveSwipeDisabled } from '@/lib/mailbox/row-swipe';
 import OnlineStatusDot from '@/components/presence/online-dot';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { IRootState } from '@/store';
@@ -70,7 +73,7 @@ import { Disclosure } from '@headlessui/react';
 import Tippy from '@tippyjs/react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import Swal from 'sweetalert2';
 
@@ -110,6 +113,8 @@ const ComponentsAppsMailbox = () => {
     const [composeSubmitting, setComposeSubmitting] = useState<'save' | 'send' | null>(null);
     const composeFileInputRef = useRef<HTMLInputElement>(null);
     const composeUploadTracker = useRef({ inFlight: 0, successInBatch: 0, uploadToastActive: false });
+    const [openSwipeRowId, setOpenSwipeRowId] = useState<string | null>(null);
+    const [rowContextMenu, setRowContextMenu] = useState<MailboxRowContextMenuState | null>(null);
 
     const resetComposeAttachments = () => {
         setPendingAttachments([]);
@@ -313,6 +318,83 @@ const ComponentsAppsMailbox = () => {
         setFilteredMailList(apply);
         setPagedMails(apply);
     };
+
+    const closeOpenSwipeRow = useCallback(() => {
+        setOpenSwipeRowId(null);
+    }, []);
+
+    useEffect(() => {
+        closeOpenSwipeRow();
+        setRowContextMenu(null);
+    }, [selectedTab, closeOpenSwipeRow]);
+
+    useEffect(() => {
+        if (!openSwipeRowId) {
+            return;
+        }
+        const onPointerDown = (event: PointerEvent) => {
+            const target = event.target;
+            if (!(target instanceof Element)) {
+                return;
+            }
+            if (target.closest('[data-mailbox-swipe-row]')) {
+                return;
+            }
+            closeOpenSwipeRow();
+        };
+        document.addEventListener('pointerdown', onPointerDown, true);
+        return () => document.removeEventListener('pointerdown', onPointerDown, true);
+    }, [closeOpenSwipeRow, openSwipeRowId]);
+
+    const archiveMailRow = (rowId: string) => {
+        const folder = selectedTab === 'archive' ? 'inbox' : 'archive';
+        void updateMailbox({ rowIds: [rowId], folder }).then((result) => {
+            if (!result.ok) {
+                showMessage(result.error || 'Could not update that message.', 'error');
+                return;
+            }
+            removeMailFromLists(rowId);
+            showMessage(folder === 'archive' ? '1 Mail has been added to Archive.' : '1 Mail has been removed from Archive.');
+        });
+    };
+
+    const trashMailRow = (rowId: string) => {
+        void updateMailbox({ rowIds: [rowId], folder: 'trash' }).then((result) => {
+            if (!result.ok) {
+                showMessage(result.error || 'Could not update that message.', 'error');
+                return;
+            }
+            removeMailFromLists(rowId);
+            showMessage('1 Mail has been deleted.');
+        });
+    };
+
+    const toggleReadMailRow = (rowId: string, markUnread: boolean) => {
+        markRows([rowId], markUnread);
+        void updateMailbox({ rowIds: [rowId], isRead: !markUnread }).then((result) => {
+            if (!result.ok) {
+                showMessage(result.error || 'Could not update that message.', 'error');
+                void refreshMailbox();
+            }
+        });
+    };
+
+    const openRowContextMenu = (event: React.MouseEvent, mail: { id: string; isUnread?: boolean | null }) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setRowContextMenu({ rowId: mail.id, clientX: event.clientX, clientY: event.clientY, isUnread: Boolean(mail.isUnread) });
+    };
+
+    const onRowContextMenuKey = (event: React.KeyboardEvent, mail: { id: string; isUnread?: boolean | null }) => {
+        if (event.key !== 'ContextMenu') {
+            return;
+        }
+        event.preventDefault();
+        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+        setRowContextMenu({ rowId: mail.id, clientX: rect.left + 16, clientY: rect.top + 16, isUnread: Boolean(mail.isUnread) });
+    };
+
+    const desktopRowShowsArchive = !isMailboxRowArchiveSwipeDisabled(selectedTab) && selectedTab !== 'trash';
 
     const trashOpenedMail = () => {
         if (!selectedMail?.id) {
@@ -1353,13 +1435,23 @@ const ComponentsAppsMailbox = () => {
                                 <>
                                     <ul
                                         data-mailbox-rows="compact"
-                                        className="flex min-h-0 min-w-0 max-w-full flex-1 flex-col divide-y divide-white-light overflow-x-hidden overflow-y-auto xl:hidden dark:divide-[#1b2e4b]"
+                                        className="flex min-h-0 min-w-0 max-w-full flex-1 touch-pan-y flex-col divide-y divide-white-light overflow-x-hidden overflow-y-auto xl:hidden dark:divide-[#1b2e4b]"
                                     >
                                         {pagedMails.map((mail: any) => {
                                             const person = mail.firstName ? mail.firstName + ' ' + mail.lastName : mail.email;
                                             return (
                                                 <li key={mail.id} className="min-w-0 max-w-full">
-                                                    <div className={`flex min-w-0 max-w-full cursor-pointer items-start gap-2 px-3 py-3 ${mailRowClass(Boolean(mail.isUnread))}`} onClick={() => selectMail(mail)}>
+                                                    <MailboxSwipeRow
+                                                        rowId={mail.id}
+                                                        selectedTab={selectedTab}
+                                                        isOpen={openSwipeRowId === mail.id}
+                                                        onOpen={setOpenSwipeRowId}
+                                                        onClose={closeOpenSwipeRow}
+                                                        onArchive={archiveMailRow}
+                                                        onDelete={trashMailRow}
+                                                        onSelect={() => selectMail(mail)}
+                                                    >
+                                                    <div className={`flex min-w-0 max-w-full cursor-pointer items-start gap-2 px-3 py-3 ${mailRowClass(Boolean(mail.isUnread))}`}>
                                                         <div className="flex shrink-0 items-center gap-2 pt-0.5">
                                                             <input
                                                                 type="checkbox"
@@ -1420,6 +1512,7 @@ const ComponentsAppsMailbox = () => {
                                                             </div>
                                                         </div>
                                                     </div>
+                                                    </MailboxSwipeRow>
                                                 </li>
                                             );
                                         })}
@@ -1429,7 +1522,15 @@ const ComponentsAppsMailbox = () => {
                                             <tbody>
                                                 {pagedMails.map((mail: any) => {
                                                     return (
-                                                        <tr key={mail.id} className={`cursor-pointer ${mailRowClass(Boolean(mail.isUnread))}`} onClick={() => selectMail(mail)}>
+                                                        <tr
+                                                            key={mail.id}
+                                                            tabIndex={0}
+                                                            data-mailbox-desktop-row=""
+                                                            className={`mailbox-desktop-row cursor-pointer ${mailRowClass(Boolean(mail.isUnread))}`}
+                                                            onClick={() => selectMail(mail)}
+                                                            onContextMenu={(event) => openRowContextMenu(event, mail)}
+                                                            onKeyDown={(event) => onRowContextMenuKey(event, mail)}
+                                                        >
                                                             <td>
                                                                 <div className="flex items-center whitespace-nowrap">
                                                                     <div className="ltr:mr-3 rtl:ml-3">
@@ -1505,7 +1606,39 @@ const ComponentsAppsMailbox = () => {
                                                                     )}
                                                                 </div>
                                                             </td>
-                                                            <td className="whitespace-nowrap font-medium ltr:text-right rtl:text-left">{formatMailboxListTime(mail.date)}</td>
+                                                            <td className="whitespace-nowrap font-medium ltr:text-right rtl:text-left">
+                                                                <div className="flex items-center justify-end gap-2">
+                                                                    {selectedTab !== 'trash' ? (
+                                                                        <div className="mailbox-row-quick-actions" onClick={(event) => event.stopPropagation()}>
+                                                                            {desktopRowShowsArchive ? (
+                                                                                <Tippy content="Archive">
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        className="mailbox-row-quick-btn mailbox-row-quick-btn-archive"
+                                                                                        aria-label="Archive"
+                                                                                        data-mailbox-row-action="archive"
+                                                                                        onClick={() => archiveMailRow(mail.id)}
+                                                                                    >
+                                                                                        <IconArchive className="h-4 w-4" />
+                                                                                    </button>
+                                                                                </Tippy>
+                                                                            ) : null}
+                                                                            <Tippy content="Delete">
+                                                                                <button
+                                                                                    type="button"
+                                                                                    className="mailbox-row-quick-btn mailbox-row-quick-btn-delete"
+                                                                                    aria-label="Delete"
+                                                                                    data-mailbox-row-action="delete"
+                                                                                    onClick={() => trashMailRow(mail.id)}
+                                                                                >
+                                                                                    <IconTrashLines className="h-4 w-4" />
+                                                                                </button>
+                                                                            </Tippy>
+                                                                        </div>
+                                                                    ) : null}
+                                                                    <span>{formatMailboxListTime(mail.date)}</span>
+                                                                </div>
+                                                            </td>
                                                         </tr>
                                                     );
                                                 })}
@@ -1844,6 +1977,14 @@ const ComponentsAppsMailbox = () => {
                     )}
                 </div>
             </div>
+            <MailboxRowContextMenu
+                menu={rowContextMenu}
+                selectedTab={selectedTab}
+                onClose={() => setRowContextMenu(null)}
+                onArchive={archiveMailRow}
+                onToggleRead={toggleReadMailRow}
+                onDelete={trashMailRow}
+            />
         </div>
     );
 };

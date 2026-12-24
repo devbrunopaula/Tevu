@@ -28,7 +28,7 @@ function pngSize(relativePath: string) {
 
 test('startup images cover modern iPads in both orientations on the Tevu background', async () => {
     assert.equal(IPAD_SPLASH_BACKGROUND, '#001C56');
-    assert.equal(IPAD_STARTUP_IMAGES.length >= 14, true);
+    assert.equal(IPAD_STARTUP_IMAGES.length, 22);
     const seen = new Set<string>();
     for (const image of IPAD_STARTUP_IMAGES) {
         assert.equal(seen.has(image.url), false);
@@ -37,7 +37,15 @@ test('startup images cover modern iPads in both orientations on the Tevu backgro
         assert.match(image.media, /device-width: \d+px/);
         assert.match(image.media, /device-height: \d+px/);
         assert.match(image.media, /-webkit-device-pixel-ratio: 2/);
-        assert.match(image.media, /orientation: (portrait|landscape)/);
+        if (image.media.includes('orientation: landscape')) {
+            assert.match(
+                image.media,
+                /device-width: \d+px\) and \(device-height: \d+px\).+orientation: landscape.+device-width: \d+px\) and \(device-height: \d+px\).+orientation: landscape/,
+                `landscape entry must include portrait-ordered and swapped device queries: ${image.url}`,
+            );
+        } else {
+            assert.match(image.media, /orientation: portrait/);
+        }
         assert.equal(image.width % 2, 0);
         assert.equal(image.height % 2, 0);
         const file = pngSize(`public${image.url}`);
@@ -56,6 +64,10 @@ test('startup images cover modern iPads in both orientations on the Tevu backgro
     assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-height: 1210px')), true);
     assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 1024px')), true);
     assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 1032px')), true);
+    assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 954px') && image.media.includes('device-height: 1373px')), true);
+    assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-height: 1384px')), true);
+    assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 1192px')), true);
+    assert.equal(IPAD_STARTUP_IMAGES.some((image) => image.media.includes('device-width: 1202px')), true);
 });
 
 test('the document shell can paint before an access lookup finishes', () => {

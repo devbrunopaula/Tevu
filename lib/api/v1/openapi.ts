@@ -21,7 +21,7 @@ export const openApiDocument = {
         title: 'Tevu Public API',
         version: '1.0.0',
         description:
-            'Tevu Inc. REST API for loads, fuel, ELD ingestion, IFTA, settlements, and webhooks. Operations marked **Live** are available today; **Planned** operations are documented for roadmap visibility.',
+            'Tevu Inc. REST API for loads, Profit Map, Cost Per Mile, fuel, ELD ingestion, IFTA, settlements, and webhooks. Operations marked **Live** are available today; **Planned** operations are documented for roadmap visibility.',
         contact: {
             name: 'Tevu Inc.',
             url: 'https://tevu.app',
@@ -37,7 +37,9 @@ export const openApiDocument = {
     tags: [
         { name: 'System', description: 'Discovery and specification. **Live**', 'x-status': 'live' },
         { name: 'Loads', description: 'Freight loads for your company. **Live**', 'x-status': 'live' },
+        { name: 'Profit Map', description: 'State and lane profitability for your company. **Live**', 'x-status': 'live' },
         { name: 'Documents', description: 'Rate confirmations, BOLs, and PODs on loads. **Live**', 'x-status': 'live' },
+        { name: 'Cost Per Mile', description: 'Company Cost Per Mile profile used by Profit Map. **Live**', 'x-status': 'live' },
         { name: 'Fuel', description: 'Fuel entries, receipt OCR, and MPG summaries. **Planned**', 'x-status': 'planned' },
         { name: 'ELD Ingestion', description: 'FMCSA CSV and ELD PDF imports. **Planned**', 'x-status': 'planned' },
         { name: 'IFTA', description: 'Quarterly IFTA reports and filings. **Planned**', 'x-status': 'planned' },

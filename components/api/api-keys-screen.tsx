@@ -25,17 +25,20 @@ export type ApiKeyCard = {
     canRevoke: boolean;
 };
 
-type ScopeChoice = 'loads:read' | 'loads:write' | 'documents:read' | 'documents:write';
+type ScopeChoice = 'loads:read' | 'loads:write' | 'documents:read' | 'documents:write' | 'costs:read' | 'costs:write';
 
 const SCOPE_CHOICES: Array<{ id: ScopeChoice; label: string }> = [
     { id: 'loads:read', label: 'Loads (Read)' },
     { id: 'loads:write', label: 'Loads (Write)' },
     { id: 'documents:read', label: 'Documents (Read)' },
     { id: 'documents:write', label: 'Documents (Write)' },
+    { id: 'costs:read', label: 'Cost Per Mile (Read)' },
+    { id: 'costs:write', label: 'Cost Per Mile (Write)' },
 ];
 
 const LOADS = ['List loads with filters by date, status, or load number', 'View load financials, miles, and rate per mile', 'Create new loads', "Update a load's status"];
 const DOCUMENTS = ['List rate confirmations, BOLs, and PODs on a load', 'Get secure, short-lived download links', 'Upload new documents to a load'];
+const COSTS = ['Read break-even cost per mile and Profit Map tiers', 'Update monthly miles, fuel locks, and itemized operating costs'];
 
 function badgeClass(tone: PermissionBadge['tone']) {
     if (tone === 'muted') return 'badge border-white-dark text-white-dark';
@@ -310,6 +313,7 @@ export default function ApiKeysScreen({
                 <div className="mt-5 grid gap-6 xl:grid-cols-2">
                     <EndpointCard title="Loads" items={LOADS} icon={<IconBox className="h-5 w-5" />} />
                     <EndpointCard title="Documents" items={DOCUMENTS} icon={<IconFile className="h-5 w-5" />} />
+                    <EndpointCard title="Cost Per Mile" items={COSTS} icon={<IconFile className="h-5 w-5" />} />
                 </div>
                 <Link href="/docs" className="mt-4 inline-flex text-[13px] font-semibold text-primary">
                     Need help integrating? View API Docs →

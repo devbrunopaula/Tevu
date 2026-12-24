@@ -62,6 +62,8 @@ const DispatchBoard = ({
     canDeleteLoads,
     role,
     savedDraftCount = 0,
+    initialStateFilter = null,
+    initialStateMode = 'pickup',
 }: {
     loads: DispatchLoad[];
     tenantId: string;
@@ -70,6 +72,8 @@ const DispatchBoard = ({
     canDeleteLoads: boolean;
     role: AppRole;
     savedDraftCount?: number;
+    initialStateFilter?: string | null;
+    initialStateMode?: 'pickup' | 'delivery';
 }) => {
     const router = useRouter();
     const [rows, setRows] = useState(loads);
@@ -118,13 +122,20 @@ const DispatchBoard = ({
     }, [router, tenantId, userId]);
 
     const visible = useMemo(() => {
-        const filtered = filterDispatchTableWithFilters(rows, { filters, now, query, weekDef: weekDefinition });
+        const filtered = filterDispatchTableWithFilters(rows, { filters, now, query, weekDef: weekDefinition }).filter((load) => {
+            const state = initialStateFilter?.trim().toUpperCase();
+            if (!state) {
+                return true;
+            }
+            const value = initialStateMode === 'delivery' ? load.destinationState : load.originState;
+            return (value ?? '').trim().toUpperCase() === state;
+        });
         const dateDirection = sortDirectionForLoadsOrder(filters.sortOrder);
         if (sort.column === 'delivery') {
             return sortDispatchLoads(filtered, 'delivery', dateDirection);
         }
         return sortDispatchLoads(filtered, sort.column, sort.direction);
-    }, [rows, filters, now, query, sort, weekDefinition]);
+    }, [rows, filters, now, query, sort, weekDefinition, initialStateFilter, initialStateMode]);
 
     const openLoad = (id: string) => {
         router.push(`/loads/${id}`);

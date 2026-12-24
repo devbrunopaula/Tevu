@@ -216,6 +216,14 @@
         @apply max-md:w-full max-md:ltr:ml-0 max-md:rtl:mr-0 md:w-[calc(100%-100px)] md:ltr:ml-[100px] md:rtl:mr-[100px] lg:ltr:ml-[100px] lg:rtl:mr-[100px];
     }
 
+    .collapsible-vertical:not(.hide-left-nav) .horizontal-logo {
+        @apply md:hidden;
+    }
+    .collapsible-vertical.hide-left-nav .horizontal-logo,
+    .collapsible-vertical.hide-left-nav .collapse-icon {
+        @apply flex;
+    }
+
     .collapsible-vertical .sidebar .collapse-icon,
     .collapsible-vertical .sidebar .pin-sidebar,
     .collapsible-vertical .main-logo > span {
@@ -1267,6 +1275,65 @@ img.dark-img {
     position: sticky;
     top: 0;
     z-index: 10;
+}
+
+.mailbox-row-swipe-panel {
+    will-change: transform;
+    transform: translateX(var(--swipe-x, 0px));
+}
+
+.mailbox-row-swipe-action-strip {
+    width: var(--swipe-action-w, 0px);
+}
+
+.mailbox-row-context-menu {
+    left: var(--menu-x, 0px);
+    top: var(--menu-y, 0px);
+}
+
+table.table-hover tbody tr.mailbox-desktop-row:hover,
+table.table-hover tbody tr.mailbox-desktop-row:focus-within {
+    background-color: #f4f5f8 !important;
+}
+.dark table.table-hover tbody tr.mailbox-desktop-row:hover,
+.dark table.table-hover tbody tr.mailbox-desktop-row:focus-within {
+    background-color: #1b2e4b !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .mailbox-row-quick-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        opacity: 0;
+        pointer-events: none;
+    }
+    .mailbox-desktop-row:hover .mailbox-row-quick-actions,
+    .mailbox-desktop-row:focus-within .mailbox-row-quick-actions {
+        opacity: 1;
+        pointer-events: auto;
+    }
+}
+
+.mailbox-row-quick-btn {
+    display: flex;
+    height: 2rem;
+    width: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.375rem;
+    color: #fff;
+}
+.mailbox-row-quick-btn:focus-visible {
+    outline: 2px solid #4361ee;
+    outline-offset: 2px;
+}
+.mailbox-row-quick-btn-archive {
+    background-color: #4361ee;
+}
+.mailbox-row-quick-btn-delete {
+    background-color: #e7515a;
 }
 
 .mailbox-compose {
@@ -2836,4 +2903,14 @@ html[dir='rtl'] .bruno-panel {
 }
 .tevu-page-title {
     @apply text-[30px] font-bold leading-none text-[#0e1726] dark:text-white-light lg:text-2xl lg:leading-[33px];
+}
+
+.cpm-share-fixed {
+    width: var(--cpm-fixed, 0%);
+}
+.cpm-share-fuel {
+    width: var(--cpm-fuel, 0%);
+}
+.cpm-share-variable {
+    width: var(--cpm-variable, 0%);
 }

@@ -1,5 +1,8 @@
 import { applyLoadPay, loadFromWrite, mergeLoad } from '@/lib/api/v1/loads';
 import type { ControlStore, RateWindow } from '@/lib/api/v1/store';
+import { COST_PROFILE_DEFAULTS } from '@/lib/cost-profile/defaults';
+import type { CostProfileRecord } from '@/lib/cost-profile/types';
+import type { ProfitMapLoad } from '@/lib/profit-map/types';
 import type {
     ApiKeyRecord,
     CompanyRow,
@@ -39,6 +42,9 @@ export class MemoryApiStore implements ControlStore {
     companies: CompanyRow[] = [];
     pausedCompanies = new Set<string>();
     trafficPaused = false;
+    profitMapLoads: ProfitMapLoad[] = [];
+    costProfiles = new Map<string, CostProfileRecord>();
+    equipmentHints = new Map<string, string>();
 
     addCompany(id: string, name: string, planTier: PlanTier) {
         this.companies.push({ id, name, planTier });
@@ -126,6 +132,57 @@ export class MemoryApiStore implements ControlStore {
 
     async signDocument(record: DocumentRecord, expiresAt: string): Promise<string> {
         return `https://tevu.app/api/v1/signed/${record.tenantId}/${record.id}?expires=${encodeURIComponent(expiresAt)}`;
+    }
+
+    async listProfitMapLoads(tenantId: string): Promise<ProfitMapLoad[]> {
+        const extras = this.profitMapLoads.filter((row) => row.tenantId === tenantId);
+        if (extras.length > 0) {
+            return extras;
+        }
+        return this.loads
+            .filter((row) => row.tenantId === tenantId)
+            .map((row) => ({
+                id: row.id,
+                tenantId: row.tenantId,
+                status: row.status,
+                originCity: row.originCity,
+                originState: row.originState,
+                destinationCity: row.destinationCity,
+                destinationState: row.destinationState,
+                pickupDate: row.pickupDate,
+                deliveryDate: row.deliveryDate,
+                loadedMiles: row.loadedMiles,
+                linehaulCents: row.linehaulCents,
+                fscCents: row.fscCents,
+                accessorialsCents: row.accessorialsCents,
+                bcoGrossCents: row.bcoGrossCents,
+                rpm: row.rpm,
+                equipmentType: null,
+                createdAt: row.createdAt,
+            }));
+    }
+
+    async getProfitMapCostProfile(tenantId: string): Promise<{ profile: CostProfileRecord; saved: boolean }> {
+        const saved = this.costProfiles.get(tenantId);
+        return saved ? { profile: saved, saved: true } : { profile: { ...COST_PROFILE_DEFAULTS }, saved: false };
+    }
+
+    async getCompanyName(tenantId: string): Promise<string | null> {
+        return this.companies.find((company) => company.id === tenantId)?.name ?? null;
+    }
+
+    async getProfitMapEquipmentHint(tenantId: string): Promise<string | null> {
+        return this.equipmentHints.get(tenantId) ?? null;
+    }
+
+    async getCostProfile(tenantId: string): Promise<CostProfileRecord> {
+        return this.costProfiles.get(tenantId) ?? { ...COST_PROFILE_DEFAULTS };
+    }
+
+    async saveCostProfile(tenantId: string, profile: CostProfileRecord): Promise<CostProfileRecord> {
+        const saved = { ...profile, updatedAt: new Date().toISOString() };
+        this.costProfiles.set(tenantId, saved);
+        return saved;
     }
 
     async listKeys(tenantId: string): Promise<ApiKeyRecord[]> {

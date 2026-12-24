@@ -275,6 +275,10 @@ def generate_splashes() -> None:
         ("ipad-11-m4", 834, 1210),
         ("ipad-12.9", 1024, 1366),
         ("ipad-13", 1032, 1376),
+        ("ipad-11-more-space", 954, 1373),
+        ("ipad-11-m4-more-space", 954, 1384),
+        ("ipad-12.9-more-space", 1192, 1590),
+        ("ipad-13-more-space", 1202, 1602),
     ]
     SPLASH_DIR.mkdir(parents=True, exist_ok=True)
     for screen_id, dw, dh in screens:
