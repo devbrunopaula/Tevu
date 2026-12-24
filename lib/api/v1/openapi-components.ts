@@ -164,6 +164,8 @@ export const openApiComponents = {
                         equipment: { type: 'string', nullable: true },
                         range: { type: 'string', enum: ['6m', '3m', '12m', 'ytd', 'all'] },
                         state: { type: 'string', nullable: true, example: 'FL' },
+                        agent: { type: 'string', nullable: true },
+                        view: { type: 'string', enum: ['loads', 'agents'] },
                     },
                 },
                 rangeLabel: { type: 'string', example: 'Last 6 Months' },
@@ -182,6 +184,8 @@ export const openApiComponents = {
                 states: { type: 'array', items: { type: 'object' } },
                 inspector: { type: 'object', nullable: true },
                 selectedState: { type: 'string', nullable: true, example: 'FL' },
+                agents: { type: 'array', items: { type: 'object' } },
+                selectedAgent: { type: 'object', nullable: true },
             },
         },
         LoadEnvelope: {

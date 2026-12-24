@@ -1,3 +1,4 @@
+import { parseProfitMapAgent, parseProfitMapView } from '@/lib/profit-map/agents';
 import {
     PROFIT_MAP_METRICS,
     PROFIT_MAP_MODES,
@@ -67,6 +68,8 @@ export function parseProfitMapQuery(input: {
     equipment?: string | null;
     range?: string | null;
     state?: string | null;
+    agent?: string | null;
+    view?: string | null;
 }): ProfitMapQuery {
     return {
         mode: parseProfitMapMode(input.mode),
@@ -74,6 +77,8 @@ export function parseProfitMapQuery(input: {
         equipment: parseProfitMapEquipment(input.equipment),
         range: parseProfitMapRange(input.range),
         state: parseProfitMapState(input.state),
+        agent: parseProfitMapAgent(input.agent),
+        view: parseProfitMapView(input.view),
     };
 }
 

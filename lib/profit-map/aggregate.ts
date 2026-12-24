@@ -1,9 +1,13 @@
 import { stateCodeFromLabel } from '@/lib/fleet-overview/metrics';
 import { US_STATE_DISPLAY_NAMES } from '@/lib/maps/us-state-labels';
+import { collectAgents, matchesAgent, resolveAgentIdentity } from '@/lib/profit-map/agents';
 import { cityStateLabel } from '@/lib/profit-map/format';
 import { marketStatusLabel, toneForRpm } from '@/lib/profit-map/tiers';
 import {
     PROFIT_MAP_RANGE_LABELS,
+    type ProfitMapAgentLoadRow,
+    type ProfitMapAgentRank,
+    type ProfitMapContact,
     type ProfitMapInspector,
     type ProfitMapKpis,
     type ProfitMapLaneRow,
@@ -142,13 +146,15 @@ function matchesEquipment(load: ProfitMapLoad, equipment: string | null): boolea
 
 export function filterProfitMapLoads(
     loads: readonly ProfitMapLoad[],
-    query: Pick<ProfitMapQuery, 'mode' | 'equipment' | 'range'>,
+    query: Pick<ProfitMapQuery, 'mode' | 'equipment' | 'range'> & Partial<Pick<ProfitMapQuery, 'agent'>>,
     now: Date,
     window = rangeWindow(query.range, now),
+    contacts: readonly ProfitMapContact[] = [],
 ): ProfitMapLoad[] {
     return loads.filter((load) => {
         if (load.status === 'draft') return false;
         if (!matchesEquipment(load, query.equipment)) return false;
+        if (!matchesAgent(load, query.agent ?? null, contacts)) return false;
         if (!stateForMode(load, query.mode)) return false;
         return inWindow(loadAnchorDate(load, query.mode), window);
     });
@@ -272,6 +278,72 @@ export function trendSummary(points: readonly ProfitMapTrendPoint[]): { changePe
     return { changePercent, label: 'Steady' };
 }
 
+function formatLoadDay(value: string | null | undefined): string {
+    if (!value) return '—';
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+    if (!match) return value;
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    if (Number.isNaN(date.getTime())) return value;
+    return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+}
+
+export function rankAgents(
+    loads: readonly ProfitMapLoad[],
+    breakEvenPerMile: number,
+    contacts: readonly ProfitMapContact[] = [],
+    limit?: number,
+): ProfitMapAgentRank[] {
+    const buckets = new Map<string, { identity: ReturnType<typeof resolveAgentIdentity>; loads: ProfitMapLoad[] }>();
+    for (const load of loads) {
+        const identity = resolveAgentIdentity(load, contacts);
+        const current = buckets.get(identity.key) ?? { identity, loads: [] };
+        current.loads.push(load);
+        buckets.set(identity.key, current);
+    }
+    const ranked = Array.from(buckets.values())
+        .map(({ identity, loads: agentLoads }) => {
+            const profits = agentLoads.map((load) => loadNetProfitCents(load, breakEvenPerMile) ?? 0);
+            const revenues = agentLoads.map((load) => loadRevenueCents(load) ?? 0);
+            const netProfitCents = profits.reduce((sum, value) => sum + value, 0);
+            const revenueCents = revenues.reduce((sum, value) => sum + value, 0);
+            return {
+                rank: 0,
+                key: identity.key,
+                label: identity.label,
+                shortLabel: identity.shortLabel,
+                loadCount: agentLoads.length,
+                avgRpm: fleetAvgRpm(agentLoads),
+                netProfitCents,
+                revenueCents,
+                avgMarginPercent: revenueCents === 0 ? null : Math.round((netProfitCents / revenueCents) * 1000) / 10,
+            };
+        })
+        .sort((left, right) => right.netProfitCents - left.netProfitCents || (right.avgRpm ?? 0) - (left.avgRpm ?? 0) || left.label.localeCompare(right.label));
+    const sliced = typeof limit === 'number' ? ranked.slice(0, limit) : ranked;
+    return sliced.map((row, index) => ({ ...row, rank: index + 1 }));
+}
+
+export function agentLoadRows(loads: readonly ProfitMapLoad[], mode: ProfitMapMode, breakEvenPerMile: number): ProfitMapAgentLoadRow[] {
+    return [...loads]
+        .map((load) => {
+            const originCity = load.originCity?.trim() || 'Unknown';
+            const originState = stateCodeFromLabel(load.originState) ?? (load.originState?.trim().toUpperCase() || '');
+            const destinationCity = load.destinationCity?.trim() || 'Unknown';
+            const destinationState = stateCodeFromLabel(load.destinationState) ?? (load.destinationState?.trim().toUpperCase() || '');
+            const date = mode === 'delivery' ? load.deliveryDate : load.pickupDate;
+            return {
+                id: load.id,
+                loadNumber: load.loadNumber?.trim() || load.id.slice(0, 8),
+                label: `${cityStateLabel(originCity, originState)} → ${cityStateLabel(destinationCity, destinationState)}`,
+                dateLabel: formatLoadDay(date ?? load.createdAt),
+                miles: load.loadedMiles,
+                avgRpm: loadRpm(load),
+                netProfitCents: loadNetProfitCents(load, breakEvenPerMile) ?? 0,
+            };
+        })
+        .sort((left, right) => (right.avgRpm ?? 0) - (left.avgRpm ?? 0) || right.netProfitCents - left.netProfitCents);
+}
+
 export function topLanes(loads: readonly ProfitMapLoad[], breakEvenPerMile: number, limit = 4): ProfitMapLaneRow[] {
     const buckets = new Map<string, ProfitMapLoad[]>();
     for (const load of loads) {
@@ -314,14 +386,16 @@ export function buildInspector(
     code: string,
     loads: readonly ProfitMapLoad[],
     allLoadsForTrend: readonly ProfitMapLoad[],
-    query: Pick<ProfitMapQuery, 'mode' | 'equipment'>,
+    query: Pick<ProfitMapQuery, 'mode' | 'equipment'> & Partial<Pick<ProfitMapQuery, 'agent'>>,
     tiers: ProfitMapTiers,
     now: Date,
+    contacts: readonly ProfitMapContact[] = [],
 ): ProfitMapInspector {
     const stateLoads = loads.filter((load) => stateForMode(load, query.mode) === code);
     const trendLoads = allLoadsForTrend.filter((load) => {
         if (load.status === 'draft') return false;
         if (!matchesEquipment(load, query.equipment)) return false;
+        if (!matchesAgent(load, query.agent ?? null, contacts)) return false;
         return stateForMode(load, query.mode) === code;
     });
     const profits = stateLoads.map((load) => loadNetProfitCents(load, tiers.breakEvenPerMile) ?? 0);
@@ -345,6 +419,8 @@ export function buildInspector(
         trendChangePercent: trendInfo.changePercent,
         trendLabel: trendInfo.label,
         lanes: topLanes(stateLoads, tiers.breakEvenPerMile),
+        agents: rankAgents(stateLoads, tiers.breakEvenPerMile, contacts),
+        agentLoads: agentLoadRows(stateLoads, query.mode, tiers.breakEvenPerMile),
     };
 }
 
@@ -367,27 +443,39 @@ export function buildProfitMapSnapshot(input: {
     query: ProfitMapQuery;
     tiers: ProfitMapTiers;
     equipmentTypes: string[];
+    contacts?: readonly ProfitMapContact[];
     now?: Date;
 }): ProfitMapSnapshot {
     const now = input.now ?? new Date();
-    const current = filterProfitMapLoads(input.loads, input.query, now);
-    const priorWindow = priorRangeWindow(input.query.range, now);
-    const prior = priorWindow ? filterProfitMapLoads(input.loads, input.query, now, priorWindow) : [];
-    const states = buildStateRows(current, input.query, input.tiers);
+    const contacts = input.contacts ?? [];
+    const query: ProfitMapQuery = {
+        ...input.query,
+        agent: input.query.agent ?? null,
+        view: input.query.view ?? 'loads',
+    };
+    const unscoped = filterProfitMapLoads(input.loads, { ...query, agent: null }, now, rangeWindow(query.range, now), contacts);
+    const agents = collectAgents(unscoped, contacts);
+    const selectedAgent = query.agent ? agents.find((agent) => agent.key === query.agent) ?? null : null;
+    const current = filterProfitMapLoads(input.loads, query, now, rangeWindow(query.range, now), contacts);
+    const priorWindow = priorRangeWindow(query.range, now);
+    const prior = priorWindow ? filterProfitMapLoads(input.loads, query, now, priorWindow, contacts) : [];
+    const states = buildStateRows(current, query, input.tiers);
     const kpis = buildKpis(states, current, prior);
-    const selectedState = input.query.state ?? kpis.topEarningState?.code ?? states[0]?.code ?? null;
-    const inspector = selectedState ? buildInspector(selectedState, current, input.loads, input.query, input.tiers, now) : null;
+    const selectedState = query.state ?? kpis.topEarningState?.code ?? states[0]?.code ?? null;
+    const inspector = selectedState ? buildInspector(selectedState, current, input.loads, query, input.tiers, now, contacts) : null;
     return {
         companyName: input.companyName,
-        query: { ...input.query, state: selectedState },
-        rangeLabel: PROFIT_MAP_RANGE_LABELS[input.query.range],
-        rangeCaption: rangeCaption(input.query.range, now),
+        query: { ...query, state: selectedState },
+        rangeLabel: PROFIT_MAP_RANGE_LABELS[query.range],
+        rangeCaption: rangeCaption(query.range, now),
         equipmentTypes: input.equipmentTypes,
         tiers: input.tiers,
         kpis,
         states,
         inspector,
         selectedState,
+        agents,
+        selectedAgent,
     };
 }
 

@@ -157,7 +157,7 @@ export const openApiPaths = {
             operationId: 'getProfitMap',
             summary: 'Get Profit Map',
             description:
-                'State profitability, KPIs, lane rankings, and a 6-month trend for the company that owns the API key. Requires `loads:read`. Tiers follow the saved cost profile when one exists.',
+                'State profitability, KPIs, lane or agent rankings, and a 6-month trend for the company that owns the API key. Requires `loads:read`. Tiers follow the saved cost profile when one exists. Pass view=agents to rank booking agents, and agent to scope the map to one agent.',
             'x-status': 'live',
             parameters: [
                 { name: 'mode', in: 'query', schema: { type: 'string', enum: ['pickup', 'delivery'], default: 'pickup' } },
@@ -169,6 +169,8 @@ export const openApiPaths = {
                     schema: { type: 'string', enum: ['6m', '3m', '12m', 'ytd', 'all'], default: '6m' },
                 },
                 { name: 'state', in: 'query', schema: { type: 'string', minLength: 2, maxLength: 2 }, description: 'Two-letter state code to inspect.' },
+                { name: 'agent', in: 'query', schema: { type: 'string' }, description: 'Booking agent key from the company loads. Omit for all agents.' },
+                { name: 'view', in: 'query', schema: { type: 'string', enum: ['loads', 'agents'], default: 'loads' }, description: 'loads keeps lane rankings. agents ranks booking agents and can scope the map to one agent.' },
             ],
             responses: {
                 '200': { description: 'Profit Map snapshot.', content: { [json]: { schema: { $ref: '#/components/schemas/ProfitMapEnvelope' } } } },

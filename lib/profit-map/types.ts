@@ -58,6 +58,16 @@ export type ProfitMapLoad = {
     rpm: number | null;
     equipmentType: string | null;
     createdAt: string | null;
+    loadNumber?: string | null;
+    brokerOrAgent?: string | null;
+    agentCode?: string | null;
+};
+
+export type ProfitMapContact = {
+    id: string;
+    fullName: string;
+    company: string | null;
+    contactType: string | null;
 };
 
 export type ProfitMapQuery = {
@@ -66,6 +76,8 @@ export type ProfitMapQuery = {
     equipment: string | null;
     range: ProfitMapRange;
     state: string | null;
+    agent: string | null;
+    view: 'loads' | 'agents';
 };
 
 export type ProfitMapStateRow = {
@@ -93,6 +105,28 @@ export type ProfitMapLaneRow = {
     netProfitCents: number;
 };
 
+export type ProfitMapAgentRank = {
+    rank: number;
+    key: string;
+    label: string;
+    shortLabel: string;
+    loadCount: number;
+    avgRpm: number | null;
+    netProfitCents: number;
+    revenueCents: number;
+    avgMarginPercent: number | null;
+};
+
+export type ProfitMapAgentLoadRow = {
+    id: string;
+    loadNumber: string;
+    label: string;
+    dateLabel: string;
+    miles: number | null;
+    avgRpm: number | null;
+    netProfitCents: number;
+};
+
 export type ProfitMapTrendPoint = {
     key: string;
     label: string;
@@ -112,6 +146,8 @@ export type ProfitMapInspector = {
     trendChangePercent: number | null;
     trendLabel: string;
     lanes: ProfitMapLaneRow[];
+    agents: ProfitMapAgentRank[];
+    agentLoads: ProfitMapAgentLoadRow[];
 };
 
 export type ProfitMapKpis = {
@@ -134,4 +170,6 @@ export type ProfitMapSnapshot = {
     states: ProfitMapStateRow[];
     inspector: ProfitMapInspector | null;
     selectedState: string | null;
+    agents: Array<{ key: string; label: string; shortLabel: string }>;
+    selectedAgent: { key: string; label: string; shortLabel: string } | null;
 };
