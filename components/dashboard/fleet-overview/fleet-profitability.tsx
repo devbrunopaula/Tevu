@@ -12,6 +12,13 @@ import FleetFuelMpgSnapshot from './fleet-fuel-mpg-snapshot';
 import FleetRecentDocuments from './fleet-recent-documents';
 import { FleetChartSlot, FleetDotsMenu, FleetPeriodButton } from './fleet-shared';
 
+function netProfitLabel(cents: number | null): string {
+    if (cents == null || !Number.isFinite(cents)) {
+        return '$0.00';
+    }
+    return formatCents(cents);
+}
+
 function barLabel(dollars: number): string {
     if (!Number.isFinite(dollars) || dollars <= 0) {
         return '';
@@ -213,7 +220,7 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
                 <div className="rounded-lg bg-[#f1f4ff] px-4 py-3.5 dark:bg-primary/10">
                     <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                            <div className="fleet-profit-figure font-extrabold leading-none tabular-nums text-black dark:text-white-light">{formatCents(metrics.profitability.netProfitCents)}</div>
+                            <div className="fleet-profit-figure font-extrabold leading-none tabular-nums text-black dark:text-white-light">{netProfitLabel(metrics.profitability.netProfitCents)}</div>
                             <div className="mt-1.5 flex items-center gap-2">
                                 <p className="text-[13px] font-semibold text-[#888ea8]">BCO Net Profit</p>
                                 <span
