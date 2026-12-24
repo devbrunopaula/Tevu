@@ -1,6 +1,7 @@
 'use client';
 
 import { approveSettlement, markSettlementPaid, previewDraftAction, saveSettlementDraft } from '@/app/(defaults)/settlements/actions';
+import { SettlementPdfDownloadLink } from '@/components/settlements/settlement-pdf-download-link';
 import { SettlementStatusPill } from '@/components/settlements/status-pill';
 import { formatCents } from '@/lib/ratecon-parser';
 import { breakdownFromItems, statementsToCsv } from '@/lib/settlements/calc';
@@ -191,9 +192,14 @@ export function SettlementBuilder({
                     ) : null}
                 </div>
                 <div className="settlements-toolbar">
-                    <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => window.print()}>
-                        Print/PDF
-                    </button>
+                    {initial?.id ? (
+                        <SettlementPdfDownloadLink settlementId={initial.id} className="btn btn-outline-primary btn-sm" />
+                    ) : null}
+                    {initial ? (
+                        <button type="button" className="btn btn-outline-primary btn-sm" onClick={() => window.print()}>
+                            Print
+                        </button>
+                    ) : null}
                     <button type="button" className="btn btn-outline-primary btn-sm" onClick={exportCsv}>
                         CSV export
                     </button>
