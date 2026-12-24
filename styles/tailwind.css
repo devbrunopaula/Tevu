@@ -1279,6 +1279,16 @@ img.dark-img {
 
 .mailbox-row-swipe-panel {
     will-change: transform;
+    transform: translateX(var(--swipe-x, 0px));
+}
+
+.mailbox-row-swipe-action-strip {
+    width: var(--swipe-action-w, 0px);
+}
+
+.mailbox-row-context-menu {
+    left: var(--menu-x, 0px);
+    top: var(--menu-y, 0px);
 }
 
 table.table-hover tbody tr.mailbox-desktop-row:hover,

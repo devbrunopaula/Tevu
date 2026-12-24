@@ -80,6 +80,8 @@ test('context menu position clamps inside the viewport', () => {
 
 test('mailbox UI wires swipe rows and desktop row actions', () => {
     const mailbox = read('components/apps/mailbox/components-apps-mailbox.tsx');
+    const swipeRow = read('components/apps/mailbox/mailbox-swipe-row.tsx');
+    const contextMenu = read('components/apps/mailbox/mailbox-row-context-menu.tsx');
     const css = read('styles/tailwind.css');
 
     assert.match(mailbox, /MailboxSwipeRow/);
@@ -95,6 +97,17 @@ test('mailbox UI wires swipe rows and desktop row actions', () => {
     assert.match(mailbox, /onContextMenu/);
 
     assert.match(css, /\.mailbox-row-swipe-panel/);
+    assert.match(css, /var\(--swipe-x/);
+    assert.match(css, /var\(--swipe-action-w/);
+    assert.match(css, /var\(--menu-x/);
+    assert.match(css, /var\(--menu-y/);
+    assert.match(swipeRow, /--swipe-x/);
+    assert.match(swipeRow, /--swipe-action-w/);
+    assert.doesNotMatch(swipeRow, /transform:\s*`/);
+    assert.match(contextMenu, /--menu-x/);
+    assert.match(contextMenu, /--menu-y/);
+    assert.doesNotMatch(contextMenu, /\.style\.left/);
+    assert.doesNotMatch(contextMenu, /motionSeparator/);
     assert.match(css, /#f4f5f8/);
     assert.match(css, /#4361ee/);
     assert.match(css, /#e7515a/);

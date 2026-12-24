@@ -26,7 +26,6 @@ type Props = {
 
 const MailboxRowContextMenu = ({ menu, selectedTab, onClose, onArchive, onToggleRead, onDelete }: Props) => {
     const panelRef = useRef<HTMLDivElement>(null);
-    const positionRef = useRef({ left: menu?.clientX ?? 0, top: menu?.clientY ?? 0 });
 
     useLayoutEffect(() => {
         if (!menu || typeof window === 'undefined') {
@@ -38,9 +37,8 @@ const MailboxRowContextMenu = ({ menu, selectedTab, onClose, onArchive, onToggle
         }
         const rect = panel.getBoundingClientRect();
         const clamped = clampContextMenuPosition(menu.clientX, menu.clientY, rect.width, rect.height, window.innerWidth, window.innerHeight);
-        positionRef.current = clamped;
-        panel.style.left = `${clamped.left}px`;
-        panel.style.top = `${clamped.top}px`;
+        panel.style.setProperty('--menu-x', `${clamped.left}px`);
+        panel.style.setProperty('--menu-y', `${clamped.top}px`);
     }, [menu]);
 
     useEffect(() => {
@@ -73,13 +71,18 @@ const MailboxRowContextMenu = ({ menu, selectedTab, onClose, onArchive, onToggle
 
     const showArchive = !isMailboxRowArchiveSwipeDisabled(selectedTab) && selectedTab !== 'trash';
 
+    const menuPositionStyle = {
+        '--menu-x': `${menu.clientX}px`,
+        '--menu-y': `${menu.clientY}px`,
+    } as React.CSSProperties;
+
     return (
         <div
             ref={panelRef}
             role="menu"
             data-mailbox-row-context-menu=""
             className="mailbox-row-context-menu fixed z-[35] min-w-[200px] rounded-md border border-white-light bg-white py-1 shadow-[0_4px_24px_rgba(0,0,0,0.12)] dark:border-[#1b2e4b] dark:bg-[#1b2e4b]"
-            style={{ left: menu.clientX, top: menu.clientY }}
+            style={menuPositionStyle}
         >
             {showArchive ? (
                 <button
@@ -133,7 +136,5 @@ const MailboxRowContextMenu = ({ menu, selectedTab, onClose, onArchive, onToggle
         </div>
     );
 };
-
-const motionSeparator = () => <div className="my-1 border-t border-white-light dark:border-[#17263c]" role="separator" />;
 
 export default MailboxRowContextMenu;

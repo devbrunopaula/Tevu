@@ -152,12 +152,14 @@ const MailboxSwipeRow = ({ rowId, selectedTab, isOpen, onOpen, onClose, onArchiv
     const snappedDelete = isOpen && effectiveOffset <= -32;
     const snappedArchive = isOpen && effectiveOffset >= 32;
 
+    const swipePanelStyle = { '--swipe-x': `${effectiveOffset}px` } as React.CSSProperties;
+
     return (
         <div ref={hostRef} className="mailbox-row-swipe-host relative min-w-0 max-w-full overflow-hidden touch-pan-y" data-mailbox-swipe-row="">
             {effectiveOffset > 0 && allowArchive ? (
                 <div
-                    className="mailbox-row-swipe-archive pointer-events-none absolute inset-y-0 left-0 flex items-center justify-center bg-primary text-white"
-                    style={{ width: archiveStripWidth }}
+                    className="mailbox-row-swipe-archive mailbox-row-swipe-action-strip pointer-events-none absolute inset-y-0 left-0 flex items-center justify-center bg-primary text-white"
+                    style={{ '--swipe-action-w': `${archiveStripWidth}px` } as React.CSSProperties}
                     aria-hidden
                 >
                     <SwipeActionIcon direction="archive" showLabel={archiveStripWidth >= 88} />
@@ -165,8 +167,8 @@ const MailboxSwipeRow = ({ rowId, selectedTab, isOpen, onOpen, onClose, onArchiv
             ) : null}
             {effectiveOffset < 0 ? (
                 <div
-                    className="mailbox-row-swipe-delete pointer-events-none absolute inset-y-0 right-0 flex items-center justify-center bg-danger text-white"
-                    style={{ width: deleteStripWidth }}
+                    className="mailbox-row-swipe-delete mailbox-row-swipe-action-strip pointer-events-none absolute inset-y-0 right-0 flex items-center justify-center bg-danger text-white"
+                    style={{ '--swipe-action-w': `${deleteStripWidth}px` } as React.CSSProperties}
                     aria-hidden
                 >
                     {showRelease ? (
@@ -202,7 +204,7 @@ const MailboxSwipeRow = ({ rowId, selectedTab, isOpen, onOpen, onClose, onArchiv
             ) : null}
             <div
                 className={`mailbox-row-swipe-panel relative z-[2] min-w-0 max-w-full ${animating ? 'transition-transform duration-200 ease-out' : ''}`}
-                style={{ ['--swipe-x' as string]: `${effectiveOffset}px`, transform: `translateX(${effectiveOffset}px)` }}
+                style={swipePanelStyle}
                 onTouchStart={onTouchStart}
                 onTouchMove={onTouchMove}
                 onTouchEnd={onTouchEnd}
