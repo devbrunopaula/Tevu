@@ -271,6 +271,29 @@ test('playwright: built Next CSS keeps Tevu icon and Version 1.0.2 visible at 11
             assert.ok(box.width >= 24 && box.height >= 24, `${shot.name} icon ${box.width}×${box.height}`);
             if (shot.expanded) {
                 assert.ok(box.width >= 30 && box.height >= 30, `expanded icon should be ~32px, got ${box.width}×${box.height}`);
+                const logoGap = await page.evaluate(() => {
+                    const logo = document.querySelector('.main-logo');
+                    if (!logo) return null;
+                    let markRect: DOMRect | null = null;
+                    let wordmarkRect: DOMRect | null = null;
+                    for (const el of logo.querySelectorAll('[data-tevu-t-mark="static"]')) {
+                        const rect = el.getBoundingClientRect();
+                        if (rect.width >= 24 && rect.height >= 24) {
+                            markRect = rect;
+                            break;
+                        }
+                    }
+                    for (const el of logo.querySelectorAll('[data-tevu-wordmark]')) {
+                        const rect = el.getBoundingClientRect();
+                        if (rect.width > 0 && rect.height > 0) {
+                            wordmarkRect = rect;
+                            break;
+                        }
+                    }
+                    if (!markRect || !wordmarkRect) return null;
+                    return wordmarkRect.left - markRect.right;
+                });
+                assert.ok(logoGap !== null && logoGap >= 8, `expanded logo icon-to-wordmark gap ${logoGap}px`);
                 const headerBox = await page.locator('.flex.shrink-0.items-center.justify-between.px-4.py-3').first().boundingBox();
                 assert.ok(headerBox, 'expanded sidebar logo header');
                 assert.ok(headerBox.height <= 72, `expanded logo header too tall: ${headerBox.height}px`);
