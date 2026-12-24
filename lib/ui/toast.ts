@@ -27,9 +27,7 @@ const dismissTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 function emit() {
     const snapshot = [...toastStack];
-    for (const listener of listeners) {
-        listener(snapshot);
-    }
+    listeners.forEach((listener) => listener(snapshot));
 }
 
 function clearDismissTimer(id: string) {
