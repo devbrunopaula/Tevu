@@ -127,6 +127,42 @@ function addSegmentMiles(
     addSegmentMiles(mid, end, states, totals);
 }
 
+export function locateState(coord: [number, number]): { stateCode: string; stateName: string } | null {
+    const state = lookupState(coord, loadStateFeatures());
+    if (!state) {
+        return null;
+    }
+    return { stateCode: state.feature.properties.stateCode, stateName: state.feature.properties.stateName };
+}
+
+export type RouteStateSegment = {
+    stateCode: string;
+    stateName: string;
+    coordinates: [number, number][];
+};
+
+export function segmentRouteByState(coordinates: [number, number][]): RouteStateSegment[] {
+    if (coordinates.length === 0) {
+        return [];
+    }
+    const segments: RouteStateSegment[] = [];
+    for (const coord of coordinates) {
+        const located = locateState(coord);
+        const stateCode = located?.stateCode ?? 'US';
+        const stateName = located?.stateName ?? 'United States';
+        const current = segments[segments.length - 1];
+        if (current && current.stateCode === stateCode) {
+            current.coordinates.push(coord);
+            continue;
+        }
+        if (current) {
+            current.coordinates.push(coord);
+        }
+        segments.push({ stateCode, stateName, coordinates: [coord] });
+    }
+    return segments.filter((segment) => segment.coordinates.length >= 2);
+}
+
 export function splitMileageByState(coordinates: [number, number][]): StateMileageRow[] {
     if (coordinates.length < 2) {
         return [];

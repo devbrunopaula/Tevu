@@ -32,7 +32,10 @@ export function isApiScope(value: string): value is ApiScope {
         value === 'settlements:read' ||
         value === 'settlements:write' ||
         value === 'equipment:read' ||
-        value === 'equipment:write'
+        value === 'equipment:write' ||
+        value === 'ifta:read' ||
+        value === 'eld:write' ||
+        value === 'telematics:write'
     );
 }
 

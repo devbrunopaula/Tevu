@@ -370,7 +370,10 @@ function StateBottomSheet({
                 <MetricTile label="IFTA Tax Rate" value={formatDieselPerGal(row.iftaTaxRate, 3)} />
                 <MetricTile label="Net After IFTA" value={formatDieselPerGal(row.netAfterIfta, 3)} tone="primary" />
             </div>
-            <Link href="/fuel/route-compare" className="mt-5 block text-center text-[13px] font-bold text-primary">
+            <Link href="/ifta/map-helper" className="mt-5 block text-center text-[13px] font-bold text-primary">
+                Open Smart IFTA Map Helper
+            </Link>
+            <Link href="/fuel/route-compare" className="mt-2 block text-center text-[13px] font-bold text-primary">
                 Use in Pre-Trip Fuel Optimizer →
             </Link>
         </div>,

@@ -25,7 +25,7 @@ export type ApiKeyCard = {
     canRevoke: boolean;
 };
 
-type ScopeChoice = 'loads:read' | 'loads:write' | 'documents:read' | 'documents:write' | 'costs:read' | 'costs:write' | 'settlements:read' | 'settlements:write' | 'equipment:read' | 'equipment:write';
+type ScopeChoice = 'loads:read' | 'loads:write' | 'documents:read' | 'documents:write' | 'costs:read' | 'costs:write' | 'settlements:read' | 'settlements:write' | 'equipment:read' | 'equipment:write' | 'ifta:read' | 'eld:write' | 'telematics:write';
 
 const SCOPE_CHOICES: Array<{ id: ScopeChoice; label: string }> = [
     { id: 'loads:read', label: 'Loads (Read)' },
@@ -38,6 +38,9 @@ const SCOPE_CHOICES: Array<{ id: ScopeChoice; label: string }> = [
     { id: 'settlements:write', label: 'Settlements (Write)' },
     { id: 'equipment:read', label: 'Equipment (Read)' },
     { id: 'equipment:write', label: 'Equipment (Write)' },
+    { id: 'ifta:read', label: 'IFTA (Read)' },
+    { id: 'eld:write', label: 'ELD (Write)' },
+    { id: 'telematics:write', label: 'Telematics (Write)' },
 ];
 
 const LOADS = ['List loads with filters by date, status, or load number', 'View load financials, miles, and rate per mile', 'Create new loads', "Update a load's status"];

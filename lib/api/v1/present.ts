@@ -40,6 +40,8 @@ export function permissionBadges(scopes: readonly ApiScope[], muted: boolean): P
     const settlementsWrite = scopes.includes('settlements:write');
     const equipmentRead = scopes.includes('equipment:read');
     const equipmentWrite = scopes.includes('equipment:write');
+    const iftaRead = scopes.includes('ifta:read');
+    const telematicsWrite = scopes.includes('telematics:write');
     if (loadsRead || loadsWrite) {
         badges.push({
             label: loadsRead && loadsWrite ? 'Loads: Read & Write' : loadsWrite ? 'Loads: Write' : 'Loads: Read',
@@ -69,6 +71,12 @@ export function permissionBadges(scopes: readonly ApiScope[], muted: boolean): P
             label: equipmentRead && equipmentWrite ? 'Equipment: Read & Write' : equipmentWrite ? 'Equipment: Write' : 'Equipment: Read',
             tone: tone(equipmentWrite ? 'write' : 'read'),
         });
+    }
+    if (iftaRead) {
+        badges.push({ label: 'IFTA: Read', tone: tone('read') });
+    }
+    if (telematicsWrite) {
+        badges.push({ label: 'Telematics: Write', tone: tone('write') });
     }
     return badges;
 }

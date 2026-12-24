@@ -64,6 +64,20 @@ export const US_DIESEL_STATE_CODES = [
 
 export const CONTIGUOUS_STATE_CODES = US_DIESEL_STATE_CODES.filter((code) => code !== 'AK' && code !== 'HI' && code !== 'DC');
 
+/** Jurisdictions whose published diesel rate already includes a statutory surcharge. */
+export const IFTA_SURCHARGE_JURISDICTIONS = ['KY', 'VA'] as const;
+
+/** Jurisdictions that do not collect IFTA diesel tax at the pump. */
+export const IFTA_TAX_PAUSED_JURISDICTIONS = ['OR'] as const;
+
 export function iftaDieselTaxRate(stateCode: string): number {
     return IFTA_DIESEL_TAX_RATES[stateCode] ?? 0;
+}
+
+export function isIftaSurchargeJurisdiction(stateCode: string): boolean {
+    return (IFTA_SURCHARGE_JURISDICTIONS as readonly string[]).includes(stateCode);
+}
+
+export function isIftaTaxPausedJurisdiction(stateCode: string): boolean {
+    return (IFTA_TAX_PAUSED_JURISDICTIONS as readonly string[]).includes(stateCode);
 }
