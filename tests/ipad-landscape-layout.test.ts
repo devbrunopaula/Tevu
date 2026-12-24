@@ -212,7 +212,7 @@ body { margin: 0; }
                 </div>
               </div>
             </div>
-            <div class="fleet-span-main min-w-0 max-w-full overflow-hidden">
+            <div class="fleet-span-full min-w-0 max-w-full overflow-hidden">
               <div class="fleet-loads panel min-w-0 max-w-full overflow-hidden !p-0">
                 <div class="fleet-loads-table min-w-0 max-w-full px-4 pb-4">
                   <div class="min-w-0 max-w-full overflow-x-hidden" data-loads-table>
