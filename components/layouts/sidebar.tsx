@@ -7,6 +7,7 @@ import IconMinus from '@/components/icon/icon-minus';
 import IconTruck from '@/components/icon/icon-truck';
 import IconCashBanknotes from '@/components/icon/icon-cash-banknotes';
 import IconDroplet from '@/components/icon/icon-droplet';
+import IconMapPin from '@/components/icon/icon-map-pin';
 import IconNotes from '@/components/icon/icon-notes';
 import IconChatDots from '@/components/icon/icon-chat-dots';
 import IconOpenBook from '@/components/icon/icon-open-book';
@@ -307,6 +308,10 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                                         </ul>
                                     </AnimateHeight>
                                 </li>
+                            ) : null}
+
+                            {canSee('/profit-map') ? (
+                                <SidebarLink href="/profit-map" label={t('profit_map')} Icon={IconMapPin} active={isSidebarLinkActive(pathname, '/profit-map')} />
                             ) : null}
 
                             {appLinks.map((item) => (

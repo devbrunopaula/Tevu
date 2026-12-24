@@ -7,7 +7,7 @@ import React from 'react';
 
 export const dynamic = 'force-dynamic';
 
-const LoadsPage = async () => {
+const LoadsPage = async ({ searchParams }: { searchParams?: { state?: string; mode?: string } }) => {
     const access = await requireAccess('/loads');
     const listed = access.tenant ? await listTenantLoads(access.tenant.id) : { loads: [], error: null };
     const drafts = access.tenant ? await listTenantDraftLoads(access.tenant.id) : { loads: [], error: null };
@@ -47,6 +47,8 @@ const LoadsPage = async () => {
             canDeleteLoads={access.role === 'tenant_owner' || access.role === 'platform_super_admin'}
             role={access.role}
             savedDraftCount={drafts.loads.length}
+            initialStateFilter={searchParams?.state ?? null}
+            initialStateMode={searchParams?.mode === 'delivery' ? 'delivery' : 'pickup'}
         />
         </>
     );

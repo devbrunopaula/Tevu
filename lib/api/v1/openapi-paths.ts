@@ -151,6 +151,34 @@ export const openApiPaths = {
             },
         },
     },
+    '/profit-map': {
+        get: {
+            tags: ['Profit Map'],
+            operationId: 'getProfitMap',
+            summary: 'Get Profit Map',
+            description:
+                'State profitability, KPIs, lane rankings, and a 6-month trend for the company that owns the API key. Requires `loads:read`. Tiers follow the saved cost profile when one exists.',
+            'x-status': 'live',
+            parameters: [
+                { name: 'mode', in: 'query', schema: { type: 'string', enum: ['pickup', 'delivery'], default: 'pickup' } },
+                { name: 'metric', in: 'query', schema: { type: 'string', enum: ['rpm', 'net_profit', 'load_count'], default: 'rpm' } },
+                { name: 'equipment', in: 'query', schema: { type: 'string' }, description: 'Equipment type to include. Omit for all equipment.' },
+                {
+                    name: 'range',
+                    in: 'query',
+                    schema: { type: 'string', enum: ['6m', '3m', '12m', 'ytd', 'all'], default: '6m' },
+                },
+                { name: 'state', in: 'query', schema: { type: 'string', minLength: 2, maxLength: 2 }, description: 'Two-letter state code to inspect.' },
+            ],
+            responses: {
+                '200': { description: 'Profit Map snapshot.', content: { [json]: { schema: { $ref: '#/components/schemas/ProfitMapEnvelope' } } } },
+                '400': { description: 'A query parameter did not match the schema.', content: { [json]: { schema: { $ref: '#/components/schemas/Error' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '429': { $ref: '#/components/responses/RateLimited' },
+            },
+        },
+    },
     '/cost-profile': {
         get: {
             tags: ['Cost Per Mile'],

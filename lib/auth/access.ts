@@ -101,6 +101,7 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/api/contacts', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/contacts', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/loads', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
+    { path: '/profit-map', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/analytics', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/users/user-account-settings', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/users/profile', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },

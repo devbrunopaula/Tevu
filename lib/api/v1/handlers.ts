@@ -4,7 +4,10 @@ import { completeGuarded, guardApiRequest, type GuardSuccess } from '@/lib/api/v
 import { writeFromBody } from '@/lib/api/v1/loads';
 import { toPublicLoad } from '@/lib/api/v1/present';
 import { mergeCostProfilePatch, parseCostProfilePatch, toPublicCostProfile } from '@/lib/cost-profile/schema';
-import { createDocumentSchema, createLoadSchema, listLoadsQuerySchema, patchLoadSchema } from '@/lib/api/v1/schemas';
+import { createDocumentSchema, createLoadSchema, listLoadsQuerySchema, patchLoadSchema, profitMapQuerySchema } from '@/lib/api/v1/schemas';
+import { buildProfitMapSnapshot, collectEquipmentTypes } from '@/lib/profit-map/aggregate';
+import { parseProfitMapQuery } from '@/lib/profit-map/query';
+import { tiersFromCostProfile } from '@/lib/profit-map/tiers';
 import type { ApiV1Store } from '@/lib/api/v1/store';
 import type { ApiScope, DocType, DocumentRecord } from '@/lib/api/v1/types';
 import { newId } from '@/lib/api/v1/keys';
@@ -28,6 +31,33 @@ async function guarded(
 
 function notFound(): Response {
     return apiError(404, 'not_found', 'Load not found.');
+}
+
+export async function handleGetProfitMap(request: Request, store: ApiV1Store, now = new Date()): Promise<Response> {
+    return guarded(request, store, 'loads:read', now, async (auth) => {
+        const url = new URL(request.url);
+        const parsed = profitMapQuerySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
+        if (!parsed.success) {
+            return validationError(parsed.error);
+        }
+        const query = parseProfitMapQuery(parsed.data);
+        const [loads, cost, companyName, equipmentHint] = await Promise.all([
+            store.listProfitMapLoads(auth.tenantId),
+            store.getProfitMapCostProfile(auth.tenantId),
+            store.getCompanyName(auth.tenantId),
+            store.getProfitMapEquipmentHint(auth.tenantId),
+        ]);
+        const scoped = loads.filter((load) => load.tenantId === auth.tenantId);
+        const snapshot = buildProfitMapSnapshot({
+            companyName: companyName ?? 'Your company',
+            loads: scoped,
+            query,
+            tiers: tiersFromCostProfile(cost.profile, cost.saved),
+            equipmentTypes: collectEquipmentTypes(scoped, [equipmentHint]),
+            now,
+        });
+        return Response.json({ data: snapshot });
+    });
 }
 
 export async function handleListLoads(request: Request, store: ApiV1Store, now = new Date()): Promise<Response> {

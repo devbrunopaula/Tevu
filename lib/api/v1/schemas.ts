@@ -38,6 +38,18 @@ export const patchLoadSchema = createLoadSchema.refine((value) => Object.keys(va
     message: 'Provide at least one field to update.',
 });
 
+export const profitMapQuerySchema = z.object({
+    mode: z.enum(['pickup', 'delivery']).optional(),
+    metric: z.enum(['rpm', 'net_profit', 'load_count']).optional(),
+    equipment: z.string().trim().min(1).max(80).optional(),
+    range: z.enum(['6m', '3m', '12m', 'ytd', 'all', 'last_6_months', 'last_3_months', 'last_12_months', 'all_time']).optional(),
+    state: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z]{2}$/)
+        .optional(),
+});
+
 export const listLoadsQuerySchema = z.object({
     status: z.enum(LOAD_STATUSES).optional(),
     pickup_from: day.optional(),

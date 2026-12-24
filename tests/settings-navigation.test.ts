@@ -109,7 +109,7 @@ test('the user section lists profile, settings pages, and API docs', () => {
     assert.match(importAnchor, /\bactive\b/);
     assert.equal(html.includes('href="/admin/api"'), false);
     assert.equal(html.includes('href="/admin/bruno-ai"'), false);
-    assert.equal(html.includes('href="/profit-map"'), false);
+    assert.equal(html.includes('href="/profit-map"'), true);
 
     const driverHtml = renderAt('/settings/account', driver);
     assert.match(driverHtml, /href="\/settings\/account"/);

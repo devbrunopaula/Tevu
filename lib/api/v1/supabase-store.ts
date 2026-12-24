@@ -4,6 +4,8 @@ import { applyLoadPay } from '@/lib/api/v1/loads';
 import { COST_PROFILE_DEFAULTS } from '@/lib/cost-profile/defaults';
 import { COST_PROFILE_SELECT_COLUMNS, costProfileToRow, mapCostProfileRow } from '@/lib/cost-profile/schema';
 import type { CostProfileRecord } from '@/lib/cost-profile/types';
+import { asNumber as asProfitNumber, asString as asProfitString, equipmentTypeFromPayload } from '@/lib/profit-map/payload';
+import type { ProfitMapLoad } from '@/lib/profit-map/types';
 import type { AdminSnapshot, ControlStore, RateWindow } from '@/lib/api/v1/store';
 import type {
     ApiKeyRecord,
@@ -177,6 +179,58 @@ export class SupabaseApiStore implements ControlStore {
         const { data, error, count } = await request.order('created_at', { ascending: false }).range(start, start + query.perPage - 1);
         assertOk(error, 'list loads');
         return { rows: ((data ?? []) as Record<string, unknown>[]).map(mapLoad), total: count ?? 0 };
+    }
+
+    async listProfitMapLoads(tenantId: string): Promise<ProfitMapLoad[]> {
+        const { data, error } = await this.client
+            .from('loads')
+            .select(
+                'id, tenant_id, status, origin_city, origin_state, destination_city, destination_state, pickup_date, delivery_date, loaded_miles, linehaul_cents, fsc_cents, accessorials_cents, bco_gross_cents, rpm, parsed_payload, created_at',
+            )
+            .eq('tenant_id', tenantId)
+            .neq('status', 'draft')
+            .limit(2000);
+        assertOk(error, 'list profit map loads');
+        return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+            id: String(row.id),
+            tenantId: String(row.tenant_id),
+            status: asProfitString(row.status) ?? 'booked',
+            originCity: asProfitString(row.origin_city),
+            originState: asProfitString(row.origin_state),
+            destinationCity: asProfitString(row.destination_city),
+            destinationState: asProfitString(row.destination_state),
+            pickupDate: asProfitString(row.pickup_date),
+            deliveryDate: asProfitString(row.delivery_date),
+            loadedMiles: asProfitNumber(row.loaded_miles),
+            linehaulCents: asProfitNumber(row.linehaul_cents),
+            fscCents: asProfitNumber(row.fsc_cents),
+            accessorialsCents: asProfitNumber(row.accessorials_cents),
+            bcoGrossCents: asProfitNumber(row.bco_gross_cents),
+            rpm: asProfitNumber(row.rpm),
+            equipmentType: equipmentTypeFromPayload(row.parsed_payload),
+            createdAt: asProfitString(row.created_at),
+        }));
+    }
+
+    async getProfitMapCostProfile(tenantId: string): Promise<{ profile: CostProfileRecord; saved: boolean }> {
+        const { data, error } = await this.client.from('cost_profiles').select(COST_PROFILE_SELECT_COLUMNS).eq('tenant_id', tenantId).maybeSingle();
+        assertOk(error, 'read cost profile');
+        if (!data) {
+            return { profile: { ...COST_PROFILE_DEFAULTS }, saved: false };
+        }
+        return { profile: mapCostProfileRow(data as Record<string, unknown>), saved: true };
+    }
+
+    async getCompanyName(tenantId: string): Promise<string | null> {
+        const { data, error } = await this.client.from('tenants').select('name').eq('id', tenantId).maybeSingle();
+        assertOk(error, 'read company');
+        return asString((data as { name?: string } | null)?.name);
+    }
+
+    async getProfitMapEquipmentHint(tenantId: string): Promise<string | null> {
+        const { data, error } = await this.client.from('tenant_truck_setup').select('equipment_type').eq('tenant_id', tenantId).maybeSingle();
+        assertOk(error, 'read equipment');
+        return asString((data as { equipment_type?: string | null } | null)?.equipment_type);
     }
 
     async getLoad(tenantId: string, id: string): Promise<LoadRecord | null> {
