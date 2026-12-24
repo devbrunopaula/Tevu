@@ -92,7 +92,7 @@ test('fleet metrics derive tenant-scoped profitability and documents', () => {
         fleetTruckCount: 1,
         truckUnitLabel: '104',
         members,
-        compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, operators: [] },
+        compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, pmServiceDueOn: null, pmServiceLabel: null, operators: [] },
         now,
     });
 
@@ -152,9 +152,13 @@ test('fleet overview dashboard renders core sections and TevuLoader usage', () =
     assert.match(component, /FleetLatestLoads/);
     assert.match(component, /FleetProfitability/);
     assert.match(component, /fleet-upper/);
-    assert.match(component, /fleet-span-main[\s\S]*flex-col gap-5[\s\S]*FleetKpiRow[\s\S]*fleet-split/);
+    assert.match(component, /fleet-span-main[\s\S]*FleetKpiRow[\s\S]*fleet-split[\s\S]*fleet-docs-compliance-row/);
     assert.match(component, /fleet-span-side/);
+    assert.match(component, /FleetPendingSettlement/);
+    assert.match(component, /FleetComplianceMaintenance/);
+    assert.match(component, /fleet-docs-compliance-row/);
     assert.match(component, /fleet-span-full[\s\S]*FleetLatestLoads/);
+    assert.doesNotMatch(component, /fleet-docs-stack/);
     const kpi = read('components/dashboard/fleet-overview/fleet-kpi-row.tsx');
     assert.match(kpi, /rounded-xl/);
     assert.match(kpi, /whitespace-nowrap/);
@@ -189,7 +193,7 @@ test('fleet overview component renders tenant metrics snapshot', () => {
         fleetTruckCount: 1,
         truckUnitLabel: '104',
         members: new Map(),
-        compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, operators: [] },
+        compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, pmServiceDueOn: null, pmServiceLabel: null, operators: [] },
         now,
     });
     const html = renderToStaticMarkup(
@@ -209,6 +213,9 @@ test('fleet overview component renders tenant metrics snapshot', () => {
     assert.match(html, /Latest Loads/);
     assert.match(html, /Profitability/);
     assert.match(html, /Fuel &amp; MPG/);
+    assert.match(html, /Pending Settlement/);
+    assert.match(html, /Compliance &amp; Maintenance/);
+    assert.match(html, /Recent Documents/);
     assert.match(html, /BCO Net Profit/);
     assert.match(html, /7155562/);
     assert.doesNotMatch(html, /Live Tracking/);
@@ -254,7 +261,7 @@ test('fleet kpi periods count this week, 30 days, and this year separately', () 
         fleetTruckCount: 1,
         truckUnitLabel: '104',
         members: new Map(),
-        compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, operators: [] },
+        compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, pmServiceDueOn: null, pmServiceLabel: null, operators: [] },
         now,
     });
     assert.equal(metrics.trucksInRoute.active, week.trucksInRoute.active);
@@ -301,8 +308,7 @@ test('fleet overview tablet tier keeps profitability beside main content between
     assert.match(tabletBlock, /\.fleet-span-side \{[^}]*grid-column:\s*2;/);
     assert.doesNotMatch(tabletBlock, /\.fleet-span-side \{[^}]*grid-row:\s*1\s*\/\s*span\s*2;/);
     assert.match(tabletBlock, /\.fleet-span-main \{[^}]*grid-column:\s*1;/);
-    assert.match(tabletBlock, /\.fleet-docs-inline \{[^}]*display:\s*block/);
-    assert.match(tabletBlock, /\.fleet-docs-stack \{[^}]*display:\s*none/);
+    assert.match(tabletBlock, /\.fleet-docs-compliance-row/);
     assert.match(tabletBlock, /\.fleet-span-side \.fleet-profit-figure/);
     assert.match(tabletBlock, /\.fleet-loads-optional/);
 });
@@ -321,7 +327,7 @@ test('playwright: built Next CSS keeps KPI-to-split gap tight and Latest Loads f
         fleetTruckCount: 1,
         truckUnitLabel: '104',
         members: new Map(),
-        compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, operators: [] },
+        compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, pmServiceDueOn: null, pmServiceLabel: null, operators: [] },
         now,
     });
     const body = renderToStaticMarkup(

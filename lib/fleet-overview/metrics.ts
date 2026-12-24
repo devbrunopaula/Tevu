@@ -1,5 +1,7 @@
 import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
 import type { FuelMpgSnapshot } from '@/lib/fuel/types';
+import { buildComplianceMaintenanceSummary, type FleetComplianceMaintenanceRow } from '@/lib/fleet-overview/compliance-maintenance';
+import { buildPendingSettlementSummary, type FleetPendingSettlementSummary } from '@/lib/fleet-overview/pending-settlement';
 import { emptyFuelMpgSnapshot } from '@/lib/fuel/snapshot';
 import { referenceSnapshotBenchmark } from '@/lib/fuel/national-diesel-snapshot';
 import {
@@ -121,6 +123,8 @@ export type FleetOverviewMetrics = {
     recentDocuments: FleetDocumentRow[];
     liveTracking: { inRouteCount: number; hasLivePositions: boolean };
     fuelMpgSnapshot: FuelMpgSnapshot;
+    pendingSettlement: FleetPendingSettlementSummary;
+    complianceMaintenance: FleetComplianceMaintenanceRow[];
     costBreakdown?: {
         fixedMonthlyDollars: number;
         variableMonthlyDollars: number;
@@ -387,6 +391,8 @@ function formatDueDate(dateIso: string): string {
 export type ComplianceSource = {
     truckUnitLabel: string | null;
     dotInspectionDueOn: string | null;
+    pmServiceDueOn: string | null;
+    pmServiceLabel: string | null;
     operators: Array<{
         id: string;
         userId: string;
@@ -670,6 +676,8 @@ export function buildFleetOverviewMetrics(input: {
             hasLivePositions: false,
         },
         fuelMpgSnapshot: emptyFuelMpgSnapshot(referenceSnapshotBenchmark(), now, weekDef),
+        pendingSettlement: buildPendingSettlementSummary(loads, now),
+        complianceMaintenance: buildComplianceMaintenanceSummary(input.compliance, now),
     };
 }
 

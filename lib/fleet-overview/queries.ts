@@ -69,6 +69,13 @@ function pickDotInspectionDate(certifications: readonly CertificationRow[]): str
     return dot?.expires_on ?? null;
 }
 
+function pickPmService(certifications: readonly CertificationRow[]): { dueOn: string | null; label: string | null } {
+    const pm = certifications
+        .filter((row) => row.expires_on && /oil|pm|preventive|service/i.test(row.name))
+        .sort((left, right) => (left.expires_on ?? '').localeCompare(right.expires_on ?? ''))[0];
+    return { dueOn: pm?.expires_on ?? null, label: pm?.name?.trim() ?? null };
+}
+
 export async function loadFleetOverview(tenantId: string, now = new Date()): Promise<FleetOverviewPayload> {
     const [listed, weekDefinition, truckSetup, directory, operators, certifications] = await Promise.all([
         listTenantLoads(tenantId),
@@ -112,9 +119,13 @@ export async function loadFleetOverview(tenantId: string, now = new Date()): Pro
 
     const truckUnitLabel = truckSetup?.truck_unit_number?.trim() || null;
     const fleetTruckCount = truckUnitLabel ? 1 : 0;
+    const fleetCertifications = certifications.filter((row) => fleetOperators.some((operator) => operator.id === row.operator_id));
+    const pmService = pickPmService(fleetCertifications);
     const compliance: ComplianceSource = {
         truckUnitLabel,
-        dotInspectionDueOn: pickDotInspectionDate(certifications.filter((row) => fleetOperators.some((operator) => operator.id === row.operator_id))),
+        dotInspectionDueOn: pickDotInspectionDate(fleetCertifications),
+        pmServiceDueOn: pmService.dueOn,
+        pmServiceLabel: pmService.label,
         operators: operatorAlerts,
     };
 
@@ -168,7 +179,7 @@ function emptyMetrics(now: Date, weekDefinition: WeekDefinition): FleetOverviewM
         fleetTruckCount: 0,
         truckUnitLabel: null,
         members: new Map(),
-        compliance: { truckUnitLabel: null, dotInspectionDueOn: null, operators: [] },
+        compliance: { truckUnitLabel: null, dotInspectionDueOn: null, pmServiceDueOn: null, pmServiceLabel: null, operators: [] },
         now,
         weekDefinition,
     });
