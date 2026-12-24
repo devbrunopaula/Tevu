@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { combineReducers, configureStore } from '@reduxjs/toolkit';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Provider } from 'react-redux';
@@ -13,7 +14,9 @@ import { setLocale } from '../i18n';
 import type { AccountSummary } from '../lib/auth/access';
 import { APP_VERSION_LABEL } from '../lib/app-version';
 import store from '../store';
+import themeConfigSlice, { toggleSidebar } from '../store/themeConfigSlice';
 
+const root = process.cwd();
 const caretPath = 'M19 9L12 15L5 9';
 const removedLabels = ['Sales', 'Analytics', 'Finance', 'Crypto'];
 
@@ -38,12 +41,12 @@ function reduxStore() {
     return 'getState' in store ? store : (store as { default: typeof store }).default;
 }
 
-function renderAt(pathname: string, node: ReactNode) {
+function renderAt(pathname: string, node: ReactNode, redux: ReturnType<typeof reduxStore> = reduxStore()) {
     return renderToStaticMarkup(
         createElement(
             PathnameContext.Provider,
             { value: pathname },
-            createElement(AppRouterContext.Provider, { value: router as never }, createElement(Provider, { store: reduxStore() } as never, node)),
+            createElement(AppRouterContext.Provider, { value: router as never }, createElement(Provider, { store: redux } as never, node)),
         ),
     );
 }
@@ -191,4 +194,94 @@ test('sidebar pins a compact logo header and version footer in a full-height col
     assert.match(source, /AppVersionLabel className="shrink-0 px-3 py-2 font-medium/);
     assert.match(source, /TevuIcon className="ml-\[5px\] h-8 w-8 flex-none"/);
     assert.doesNotMatch(source, /min-h-screen/);
+});
+
+function readNextBuiltCss() {
+    const cssDir = path.join(root, '.next/static/css');
+    const chunks = readdirSync(cssDir)
+        .filter((name) => name.endsWith('.css'))
+        .map((name) => readFileSync(path.join(cssDir, name), 'utf8'));
+    assert.ok(chunks.length > 0, 'missing .next/static/css — run npm run build first');
+    return chunks.join('\n');
+}
+
+function sidebarStore(expanded: boolean) {
+    const isolated = configureStore({
+        reducer: combineReducers({ themeConfig: themeConfigSlice }),
+    });
+    if (expanded) {
+        isolated.dispatch(toggleSidebar());
+    }
+    return isolated;
+}
+
+function sidebarShellHtml({ expanded, dark }: { expanded: boolean; dark: boolean }) {
+    const cssInline = readNextBuiltCss();
+    const sidebarCss = `
+body { margin: 0; }
+.collapsible-vertical .sidebar { width: 78px !important; transform: translateX(0) !important; }
+.collapsible-vertical.toggle-sidebar .sidebar { width: 260px !important; }
+`;
+    const html = renderAt(
+        '/',
+        createElement(Sidebar, { account: owner }),
+        sidebarStore(expanded),
+    );
+    return `<!DOCTYPE html>
+<html lang="en"${dark ? ' class="dark"' : ''}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<style>${cssInline}\n${sidebarCss}</style></head>
+<body class="${dark ? 'dark bg-black' : 'bg-white'}">
+<div class="main-section collapsible-vertical${expanded ? ' toggle-sidebar' : ''} relative w-full">
+  <div class="main-container min-h-screen w-full">${html}</div>
+</div>
+</body></html>`;
+}
+
+test('playwright: built Next CSS keeps Tevu icon and Version 1.0.2 visible at 1180×820 dark mode', async () => {
+    const { chromium } = await import('playwright');
+    const artifactDir = '/opt/cursor/artifacts';
+    mkdirSync(artifactDir, { recursive: true });
+
+    const browser = await chromium.launch();
+    const context = await browser.newContext({
+        viewport: { width: 1180, height: 820 },
+        colorScheme: 'dark',
+    });
+    const page = await context.newPage();
+    try {
+        for (const shot of [
+            { name: 'sidebar-collapsed-1180', expanded: false },
+            { name: 'sidebar-expanded-1180', expanded: true },
+        ] as const) {
+            const htmlPath = path.join(root, `.tmp/${shot.name}.html`);
+            mkdirSync(path.dirname(htmlPath), { recursive: true });
+            writeFileSync(htmlPath, sidebarShellHtml({ expanded: shot.expanded, dark: true }));
+            await page.goto(`file://${htmlPath}`);
+            const box = await page.evaluate(() => {
+                const marks = document.querySelectorAll('.main-logo [data-tevu-t-mark="static"]');
+                for (const el of marks) {
+                    const rect = el.getBoundingClientRect();
+                    if (rect.width >= 24 && rect.height >= 24) {
+                        return { width: rect.width, height: rect.height };
+                    }
+                }
+                return null;
+            });
+            assert.ok(box, `${shot.name} missing visible Tevu T mark`);
+            assert.ok(box.width >= 24 && box.height >= 24, `${shot.name} icon ${box.width}×${box.height}`);
+            if (shot.expanded) {
+                assert.ok(box.width >= 30 && box.height >= 30, `expanded icon should be ~32px, got ${box.width}×${box.height}`);
+                const headerBox = await page.locator('.flex.shrink-0.items-center.justify-between.px-4.py-3').first().boundingBox();
+                assert.ok(headerBox, 'expanded sidebar logo header');
+                assert.ok(headerBox.height <= 72, `expanded logo header too tall: ${headerBox.height}px`);
+            }
+            const version = page.locator('[data-app-version]');
+            await version.waitFor({ state: 'visible' });
+            assert.match(await version.innerText(), /Version 1\.0\.2/);
+            await page.screenshot({ path: path.join(artifactDir, `${shot.name}.png`), fullPage: false });
+        }
+    } finally {
+        await context.close();
+        await browser.close();
+    }
 });

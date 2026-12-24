@@ -93,7 +93,7 @@ test('auto-close navigation maps to collapsible shell and idle hook', () => {
     assert.match(sidebar, /sidebar-strip-expand/);
     assert.match(sidebar, /sidebar-strip-expand-btn/);
     assert.doesNotMatch(sidebar, /sidebar-strip-expand[\s\S]*border-primary/);
-    assert.match(sidebar, /sidebar-strip-header relative flex items-center justify-center/);
+    assert.match(sidebar, /sidebar-strip-header relative flex shrink-0 items-center justify-center/);
     assert.match(sidebar, /sidebar-strip-expand-btn[\s\S]*absolute[\s\S]*ltr:right-0\.5/);
     assert.match(sidebar, /sidebar-strip-expand[\s\S]*h-5 w-5/);
     assert.doesNotMatch(sidebar, /sidebar-collapse-toggle[\s\S]*h-5 w-5/);

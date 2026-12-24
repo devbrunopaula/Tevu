@@ -34,7 +34,8 @@ test('splash, loader, chart, KPI, and Latest Loads sources keep iPad landscape c
     assert.doesNotMatch(mark, /width=\{221\.59\}/);
     assert.doesNotMatch(mark, /height=\{210\}/);
     assert.match(mark, /tevuTMarkClassName/);
-    assert.match(mark, /h-auto w-auto max-w-full/);
+    assert.doesNotMatch(mark, /'h-auto w-auto/);
+    assert.match(mark, /max-w-full shrink-0/);
 
     const charts = read('components/dashboard/fleet-overview/fleet-shared.tsx');
     assert.match(charts, /ResizeObserver/);
@@ -172,7 +173,8 @@ body { margin: 0; }
       <main class="px-3 pb-5 pt-5 sm:px-4 sm:pb-6 sm:pt-6 xl:p-6">
         <div class="fleet-overview">
           <div class="fleet-overview-grid">
-            <div class="fleet-span-main min-w-0 max-w-full">
+            <div class="fleet-upper min-w-0 max-w-full">
+            <div class="fleet-span-main flex min-w-0 max-w-full flex-col gap-5">
               <div class="fleet-kpi">
                 <div class="fleet-kpi-solo-grid">
                   ${[
@@ -195,6 +197,11 @@ body { margin: 0; }
                       .join('')}
                 </div>
               </div>
+              <div class="fleet-split">
+                <div class="fleet-span-map panel" style="min-height:120px"><h5>Profit Map</h5></div>
+                <div class="fleet-span-revenue panel" style="min-height:80px"><h5>Revenue</h5></div>
+                <div class="fleet-span-stats panel" style="min-height:80px"><h5>Stats</h5></div>
+              </div>
             </div>
             <div class="fleet-span-side min-w-0 max-w-full overflow-hidden">
               <div class="fleet-profit panel flex h-full min-w-0 max-w-full flex-col overflow-hidden !p-0">
@@ -214,7 +221,8 @@ body { margin: 0; }
                 </div>
               </div>
             </div>
-            <div class="fleet-span-full min-w-0 max-w-full overflow-hidden">
+            </div>
+            <div class="fleet-span-full w-full min-w-0 max-w-full overflow-hidden">
               <div class="fleet-loads panel min-w-0 max-w-full overflow-hidden !p-0">
                 <div class="fleet-loads-table min-w-0 max-w-full px-4 pb-4">
                   <div class="min-w-0 max-w-full overflow-x-hidden" data-loads-table>
