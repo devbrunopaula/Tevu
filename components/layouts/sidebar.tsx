@@ -23,6 +23,7 @@ import IconMenuMailbox from '@/components/icon/menu/icon-menu-mailbox';
 import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { shouldCloseMobileDrawer } from '@/lib/navigation/mobile-sidebar';
 import { LOADS_SECTION_PATHS, LOADS_SIDEBAR_ITEMS, canSeeLoadsBilling, canSeeLoadsReports, initialLoadsSidebarMenu, isLoadsAreaPath } from '@/lib/loads/navigation';
+import { canUseDevToolsRole } from '@/lib/dev-tools/env';
 import { SETTINGS_NAV_ITEMS } from '@/lib/settings/navigation';
 import { IRootState } from '@/store';
 import { resetToggleSidebar, toggleSidebar } from '@/store/themeConfigSlice';
@@ -79,7 +80,7 @@ function SidebarLink({ href, label, Icon, active }: { href: string; label: strin
     );
 }
 
-const Sidebar = ({ account }: { account: AccountSummary | null }) => {
+const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSummary | null; devToolsNavVisible?: boolean }) => {
     const dispatch = useDispatch();
     const { t } = useTranslation();
     const pathname = usePathname();
@@ -187,7 +188,12 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
 
     const canSee = (href: string) => Boolean(account && canAccessPath(account.role, href));
     const appLinks = APP_LINKS.filter((item) => canSee(item.href));
-    const settingsLinks = SETTINGS_NAV_ITEMS.filter((item) => canSee(item.href));
+    const settingsLinks = SETTINGS_NAV_ITEMS.filter((item) => {
+        if ('devOnly' in item && item.devOnly) {
+            return devToolsNavVisible && Boolean(account && canUseDevToolsRole(account.role) && canSee(item.href));
+        }
+        return canSee(item.href);
+    });
 
     useEffect(() => {
         document.querySelectorAll('.sidebar ul a.active').forEach((element) => {

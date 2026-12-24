@@ -130,6 +130,7 @@
     "nav_import": "Importar",
     "nav_integrations": "Integraciones",
     "nav_api": "API",
+    "nav_dev_tools": "Dev Tools",
     "api_docs": "Documentación de la API",
     "admin_api": "API de administración",
     "admin_bruno": "Control de Bruno AI",

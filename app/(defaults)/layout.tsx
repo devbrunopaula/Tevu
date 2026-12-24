@@ -23,6 +23,7 @@ import { loadTenantSubscription } from '@/lib/billing/load-subscription';
 import { shellSubscriptionTenantId } from '@/lib/billing/shell-subscription';
 import { canSeeTrialBanner, trialBannerFromSnapshot } from '@/lib/billing/trial-banner';
 import { membershipLaunchCompleted, mustCompleteLaunchBeforeApp } from '@/lib/onboarding/launch-status';
+import { devToolsEnabledForPage } from '@/lib/dev-tools/api';
 import { createClient } from '@/lib/supabase/server';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -101,7 +102,7 @@ export default async function DefaultLayout({ children }: { children: React.Reac
 
                 <MainContainer>
                     {/* BEGIN SIDEBAR */}
-                    <Sidebar account={account} />
+                    <Sidebar account={account} devToolsNavVisible={devToolsEnabledForPage()} />
                     {/* END SIDEBAR */}
                     <div className="main-content flex min-h-screen min-w-0 max-w-full flex-col">
                         {/* BEGIN TOP NAVBAR */}

@@ -3089,3 +3089,7 @@ html[dir='rtl'] .bruno-panel {
 .pull-to-refresh-icon {
     transform: rotate(var(--ptr-icon-rotate, 0deg));
 }
+
+.tevu-dev-only-badge {
+    @apply inline-flex items-center rounded-full border border-info/40 bg-info/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-info;
+}
