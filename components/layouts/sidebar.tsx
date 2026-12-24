@@ -1,4 +1,5 @@
 'use client';
+import { AppVersionLabel } from '@/components/brand/app-version-label';
 import { TevuIcon, TevuWordmark } from '@/components/brand/tevu-mark';
 import { useTranslation } from '@/components/i18n/use-translation';
 import IconCaretsDown from '@/components/icon/icon-carets-down';
@@ -217,7 +218,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                     if (suppressHoverExpand) setSuppressHoverExpand(false);
                 }}
             >
-                <div className="h-full bg-white dark:bg-black">
+                <div className="flex h-full flex-col bg-white dark:bg-black">
                     {slimStripCollapsed ? (
                         <div className="sidebar-strip-header relative flex items-center justify-center border-b border-[#ebedf2] px-1.5 py-2.5 dark:border-[#1b2e4b]">
                             <Link href="/" prefetch className="main-logo flex items-center justify-center" title={t('dashboard')}>
@@ -260,7 +261,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             </button>
                         </div>
                     )}
-                    <div className="relative h-[calc(100vh-80px)] overflow-y-auto overscroll-contain touch-pan-y">
+                    <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
                         <ul className="relative space-y-0.5 p-4 py-0 font-semibold">
                             <li className="menu nav-item">
                                 <Link href="/" prefetch className={isSidebarLinkActive(pathname, '/') ? 'active group' : 'group'} title={t('dashboard')} data-sidebar-tooltip={t('dashboard')}>
@@ -385,6 +386,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                             {canSee('/admin/api') ? <SidebarLink href="/admin/api" label={t('admin_api')} Icon={IconServer} active={isSidebarLinkActive(pathname, '/admin/api')} /> : null}
                         </ul>
                     </div>
+                    <AppVersionLabel className="shrink-0 px-2 pb-3 pt-2 text-[#0e1726]/70 dark:text-white" />
                 </div>
             </nav>
         </div>

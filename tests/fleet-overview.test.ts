@@ -166,7 +166,9 @@ test('fleet overview dashboard renders core sections and TevuLoader usage', () =
     assert.match(loads, /fleet-loads-route/);
     assert.doesNotMatch(loads, /lg:block/);
     assert.match(read('styles/tailwind.css'), /@container loads \(min-width: 380px\)/);
-    assert.match(read('styles/tailwind.css'), /@container loads \(max-width: 500px\)[\s\S]*\.fleet-loads-route/);
+    assert.match(loads, /latestLoadsResponsiveColumnIds/);
+    assert.match(loads, /allocateLatestLoadsColumnWidths/);
+    assert.doesNotMatch(read('styles/tailwind.css'), /@container loads \(max-width: 500px\)[\s\S]*\.fleet-loads-route \{\s*display:\s*none/);
     assert.match(loads, /useFillTableColumnWidths/);
     assert.match(loads, /ResizeObserver/);
     assert.match(loads, /fleet-loads-optional/);

@@ -6,6 +6,12 @@ import { ResizableColumnHeader } from '@/components/table/resizable-column-heade
 import { useFillTableColumnWidths } from '@/hooks/use-fill-table-column-widths';
 import { usePersistentColumnWidths } from '@/hooks/use-persistent-column-widths';
 import { fetchDashboardLatestLoadsColumns, saveDashboardLatestLoadsColumns } from '@/lib/account/client-loads-column-widths';
+import {
+    allocateLatestLoadsColumnWidths,
+    LATEST_LOADS_OPTIONAL_COLUMN_IDS,
+    latestLoadsDeliveryLabel,
+    latestLoadsResponsiveColumnIds,
+} from '@/lib/fleet-overview/latest-loads-layout';
 import type { FleetLatestLoadRow, FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
 import type { LoadStatus } from '@/lib/loads/dispatch';
 import type { ColumnWidthDef } from '@/lib/table/column-width-persistence';
@@ -19,11 +25,11 @@ type LatestLoadSortKey = 'loadNumber' | 'route' | 'status' | 'agent' | 'delivery
 type SortDirection = 'asc' | 'desc';
 
 const LATEST_LOADS_COLUMN_DEFS: readonly ColumnWidthDef[] = [
-    { id: 'loadNumber', defaultWidth: 96, minWidth: 72, maxWidth: 180 },
+    { id: 'loadNumber', defaultWidth: 116, minWidth: 96, maxWidth: 180 },
     { id: 'route', defaultWidth: 230, minWidth: 120, maxWidth: 420 },
-    { id: 'status', defaultWidth: 112, minWidth: 88, maxWidth: 180 },
-    { id: 'agent', defaultWidth: 72, minWidth: 56, maxWidth: 140 },
-    { id: 'deliveryLabel', defaultWidth: 112, minWidth: 84, maxWidth: 200 },
+    { id: 'status', defaultWidth: 112, minWidth: 96, maxWidth: 180 },
+    { id: 'agent', defaultWidth: 80, minWidth: 68, maxWidth: 140 },
+    { id: 'deliveryLabel', defaultWidth: 156, minWidth: 118, maxWidth: 220 },
     { id: 'loadedMiles', defaultWidth: 78, minWidth: 62, maxWidth: 140 },
     { id: 'grossCents', defaultWidth: 86, minWidth: 68, maxWidth: 150 },
     { id: 'rpm', defaultWidth: 80, minWidth: 64, maxWidth: 140 },
@@ -48,8 +54,7 @@ const COLUMN_META: Array<{
     { id: 'driverName', label: 'Driver', thClass: 'fleet-loads-optional !pr-3' },
 ];
 
-const OPTIONAL_COLUMN_IDS = new Set<LatestLoadSortKey>(['loadedMiles', 'grossCents', 'rpm', 'truckLabel', 'driverName']);
-const COMPACT_LOADS_WIDTH_PX = 640;
+const OPTIONAL_COLUMN_IDS = new Set<LatestLoadSortKey>(LATEST_LOADS_OPTIONAL_COLUMN_IDS);
 
 function openLoad(router: ReturnType<typeof useRouter>, id: string) {
     router.push(`/loads/${id}`);
@@ -339,7 +344,7 @@ function SortableHeaderButton({
                     }`}
                 />
             ) : null}
-            <span className="truncate">{label}</span>
+            <span className="whitespace-nowrap">{label}</span>
         </button>
     );
 }
@@ -350,7 +355,7 @@ function LatestLoadsDesktopTable({ rows, visibleColumns }: { rows: FleetLatestLo
     const router = useRouter();
     const [sortKey, setSortKey] = useState<LatestLoadSortKey | null>(null);
     const [sortDir, setSortDir] = useState<SortDirection>('asc');
-    const [compact, setCompact] = useState(false);
+    const [containerWidth, setContainerWidth] = useState(0);
 
     const { getWidth, beginResize, onResizeDoubleClick, activeResizeColumnId, isCustom } = usePersistentColumnWidths({
         tableId: 'dashboard-latest-loads',
@@ -381,11 +386,9 @@ function LatestLoadsDesktopTable({ rows, visibleColumns }: { rows: FleetLatestLo
 
     const activeColumns = useMemo(() => {
         const selected = COLUMN_META.filter((c) => visibleSet.has(c.id));
-        if (!compact || !usingDefaultColumns) {
-            return selected;
-        }
-        return selected.filter((c) => !OPTIONAL_COLUMN_IDS.has(c.id));
-    }, [compact, usingDefaultColumns, visibleSet]);
+        const layoutIds = new Set(latestLoadsResponsiveColumnIds(selected.map((c) => c.id), containerWidth, usingDefaultColumns));
+        return selected.filter((c) => layoutIds.has(c.id));
+    }, [containerWidth, usingDefaultColumns, visibleSet]);
     const layoutSet = useMemo(() => new Set(activeColumns.map((c) => c.id)), [activeColumns]);
     const layoutColumnIds = useMemo(() => activeColumns.map((col) => col.id), [activeColumns]);
     const baseWidths = useMemo(() => {
@@ -408,7 +411,7 @@ function LatestLoadsDesktopTable({ rows, visibleColumns }: { rows: FleetLatestLo
         if (!element) {
             return;
         }
-        const apply = () => setCompact(element.clientWidth > 0 && element.clientWidth < COMPACT_LOADS_WIDTH_PX);
+        const apply = () => setContainerWidth(element.clientWidth);
         apply();
         const observer = new ResizeObserver(apply);
         observer.observe(element);
@@ -419,7 +422,13 @@ function LatestLoadsDesktopTable({ rows, visibleColumns }: { rows: FleetLatestLo
         };
     }, [containerRef]);
 
-    const widthFor = (id: LatestLoadSortKey) => filledWidths[id] ?? getWidth(id);
+    const fittedWidths = useMemo(() => {
+        if (isCustom) {
+            return filledWidths;
+        }
+        return allocateLatestLoadsColumnWidths(containerWidth, layoutColumnIds, baseWidths);
+    }, [baseWidths, containerWidth, filledWidths, isCustom, layoutColumnIds]);
+    const widthFor = (id: LatestLoadSortKey) => fittedWidths[id] ?? filledWidths[id] ?? getWidth(id);
     const widthSum = layoutColumnIds.reduce((total, id) => total + widthFor(id), 0);
     const widthLayout = filledTableLayoutMode(fillToContainer || !isCustom);
     const colWidth = (id: LatestLoadSortKey) => tableColumnWidthStyle(widthFor(id), widthSum, widthLayout);
@@ -501,7 +510,9 @@ function LatestLoadsDesktopTable({ rows, visibleColumns }: { rows: FleetLatestLo
                                 </td>
                             )}
                             {layoutSet.has('deliveryLabel') && (
-                                <td className="truncate whitespace-nowrap font-normal text-[#888ea8]">{row.deliveryLabel}</td>
+                                <td className="truncate whitespace-nowrap font-normal text-[#888ea8]" title={row.deliveryLabel}>
+                                    {latestLoadsDeliveryLabel(row.deliveryLabel, containerWidth)}
+                                </td>
                             )}
                             {layoutSet.has('loadedMiles') && (
                                 <td className="fleet-loads-optional truncate whitespace-nowrap font-semibold tabular-nums text-[#3b3f5c] dark:text-white-dark">

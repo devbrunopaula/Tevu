@@ -327,6 +327,33 @@ function PeriodMenu({
     );
 }
 
+function SoloKpiHeader({
+    icon,
+    figure,
+    label,
+    figureClassName,
+    period,
+}: {
+    icon: ReactNode;
+    figure: ReactNode;
+    label: string;
+    figureClassName: string;
+    period: ReactNode;
+}) {
+    return (
+        <div className="fleet-kpi-solo-head px-3 pt-3 lg:px-4 lg:pt-4">
+            <div className="fleet-kpi-solo-icon">{icon}</div>
+            <div className="fleet-kpi-solo-copy">
+                <p className={`fleet-kpi-solo-figure text-base font-extrabold leading-tight tabular-nums md:text-lg lg:text-xl ${figureClassName}`} data-kpi-figure>
+                    {figure}
+                </p>
+                <h5 className="fleet-kpi-solo-label text-xs font-semibold text-[#506690] dark:text-[#888ea8]">{label}</h5>
+            </div>
+            <div className="fleet-kpi-solo-period shrink-0">{period}</div>
+        </div>
+    );
+}
+
 function KpiValue({ figure, badge, tone }: { figure: ReactNode; badge: string | null; tone: 'primary' | 'success' }) {
     return (
         <div className="fleet-kpi-value">
@@ -395,23 +422,22 @@ export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics
                             className="panel relative flex h-full flex-col justify-between border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]"
                             data-kpi-card="rate-per-mile"
                         >
-                            <div className="flex flex-wrap items-start justify-between gap-2 px-3 pt-3 lg:px-4 lg:pt-4">
-                                <div className="flex min-w-0 flex-1 items-center gap-2">
+                            <SoloKpiHeader
+                                icon={
                                     <MetricIconTile className="bg-primary/10 text-primary dark:bg-primary dark:text-white-light">
                                         <IconTrendingUp className="h-4 w-4" />
                                     </MetricIconTile>
-                                    <div className="min-w-0">
-                                        <p className="truncate text-base font-extrabold leading-tight tabular-nums text-primary dark:text-white-light md:text-lg lg:text-xl" data-kpi-figure>
-                                            {rpmLabel}
-                                            {ratePerMile.avgRpm != null ? <span className="ml-0.5 text-xs font-semibold text-[#888ea8]">/mi</span> : null}
-                                        </p>
-                                        <h5 className="truncate text-xs font-semibold text-[#506690] dark:text-[#888ea8]">Rate per Mile</h5>
-                                    </div>
-                                </div>
-                                <div className="shrink-0">
-                                    <PeriodMenu card="Rate per Mile" period={trucksPeriod} onChange={setTrucksPeriod} />
-                                </div>
-                            </div>
+                                }
+                                figure={
+                                    <>
+                                        {rpmLabel}
+                                        {ratePerMile.avgRpm != null ? <span className="ml-0.5 text-xs font-semibold text-[#888ea8]">/mi</span> : null}
+                                    </>
+                                }
+                                label="Rate per Mile"
+                                figureClassName="text-primary dark:text-white-light"
+                                period={<PeriodMenu card="Rate per Mile" period={trucksPeriod} onChange={setTrucksPeriod} />}
+                            />
                             <FollowersAreaWave points={ratePerMile.series} color="#4361ee" gradientId="kpiWaveRpm" formatValue={(v) => `$${v.toFixed(2)}/mi`} />
                         </article>
 
@@ -419,22 +445,17 @@ export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics
                             className="panel relative flex h-full flex-col justify-between border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]"
                             data-kpi-card="fuel-cost"
                         >
-                            <div className="flex flex-wrap items-start justify-between gap-2 px-3 pt-3 lg:px-4 lg:pt-4">
-                                <div className="flex min-w-0 flex-1 items-center gap-2">
+                            <SoloKpiHeader
+                                icon={
                                     <MetricIconTile className="bg-danger/10 text-danger dark:bg-danger dark:text-white-light">
                                         <IconDroplet className="h-4 w-4" />
                                     </MetricIconTile>
-                                    <div className="min-w-0">
-                                        <p className="truncate text-base font-extrabold leading-tight tabular-nums text-danger dark:text-white-light md:text-lg lg:text-xl" data-kpi-figure>
-                                            {formatCompactMoney(fuelCost.totalCostCents)}
-                                        </p>
-                                        <h5 className="truncate text-xs font-semibold text-[#506690] dark:text-[#888ea8]">Fuel Cost</h5>
-                                    </div>
-                                </div>
-                                <div className="shrink-0">
-                                    <PeriodMenu card="Fuel Cost" period={loadsPeriod} onChange={setLoadsPeriod} />
-                                </div>
-                            </div>
+                                }
+                                figure={formatCompactMoney(fuelCost.totalCostCents)}
+                                label="Fuel Cost"
+                                figureClassName="text-danger dark:text-white-light"
+                                period={<PeriodMenu card="Fuel Cost" period={loadsPeriod} onChange={setLoadsPeriod} />}
+                            />
                             <FollowersAreaWave points={fuelCost.series} color="#e7515a" gradientId="kpiWaveFuel" formatValue={(v) => `$${Math.round(v).toLocaleString()}`} />
                         </article>
 
@@ -442,23 +463,22 @@ export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics
                             className="fleet-kpi-solo-third panel relative flex h-full flex-col justify-between border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]"
                             data-kpi-card="cost-per-mile"
                         >
-                            <div className="flex flex-wrap items-start justify-between gap-2 px-3 pt-3 lg:px-4 lg:pt-4">
-                                <div className="flex min-w-0 flex-1 items-center gap-2">
+                            <SoloKpiHeader
+                                icon={
                                     <MetricIconTile className="bg-success/10 text-success dark:bg-success dark:text-white-light">
                                         <IconDollarSign className="h-4 w-4" />
                                     </MetricIconTile>
-                                    <div className="min-w-0">
-                                        <p className="truncate text-base font-extrabold leading-tight tabular-nums text-success dark:text-white-light md:text-lg lg:text-xl" data-kpi-figure>
-                                            {cpmLabel}
-                                            {costPerMile.avgCpm != null ? <span className="ml-0.5 text-xs font-semibold text-[#888ea8]">/mi</span> : null}
-                                        </p>
-                                        <h5 className="truncate text-xs font-semibold text-[#506690] dark:text-[#888ea8]">Cost per Mile</h5>
-                                    </div>
-                                </div>
-                                <div className="shrink-0">
-                                    <PeriodMenu card="Cost per Mile" period={deliveredPeriod} onChange={setDeliveredPeriod} />
-                                </div>
-                            </div>
+                                }
+                                figure={
+                                    <>
+                                        {cpmLabel}
+                                        {costPerMile.avgCpm != null ? <span className="ml-0.5 text-xs font-semibold text-[#888ea8]">/mi</span> : null}
+                                    </>
+                                }
+                                label="Cost per Mile"
+                                figureClassName="text-success dark:text-white-light"
+                                period={<PeriodMenu card="Cost per Mile" period={deliveredPeriod} onChange={setDeliveredPeriod} />}
+                            />
                             <FollowersAreaWave points={costPerMile.series} color="#00ab55" gradientId="kpiWaveCpm" formatValue={(v) => `$${v.toFixed(2)}/mi`} />
                         </article>
                     </>

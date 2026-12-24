@@ -84,6 +84,8 @@ test('Dashboard renders as a direct home link with no submenu and no caret', () 
     assert.equal(item.includes('href="/crypto"'), false);
 
     assert.equal(item.includes('>Loads<'), false, 'Loads moves into the Apps section');
+    assert.match(html, /data-app-version/);
+    assert.match(html, /Version 1\.0\.0/);
 
     const dashboardAt = html.indexOf('>Dashboard<');
     const loadsAt = html.indexOf('>Loads<');
@@ -177,4 +179,5 @@ test('the horizontal menu keeps Dashboard as a direct home link without those su
     assert.match(source, /LOADS_SECTION_PATHS/);
     assert.match(source, /t\('loads'\)/);
     assert.match(source, /IconTruck/);
+    assert.match(source, /AppVersionLabel/);
 });
