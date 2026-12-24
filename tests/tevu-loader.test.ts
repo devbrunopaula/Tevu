@@ -4,6 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { tevuTMarkClassName } from '../components/brand/tevu-t-mark';
 import { TevuLoader } from '../components/elements/tevu-loader';
 
 const root = process.cwd();
@@ -46,6 +47,13 @@ test('company tab uses TevuLoader and account settings preloads truck setup', ()
     assert.match(settings, /fetchCompanyTruckSetup/);
     assert.match(settings, /shouldPreloadCompanySettings/);
     assert.match(settings, /preload=\{companyPreload\}/);
+});
+
+test('tevuTMarkClassName keeps width-only Tailwind sizes from leaving a 210px SVG box', () => {
+    assert.match(tevuTMarkClassName('ml-[5px] w-8 flex-none'), /h-auto/);
+    assert.match(tevuTMarkClassName('inline w-8 flex-none'), /h-auto/);
+    assert.match(tevuTMarkClassName('h-7 w-7 flex-none'), /h-7 w-7/);
+    assert.doesNotMatch(read('components/brand/tevu-t-mark.tsx'), /width=\{221\.59\}/);
 });
 
 test('App hydration loader uses TevuLoader instead of the indigo Vristo dots', () => {

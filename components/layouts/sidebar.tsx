@@ -212,7 +212,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                 ref={navRef}
                 data-testid="app-sidebar"
                 data-hover-suppressed={suppressHoverExpand ? 'true' : undefined}
-                className={`sidebar fixed bottom-0 top-0 z-50 h-full min-h-screen shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
+                className={`sidebar fixed bottom-0 top-0 z-50 h-full shadow-[5px_0_25px_0_rgba(94,92,154,0.1)] transition-all duration-300 ${semidark ? 'text-white-dark' : ''}`}
                 onClick={onSidebarShellClick}
                 onPointerLeave={() => {
                     if (suppressHoverExpand) setSuppressHoverExpand(false);
@@ -239,7 +239,7 @@ const Sidebar = ({ account }: { account: AccountSummary | null }) => {
                     ) : (
                         <div className="flex shrink-0 items-center justify-between px-4 py-3">
                             <Link href="/" prefetch className="main-logo flex shrink-0 items-center">
-                                <TevuIcon className="ml-[5px] w-8 flex-none" />
+                                <TevuIcon className="ml-[5px] h-8 w-8 flex-none" />
                                 <span className="align-middle ltr:ml-1.5 rtl:mr-1.5 lg:inline">
                                     <TevuWordmark className="h-9" />
                                 </span>

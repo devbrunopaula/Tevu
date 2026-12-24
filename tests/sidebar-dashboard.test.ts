@@ -189,4 +189,6 @@ test('sidebar pins a compact logo header and version footer in a full-height col
     assert.match(source, /flex shrink-0 items-center justify-between px-4 py-3/);
     assert.match(source, /relative min-h-0 flex-1 overflow-y-auto/);
     assert.match(source, /AppVersionLabel className="shrink-0 px-3 py-2 font-medium/);
+    assert.match(source, /TevuIcon className="ml-\[5px\] h-8 w-8 flex-none"/);
+    assert.doesNotMatch(source, /min-h-screen/);
 });
