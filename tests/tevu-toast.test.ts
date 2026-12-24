@@ -59,14 +59,19 @@ test('toastMutationResult maps ok and error', () => {
     }
 });
 
-test('tevu toast host uses panel tokens and provider mount', () => {
+test('tevu toast host uses opaque panel tokens and provider mount', () => {
     const host = read('components/elements/tevu-toast.tsx');
     assert.match(host, /role=\{isError \? 'alert' : 'status'\}/);
     assert.match(host, /z-\[70\]/);
-    assert.match(host, /pointer-events-none/);
-    assert.match(host, /pointer-events-auto/);
-    assert.match(host, /#2889FE/);
+    assert.match(host, /top-16 left-4 right-4 md:top-4 md:left-auto md:right-4/);
+    assert.match(host, /bg-white text-\[#0E1726\]/);
+    assert.match(host, /dark:bg-\[#1B2E4B\] dark:text-white/);
+    assert.match(host, /border-l-4/);
+    assert.match(host, /border-l-\[#00AB55\]/);
+    assert.match(host, /dark:border-l-\[#34D399\]/);
+    assert.match(host, /dark:text-\[#60A5FA\]/);
     assert.doesNotMatch(host, /style=\{\{/);
+    assert.doesNotMatch(host, /bg-success-light/);
     assert.match(read('components/layouts/provider-component.tsx'), /TevuToastHost/);
     assert.equal(TOAST_DEFAULT_DURATION_MS, 3500);
 });
@@ -91,14 +96,28 @@ test('playwright: tevu toast variants render with built css', async () => {
         // optional built CSS
     }
 
+    const toastCard = (variant: string, accent: string, iconColor: string, message: string) => `
+  <div class="tevu-toast-item pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-md border border-l-4 px-4 py-3 bg-white text-[#0E1726] shadow-lg dark:bg-[#1B2E4B] dark:text-white dark:border-[#2A3F5F] dark:shadow-xl border-slate-200 ${accent}" data-toast-variant="${variant}">
+    <svg class="mt-0.5 h-5 w-5 shrink-0 ${iconColor}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>
+    <p class="min-w-0 flex-1 text-sm font-semibold leading-snug">${message}</p>
+    <button type="button" class="shrink-0 rounded p-0.5 text-white/60" aria-label="Dismiss"><svg class="h-4 w-4" viewBox="0 0 24 24" stroke="currentColor" fill="none"><path stroke-width="2" d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>`;
+
     const html = `<!DOCTYPE html>
-<html lang="en" class="dark"><head><meta charset="utf-8"/><style>${cssInline}</style></head>
-<body class="dark bg-[#060818] min-h-screen">
-<div class="tevu-toast-host pointer-events-none fixed z-[70] flex flex-col gap-2 top-4 right-4 max-w-sm">
-  <div class="tevu-toast-item pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 border-success/30 bg-success-light text-success dark:border-success/40 dark:bg-success-dark-light" data-toast-variant="success"><p class="text-sm font-semibold">Load saved</p></div>
-  <div class="tevu-toast-item pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 border-danger/30 bg-danger-light text-danger dark:border-danger/40 dark:bg-danger-dark-light" data-toast-variant="error"><p class="text-sm font-semibold">Could not save</p></div>
-  <div class="tevu-toast-item pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 border-warning/30 bg-warning-light text-warning dark:border-warning/40 dark:bg-warning-dark-light" data-toast-variant="warning"><p class="text-sm font-semibold">Review required</p></div>
-  <div class="tevu-toast-item pointer-events-auto flex items-start gap-3 rounded-md border px-4 py-3 border-[#2889FE]/30 bg-[#2889FE]/5 text-white-light dark:border-[#2889FE]/40 dark:bg-[#2889FE]/10" data-toast-variant="info"><p class="text-sm font-semibold">Sync started</p></div>
+<html lang="en" class="dark"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><style>${cssInline}</style></head>
+<body class="dark min-h-screen bg-[#060818] text-white">
+<div class="panel mx-4 mt-24 space-y-2 p-6 text-sm opacity-100 md:mx-8 md:mt-8">
+  <h1 class="text-2xl font-bold text-white">Dispatch board</h1>
+  <p class="text-[#888ea8]">Behind the toast stack — load numbers, rates, and lane text should not show through opaque cards.</p>
+  <p class="font-mono text-white">LD-20481 · Dallas TX → Atlanta GA · $3,420 · DELIVERED</p>
+  <p class="font-mono text-white">LD-20482 · Houston TX → Memphis TN · $2,890 · IN TRANSIT</p>
+  <p class="font-mono text-white">LD-20483 · Phoenix AZ → Denver CO · $4,105 · BOOKED</p>
+</div>
+<div class="tevu-toast-host pointer-events-none fixed z-[70] flex flex-col items-center gap-2 top-16 left-4 right-4 md:top-4 md:left-auto md:right-4 md:w-full md:max-w-sm md:items-end">
+${toastCard('success', 'border-l-[#00AB55] dark:border-l-[#34D399]', 'text-[#00AB55] dark:text-[#34D399]', 'Load saved')}
+${toastCard('error', 'border-l-[#E7515A] dark:border-l-[#F87171]', 'text-[#E7515A] dark:text-[#F87171]', 'Could not save load')}
+${toastCard('warning', 'border-l-[#E2A03F] dark:border-l-[#FBBF24]', 'text-[#E2A03F] dark:text-[#FBBF24]', 'Review required fields')}
+${toastCard('info', 'border-l-[#2889FE] dark:border-l-[#2889FE]', 'text-[#2889FE] dark:text-[#60A5FA]', 'Diesel prices synced')}
 </div>
 </body></html>`;
 

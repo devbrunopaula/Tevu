@@ -9,44 +9,44 @@ import { dismissToast, getToastSnapshot, pauseToast, resumeToast, subscribeToast
 import clsx from 'clsx';
 import { useSyncExternalStore } from 'react';
 
+const TOAST_PANEL_BASE =
+    'border border-l-4 bg-white text-[#0E1726] shadow-lg dark:bg-[#1B2E4B] dark:text-white dark:border-[#2A3F5F] dark:shadow-xl';
+
 const VARIANT_STYLES: Record<
     ToastVariant,
-    { panel: string; icon: string; Icon: typeof IconCircleCheck }
+    { accent: string; icon: string; Icon: typeof IconCircleCheck }
 > = {
     success: {
-        panel: 'border-success/30 bg-success-light text-success dark:border-success/40 dark:bg-success-dark-light dark:text-success',
-        icon: 'text-success',
+        accent: 'border-slate-200 border-l-[#00AB55] dark:border-[#2A3F5F] dark:border-l-[#34D399]',
+        icon: 'text-[#00AB55] dark:text-[#34D399]',
         Icon: IconCircleCheck,
     },
     error: {
-        panel: 'border-danger/30 bg-danger-light text-danger dark:border-danger/40 dark:bg-danger-dark-light dark:text-danger',
-        icon: 'text-danger',
+        accent: 'border-slate-200 border-l-[#E7515A] dark:border-[#2A3F5F] dark:border-l-[#F87171]',
+        icon: 'text-[#E7515A] dark:text-[#F87171]',
         Icon: IconXCircle,
     },
     warning: {
-        panel: 'border-warning/30 bg-warning-light text-warning dark:border-warning/40 dark:bg-warning-dark-light dark:text-warning',
-        icon: 'text-warning',
+        accent: 'border-slate-200 border-l-[#E2A03F] dark:border-[#2A3F5F] dark:border-l-[#FBBF24]',
+        icon: 'text-[#E2A03F] dark:text-[#FBBF24]',
         Icon: IconInfoTriangle,
     },
     info: {
-        panel: 'border-[#2889FE]/30 bg-[#2889FE]/5 text-[#0F2B5B] dark:border-[#2889FE]/40 dark:bg-[#2889FE]/10 dark:text-white-light',
-        icon: 'text-[#2889FE]',
+        accent: 'border-slate-200 border-l-[#2889FE] dark:border-[#2A3F5F] dark:border-l-[#2889FE]',
+        icon: 'text-[#2889FE] dark:text-[#60A5FA]',
         Icon: IconInfoCircle,
     },
 };
 
 function ToastItemView({ record }: { record: ToastRecord }) {
-    const { panel, icon, Icon } = VARIANT_STYLES[record.variant];
+    const { accent, icon, Icon } = VARIANT_STYLES[record.variant];
     const isError = record.variant === 'error';
 
     return (
         <div
             role={isError ? 'alert' : 'status'}
             aria-live={isError ? 'assertive' : 'polite'}
-            className={clsx(
-                'tevu-toast-item pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-md border px-4 py-3 shadow-lg dark:shadow-none',
-                panel,
-            )}
+            className={clsx('tevu-toast-item pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-md px-4 py-3', TOAST_PANEL_BASE, accent)}
             data-toast-variant={record.variant}
             onPointerDown={() => pauseToast(record.id)}
             onPointerUp={() => resumeToast(record.id)}
@@ -57,7 +57,7 @@ function ToastItemView({ record }: { record: ToastRecord }) {
             <p className="min-w-0 flex-1 text-sm font-semibold leading-snug">{record.message}</p>
             <button
                 type="button"
-                className="shrink-0 rounded p-0.5 opacity-70 transition hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="shrink-0 rounded p-0.5 text-[#0E1726]/60 transition hover:text-[#0E1726] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2889FE]/40 dark:text-white/60 dark:hover:text-white"
                 aria-label="Dismiss notification"
                 onClick={() => dismissToast(record.id)}
             >
