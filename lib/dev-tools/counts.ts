@@ -17,6 +17,10 @@ export type DemoDataCounts = {
     loadDocuments: number;
     operatorCertifications: number;
     truckSetupTagged: number;
+    equipmentUnits: number;
+    equipmentLogs: number;
+    equipmentPmSchedules: number;
+    equipmentDvirs: number;
 };
 
 const EMPTY_COUNTS: DemoDataCounts = {
@@ -28,6 +32,10 @@ const EMPTY_COUNTS: DemoDataCounts = {
     loadDocuments: 0,
     operatorCertifications: 0,
     truckSetupTagged: 0,
+    equipmentUnits: 0,
+    equipmentLogs: 0,
+    equipmentPmSchedules: 0,
+    equipmentDvirs: 0,
 };
 
 function countRows<T>(rows: T[] | null | undefined): number {
@@ -55,12 +63,16 @@ async function tenantOperatorIds(supabase: SupabaseClient, tenantId: string): Pr
 }
 
 export async function countDemoDataForTenant(supabase: SupabaseClient, tenantId: string): Promise<DemoDataCounts> {
-    const [loadsResult, fuelResult, contactsResult, truckResult, operatorIds] = await Promise.all([
+    const [loadsResult, fuelResult, contactsResult, truckResult, operatorIds, equipmentUnitsResult, equipmentLogsResult, equipmentPmResult, equipmentDvirResult] = await Promise.all([
         supabase.from('loads').select('id, load_number').eq('tenant_id', tenantId),
         supabase.from('fuel_purchases').select('id, receipt_number, vendor').eq('tenant_id', tenantId),
         supabase.from('contacts').select('id, full_name, company').eq('tenant_id', tenantId),
         supabase.from('tenant_truck_setup').select('truck_unit_number').eq('tenant_id', tenantId).maybeSingle(),
         tenantOperatorIds(supabase, tenantId),
+        supabase.from('equipment_units').select('id').eq('tenant_id', tenantId).eq('is_demo', true),
+        supabase.from('equipment_maintenance_logs').select('id').eq('tenant_id', tenantId).eq('is_demo', true),
+        supabase.from('equipment_pm_schedules').select('id').eq('tenant_id', tenantId).eq('is_demo', true),
+        supabase.from('equipment_dvirs').select('id').eq('tenant_id', tenantId).eq('is_demo', true),
     ]);
 
     const demoLoadIds: string[] = [];
@@ -127,6 +139,10 @@ export async function countDemoDataForTenant(supabase: SupabaseClient, tenantId:
         loadDocuments,
         operatorCertifications,
         truckSetupTagged,
+        equipmentUnits: countRows(equipmentUnitsResult.data as { id: string }[] | null),
+        equipmentLogs: countRows(equipmentLogsResult.data as { id: string }[] | null),
+        equipmentPmSchedules: countRows(equipmentPmResult.data as { id: string }[] | null),
+        equipmentDvirs: countRows(equipmentDvirResult.data as { id: string }[] | null),
     };
 }
 
@@ -139,7 +155,11 @@ export function demoCountsTotal(counts: DemoDataCounts): number {
         counts.contactConversations +
         counts.loadDocuments +
         counts.operatorCertifications +
-        counts.truckSetupTagged
+        counts.truckSetupTagged +
+        counts.equipmentUnits +
+        counts.equipmentLogs +
+        counts.equipmentPmSchedules +
+        counts.equipmentDvirs
     );
 }
 

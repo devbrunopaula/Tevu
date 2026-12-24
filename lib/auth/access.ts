@@ -97,6 +97,7 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/settings/security', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/settings/account', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/settings', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher'] },
+    { path: '/equipment', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/maintenance', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/fuel', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/api/ifta', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
@@ -112,7 +113,7 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
 ];
 
-export const NAV_HREFS = ['/', '/loads', '/fuel', '/maintenance', '/settlements', '/settings', '/bco-driver-test', '/admin', '/onboarding'] as const;
+export const NAV_HREFS = ['/', '/loads', '/fuel', '/equipment', '/maintenance', '/settlements', '/settings', '/bco-driver-test', '/admin', '/onboarding'] as const;
 
 const ROLE_RANK: Record<TenantRole, number> = {
     tenant_owner: 3,

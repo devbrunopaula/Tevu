@@ -722,6 +722,217 @@ export const openApiPaths = {
             },
         },
     },
+    '/equipment': {
+        get: {
+            tags: ['Equipment'],
+            operationId: 'listEquipment',
+            summary: 'List equipment',
+            description: 'Tractors and trailers for the company that owns the API key. Browser sessions are also supported. Requires `equipment:read`.',
+            'x-status': 'live',
+            responses: {
+                '200': { description: 'Equipment units.', content: { [json]: { schema: { type: 'object', properties: { data: { type: 'array', items: { $ref: '#/components/schemas/EquipmentUnit' } } } } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+            },
+        },
+        post: {
+            tags: ['Equipment'],
+            operationId: 'createEquipment',
+            summary: 'Create unit',
+            description: 'Add a tractor or trailer. Requires `equipment:write`.',
+            'x-status': 'live',
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/EquipmentUnitWrite' } } } },
+            responses: {
+                '201': { description: 'Unit created.', content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/EquipmentUnit' } } } } } },
+                '400': { description: 'The body did not match the schema.', content: { [json]: { schema: { $ref: '#/components/schemas/Error' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+            },
+        },
+    },
+    '/equipment/{id}': {
+        get: {
+            tags: ['Equipment'],
+            operationId: 'getEquipment',
+            summary: 'Get unit',
+            description: 'One unit. A unit owned by another company is not found. Requires `equipment:read`.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            responses: {
+                '200': { description: 'Unit.', content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/EquipmentUnit' } } } } } },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+        patch: {
+            tags: ['Equipment'],
+            operationId: 'updateEquipment',
+            summary: 'Update unit',
+            description: 'Update identity, odometer, or status. Requires `equipment:write`.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/EquipmentUnitWrite' } } } },
+            responses: {
+                '200': { description: 'Unit updated.', content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/EquipmentUnit' } } } } } },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+        delete: {
+            tags: ['Equipment'],
+            operationId: 'deleteEquipment',
+            summary: 'Delete unit',
+            description: 'Delete a unit. Requires `equipment:write`.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            responses: {
+                '200': { description: 'Unit deleted.' },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+    },
+    '/equipment/maintenance': {
+        get: {
+            tags: ['Equipment'],
+            operationId: 'listEquipmentMaintenance',
+            summary: 'List maintenance logs',
+            description: 'Repair and service records. Requires `equipment:read`.',
+            'x-status': 'live',
+            responses: {
+                '200': { description: 'Maintenance logs.', content: { [json]: { schema: { type: 'object', properties: { data: { type: 'array', items: { $ref: '#/components/schemas/EquipmentMaintenance' } } } } } } },
+            },
+        },
+        post: {
+            tags: ['Equipment'],
+            operationId: 'createEquipmentMaintenance',
+            summary: 'Log repair',
+            description: 'Create a maintenance record. Requires `equipment:write`. Emits `equipment.repair_logged`.',
+            'x-status': 'live',
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/EquipmentMaintenanceWrite' } } } },
+            responses: {
+                '201': { description: 'Repair logged.', content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/EquipmentMaintenance' } } } } } },
+            },
+        },
+    },
+    '/equipment/maintenance/{id}/invoice': {
+        get: {
+            tags: ['Equipment'],
+            operationId: 'getEquipmentInvoice',
+            summary: 'Download invoice',
+            description: 'Short-lived signed URL for a tenant-scoped invoice. Requires `equipment:read`.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            responses: {
+                '200': { description: 'Signed invoice URL.' },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+        post: {
+            tags: ['Equipment'],
+            operationId: 'uploadEquipmentInvoice',
+            summary: 'Upload invoice',
+            description: 'Store a PDF, JPG, or PNG invoice in private tenant-scoped storage. Send JSON with base64 content or multipart form data. Requires `equipment:write`.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            requestBody: {
+                required: true,
+                content: {
+                    [json]: {
+                        schema: {
+                            type: 'object',
+                            required: ['file_name', 'content_base64'],
+                            properties: {
+                                file_name: { type: 'string' },
+                                mime_type: { type: 'string', enum: ['application/pdf', 'image/jpeg', 'image/png'] },
+                                content_base64: { type: 'string' },
+                            },
+                        },
+                    },
+                    'multipart/form-data': {
+                        schema: {
+                            type: 'object',
+                            required: ['file'],
+                            properties: { file: { type: 'string', format: 'binary' } },
+                        },
+                    },
+                },
+            },
+            responses: {
+                '200': { description: 'Invoice stored.', content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/EquipmentMaintenance' } } } } } },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+    },
+    '/equipment/pm-schedules': {
+        get: {
+            tags: ['Equipment'],
+            operationId: 'listEquipmentPmSchedules',
+            summary: 'List PM schedules',
+            description: 'Preventive maintenance intervals. Requires `equipment:read`.',
+            'x-status': 'live',
+            responses: {
+                '200': { description: 'PM schedules.', content: { [json]: { schema: { type: 'object', properties: { data: { type: 'array', items: { $ref: '#/components/schemas/EquipmentPmSchedule' } } } } } } },
+            },
+        },
+        post: {
+            tags: ['Equipment'],
+            operationId: 'createEquipmentPmSchedule',
+            summary: 'Create PM schedule',
+            description: 'Add a PM interval. Requires `equipment:write`.',
+            'x-status': 'live',
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/EquipmentPmScheduleWrite' } } } },
+            responses: {
+                '201': { description: 'PM schedule created.' },
+            },
+        },
+    },
+    '/equipment/pm-schedules/{id}': {
+        patch: {
+            tags: ['Equipment'],
+            operationId: 'completeEquipmentPmSchedule',
+            summary: 'Mark PM completed',
+            description: 'Recalculate next due odometer and date. Requires `equipment:write`.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            responses: {
+                '200': { description: 'PM schedule updated.' },
+            },
+        },
+    },
+    '/equipment/dvirs': {
+        get: {
+            tags: ['Equipment'],
+            operationId: 'listEquipmentDvirs',
+            summary: 'List DVIR inspections',
+            description: 'Pre-trip and post-trip reports. Requires `equipment:read`.',
+            'x-status': 'live',
+            responses: {
+                '200': { description: 'DVIR inspections.', content: { [json]: { schema: { type: 'object', properties: { data: { type: 'array', items: { $ref: '#/components/schemas/EquipmentDvir' } } } } } } },
+            },
+        },
+        post: {
+            tags: ['Equipment'],
+            operationId: 'createEquipmentDvir',
+            summary: 'Submit DVIR',
+            description: 'Submit a cab inspection. Requires `equipment:write`. Defects emit `equipment.dvir_defect_reported`.',
+            'x-status': 'live',
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/EquipmentDvirWrite' } } } },
+            responses: {
+                '201': { description: 'DVIR submitted.' },
+            },
+        },
+    },
+    '/equipment/dvirs/{id}': {
+        patch: {
+            tags: ['Equipment'],
+            operationId: 'resolveEquipmentDvir',
+            summary: 'Resolve DVIR defects',
+            description: 'Mark open defects resolved. Requires `equipment:write`.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            responses: {
+                '200': { description: 'DVIR resolved.' },
+            },
+        },
+    },
     '/webhooks/{id}': {
         delete: {
             tags: ['Webhooks'],

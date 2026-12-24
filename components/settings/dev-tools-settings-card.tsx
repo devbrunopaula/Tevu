@@ -138,6 +138,10 @@ export function DevToolsSettingsCard({ tenantId }: { tenantId: string }) {
                         <CountRow label="Load documents" value={counts.loadDocuments} />
                         <CountRow label="Operator certifications" value={counts.operatorCertifications} />
                         <CountRow label="Demo truck unit marker" value={counts.truckSetupTagged} />
+                        <CountRow label="Equipment units" value={counts.equipmentUnits} />
+                        <CountRow label="Maintenance logs" value={counts.equipmentLogs} />
+                        <CountRow label="PM schedules" value={counts.equipmentPmSchedules} />
+                        <CountRow label="DVIR inspections" value={counts.equipmentDvirs} />
                         <p className="mt-3 text-xs text-white-dark">Total tagged rows: {total}</p>
                     </>
                 ) : (

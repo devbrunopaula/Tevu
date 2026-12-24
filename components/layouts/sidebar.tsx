@@ -54,6 +54,7 @@ type SidebarIcon = ComponentType<{ className?: string }>;
 
 const APP_LINKS: Array<{ href: string; labelKey: string; Icon: SidebarIcon }> = [
     { href: '/fuel', labelKey: 'fuel_ifta', Icon: IconDroplet },
+    { href: '/equipment', labelKey: 'equipment_maintenance', Icon: IconWheel },
     { href: '/maintenance', labelKey: 'maintenance', Icon: IconWheel },
     { href: '/settlements', labelKey: 'settlements', Icon: IconCashBanknotes },
 ];
