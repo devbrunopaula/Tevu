@@ -183,17 +183,87 @@ function receiptHasSeparateDefLine(record: Record<string, unknown>, fuelType: z.
     if (fuelType === 'def' || fuelType === 'gasoline') {
         return false;
     }
+    const dieselLineTotal = toIntOrNull(record.diesel_total_cents);
+    const defLineTotal = toIntOrNull(record.def_total_cents);
+    if (dieselLineTotal != null && defLineTotal != null) {
+        return true;
+    }
     return (
         toNumberOrNull(record.def_gallons) != null ||
         toNumberOrNull(record.def_price_per_gallon) != null ||
-        toIntOrNull(record.def_total_cents) != null
+        defLineTotal != null
     );
+}
+
+function deriveUnitPriceFromLine(totalCents: number | null, gallons: number | null): number | null {
+    if (totalCents === null || gallons === null || gallons <= 0) {
+        return null;
+    }
+    const dollarsPerGallon = totalCents / 100 / gallons;
+    if (!Number.isFinite(dollarsPerGallon) || dollarsPerGallon <= 0) {
+        return null;
+    }
+    return Math.round(dollarsPerGallon * 1000) / 1000;
+}
+
+/** Pilot/Flying J detail lines sometimes print Price/Gal $0.000; prefer a real price or derive from line totals. */
+function reconcilePumpPricePerGallon(
+    pumpPrice: number | null,
+    lineTotalCents: number | null,
+    gallons: number | null,
+): number | null {
+    if (pumpPrice != null && pumpPrice > 0) {
+        return pumpPrice;
+    }
+    const derived = deriveUnitPriceFromLine(lineTotalCents, gallons);
+    if (derived != null) {
+        return derived;
+    }
+    if (pumpPrice === 0) {
+        return null;
+    }
+    return pumpPrice;
+}
+
+function deriveGallonsFromLine(totalCents: number | null, pricePerGallon: number | null): number | null {
+    if (totalCents === null || pricePerGallon === null || pricePerGallon <= 0) {
+        return null;
+    }
+    const gallons = totalCents / 100 / pricePerGallon;
+    if (!Number.isFinite(gallons) || gallons <= 0) {
+        return null;
+    }
+    return Math.round(gallons * 1000) / 1000;
 }
 
 export function normalizeFuelOcrResult(raw: unknown): FuelOcrResult {
     const record = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
     const fuelType = normalizeFuelType(record.fuel_type);
     const combinedDieselAndDef = receiptHasSeparateDefLine(record, fuelType);
+    const gallons = toNumberOrNull(record.gallons);
+    const totalCents = toIntOrNull(record.total_cents);
+    const dieselTotalCents = toIntOrNull(record.diesel_total_cents);
+    const defTotalCents = toIntOrNull(record.def_total_cents);
+    let defGallons = combinedDieselAndDef ? toNumberOrNull(record.def_gallons) : null;
+    let defPricePerGallon = combinedDieselAndDef ? toNumberOrNull(record.def_price_per_gallon) : null;
+
+    const dieselLineTotalForPrice = combinedDieselAndDef ? dieselTotalCents : totalCents;
+    const pumpPricePerGallon = reconcilePumpPricePerGallon(
+        toNumberOrNull(record.pump_price_per_gallon),
+        dieselLineTotalForPrice,
+        gallons,
+    );
+
+    if (combinedDieselAndDef) {
+        defPricePerGallon = reconcilePumpPricePerGallon(defPricePerGallon, defTotalCents, defGallons);
+        if (defGallons == null) {
+            defGallons = deriveGallonsFromLine(defTotalCents, defPricePerGallon);
+        }
+        if (defPricePerGallon == null && defGallons != null) {
+            defPricePerGallon = reconcilePumpPricePerGallon(null, defTotalCents, defGallons);
+        }
+    }
+
     const candidate = {
         vendor: emptyStringToNull(record.vendor),
         purchased_at: emptyStringToNull(record.purchased_at),
@@ -201,15 +271,15 @@ export function normalizeFuelOcrResult(raw: unknown): FuelOcrResult {
         jurisdiction: normalizeJurisdiction(record.jurisdiction),
         station_address: emptyStringToNull(record.station_address),
         fuel_type: combinedDieselAndDef ? 'diesel' : fuelType,
-        gallons: toNumberOrNull(record.gallons),
-        pump_price_per_gallon: toNumberOrNull(record.pump_price_per_gallon),
+        gallons,
+        pump_price_per_gallon: pumpPricePerGallon,
         carrier_discount_price_per_gallon: toNumberOrNull(record.carrier_discount_price_per_gallon),
         discount_cents: toIntOrNull(record.discount_cents),
-        total_cents: toIntOrNull(record.total_cents),
-        diesel_total_cents: combinedDieselAndDef ? toIntOrNull(record.diesel_total_cents) : null,
-        def_gallons: combinedDieselAndDef ? toNumberOrNull(record.def_gallons) : null,
-        def_price_per_gallon: combinedDieselAndDef ? toNumberOrNull(record.def_price_per_gallon) : null,
-        def_total_cents: combinedDieselAndDef ? toIntOrNull(record.def_total_cents) : null,
+        total_cents: totalCents,
+        diesel_total_cents: combinedDieselAndDef ? dieselTotalCents : null,
+        def_gallons: combinedDieselAndDef ? defGallons : null,
+        def_price_per_gallon: combinedDieselAndDef ? defPricePerGallon : null,
+        def_total_cents: combinedDieselAndDef ? defTotalCents : null,
         payment_method: emptyStringToNull(record.payment_method),
         receipt_number: emptyStringToNull(record.receipt_number),
         invoice_number: emptyStringToNull(record.invoice_number),
@@ -278,10 +348,13 @@ export function buildFuelOcrPrompt(input: { hasReceipt: boolean; hasOdometer: bo
         'You extract structured fuel purchase data from US commercial truck-stop fuel receipts and truck dashboard odometer photos.',
         'Receipts may come from Love\'s, Pilot, Flying J, TA, Petro, Sapp Bros, Speedway, or independent stations.',
         'Return one JSON object only. Use null when a field is missing or unreadable.',
-        'Fields: vendor, purchased_at (YYYY-MM-DD or ISO timestamp), station_city, jurisdiction (2-letter US state, uppercase), station_address, fuel_type (diesel|def|gasoline|reefer|other), gallons, pump_price_per_gallon, carrier_discount_price_per_gallon, discount_cents (integer), total_cents (integer grand receipt total in cents), diesel_total_cents (integer diesel line subtotal in cents, or null), def_gallons, def_price_per_gallon, def_total_cents (integer DEF line subtotal in cents, or null), payment_method (Comdata, EFS, WEX, Fleet One, Visa, Mastercard, Cash, etc.), receipt_number, invoice_number, auth_code, odometer (integer miles), confidence (high|medium|low), notes.',
-        'On truck-stop receipts (TA, Petro, Pilot, Flying J, Love\'s, Sapp Bros, and similar), scan every product line. Look for DEF, Diesel Exhaust Fluid, Bulk DEF, Urea, or separate DEF rows in addition to diesel/ULSD.',
-        'When diesel and DEF both appear on the same receipt: set fuel_type to diesel; put diesel gallons ONLY in gallons (never add DEF gallons into gallons — IFTA diesel volume must stay exact); put diesel pump price in pump_price_per_gallon; put diesel line subtotal in diesel_total_cents; put DEF gallons in def_gallons, DEF price per gallon in def_price_per_gallon, and DEF line subtotal in def_total_cents; put the printed receipt grand total (diesel + DEF + tax) in total_cents.',
+        'Fields: vendor, purchased_at (YYYY-MM-DD or ISO timestamp), station_city, jurisdiction (2-letter US state, uppercase), station_address (street address line when printed, else null), fuel_type (diesel|def|gasoline|reefer|other), gallons, pump_price_per_gallon, carrier_discount_price_per_gallon, discount_cents (integer), total_cents (integer grand receipt total in cents), diesel_total_cents (integer diesel line subtotal in cents, or null), def_gallons, def_price_per_gallon, def_total_cents (integer DEF line subtotal in cents, or null), payment_method (Comdata, EFS, WEX, Fleet One, Visa, Mastercard, Cash, etc.), receipt_number, invoice_number, auth_code, odometer (integer miles), confidence (high|medium|low), notes.',
+        'vendor must be the full printed travel-center or truck-stop name from the top of the receipt (for example "TA Truck Stop", "TA Travel Center", "Love\'s Travel Stop #699", "Pilot Travel Center #735", "Flying J Travel Plaza"). Do not shorten to a bare brand token such as "TA", "Pilot", or "Love\'s". Keep wording like Truck Stop, Travel Center, Travel Stop, or Travel Plaza. You may drop only duplicated store-number noise, not the descriptive title.',
+        'station_address is the printed street or highway address line when present (for example "1790 Simpson Highway 49", "7112 I-10 W", "8500 I-40 E", "7000 E. Interstate 40"). Omit city, state, and ZIP from station_address; put the city in station_city and the US state in jurisdiction.',
+        'On truck-stop receipts (TA, Petro, Pilot, Flying J, Love\'s, Sapp Bros, and similar), scan every product line. Treat DEF, BULK DEF, TRK DEF, TRKDEF, Diesel Exhaust Fluid, Bulk DEF, and Urea product rows as DEF in addition to diesel/ULSD/TRKDS/TrDsl rows.',
+        'When diesel and DEF both appear on the same receipt: set fuel_type to diesel; put diesel gallons ONLY in gallons (never add DEF gallons into gallons — IFTA diesel volume must stay exact); put diesel pump price in pump_price_per_gallon; put ONLY the diesel line subtotal in diesel_total_cents (not the grand total); put DEF gallons in def_gallons, DEF price per gallon in def_price_per_gallon, and ONLY the DEF line subtotal in def_total_cents; put the printed receipt grand total (diesel + DEF + tax) in total_cents.',
         'When the receipt has only one fuel product: set diesel_total_cents, def_gallons, def_price_per_gallon, and def_total_cents to null. For DEF-only purchases use fuel_type def and put DEF gallons in gallons; for diesel-only use fuel_type diesel.',
+        'On Pilot and Flying J digital receipts, the indented detail line may show Price/Gal: $0.000 while the real diesel unit price is on the product row above (for example "1 TrDsl $5.139 $264.47"). Never return 0 for pump_price_per_gallon when a positive unit price appears on the fuel line item; if needed derive it from diesel_total_cents divided by gallons (or total_cents divided by gallons on diesel-only receipts).',
         'Convert dollar amounts to integer cents. When both carrier discount and pump price appear, populate both price fields and discount_cents when visible.',
     ];
     if (input.hasReceipt) {
