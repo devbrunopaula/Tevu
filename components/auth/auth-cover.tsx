@@ -5,6 +5,7 @@ import { TevuTMarkAdaptive } from '@/components/brand/tevu-t-mark';
 import { useTranslation } from '@/components/i18n/use-translation';
 import LanguageDropdown from '@/components/language-dropdown';
 import { SIGN_IN_PANEL_LOGO_CLASS } from '@/lib/auth/passkey-styles';
+import { AppVersionLabel } from '@/components/brand/app-version-label';
 import { AuthCoverBackdrop } from '@/components/auth/auth-cover-backdrop';
 import Link from 'next/link';
 import React, { ReactNode, useEffect } from 'react';
@@ -187,12 +188,15 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                             {children}
                             <div className={`${isSignIn ? 'mt-4' : compactViewport ? (isSignUp ? 'mt-2 md:mt-2.5' : 'mt-3 md:mt-4') : 'mt-8'} text-center dark:text-white`}>{footer}</div>
                         </div>
-                        <p className="absolute bottom-6 z-10 w-full text-center dark:text-white">
+                        <p className={`absolute z-10 w-full text-center dark:text-white ${isSignIn ? 'bottom-8' : 'bottom-6'}`}>
                             © {year} Tevu. {t(copyrightKey)}
                         </p>
                     </div>
                 </div>
             </div>
+            {isSignIn ? (
+                <AppVersionLabel className="pointer-events-none absolute inset-x-0 bottom-2 z-20 px-4 pb-[env(safe-area-inset-bottom)] text-[#0e1726]/70 dark:text-white" />
+            ) : null}
         </div>
     );
 };

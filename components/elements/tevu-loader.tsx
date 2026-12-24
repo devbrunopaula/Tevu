@@ -16,9 +16,9 @@ export type TevuLoaderProps = {
 };
 
 const MARK_SIZE_CLASS: Record<TevuLoaderSize, string> = {
-    sm: 'h-4 w-auto',
-    md: 'h-10 w-auto',
-    lg: 'h-16 w-auto',
+    sm: 'aspect-[221.59/210] h-4 w-auto max-w-full object-contain',
+    md: 'aspect-[221.59/210] h-10 w-auto max-w-full object-contain',
+    lg: 'aspect-[221.59/210] h-16 w-auto max-w-full object-contain',
 };
 
 export function TevuLoader({

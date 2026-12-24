@@ -159,7 +159,8 @@ test('sign-in layout locks to the viewport on tablet and reserves space above th
 });
 
 test('the auth copyright line stays centered', () => {
-    assert.match(read('components/auth/auth-cover.tsx'), /absolute bottom-6 z-10 w-full text-center/);
+    assert.match(read('components/auth/auth-cover.tsx'), /z-10 w-full text-center/);
+    assert.match(read('components/auth/auth-cover.tsx'), /AppVersionLabel/);
 });
 
 test('auth shells paint edge-to-edge viewport backdrops with safe-area padding', () => {

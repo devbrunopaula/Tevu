@@ -3,7 +3,7 @@ import { RootAccessProviders } from '@/components/layouts/root-access-providers'
 import { supportedLocales, type Locale } from '@/i18n';
 import { documentShellFromAccess } from '@/lib/auth/document-shell';
 import { peekShellAccess } from '@/lib/auth/session';
-import { IPAD_STARTUP_IMAGES } from '@/lib/pwa/ipad-startup-images';
+import { APPLE_STARTUP_IMAGES } from '@/lib/pwa/ipad-startup-images';
 import { COLOR_SCHEME_BOOT } from '@/lib/theme/preference';
 import 'react-perfect-scrollbar/dist/css/styles.css';
 import '../styles/tailwind.css';
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
         capable: true,
         title: 'Tevu',
         statusBarStyle: 'default',
-        startupImage: IPAD_STARTUP_IMAGES.map((image) => ({ url: image.url, media: image.media })),
+        startupImage: APPLE_STARTUP_IMAGES.map((image) => ({ url: image.url, media: image.media })),
     },
     icons: {
         icon: [

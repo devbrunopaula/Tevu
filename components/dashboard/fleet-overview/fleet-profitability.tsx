@@ -195,7 +195,7 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
     const yoyOptions = useMemo(() => yoySparklineOptions(isDark), [isDark]);
 
     return (
-        <div className="fleet-profit panel flex h-full min-w-0 flex-col border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
+        <div className="fleet-profit panel flex h-full min-w-0 max-w-full flex-col overflow-hidden border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
             <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
                 <div className="flex items-center gap-2">
                     <IconBarChart className="h-5 w-5 text-primary" />
@@ -230,7 +230,7 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
                         </div>
                         <FleetPeriodButton label="This month" />
                     </div>
-                    <div className="mt-2">
+                    <div className="mt-2 min-w-0 max-w-full overflow-hidden">
                         <FleetChartSlot
                             ready={ready}
                             height={44}
@@ -259,7 +259,7 @@ export default function FleetProfitability({ metrics, showDocuments = true }: { 
                     <span className="text-sm font-bold text-black dark:text-white-light">Weekly Profit</span>
                     <FleetPeriodButton label={WEEKLY_RANGE_OPTIONS.find((o) => o.value === weeklyRange)?.label ?? 'This week'} value={weeklyRange} options={WEEKLY_RANGE_OPTIONS} onChange={(v) => setWeeklyRange(v as 'this_week' | 'last_week' | 'last_30')} ariaLabel="Weekly profit period" />
                 </div>
-                <div className="relative">
+                <div className="relative min-w-0 max-w-full overflow-hidden">
                     <FleetChartSlot
                         ready={ready}
                         height={chartHeight}

@@ -268,23 +268,38 @@ def generate_brand_pngs() -> None:
 def generate_splashes() -> None:
     # Import dimensions from TS would require parsing; duplicate from ipad-startup-images.ts
     screens = [
-        ("ipad-mini-8.3", 744, 1133),
-        ("ipad-10.2", 810, 1080),
-        ("ipad-10.9", 820, 1180),
-        ("ipad-11", 834, 1194),
-        ("ipad-11-m4", 834, 1210),
-        ("ipad-12.9", 1024, 1366),
-        ("ipad-13", 1032, 1376),
-        ("ipad-11-more-space", 954, 1373),
-        ("ipad-11-m4-more-space", 954, 1384),
-        ("ipad-12.9-more-space", 1192, 1590),
-        ("ipad-13-more-space", 1202, 1602),
+        ("ipad-9.7", 768, 1024, 2),
+        ("ipad-mini-8.3", 744, 1133, 2),
+        ("ipad-10.2", 810, 1080, 2),
+        ("ipad-10.5", 834, 1112, 2),
+        ("ipad-10.9", 820, 1180, 2),
+        ("ipad-11", 834, 1194, 2),
+        ("ipad-11-m4", 834, 1210, 2),
+        ("ipad-12.9", 1024, 1366, 2),
+        ("ipad-13", 1032, 1376, 2),
+        ("ipad-11-more-space", 954, 1373, 2),
+        ("ipad-11-m4-more-space", 954, 1384, 2),
+        ("ipad-12.9-more-space", 1192, 1590, 2),
+        ("ipad-13-more-space", 1202, 1602, 2),
+        ("iphone-se", 320, 568, 2),
+        ("iphone-8", 375, 667, 2),
+        ("iphone-8-plus", 414, 736, 3),
+        ("iphone-x", 375, 812, 3),
+        ("iphone-xr", 414, 896, 2),
+        ("iphone-xs-max", 414, 896, 3),
+        ("iphone-12-mini", 360, 780, 3),
+        ("iphone-12", 390, 844, 3),
+        ("iphone-12-pro-max", 428, 926, 3),
+        ("iphone-14-pro", 393, 852, 3),
+        ("iphone-14-pro-max", 430, 932, 3),
+        ("iphone-16-pro", 402, 874, 3),
+        ("iphone-16-pro-max", 440, 956, 3),
     ]
     SPLASH_DIR.mkdir(parents=True, exist_ok=True)
-    for screen_id, dw, dh in screens:
+    for screen_id, dw, dh, dpr in screens:
         for orient, w, h in (
-            ("portrait", dw * 2, dh * 2),
-            ("landscape", dh * 2, dw * 2),
+            ("portrait", dw * dpr, dh * dpr),
+            ("landscape", dh * dpr, dw * dpr),
         ):
             shorter = min(w, h)
             logo_h = int(min(max(shorter * 0.18, 360), 440))

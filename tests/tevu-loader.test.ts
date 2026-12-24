@@ -27,6 +27,8 @@ test('TevuLoader exposes status semantics and the Option 1 animated T mark', () 
     const inline = renderToStaticMarkup(createElement(TevuLoader, { centered: false, size: 'sm' }));
     assert.doesNotMatch(inline, /class="panel /);
     assert.match(inline, /h-4 w-auto/);
+    assert.match(inline, /aspect-\[221\.59\/210\]/);
+    assert.match(inline, /preserveAspectRatio="xMidYMid meet"/);
 
     const fullscreen = renderToStaticMarkup(createElement(TevuLoader, { fullscreen: true, centered: false, label: 'Loading' }));
     assert.match(fullscreen, /bg-\[#001C56\]/);
