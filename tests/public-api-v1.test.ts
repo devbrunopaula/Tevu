@@ -270,6 +270,7 @@ test('OpenAPI uses the Tevu app base URL and routes stay public for API keys', (
     assert.ok(openApiDocument.paths['/openapi.json']);
     assert.ok(openApiDocument.paths['/loads']);
     assert.ok(openApiDocument.paths['/loads/{id}/documents']);
+    assert.ok(openApiDocument.paths['/cost-profile']);
     assert.ok(openApiDocument.paths['/fuel/entries']);
     assert.equal((openApiDocument.paths['/loads'].get as { 'x-status'?: string })['x-status'], 'live');
     assert.equal((openApiDocument.paths['/fuel/entries'].get as { 'x-status'?: string })['x-status'], 'planned');

@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { LOAD_DOCUMENTS_BUCKET, SIGNED_URL_TTL_SECONDS } from '@/lib/loads/files';
 import { applyLoadPay } from '@/lib/api/v1/loads';
 import { COST_PROFILE_DEFAULTS } from '@/lib/cost-profile/defaults';
-import { mapCostProfileRow } from '@/lib/cost-profile/schema';
+import { COST_PROFILE_SELECT_COLUMNS, costProfileToRow, mapCostProfileRow } from '@/lib/cost-profile/schema';
 import type { CostProfileRecord } from '@/lib/cost-profile/types';
 import { asNumber as asProfitNumber, asString as asProfitString, equipmentTypeFromPayload } from '@/lib/profit-map/payload';
 import type { ProfitMapLoad } from '@/lib/profit-map/types';
@@ -213,13 +213,7 @@ export class SupabaseApiStore implements ControlStore {
     }
 
     async getProfitMapCostProfile(tenantId: string): Promise<{ profile: CostProfileRecord; saved: boolean }> {
-        const { data, error } = await this.client
-            .from('cost_profiles')
-            .select(
-                'tenant_id, mode, monthly_miles, estimated_annual_miles, insurance_monthly, license_plates_monthly, permits_prepass_monthly, permits_annual, truck_trailer_payment_monthly, eld_software_monthly, fuel_monthly, food_monthly, freight_costs_monthly, maintenance_tires_monthly, misc_variable_monthly, fuel_price_per_gallon, fuel_mpg, maintenance_per_mile, tires_per_mile, driver_pay_per_mile, target_margin_percent, solo_all_other_per_mile',
-            )
-            .eq('tenant_id', tenantId)
-            .maybeSingle();
+        const { data, error } = await this.client.from('cost_profiles').select(COST_PROFILE_SELECT_COLUMNS).eq('tenant_id', tenantId).maybeSingle();
         assertOk(error, 'read cost profile');
         if (!data) {
             return { profile: { ...COST_PROFILE_DEFAULTS }, saved: false };
@@ -313,6 +307,19 @@ export class SupabaseApiStore implements ControlStore {
         const signed = await this.client.storage.from(LOAD_DOCUMENTS_BUCKET).createSignedUrl(record.storagePath, SIGNED_URL_TTL_SECONDS);
         assertOk(signed.error, 'sign a document');
         return signed.data?.signedUrl ?? '';
+    }
+
+    async getCostProfile(tenantId: string): Promise<CostProfileRecord> {
+        const { data, error } = await this.client.from('cost_profiles').select(COST_PROFILE_SELECT_COLUMNS).eq('tenant_id', tenantId).maybeSingle();
+        assertOk(error, 'read the cost profile');
+        return data ? mapCostProfileRow(data as Record<string, unknown>) : { ...COST_PROFILE_DEFAULTS };
+    }
+
+    async saveCostProfile(tenantId: string, profile: CostProfileRecord): Promise<CostProfileRecord> {
+        const row = { tenant_id: tenantId, ...costProfileToRow(profile) };
+        const { data, error } = await this.client.from('cost_profiles').upsert(row, { onConflict: 'tenant_id' }).select(COST_PROFILE_SELECT_COLUMNS).single();
+        assertOk(error, 'save the cost profile');
+        return mapCostProfileRow((data as Record<string, unknown>) ?? null);
     }
 
     async listKeys(tenantId: string): Promise<ApiKeyRecord[]> {

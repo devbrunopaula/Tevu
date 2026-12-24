@@ -3,6 +3,7 @@ import { apiError, validationError } from '@/lib/api/v1/errors';
 import { completeGuarded, guardApiRequest, type GuardSuccess } from '@/lib/api/v1-guard';
 import { writeFromBody } from '@/lib/api/v1/loads';
 import { toPublicLoad } from '@/lib/api/v1/present';
+import { mergeCostProfilePatch, parseCostProfilePatch, toPublicCostProfile } from '@/lib/cost-profile/schema';
 import { createDocumentSchema, createLoadSchema, listLoadsQuerySchema, patchLoadSchema, profitMapQuerySchema } from '@/lib/api/v1/schemas';
 import { buildProfitMapSnapshot, collectEquipmentTypes } from '@/lib/profit-map/aggregate';
 import { parseProfitMapQuery } from '@/lib/profit-map/query';
@@ -207,6 +208,29 @@ export async function handleCreateDocument(request: Request, store: ApiV1Store, 
             },
             { status: 201 },
         );
+    });
+}
+
+export async function handleGetCostProfile(request: Request, store: ApiV1Store, now = new Date()): Promise<Response> {
+    return guarded(request, store, 'costs:read', now, async (auth) => {
+        const profile = await store.getCostProfile(auth.tenantId);
+        return Response.json({ data: toPublicCostProfile(profile) });
+    });
+}
+
+export async function handlePatchCostProfile(request: Request, store: ApiV1Store, now = new Date()): Promise<Response> {
+    return guarded(request, store, 'costs:write', now, async (auth) => {
+        const body = await readJson(request);
+        if (body instanceof Response) {
+            return body;
+        }
+        const { data: patch, error } = parseCostProfilePatch(body);
+        if (error || !patch) {
+            return apiError(400, 'invalid_request', error ?? 'Invalid cost profile.');
+        }
+        const current = await store.getCostProfile(auth.tenantId);
+        const saved = await store.saveCostProfile(auth.tenantId, mergeCostProfilePatch(current, patch));
+        return Response.json({ data: toPublicCostProfile(saved) });
     });
 }
 

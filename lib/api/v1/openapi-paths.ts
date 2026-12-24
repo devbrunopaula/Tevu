@@ -179,6 +179,42 @@ export const openApiPaths = {
             },
         },
     },
+    '/cost-profile': {
+        get: {
+            tags: ['Cost Per Mile'],
+            operationId: 'getCostProfile',
+            summary: 'Get Cost Per Mile profile',
+            description: 'Company Cost Per Mile inputs, break-even, target rate, and Profit Map tiers. Requires `costs:read`.',
+            'x-status': 'live',
+            responses: {
+                '200': {
+                    description: 'The company Cost Per Mile profile.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/CostProfile' } } } } },
+                },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '429': { $ref: '#/components/responses/RateLimited' },
+            },
+        },
+        patch: {
+            tags: ['Cost Per Mile'],
+            operationId: 'updateCostProfile',
+            summary: 'Update Cost Per Mile profile',
+            description: 'Save monthly miles, fuel lock state, itemized costs, and target margin. Requires `costs:write`.',
+            'x-status': 'live',
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/CostProfileWrite' } } } },
+            responses: {
+                '200': {
+                    description: 'Updated Cost Per Mile profile.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/CostProfile' } } } } },
+                },
+                '400': { description: 'The body did not match the schema.', content: { [json]: { schema: { $ref: '#/components/schemas/Error' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '429': { $ref: '#/components/responses/RateLimited' },
+            },
+        },
+    },
     '/fuel/entries': {
         get: {
             tags: ['Fuel'],

@@ -25,6 +25,8 @@ export type ApiV1Store = {
     getProfitMapCostProfile(tenantId: string): Promise<{ profile: CostProfileRecord; saved: boolean }>;
     getCompanyName(tenantId: string): Promise<string | null>;
     getProfitMapEquipmentHint(tenantId: string): Promise<string | null>;
+    getCostProfile(tenantId: string): Promise<CostProfileRecord>;
+    saveCostProfile(tenantId: string, profile: CostProfileRecord): Promise<CostProfileRecord>;
 };
 
 export type CompanyUsage = {

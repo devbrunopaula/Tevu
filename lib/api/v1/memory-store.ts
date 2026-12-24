@@ -175,6 +175,16 @@ export class MemoryApiStore implements ControlStore {
         return this.equipmentHints.get(tenantId) ?? null;
     }
 
+    async getCostProfile(tenantId: string): Promise<CostProfileRecord> {
+        return this.costProfiles.get(tenantId) ?? { ...COST_PROFILE_DEFAULTS };
+    }
+
+    async saveCostProfile(tenantId: string, profile: CostProfileRecord): Promise<CostProfileRecord> {
+        const saved = { ...profile, updatedAt: new Date().toISOString() };
+        this.costProfiles.set(tenantId, saved);
+        return saved;
+    }
+
     async listKeys(tenantId: string): Promise<ApiKeyRecord[]> {
         return this.keys.filter((key) => key.tenantId === tenantId).sort((left, right) => right.createdAt.localeCompare(left.createdAt));
     }
