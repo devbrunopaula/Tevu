@@ -204,7 +204,7 @@ export function usePersistentColumnWidths({
     );
 
     useEffect(() => {
-        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointermove', onPointerMove, { passive: false });
         window.addEventListener('pointerup', endDrag);
         window.addEventListener('pointercancel', endDrag);
         return () => {
@@ -216,7 +216,7 @@ export function usePersistentColumnWidths({
 
     const beginResize = useCallback(
         (columnId: string, event: React.PointerEvent<HTMLSpanElement>) => {
-            if (event.button !== 0) {
+            if (event.pointerType !== 'touch' && event.button !== 0) {
                 return;
             }
             event.preventDefault();
@@ -235,6 +235,9 @@ export function usePersistentColumnWidths({
 
     const onResizeDoubleClick = useCallback(
         (event: React.MouseEvent) => {
+            if (typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches) {
+                return;
+            }
             event.preventDefault();
             event.stopPropagation();
             resetWidths();

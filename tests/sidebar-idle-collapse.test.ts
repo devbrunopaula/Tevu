@@ -99,8 +99,8 @@ test('auto-close navigation maps to collapsible shell and idle hook', () => {
     assert.doesNotMatch(sidebar, /sidebar-collapse-toggle[\s\S]*h-5 w-5/);
     assert.match(sidebar, /sidebar-strip-expand[\s\S]*ltr:-rotate-90 rtl:rotate-90/);
     const css = read('styles/tailwind.css');
-    assert.match(css, /md:w-\[78px\]/);
-    assert.match(css, /md:ltr:ml-\[78px\]/);
+    assert.match(css, /md:w-\[100px\]/);
+    assert.match(css, /md:ltr:ml-\[100px\]/);
     assert.match(css, /md:text-\[10px\]/);
     assert.match(css, /sidebar-link-text/);
     assert.match(sidebar, /sidebar-collapse-toggle[\s\S]*ltr:rotate-90 rtl:-rotate-90/);

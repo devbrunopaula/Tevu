@@ -78,7 +78,7 @@ export function CreateLoadForm({
     const [stopsOpen, setStopsOpen] = useState(false);
     const [stopsFocus, setStopsFocus] = useState<string | null>(null);
     const [locationKind, setLocationKind] = useState<CreateStopKind | null>(null);
-    const skipAutosave = useRef(true);
+    const userEditedRef = useRef(false);
     const formRef = useRef(form);
     const draftIdRef = useRef(draftId);
     formRef.current = form;
@@ -91,16 +91,13 @@ export function CreateLoadForm({
     const fieldError = (key: keyof CreateLoadFormValue) => (touched[key] || publishErrors[key] ? (validateCreateLoadField(key, form) ?? publishErrors[key] ?? null) : null);
 
     const patch = useCallback((partial: Partial<CreateLoadFormValue>) => {
+        userEditedRef.current = true;
         setForm((current) => ({ ...current, ...partial }));
         setPublishErrors({});
     }, []);
 
     useEffect(() => {
-        if (skipAutosave.current) {
-            skipAutosave.current = false;
-            return;
-        }
-        if (!tenantReady || resumeOpen || !createLoadFormHasContent(form)) {
+        if (!userEditedRef.current || !tenantReady || resumeOpen || !createLoadFormHasContent(form)) {
             return;
         }
         const handle = window.setTimeout(() => {
@@ -112,6 +109,9 @@ export function CreateLoadForm({
     }, [form, tenantReady, resumeOpen]);
 
     const persistDraft = async (reason: 'auto' | 'manual') => {
+        if (!createLoadFormHasContent(formRef.current)) {
+            return null;
+        }
         if (!tenantReady) {
             setError('Choose an active carrier before saving a draft.');
             return null;
@@ -199,7 +199,7 @@ export function CreateLoadForm({
             }
             setDrafts((current) => current.filter((item) => item.id !== id));
             if (draftIdRef.current === id) {
-                skipAutosave.current = true;
+                userEditedRef.current = false;
                 draftIdRef.current = null;
                 setDraftId(null);
                 setForm(emptyCreateLoadForm({ equipmentType: options.defaultEquipment }));
@@ -229,7 +229,7 @@ export function CreateLoadForm({
                     }}
                     onFresh={() => {
                         setResumeOpen(false);
-                        skipAutosave.current = true;
+                        userEditedRef.current = false;
                         draftIdRef.current = null;
                         setDraftId(null);
                         setForm(emptyCreateLoadForm({ equipmentType: options.defaultEquipment }));
@@ -247,12 +247,12 @@ export function CreateLoadForm({
                 onSave={(stop) => patch(upsertEndpointStop(form, stop.kind, stop))}
             />
 
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="tevu-page-header lg:flex-row lg:items-end lg:justify-between">
                 <div>
-                    <h1 className="text-[22px] font-bold leading-tight text-[#0e1726] dark:text-white-light xl:text-[24px]">Create Load</h1>
-                    <Link href="/loads" className="mt-1 inline-flex text-sm font-semibold text-primary">
+                    <Link href="/loads" className="tevu-page-back">
                         ← Back to Loads
                     </Link>
+                    <h1 className="tevu-page-title">Create Load</h1>
                 </div>
                 <div className="hidden lg:flex lg:flex-col lg:items-end">
                     <div className="flex items-center gap-2">

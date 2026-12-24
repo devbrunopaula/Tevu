@@ -4,6 +4,8 @@ import IconClock from '@/components/icon/icon-clock';
 import { useTranslation } from '@/components/i18n/use-translation';
 import { getTranslation } from '@/i18n';
 import type { TrialBannerModel } from '@/lib/billing/trial-banner';
+import type { IRootState } from '@/store';
+import { useSelector } from 'react-redux';
 import Link from 'next/link';
 import React from 'react';
 
@@ -24,12 +26,14 @@ export function trialBannerCopy(trial: TrialBannerModel, _placement?: 'pill' | '
 
 const TONE = {
     default: {
-        shell: 'border-b border-[#e7515a]/30 bg-[#f18e94] text-white',
-        button: 'bg-[#e7515a] hover:bg-[#d63e47] focus-visible:outline-[#e7515a]',
+        shellLight: 'border-b border-danger/30 bg-[#f18e94] text-white dark:bg-rose-950 dark:text-white-light',
+        shellDark: 'border-b border-danger/30 bg-rose-950 text-white-light',
+        button: 'bg-danger hover:bg-[#d63e47] focus-visible:outline-danger',
     },
     endingSoon: {
-        shell: 'bg-[#e7515a] text-white',
-        button: 'bg-[#b91c1c] hover:bg-[#991b1b] focus-visible:outline-[#b91c1c]',
+        shellLight: 'bg-danger text-white dark:border-b dark:border-danger/50 dark:bg-red-950 dark:text-white-light',
+        shellDark: 'border-b border-danger/50 bg-red-950 text-white-light',
+        button: 'bg-[#b91c1c] hover:bg-[#991b1b] focus-visible:outline-[#b91c1c] dark:bg-danger dark:hover:bg-[#d63e47]',
     },
 } as const;
 
@@ -49,16 +53,18 @@ function UpgradeLink({ trial, className }: { trial: TrialBannerModel; className:
 /** Full-width slim banner directly under the top navigation bar. */
 export function TrialStatusBanner({ trial, placement: _placement }: { trial: TrialBannerModel | null; placement?: 'pill' | 'bar' }) {
     useTranslation();
+    const isDark = useSelector((state: IRootState) => state.themeConfig.isDarkMode);
     if (!trial) {
         return null;
     }
     const tone = trial.urgent ? TONE.endingSoon : TONE.default;
+    const shellClass = isDark ? tone.shellDark : tone.shellLight;
     const state = trial.urgent ? 'ending-soon' : 'default';
     const label = trialBannerCopy(trial);
 
     return (
         <div
-            className={`flex h-9 min-w-0 max-w-full items-center justify-between gap-3 overflow-hidden px-3 sm:h-10 sm:justify-center sm:gap-4 sm:px-4 ${tone.shell}`}
+            className={`flex h-9 min-w-0 max-w-full items-center justify-between gap-3 overflow-hidden px-3 sm:h-10 sm:justify-center sm:gap-4 sm:px-4 ${shellClass}`}
             data-trial-banner="bar"
             data-trial-state={state}
             data-days-left={trial.daysLeft ?? ''}

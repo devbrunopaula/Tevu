@@ -109,12 +109,11 @@ export default function AdminApiScreen({
 
     return (
         <div className="space-y-6">
-            <p className="text-sm">
-                <Link href="/admin" className="text-primary">
-                    Admin
+            <div>
+                <Link href="/admin" className="tevu-page-back">
+                    ← Back to Admin
                 </Link>
-                <span className="text-white-dark"> / API Controls</span>
-            </p>
+            </div>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="text-[22px] font-bold text-black dark:text-white-light">API Controls</h1>

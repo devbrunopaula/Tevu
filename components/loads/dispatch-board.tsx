@@ -345,6 +345,7 @@ const DispatchBoard = ({
             {
                 accessor: 'actions' as const,
                 title: 'Actions',
+                width: 72,
                 sortable: false,
                 textAlign: 'center' as const,
                 render: (load: DispatchLoad) =>

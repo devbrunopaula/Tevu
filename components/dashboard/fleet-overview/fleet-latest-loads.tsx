@@ -2,12 +2,49 @@
 
 import IconBox from '@/components/icon/icon-box';
 import IconCaretDown from '@/components/icon/icon-caret-down';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { ResizableColumnHeader } from '@/components/table/resizable-column-header';
+import { usePersistentColumnWidths } from '@/hooks/use-persistent-column-widths';
+import { fetchDashboardLatestLoadsColumns, saveDashboardLatestLoadsColumns } from '@/lib/account/client-loads-column-widths';
 import type { FleetLatestLoadRow, FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
 import type { LoadStatus } from '@/lib/loads/dispatch';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ColumnWidthDef } from '@/lib/table/column-width-persistence';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { FleetDotsMenu, LoadStatusBadge, loadStatusBarClass } from './fleet-shared';
+
+type LatestLoadSortKey = 'loadNumber' | 'route' | 'status' | 'agent' | 'deliveryLabel' | 'loadedMiles' | 'grossCents' | 'rpm' | 'truckLabel' | 'driverName';
+type SortDirection = 'asc' | 'desc';
+
+const LATEST_LOADS_COLUMN_DEFS: readonly ColumnWidthDef[] = [
+    { id: 'loadNumber', defaultWidth: 96, minWidth: 72, maxWidth: 180 },
+    { id: 'route', defaultWidth: 230, minWidth: 120, maxWidth: 420 },
+    { id: 'status', defaultWidth: 112, minWidth: 88, maxWidth: 180 },
+    { id: 'agent', defaultWidth: 72, minWidth: 56, maxWidth: 140 },
+    { id: 'deliveryLabel', defaultWidth: 112, minWidth: 84, maxWidth: 200 },
+    { id: 'loadedMiles', defaultWidth: 78, minWidth: 62, maxWidth: 140 },
+    { id: 'grossCents', defaultWidth: 86, minWidth: 68, maxWidth: 150 },
+    { id: 'rpm', defaultWidth: 80, minWidth: 64, maxWidth: 140 },
+    { id: 'truckLabel', defaultWidth: 84, minWidth: 64, maxWidth: 180 },
+    { id: 'driverName', defaultWidth: 84, minWidth: 64, maxWidth: 180 },
+];
+
+const COLUMN_META: Array<{
+    id: LatestLoadSortKey;
+    label: string;
+    thClass?: string;
+}> = [
+    { id: 'loadNumber', label: 'Load #', thClass: '!pl-3' },
+    { id: 'route', label: 'Route', thClass: 'fleet-loads-route' },
+    { id: 'status', label: 'Status' },
+    { id: 'agent', label: 'Agent' },
+    { id: 'deliveryLabel', label: 'Delivery' },
+    { id: 'loadedMiles', label: 'Miles' },
+    { id: 'grossCents', label: 'Rate' },
+    { id: 'rpm', label: 'RPM' },
+    { id: 'truckLabel', label: 'Truck' },
+    { id: 'driverName', label: 'Driver', thClass: '!pr-3' },
+];
 
 function openLoad(router: ReturnType<typeof useRouter>, id: string) {
     router.push(`/loads/${id}`);
@@ -21,7 +58,169 @@ function loadKeyDown(event: KeyboardEvent<HTMLElement>, router: ReturnType<typeo
     openLoad(router, id);
 }
 
+const VISIBLE_COLUMNS_STORAGE_KEY = 'tevu:dashboard-latest-loads:visible-columns:v1';
+const DEFAULT_VISIBLE_COLUMNS: LatestLoadSortKey[] = COLUMN_META.map((c) => c.id);
+
+function loadStoredColumns(): LatestLoadSortKey[] {
+    if (typeof window === 'undefined') return DEFAULT_VISIBLE_COLUMNS;
+    try {
+        const raw = window.localStorage.getItem(VISIBLE_COLUMNS_STORAGE_KEY);
+        if (!raw) return DEFAULT_VISIBLE_COLUMNS;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return DEFAULT_VISIBLE_COLUMNS;
+        const valid = new Set(DEFAULT_VISIBLE_COLUMNS);
+        const filtered = parsed.filter((id): id is LatestLoadSortKey => typeof id === 'string' && valid.has(id as LatestLoadSortKey));
+        if (!filtered.includes('loadNumber')) filtered.unshift('loadNumber');
+        return filtered.length > 0 ? filtered : DEFAULT_VISIBLE_COLUMNS;
+    } catch {
+        return DEFAULT_VISIBLE_COLUMNS;
+    }
+}
+
+function ColumnsModal({
+    open,
+    visibleColumns,
+    onToggle,
+    onReset,
+    onClose,
+}: {
+    open: boolean;
+    visibleColumns: LatestLoadSortKey[];
+    onToggle: (id: LatestLoadSortKey) => void;
+    onReset: () => void;
+    onClose: () => void;
+}) {
+    useEffect(() => {
+        if (!open) return;
+        const onKey = (e: globalThis.KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [open, onClose]);
+
+    if (!open) return null;
+
+    return (
+        <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="latest-loads-columns-title"
+            onClick={onClose}
+        >
+            <div
+                className="w-full max-w-sm rounded-lg border border-[#e0e6ed] bg-white p-5 shadow-xl dark:border-[#1b2e4b] dark:bg-[#0e1726]"
+                onClick={(e) => e.stopPropagation()}
+            >
+                <div className="mb-4 flex items-center justify-between">
+                    <h6 id="latest-loads-columns-title" className="text-base font-bold text-[#0e1726] dark:text-white-light">
+                        Customize Columns
+                    </h6>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Close"
+                        className="rounded-md p-1 text-[#888ea8] hover:bg-[#f1f5f9] hover:text-[#0e1726] dark:hover:bg-[#191e3a] dark:hover:text-white-light"
+                    >
+                        <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+                <p className="mb-3 text-xs text-[#64748b] dark:text-[#888ea8]">
+                    Choose which columns appear in Latest Loads.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                    {COLUMN_META.map((col) => {
+                        const checked = visibleColumns.includes(col.id);
+                        const locked = col.id === 'loadNumber';
+                        return (
+                            <label
+                                key={col.id}
+                                className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold transition-colors ${
+                                    checked
+                                        ? 'border-primary/40 bg-primary/5 text-[#0e1726] dark:border-primary/50 dark:bg-primary/10 dark:text-white-light'
+                                        : 'border-[#e0e6ed] bg-white text-[#64748b] hover:border-primary/30 dark:border-[#1b2e4b] dark:bg-[#0e1726] dark:text-[#888ea8]'
+                                } ${locked ? 'cursor-not-allowed opacity-70' : ''}`}
+                            >
+                                <input
+                                    type="checkbox"
+                                    className="form-checkbox h-3.5 w-3.5 text-primary"
+                                    checked={checked}
+                                    disabled={locked}
+                                    onChange={() => onToggle(col.id)}
+                                />
+                                <span className="truncate">{col.label}</span>
+                            </label>
+                        );
+                    })}
+                </div>
+                <div className="mt-5 flex items-center justify-between border-t border-[#e0e6ed] pt-3.5 dark:border-[#1b2e4b]">
+                    <button
+                        type="button"
+                        onClick={onReset}
+                        className="text-xs font-semibold text-[#64748b] hover:text-primary dark:text-[#888ea8]"
+                    >
+                        Reset Defaults
+                    </button>
+                    <button type="button" onClick={onClose} className="btn btn-primary btn-sm">
+                        Done
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export default function FleetLatestLoads({ metrics }: { metrics: FleetOverviewMetrics }) {
+    const [columnsModalOpen, setColumnsModalOpen] = useState(false);
+    const [visibleColumns, setVisibleColumns] = useState<LatestLoadSortKey[]>(DEFAULT_VISIBLE_COLUMNS);
+
+    useEffect(() => {
+        setVisibleColumns(loadStoredColumns());
+        let active = true;
+        void fetchDashboardLatestLoadsColumns().then((remote) => {
+            if (!active || !remote || remote.length === 0) return;
+            const valid = new Set(DEFAULT_VISIBLE_COLUMNS);
+            const filtered = remote.filter((id): id is LatestLoadSortKey => valid.has(id as LatestLoadSortKey));
+            if (!filtered.includes('loadNumber')) filtered.unshift('loadNumber');
+            if (filtered.length > 0) {
+                setVisibleColumns(filtered);
+                try {
+                    window.localStorage.setItem(VISIBLE_COLUMNS_STORAGE_KEY, JSON.stringify(filtered));
+                } catch {
+                    // ignore storage errors
+                }
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    const persistColumns = (next: LatestLoadSortKey[]) => {
+        setVisibleColumns(next);
+        try {
+            window.localStorage.setItem(VISIBLE_COLUMNS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+            // ignore storage errors
+        }
+        void saveDashboardLatestLoadsColumns(next);
+    };
+
+    const toggleColumn = (id: LatestLoadSortKey) => {
+        if (id === 'loadNumber') return;
+        const next = visibleColumns.includes(id)
+            ? visibleColumns.filter((c) => c !== id)
+            : DEFAULT_VISIBLE_COLUMNS.filter((c) => c === id || visibleColumns.includes(c));
+        persistColumns(next);
+    };
+
+    const resetColumns = () => {
+        persistColumns(DEFAULT_VISIBLE_COLUMNS);
+    };
+
     return (
         <div className="fleet-loads panel border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
             <div className="flex items-center justify-between px-5 py-4">
@@ -30,6 +229,18 @@ export default function FleetLatestLoads({ metrics }: { metrics: FleetOverviewMe
                     <h5 className="text-[17px] font-bold text-black dark:text-white-light">Latest Loads</h5>
                 </div>
                 <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => setColumnsModalOpen(true)}
+                        className="btn btn-outline-dark btn-sm inline-flex items-center gap-1.5 border-[#e0e6ed] text-[#3b3f5c] hover:border-primary hover:bg-primary/5 hover:text-primary dark:border-[#1b2e4b] dark:text-[#cbd5e1]"
+                        aria-label="Show or hide columns"
+                    >
+                        <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <rect x="3" y="4" width="18" height="16" rx="2" />
+                            <path d="M9 4v16M15 4v16" />
+                        </svg>
+                        Columns
+                    </button>
                     <Link href="/loads" className="btn btn-outline-primary btn-sm">
                         View All
                     </Link>
@@ -42,13 +253,21 @@ export default function FleetLatestLoads({ metrics }: { metrics: FleetOverviewMe
             ) : (
                 <>
                     <div className="fleet-loads-table px-4 pb-4">
-                        <LatestLoadsDesktopTable rows={metrics.latestLoads} />
+                        <LatestLoadsDesktopTable rows={metrics.latestLoads} visibleColumns={visibleColumns} />
                     </div>
                     <div className="fleet-loads-cards px-3 pb-3">
                         <LatestLoadsMobileList rows={metrics.latestLoads} />
                     </div>
                 </>
             )}
+
+            <ColumnsModal
+                open={columnsModalOpen}
+                visibleColumns={visibleColumns}
+                onToggle={toggleColumn}
+                onReset={resetColumns}
+                onClose={() => setColumnsModalOpen(false)}
+            />
         </div>
     );
 }
@@ -65,47 +284,129 @@ function LatestLoadsEmpty() {
     );
 }
 
-function HeaderLabel({ children }: { children: ReactNode }) {
+function sortValue(row: FleetLatestLoadRow, key: LatestLoadSortKey): string {
+    switch (key) {
+        case 'loadNumber':
+            return row.loadNumber ?? '';
+        case 'route':
+            return row.route ?? '';
+        case 'status':
+            return row.status ?? '';
+        case 'agent':
+            return row.agent ?? '';
+        case 'deliveryLabel':
+            return row.deliveryLabel ?? '';
+        case 'loadedMiles':
+            return String(row.loadedMiles ?? -1);
+        case 'grossCents':
+            return String(row.grossCents ?? -1);
+        case 'rpm':
+            return String(row.rpm != null ? Math.round(row.rpm * 100) : -1);
+        case 'truckLabel':
+            return row.truckLabel ?? '';
+        case 'driverName':
+            return row.driverName ?? '';
+    }
+}
+
+function SortableHeaderButton({
+    label,
+    active,
+    direction,
+    onClick,
+}: {
+    label: string;
+    active: boolean;
+    direction: SortDirection;
+    onClick: () => void;
+}) {
     return (
-        <span className="inline-flex items-center gap-1 text-[13px] font-bold text-black dark:text-white-light">
-            {children}
-            <IconCaretDown className="h-2.5 w-2.5 text-[#888ea8]" />
-        </span>
+        <button
+            type="button"
+            onClick={onClick}
+            className="inline-flex max-w-full items-center gap-1 pr-3 text-left text-[13px] font-bold text-black transition-colors hover:text-primary dark:text-white-light dark:hover:text-primary"
+            aria-label={`Sort by ${label}`}
+        >
+            {active ? (
+                <IconCaretDown
+                    className={`h-2.5 w-2.5 shrink-0 text-primary transition-transform ${
+                        direction === 'asc' ? 'rotate-180' : ''
+                    }`}
+                />
+            ) : null}
+            <span className="truncate">{label}</span>
+        </button>
     );
 }
 
-function LatestLoadsDesktopTable({ rows }: { rows: FleetLatestLoadRow[] }) {
+function LatestLoadsDesktopTable({ rows, visibleColumns }: { rows: FleetLatestLoadRow[]; visibleColumns: LatestLoadSortKey[] }) {
+    const visibleSet = useMemo(() => new Set(visibleColumns), [visibleColumns]);
+    const activeColumns = useMemo(() => COLUMN_META.filter((c) => visibleSet.has(c.id)), [visibleSet]);
     const router = useRouter();
+    const [sortKey, setSortKey] = useState<LatestLoadSortKey | null>(null);
+    const [sortDir, setSortDir] = useState<SortDirection>('asc');
+
+    const { widths, getWidth, beginResize, onResizeDoubleClick, activeResizeColumnId } = usePersistentColumnWidths({
+        tableId: 'dashboard-latest-loads',
+        userId: 'current',
+        tenantId: 'default',
+        columns: LATEST_LOADS_COLUMN_DEFS,
+        syncToProfile: false,
+    });
+
+    const toggleSort = (key: LatestLoadSortKey) => {
+        if (sortKey === key) {
+            setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+        } else {
+            setSortKey(key);
+            setSortDir('asc');
+        }
+    };
+
+    const sortedRows = useMemo(() => {
+        if (!sortKey) {
+            return rows;
+        }
+        return [...rows].sort((a, b) => {
+            const cmp = sortValue(a, sortKey).localeCompare(sortValue(b, sortKey), undefined, { numeric: true, sensitivity: 'base' });
+            return sortDir === 'asc' ? cmp : -cmp;
+        });
+    }, [rows, sortKey, sortDir]);
+
+    const hasCustomWidths = Object.keys(widths).length > 0;
+
     return (
-        <div className="min-w-0 overflow-x-auto">
-            <table className="table-hover w-full min-w-[17.5rem] table-fixed text-[13px] [&_td]:!px-1.5 [&_td]:!py-3 [&_th]:!px-1.5 [&_th]:!py-3 [&_th]:whitespace-nowrap">
+        <div className={`min-w-0 ${activeResizeColumnId ? 'overflow-x-hidden select-none' : 'overflow-x-auto'}`}>
+            <table className="table-hover w-full text-[13px] [&_td]:!px-2 [&_td]:!py-3 [&_th]:!px-2 [&_th]:!py-3 [&_th]:whitespace-nowrap">
                 <thead>
                     <tr>
-                        <th className="w-[5.5rem] !bg-[#f6f8fa] !pl-3 dark:!bg-[#1a2941]">
-                            <HeaderLabel>Load #</HeaderLabel>
-                        </th>
-                        <th className="fleet-loads-route w-[38%] min-w-[6.5rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
-                            <HeaderLabel>Route</HeaderLabel>
-                        </th>
-                        <th className="w-[6.75rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
-                            <HeaderLabel>Status</HeaderLabel>
-                        </th>
-                        <th className="fleet-loads-optional w-[3.5rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
-                            <HeaderLabel>Agent</HeaderLabel>
-                        </th>
-                        <th className="w-[7rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
-                            <HeaderLabel>Delivery</HeaderLabel>
-                        </th>
-                        <th className="fleet-loads-optional w-[3.75rem] !bg-[#f6f8fa] dark:!bg-[#1a2941]">
-                            <HeaderLabel>Truck</HeaderLabel>
-                        </th>
-                        <th className="w-[4.75rem] whitespace-nowrap !bg-[#f6f8fa] !pr-3 dark:!bg-[#1a2941]">
-                            <HeaderLabel>Driver</HeaderLabel>
-                        </th>
+                        {activeColumns.map((col) => (
+                            <th
+                                key={col.id}
+                                className={`${col.thClass ?? ''} !bg-[#f6f8fa] dark:!bg-[#1a2941]`}
+                                style={hasCustomWidths && widths[col.id] ? { width: `${getWidth(col.id)}px` } : undefined}
+                                aria-sort={sortKey === col.id ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+                            >
+                                <ResizableColumnHeader
+                                    label={
+                                        <SortableHeaderButton
+                                            label={col.label}
+                                            active={sortKey === col.id}
+                                            direction={sortDir}
+                                            onClick={() => toggleSort(col.id)}
+                                        />
+                                    }
+                                    resizable
+                                    active={activeResizeColumnId === col.id}
+                                    onResizePointerDown={(event) => beginResize(col.id, event)}
+                                    onResizeDoubleClick={onResizeDoubleClick}
+                                />
+                            </th>
+                        ))}
                     </tr>
                 </thead>
                 <tbody>
-                    {rows.map((row) => (
+                    {sortedRows.map((row) => (
                         <tr
                             key={row.id}
                             className="cursor-pointer text-black dark:text-white-dark"
@@ -114,28 +415,61 @@ function LatestLoadsDesktopTable({ rows }: { rows: FleetLatestLoadRow[] }) {
                             onClick={() => openLoad(router, row.id)}
                             onKeyDown={(event) => loadKeyDown(event, router, row.id)}
                         >
-                            <td className="relative !pl-3">
-                                <StatusTick status={row.status} />
-                                <Link
-                                    href={`/loads/${row.id}`}
-                                    className="font-semibold text-black hover:text-primary hover:underline dark:text-white-light"
-                                    onClick={(event) => event.stopPropagation()}
-                                >
-                                    {row.loadNumber}
-                                </Link>
-                            </td>
-                            <td className="fleet-loads-route max-w-0 truncate whitespace-nowrap font-semibold text-[#3b3f5c] dark:text-white-dark">{row.route}</td>
-                            <td className="overflow-hidden whitespace-nowrap">
-                                <LoadStatusBadge status={row.status} />
-                            </td>
-                            <td className="fleet-loads-optional truncate font-semibold text-[#3b3f5c] dark:text-white-dark">{row.agent}</td>
-                            <td className="truncate font-normal text-[#888ea8]">{row.deliveryLabel}</td>
-                            <td className="fleet-loads-optional">
-                                <span className="font-semibold text-primary">{row.truckLabel}</span>
-                            </td>
-                            <td className="!pr-3">
-                                <DriverAvatar row={row} />
-                            </td>
+                            {visibleSet.has('loadNumber') && (
+                                <td className="relative truncate whitespace-nowrap !pl-3">
+                                    <StatusTick status={row.status} />
+                                    <Link
+                                        href={`/loads/${row.id}`}
+                                        className="font-semibold text-black hover:text-primary hover:underline dark:text-white-light"
+                                        onClick={(event) => event.stopPropagation()}
+                                    >
+                                        {row.loadNumber}
+                                    </Link>
+                                </td>
+                            )}
+                            {visibleSet.has('route') && (
+                                <td className="fleet-loads-route max-w-[240px] truncate whitespace-nowrap font-semibold text-[#3b3f5c] dark:text-white-dark" title={row.route}>
+                                    {row.route}
+                                </td>
+                            )}
+                            {visibleSet.has('status') && (
+                                <td className="overflow-hidden whitespace-nowrap">
+                                    <LoadStatusBadge status={row.status} />
+                                </td>
+                            )}
+                            {visibleSet.has('agent') && (
+                                <td className="truncate whitespace-nowrap font-semibold text-[#3b3f5c] dark:text-white-dark" title={row.agent}>
+                                    {row.agent}
+                                </td>
+                            )}
+                            {visibleSet.has('deliveryLabel') && (
+                                <td className="truncate whitespace-nowrap font-normal text-[#888ea8]">{row.deliveryLabel}</td>
+                            )}
+                            {visibleSet.has('loadedMiles') && (
+                                <td className="truncate whitespace-nowrap font-semibold tabular-nums text-[#3b3f5c] dark:text-white-dark">
+                                    {row.loadedMiles != null ? `${Math.round(row.loadedMiles).toLocaleString()} mi` : '—'}
+                                </td>
+                            )}
+                            {visibleSet.has('grossCents') && (
+                                <td className="truncate whitespace-nowrap font-bold tabular-nums text-[#0e1726] dark:text-white-light">
+                                    {row.grossCents != null ? `$${Math.round(row.grossCents / 100).toLocaleString()}` : '—'}
+                                </td>
+                            )}
+                            {visibleSet.has('rpm') && (
+                                <td className="truncate whitespace-nowrap font-semibold tabular-nums text-success">
+                                    {row.rpm != null ? `$${row.rpm.toFixed(2)}/mi` : '—'}
+                                </td>
+                            )}
+                            {visibleSet.has('truckLabel') && (
+                                <td className="truncate whitespace-nowrap" title={row.truckLabel}>
+                                    <span className="font-semibold text-primary">{row.truckLabel}</span>
+                                </td>
+                            )}
+                            {visibleSet.has('driverName') && (
+                                <td className="!pr-3">
+                                    <DriverAvatar row={row} />
+                                </td>
+                            )}
                         </tr>
                     ))}
                 </tbody>

@@ -1,12 +1,20 @@
 import type { CostProfileMode, CostProfileRecord } from '@/lib/cost-profile/types';
 
 export const COST_PROFILE_DEFAULTS: CostProfileRecord = {
-    mode: 'solo',
-    estimatedAnnualMiles: 110_000,
-    insuranceMonthly: 1_150,
-    permitsAnnual: 2_800,
+    mode: 'fleet',
+    monthlyMiles: 10_000,
+    estimatedAnnualMiles: 120_000,
     truckTrailerPaymentMonthly: 2_850,
-    eldSoftwareMonthly: 320,
+    insuranceMonthly: 1_150,
+    licensePlatesMonthly: 154,
+    permitsPrepassMonthly: 25,
+    permitsAnnual: 1_848,
+    eldSoftwareMonthly: 25,
+    fuelMonthly: 2_908,
+    foodMonthly: 350,
+    freightCostsMonthly: 2_000,
+    maintenanceTiresMonthly: 628,
+    miscVariableMonthly: 200,
     fuelPricePerGallon: 3.85,
     fuelMpg: 6.8,
     maintenancePerMile: 0.22,
@@ -17,5 +25,5 @@ export const COST_PROFILE_DEFAULTS: CostProfileRecord = {
 };
 
 export function normalizeCostProfileMode(value: string | null | undefined): CostProfileMode {
-    return value === 'fleet' ? 'fleet' : 'solo';
+    return value === 'solo' ? 'solo' : 'fleet';
 }

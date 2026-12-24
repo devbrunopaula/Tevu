@@ -116,13 +116,18 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                         <div className="absolute inset-y-0 w-8 from-primary/10 via-transparent to-transparent ltr:-right-10 ltr:bg-gradient-to-r rtl:-left-10 rtl:bg-gradient-to-l lg:w-16 ltr:lg:-right-20 rtl:lg:-left-20"></div>
                         <div
                             className={`relative z-10 w-full min-w-0 ltr:lg:-skew-x-[14deg] rtl:lg:skew-x-[14deg] ${
-                                isSignIn || isSignUp
-                                    ? 'flex h-full min-h-0 flex-col items-center justify-center px-6 ltr:lg:translate-x-8 rtl:lg:-translate-x-8'
-                                    : ''
+                                isSignIn
+                                    ? 'flex h-full min-h-0 flex-col items-center justify-center px-8 ltr:lg:translate-x-4 rtl:lg:-translate-x-4 xl:px-10'
+                                    : isSignUp
+                                      ? 'flex h-full min-h-0 flex-col items-center justify-center px-6 ltr:lg:translate-x-8 rtl:lg:-translate-x-8'
+                                      : ''
                             }`}
                         >
                             {isSignIn ? (
-                                <Link href="/" className="block w-max max-w-[min(100%,32rem)] shrink-0 pt-4 pb-8">
+                                <Link
+                                    href="/"
+                                    className="block w-max max-w-full shrink-0 self-center pt-2 pb-6 ltr:lg:ms-[20px] ltr:lg:me-4 rtl:lg:ms-4 ltr:xl:ms-0 xl:pb-8"
+                                >
                                     <TevuLockupOnDark className={SIGN_IN_PANEL_LOGO_CLASS} />
                                 </Link>
                             ) : isSignUp ? (
@@ -135,7 +140,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                                 </Link>
                             )}
                             <div
-                                className={`${isSignUp ? 'hidden' : isSignIn ? 'mt-8' : 'mt-24'} hidden w-full min-w-0 max-w-[430px] lg:block`}
+                                className={`${isSignUp ? 'hidden' : isSignIn ? 'mt-6 xl:mt-8' : 'mt-24'} hidden w-full min-w-0 max-w-[430px] lg:block`}
                             >
                                 <img
                                     src={illustration}
@@ -158,7 +163,7 @@ const AuthCover = ({ titleKey, subtitleKey, illustration, illustrationAlt, child
                         <LanguageDropdown className="absolute end-4 top-4 z-50 sm:end-6 sm:top-6" variant={compactViewport ? 'sign-in' : 'default'} />
                         <Link
                             href="/"
-                            className={`mx-auto block w-max shrink-0 lg:hidden ${isSignIn ? 'mt-4 mb-8 pt-4 pb-6 sm:mt-5 sm:mb-10 sm:pt-5 sm:pb-8' : compactViewport ? 'mt-0 sm:mt-1' : 'mt-12 sm:mt-14'}`}
+                            className={`mx-auto block w-max shrink-0 lg:hidden ${isSignIn ? 'mt-4 mb-8 pt-4 pb-6 sm:mt-5 sm:mb-10 sm:pt-5 sm:pb-8 md:mt-[55px]' : compactViewport ? 'mt-0 sm:mt-1' : 'mt-12 sm:mt-14'}`}
                         >
                             <TevuLockup
                                 className={`max-w-full translate-x-[1.49px] md:max-w-none md:translate-x-[2.99px] ${isSignIn ? 'h-16 sm:h-20 md:h-24' : compactViewport ? 'h-14 md:h-[4rem]' : 'h-16 md:h-32'}`}

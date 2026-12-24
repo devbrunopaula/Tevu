@@ -49,6 +49,7 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
     const bootstrapped = useRef(false);
     const prevSidebarOpen = useRef(sidebarOpen);
     const lastPageActivityRef = useRef(0);
+    const manualCollapseGuardUntilRef = useRef(0);
     const autoCloseEnabled = isAutoCloseNavigation(menu);
 
     const timeoutMs = useCallback(() => resolveSidebarIdleTimeoutMs(undefined, sidebarIdleSeconds), [sidebarIdleSeconds]);
@@ -216,6 +217,9 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
         };
         const onEnter = () => {
             const at = Date.now();
+            if (at < manualCollapseGuardUntilRef.current) {
+                return;
+            }
             applyIdleEvent({ type: 'pointer-enter', at });
             const viewport = viewportFromWindow();
             if (sidebarSupportsSlimStrip(viewport) && idleState.current.phase === 'collapsed') {
@@ -268,6 +272,7 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
     }, [applyIdleEvent, autoCloseEnabled, dispatch]);
 
     const collapseNow = useCallback(() => {
+        manualCollapseGuardUntilRef.current = Date.now() + 500;
         if (!autoCloseEnabled) {
             dispatch(resetToggleSidebar());
             return;

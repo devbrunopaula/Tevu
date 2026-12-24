@@ -48,9 +48,20 @@ export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPric
 
     return (
         <div>
+          <div className="tevu-page-header tevu-page-header-tabs">
             <div className="flex items-start justify-between gap-3">
                 <div>
-                    <h1 className="text-[26px] font-extrabold leading-[35px] text-[#0e1726] dark:text-white-light lg:text-[24px] lg:font-bold lg:leading-[33px]">Fuel</h1>
+                    <ul className="tevu-page-breadcrumb">
+                        <li>
+                            <Link href="/" className="text-primary hover:underline">
+                                Dashboard
+                            </Link>
+                        </li>
+                        <li className="before:content-['/'] ltr:before:mr-2 rtl:before:ml-2">
+                            <span className="text-white-dark">Fuel</span>
+                        </li>
+                    </ul>
+                    <h1 className="tevu-page-title">Fuel</h1>
                     <p className="mt-2 hidden text-[13px] font-normal text-[#888ea8] dark:text-[#a0a8c0] lg:block">
                         Daily fuel log, mileage report, fuel card imports and diesel price map
                     </p>
@@ -63,7 +74,7 @@ export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPric
                 ) : null}
             </div>
 
-            <div className="mt-[18px] hidden border-b border-[#e0e6ed] dark:border-[#1b2e4b] lg:flex" role="tablist" aria-label="Fuel sections">
+            <div className="hidden border-b border-[#e0e6ed] dark:border-[#1b2e4b] lg:flex" role="tablist" aria-label="Fuel sections">
                 {TABS.map((item) => {
                     const selected = item.id === tab;
                     return (
@@ -82,7 +93,7 @@ export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPric
                 })}
             </div>
 
-            <div className="mt-4 flex gap-2 overflow-x-auto lg:hidden" role="tablist" aria-label="Fuel sections">
+            <div className="flex gap-2 overflow-x-auto lg:hidden" role="tablist" aria-label="Fuel sections">
                 {TABS.map((item) => {
                     const selected = item.id === tab;
                     return (
@@ -99,6 +110,7 @@ export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPric
                     );
                 })}
             </div>
+          </div>
 
             {dieselTab ? (
                 <div className="mt-2.5 flex items-center gap-2 lg:hidden">
@@ -108,7 +120,7 @@ export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPric
             ) : null}
             {refreshNote && dieselTab ? <p className="mt-1 text-[11px] text-[#888ea8] lg:text-right">{refreshNote}</p> : null}
 
-            <div className={dieselTab ? 'mt-3 lg:mt-5' : 'mt-4'} key={active.id}>
+            <div key={active.id}>
                 {tab === 'fuel' ? <FuelLogPanel /> : null}
                 {tab === 'mileage' ? <EmptyFuelPanel title="Mileage Report" body="State mileage for quarterly fuel tax reporting will appear here." href="/fuel/route-compare" action="Open route comparison" /> : null}
                 {tab === 'imports' ? <EmptyFuelPanel title="Fuel Card Imports" body="Imported fuel card lines will appear here once a file is connected." /> : null}

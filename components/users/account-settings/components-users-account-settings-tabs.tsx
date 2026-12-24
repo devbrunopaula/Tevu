@@ -826,10 +826,10 @@ const ComponentsUsersAccountSettingsTabs = ({
     };
 
     return (
-        <div className="min-w-0 max-w-full pt-5">
+        <div className="min-w-0 max-w-full">
             {titleKey ? (
-                <div className="mb-5 flex items-center justify-between">
-                    <h5 className="text-lg font-semibold dark:text-white-light">{t(titleKey)}</h5>
+                <div className="mb-4 flex items-center justify-between">
+                    <h1 className="tevu-page-title">{t(titleKey)}</h1>
                 </div>
             ) : null}
             <AccountSettingsTabBar role={account.role} active={tabs} onSelect={toggleTabs} />

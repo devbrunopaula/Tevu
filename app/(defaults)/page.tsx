@@ -65,21 +65,7 @@ async function FleetOverviewDashboard() {
 }
 
 function FleetOverviewShell({ children }: { children: React.ReactNode }) {
-    return (
-        <div className="pt-5">
-            <ul className="invisible flex space-x-2 rtl:space-x-reverse" aria-hidden>
-                <li>
-                    <Link href="/" className="text-primary hover:underline">
-                        Dashboard
-                    </Link>
-                </li>
-                <li className="before:content-['/'] ltr:before:mr-1 rtl:before:ml-1">
-                    <span>Fleet Overview</span>
-                </li>
-            </ul>
-            {children}
-        </div>
-    );
+    return <div>{children}</div>;
 }
 
 function FleetOverviewMessagePanel({ title = 'Saved data unavailable', message }: { title?: string; message: string }) {

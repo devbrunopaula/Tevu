@@ -1,8 +1,11 @@
 import { cookies } from 'next/headers';
-import { ACTIVE_SESSION_COOKIE, nonceMatches, readNonce } from '@/lib/auth/active-session';
+import { ACTIVE_SESSION_COOKIE, isSingleSessionDisabled, nonceMatches, readNonce } from '@/lib/auth/active-session';
 import type { createClient } from '@/lib/supabase/server';
 
 export async function activeSessionAllows(supabase: ReturnType<typeof createClient>, userId: string): Promise<boolean> {
+    if (isSingleSessionDisabled()) {
+        return true;
+    }
     const cookieNonce = readNonce(cookies().get(ACTIVE_SESSION_COOKIE)?.value);
     if (!cookieNonce) {
         return false;

@@ -19,7 +19,7 @@ const CostProfilePage = async () => {
     }
 
     return (
-        <div className="space-y-2">
+        <div className="flex min-w-0 flex-col">
             <SettingsBreadcrumb current="costs" />
             <CostProfilePanel tenantId={tenantId} />
         </div>

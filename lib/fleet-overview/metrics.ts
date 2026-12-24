@@ -23,11 +23,11 @@ export type FleetKpiPeriod = (typeof FLEET_KPI_PERIODS)[number];
 export const FLEET_KPI_PERIOD_LABELS: Record<FleetKpiPeriod, string> = {
     week: 'This week',
     '30_days': '30 days',
-    ytd: 'This year',
+    ytd: 'YTD',
 };
 
 export const FLEET_KPI_DEFAULT_PERIOD: Record<'trucks' | 'loads' | 'delivered', FleetKpiPeriod> = {
-    trucks: 'week',
+    trucks: '30_days',
     loads: '30_days',
     delivered: 'ytd',
 };
@@ -60,6 +60,9 @@ export type FleetLatestLoadRow = {
     status: LoadStatus;
     agent: string;
     deliveryLabel: string;
+    loadedMiles: number | null;
+    grossCents: number | null;
+    rpm: number | null;
     truckLabel: string;
     driverName: string;
     driverUserId: string | null;
@@ -83,6 +86,10 @@ export type FleetStateProfitTone = 'strong' | 'average' | 'weak' | 'empty';
 
 export type FleetKpiWindow = {
     trucksInRoute: { active: number; fleetSize: number; comparison: PeriodMetricComparison };
+    revenue1099: { totalGrossCents: number | null; sparkline: number[] };
+    ratePerMile: { avgRpm: number | null; series: { label: string; value: number }[] };
+    fuelCost: { totalCostCents: number | null; series: { label: string; value: number }[] };
+    costPerMile: { avgCpm: number | null; series: { label: string; value: number }[] };
     totalLoads: { count: number; comparison: PeriodMetricComparison; sparkline: number[] };
     deliveredLoads: { count: number; comparison: PeriodMetricComparison };
 };
@@ -98,6 +105,7 @@ export type FleetOverviewMetrics = {
         totalGrossCents: number | null;
         fuelAndCostCents: number | null;
         weeklyDays: FleetWeeklyProfitDay[];
+        last7DaysRevenue: { label: string; revenueCents: number }[];
     };
     /** Month average RPM and fuel series for the Statistics card. */
     pulse: {
@@ -113,6 +121,12 @@ export type FleetOverviewMetrics = {
     recentDocuments: FleetDocumentRow[];
     liveTracking: { inRouteCount: number; hasLivePositions: boolean };
     fuelMpgSnapshot: FuelMpgSnapshot;
+    costBreakdown?: {
+        fixedMonthlyDollars: number;
+        variableMonthlyDollars: number;
+        fuelMonthlyDollars: number;
+        totalMonthlyDollars: number;
+    };
 };
 
 function startOfLast30Days(now: Date): Date {
@@ -456,6 +470,12 @@ export function buildLatestLoadRows(loads: readonly DispatchLoad[], members: Fle
             continue;
         }
         const driver = resolveDriver(load.driverName, members);
+        const grossCents =
+            load.linehaulCents != null || load.fscCents != null || load.accessorialsCents != null
+                ? (load.linehaulCents ?? 0) + (load.fscCents ?? 0) + (load.accessorialsCents ?? 0)
+                : null;
+        const miles = typeof load.loadedMiles === 'number' && load.loadedMiles > 0 ? load.loadedMiles : null;
+        const rpm = grossCents != null && miles != null ? grossCents / 100 / miles : null;
         rows.push({
             id: load.id,
             loadNumber: (load.loadNumber ?? load.id.slice(0, 8)).replace(/^#/, ''),
@@ -463,6 +483,9 @@ export function buildLatestLoadRows(loads: readonly DispatchLoad[], members: Fle
             status: load.status,
             agent: load.agentCode && /^[A-Z]{3}$/.test(load.agentCode) ? load.agentCode : '—',
             deliveryLabel: formatDeliveryLabel(load),
+            loadedMiles: miles,
+            grossCents,
+            rpm,
             truckLabel: truckLabel ? `T-${truckLabel.replace(/^T-?/i, '')}` : '—',
             driverName: driver.name,
             driverUserId: driver.userId,
@@ -560,12 +583,30 @@ export function fleetKpiSnapshot(
     const prior = filterLoadsByInstantBounds(loads, fleetKpiPriorBounds(period, now, weekDef));
     const active = countInRoute(current);
     const delivered = countDeliveredOrSettled(current);
+    const bounds = fleetKpiBounds(period, now, weekDef);
+    const bucketCount = 7;
+    const revenueBuckets = new Array<number>(bucketCount).fill(0);
+    const spanMs = Math.max(bounds.end.getTime() - bounds.start.getTime(), 1);
+    for (const load of current) {
+        const instant = loadAnchorInstant(load);
+        if (!instant) continue;
+        const ratio = (instant.getTime() - bounds.start.getTime()) / spanMs;
+        const idx = Math.max(0, Math.min(bucketCount - 1, Math.floor(ratio * bucketCount)));
+        revenueBuckets[idx] += Math.round(loadTotalGrossCents(load) / 100);
+    }
     return {
         trucksInRoute: {
             active,
             fleetSize: fleetTruckCount,
             comparison: compareNumericPeriods(active, countInRoute(prior)),
         },
+        revenue1099: {
+            totalGrossCents: sumTotalGrossCents(current),
+            sparkline: revenueBuckets,
+        },
+        ratePerMile: computeRatePerMileWindow(current, period),
+        fuelCost: computeFuelCostWindow(current, period),
+        costPerMile: computeCostPerMileWindow(current, period),
         totalLoads: {
             count: current.length,
             comparison: compareNumericPeriods(current.length, prior.length),
@@ -612,6 +653,7 @@ export function buildFleetOverviewMetrics(input: {
             totalGrossCents,
             fuelAndCostCents,
             weeklyDays,
+            last7DaysRevenue: buildLast7DaysRevenueSeries(loads, now),
         },
         pulse: {
             avgRpm: monthKpis.avgRpm,
@@ -685,3 +727,153 @@ export function dispatchKpiLoads(loads: readonly DispatchLoad[]): ReturnType<typ
 }
 
 export type { PeriodMetricComparison, KpiPeriod };
+
+const SHORT_DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+function buildLast7DaysRevenueSeries(loads: readonly DispatchLoad[], now: Date): { label: string; revenueCents: number }[] {
+    const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const dayMs = 24 * 60 * 60 * 1000;
+    const days = Array.from({ length: 7 }, (_, i) => {
+        const start = new Date(todayStart.getTime() - (6 - i) * dayMs);
+        return {
+            startMs: start.getTime(),
+            endMs: start.getTime() + dayMs,
+            label: SHORT_DAY_LABELS[start.getUTCDay()],
+            revenueCents: 0,
+        };
+    });
+    for (const load of loads) {
+        const instant = loadAnchorInstant(load);
+        if (!instant) continue;
+        const ms = instant.getTime();
+        for (const bucket of days) {
+            if (ms >= bucket.startMs && ms < bucket.endMs) {
+                bucket.revenueCents += loadTotalGrossCents(load);
+                break;
+            }
+        }
+    }
+    return days.map(({ label, revenueCents }) => ({ label, revenueCents }));
+}
+
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
+
+function periodBucketKeyAndLabel(load: DispatchLoad, period: FleetKpiPeriod): { key: string; label: string; sortMs: number } | null {
+    const instant = loadAnchorInstant(load);
+    if (!instant) return null;
+    const y = instant.getUTCFullYear();
+    const m = instant.getUTCMonth();
+    const d = instant.getUTCDate();
+    if (period === 'ytd') {
+        return {
+            key: `${y}-${String(m + 1).padStart(2, '0')}`,
+            label: SHORT_MONTHS[m],
+            sortMs: Date.UTC(y, m, 1),
+        };
+    }
+    const dayKey = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (period === 'week') {
+        return {
+            key: dayKey,
+            label: SHORT_DAY_LABELS[instant.getUTCDay()],
+            sortMs: Date.UTC(y, m, d),
+        };
+    }
+    // 30_days: group by Week 1-4 of each calendar month ("Week 1 of November", etc.)
+    const weekOfMonth = Math.min(4, Math.ceil(d / 7));
+    return {
+        key: `${y}-${String(m + 1).padStart(2, '0')}-W${weekOfMonth}`,
+        label: `Week ${weekOfMonth} of ${FULL_MONTHS[m]}`,
+        sortMs: Date.UTC(y, m, (weekOfMonth - 1) * 7 + 1),
+    };
+}
+
+function computeRatePerMileWindow(
+    loads: readonly DispatchLoad[],
+    period: FleetKpiPeriod,
+): { avgRpm: number | null; series: { label: string; value: number }[] } {
+    let grossCents = 0;
+    let totalMiles = 0;
+    const buckets = new Map<string, { label: string; sortMs: number; grossCents: number; miles: number }>();
+    for (const load of loads) {
+        const miles = load.loadedMiles ?? 0;
+        const gross = loadTotalGrossCents(load);
+        if (miles <= 0 || gross <= 0) continue;
+        grossCents += gross;
+        totalMiles += miles;
+        const info = periodBucketKeyAndLabel(load, period);
+        if (!info) continue;
+        const existing = buckets.get(info.key);
+        if (existing) {
+            existing.grossCents += gross;
+            existing.miles += miles;
+        } else {
+            buckets.set(info.key, { label: info.label, sortMs: info.sortMs, grossCents: gross, miles });
+        }
+    }
+    const series = Array.from(buckets.values())
+        .sort((a, b) => a.sortMs - b.sortMs)
+        .map((b) => ({ label: b.label, value: Number((b.grossCents / 100 / b.miles).toFixed(2)) }));
+    const avgRpm = totalMiles > 0 ? grossCents / 100 / totalMiles : null;
+    return { avgRpm, series };
+}
+
+function computeFuelCostWindow(
+    loads: readonly DispatchLoad[],
+    period: FleetKpiPeriod,
+): { totalCostCents: number | null; series: { label: string; value: number }[] } {
+    const buckets = new Map<string, { label: string; sortMs: number; costCents: number }>();
+    for (const load of loads) {
+        const gross = loadTotalGrossCents(load);
+        const cost = deriveFuelAndCostCents(gross > 0 ? gross : null, load.bcoGrossCents ?? null);
+        if (cost == null || cost <= 0) continue;
+        const info = periodBucketKeyAndLabel(load, period);
+        if (!info) continue;
+        const existing = buckets.get(info.key);
+        if (existing) {
+            existing.costCents += cost;
+        } else {
+            buckets.set(info.key, { label: info.label, sortMs: info.sortMs, costCents: cost });
+        }
+    }
+    const series = Array.from(buckets.values())
+        .sort((a, b) => a.sortMs - b.sortMs)
+        .map((b) => ({ label: b.label, value: Math.round(b.costCents / 100) }));
+    const totalGross = sumTotalGrossCents(loads);
+    const totalNet = sumNetProfitCents(loads);
+    const totalCostCents = deriveFuelAndCostCents(totalGross, totalNet);
+    return { totalCostCents, series };
+}
+
+function computeCostPerMileWindow(
+    loads: readonly DispatchLoad[],
+    period: FleetKpiPeriod,
+): { avgCpm: number | null; series: { label: string; value: number }[] } {
+    let costCents = 0;
+    let totalMiles = 0;
+    const buckets = new Map<string, { label: string; sortMs: number; costCents: number; miles: number }>();
+    for (const load of loads) {
+        const miles = load.loadedMiles ?? 0;
+        const gross = loadTotalGrossCents(load);
+        const cost = deriveFuelAndCostCents(gross > 0 ? gross : null, load.bcoGrossCents ?? null);
+        if (miles <= 0 || cost == null || cost <= 0) continue;
+        costCents += cost;
+        totalMiles += miles;
+        const info = periodBucketKeyAndLabel(load, period);
+        if (!info) continue;
+        const existing = buckets.get(info.key);
+        if (existing) {
+            existing.costCents += cost;
+            existing.miles += miles;
+        } else {
+            buckets.set(info.key, { label: info.label, sortMs: info.sortMs, costCents: cost, miles });
+        }
+    }
+    const series = Array.from(buckets.values())
+        .sort((a, b) => a.sortMs - b.sortMs)
+        .map((b) => ({ label: b.label, value: Number((b.costCents / 100 / b.miles).toFixed(2)) }));
+    const avgCpm = totalMiles > 0 ? costCents / 100 / totalMiles : null;
+    return { avgCpm, series };
+}

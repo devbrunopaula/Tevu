@@ -1,5 +1,4 @@
 import { TevuTMark, TevuTMarkAdaptive } from '@/components/brand/tevu-t-mark';
-import { TEVU_DEEP_NAVY } from '@/lib/brand/palette';
 
 type TevuLoaderSize = 'sm' | 'md' | 'lg';
 
@@ -9,7 +8,7 @@ export type TevuLoaderProps = {
     label?: string;
     /** When true and `label` is set, shows subtle visible text under the mark. */
     labelBelow?: boolean;
-    /** Wrap in a centered panel-friendly container (default for tab/panel loads). */
+    /** Center horizontally and vertically inside the main content body (excluding sidebar and top nav). */
     centered?: boolean;
     /** Full-viewport shell used at launch and during theme hydration. */
     fullscreen?: boolean;
@@ -45,7 +44,7 @@ export function TevuLoader({
 
     if (fullscreen) {
         return (
-            <div className="fixed inset-0 z-[60] grid place-content-center bg-[#001C56]" style={{ backgroundColor: TEVU_DEEP_NAVY }}>
+            <div className="fixed inset-0 z-[60] grid h-full w-full place-items-center bg-[#001C56]">
                 {status}
             </div>
         );
@@ -55,5 +54,9 @@ export function TevuLoader({
         return status;
     }
 
-    return <div className="panel grid min-h-[12rem] place-content-center">{status}</div>;
+    return (
+        <div className="grid min-h-[calc(100dvh-7rem)] w-full flex-1 place-items-center">
+            {status}
+        </div>
+    );
 }

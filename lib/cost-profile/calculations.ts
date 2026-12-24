@@ -4,56 +4,82 @@ function roundMoneyPerMile(value: number): number {
     return Math.round(value * 100) / 100;
 }
 
-export function calculateAnnualFixedDollars(profile: Pick<CostProfileRecord, 'insuranceMonthly' | 'permitsAnnual' | 'truckTrailerPaymentMonthly' | 'eldSoftwareMonthly'>): number {
+export function calculateMonthlyFixedDollars(
+    profile: Pick<
+        CostProfileRecord,
+        'truckTrailerPaymentMonthly' | 'insuranceMonthly' | 'licensePlatesMonthly' | 'permitsPrepassMonthly'
+    >,
+): number {
+    return (
+        profile.truckTrailerPaymentMonthly +
+        profile.insuranceMonthly +
+        profile.licensePlatesMonthly +
+        profile.permitsPrepassMonthly
+    );
+}
+
+export function calculateMonthlyVariableDollars(
+    profile: Pick<
+        CostProfileRecord,
+        'fuelMonthly' | 'foodMonthly' | 'freightCostsMonthly' | 'maintenanceTiresMonthly' | 'miscVariableMonthly'
+    >,
+): number {
+    return (
+        profile.fuelMonthly +
+        profile.foodMonthly +
+        profile.freightCostsMonthly +
+        profile.maintenanceTiresMonthly +
+        profile.miscVariableMonthly
+    );
+}
+
+export function calculateAnnualFixedDollars(
+    profile: Pick<CostProfileRecord, 'insuranceMonthly' | 'permitsAnnual' | 'truckTrailerPaymentMonthly' | 'eldSoftwareMonthly'>,
+): number {
     return profile.insuranceMonthly * 12 + profile.permitsAnnual + profile.truckTrailerPaymentMonthly * 12 + profile.eldSoftwareMonthly * 12;
 }
 
-export function calculateFixedCostPerMile(profile: Pick<CostProfileRecord, 'estimatedAnnualMiles' | 'insuranceMonthly' | 'permitsAnnual' | 'truckTrailerPaymentMonthly' | 'eldSoftwareMonthly'>): number {
-    const miles = profile.estimatedAnnualMiles;
-    if (miles <= 0) {
-        return 0;
-    }
-    return roundMoneyPerMile(calculateAnnualFixedDollars(profile) / miles);
+export function calculateFixedCostPerMile(
+    profile: Pick<
+        CostProfileRecord,
+        'monthlyMiles' | 'truckTrailerPaymentMonthly' | 'insuranceMonthly' | 'licensePlatesMonthly' | 'permitsPrepassMonthly'
+    >,
+): number {
+    const miles = profile.monthlyMiles;
+    if (miles <= 0) return 0;
+    return roundMoneyPerMile(calculateMonthlyFixedDollars(profile) / miles);
 }
 
-export function calculateFuelCostPerMile(profile: Pick<CostProfileRecord, 'fuelPricePerGallon' | 'fuelMpg'>): number {
-    if (profile.fuelMpg <= 0) {
-        return 0;
-    }
-    return roundMoneyPerMile(profile.fuelPricePerGallon / profile.fuelMpg);
+export function calculateFuelCostPerMile(profile: Pick<CostProfileRecord, 'fuelMonthly' | 'monthlyMiles'>): number {
+    if (profile.monthlyMiles <= 0) return 0;
+    return roundMoneyPerMile(profile.fuelMonthly / profile.monthlyMiles);
 }
 
-export function calculateNonFuelVariablePerMile(profile: Pick<CostProfileRecord, 'maintenancePerMile' | 'tiresPerMile' | 'driverPayPerMile'>): number {
-    return roundMoneyPerMile(profile.maintenancePerMile + profile.tiresPerMile + profile.driverPayPerMile);
-}
-
-export function deriveFixedPerMileFromSolo(profile: Pick<CostProfileRecord, 'soloAllOtherPerMile' | 'maintenancePerMile' | 'tiresPerMile' | 'driverPayPerMile'>): number {
-    return roundMoneyPerMile(profile.soloAllOtherPerMile - calculateNonFuelVariablePerMile(profile));
+export function calculateNonFuelVariablePerMile(
+    profile: Pick<CostProfileRecord, 'monthlyMiles' | 'foodMonthly' | 'freightCostsMonthly' | 'maintenanceTiresMonthly' | 'miscVariableMonthly'>,
+): number {
+    if (profile.monthlyMiles <= 0) return 0;
+    const nonFuel = profile.foodMonthly + profile.freightCostsMonthly + profile.maintenanceTiresMonthly + profile.miscVariableMonthly;
+    return roundMoneyPerMile(nonFuel / profile.monthlyMiles);
 }
 
 export function calculateCostProfileMetrics(profile: CostProfileRecord): CostProfileMetrics {
-    const annualFixedPerMile = calculateFixedCostPerMile(profile);
-    const fuelPerMile = calculateFuelCostPerMile(profile);
-    const nonFuelVariable = calculateNonFuelVariablePerMile(profile);
-    const variablePerMile = roundMoneyPerMile(fuelPerMile + nonFuelVariable);
+    const totalFixedMonthly = Math.round(calculateMonthlyFixedDollars(profile) * 100) / 100;
+    const totalVariableMonthly = Math.round(calculateMonthlyVariableDollars(profile) * 100) / 100;
+    const miles = profile.monthlyMiles > 0 ? profile.monthlyMiles : 0;
 
-    let fixedPerMile: number;
-    let breakEvenPerMile: number;
-
-    if (profile.mode === 'solo') {
-        fixedPerMile = deriveFixedPerMileFromSolo(profile);
-        breakEvenPerMile = roundMoneyPerMile(fuelPerMile + profile.soloAllOtherPerMile);
-    } else {
-        fixedPerMile = deriveFixedPerMileFromSolo(profile);
-        breakEvenPerMile = roundMoneyPerMile(fixedPerMile + variablePerMile);
-    }
+    const fixedPerMile = miles > 0 ? roundMoneyPerMile(totalFixedMonthly / miles) : 0;
+    const fuelPerMile = miles > 0 ? roundMoneyPerMile(profile.fuelMonthly / miles) : 0;
+    const variablePerMile = miles > 0 ? roundMoneyPerMile(totalVariableMonthly / miles) : 0;
+    const breakEvenPerMile = roundMoneyPerMile(fixedPerMile + variablePerMile);
 
     const margin = profile.targetMarginPercent / 100;
     const targetRatePerMile = margin >= 1 ? breakEvenPerMile : roundMoneyPerMile(breakEvenPerMile / (1 - margin));
-
     const averageMaxPerMile = roundMoneyPerMile(targetRatePerMile - 0.01);
 
     return {
+        totalFixedMonthly,
+        totalVariableMonthly,
         fixedPerMile,
         fuelPerMile,
         variablePerMile,

@@ -4,6 +4,7 @@ import { cookies, headers } from 'next/headers';
 import { pickActiveMembership } from '@/lib/auth/access';
 import {
     ACTIVE_SESSION_COOKIE,
+    isSingleSessionDisabled,
     activeSessionCookieOptions,
     authCookieNamesToClear,
     expiredAuthCookieOptions,
@@ -76,6 +77,9 @@ export function clearActiveSessionCookies(secure: boolean) {
 type SessionCookieWriter = (name: string, value: string, options: ReturnType<typeof activeSessionCookieOptions>) => void;
 
 export async function stampSignInSessionWithWriter(supabase: SupabaseClient, writeCookie: SessionCookieWriter, secure: boolean): Promise<void> {
+    if (isSingleSessionDisabled()) {
+        return;
+    }
     const verified = await supabase.auth.getUser();
     const user = verified.data.user;
     if (verified.error || !user) {

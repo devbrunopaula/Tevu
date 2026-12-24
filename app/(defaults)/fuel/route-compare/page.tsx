@@ -24,19 +24,18 @@ const RouteComparePage = async () => {
     const { trips, orsConfigured } = await listSavedTrips({ tenantId: access.tenant.id, role: access.role });
 
     return (
-        <div className="space-y-5">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <div className="tevu-page-header">
+                <Link href="/fuel" className="tevu-page-back">
+                    ← Back to Fuel
+                </Link>
                 <div>
-                    <p className="text-xs font-semibold uppercase tracking-widest text-primary">Fuel &amp; IFTA</p>
-                    <h1 className="text-2xl font-bold text-black dark:text-white-light">Direct vs multi-stop routes</h1>
+                    <h1 className="tevu-page-title">Direct vs multi-stop routes</h1>
                     <p className="mt-1 max-w-2xl text-sm text-white-dark">
                         Compare heavy-truck mileage for the same saved trip — straight through vs visiting every stop — with a state-by-state
                         breakdown for quarterly fuel tax reporting.
                     </p>
                 </div>
-                <Link href="/fuel" className="text-sm font-semibold text-primary hover:underline">
-                    Back to Fuel &amp; IFTA
-                </Link>
             </div>
             <RouteComparePanel initialTrips={trips} orsConfigured={orsConfigured} />
         </div>
