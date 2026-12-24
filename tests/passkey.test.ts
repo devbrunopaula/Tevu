@@ -162,7 +162,7 @@ test('sign-in keeps the password form and adds the frosted Face ID button', () =
     assert.match(cover, /bottom-6/);
     assert.match(cover, /© \{year\} Tevu\./);
     assert.match(cover, /AppVersionLabel/);
-    assert.match(read('lib/app-version.ts'), /APP_VERSION = '1.1.1'/);
+    assert.match(read('lib/app-version.ts'), /APP_VERSION = '1.1.2'/);
     assert.match(read('components/brand/app-version-label.tsx'), /text-\[11px\]/);
     assert.match(read('components/auth/auth-cover.tsx'), /text-\[#0e1726\]\/70 dark:text-white/);
     assert.match(read('components/layouts/sidebar.tsx'), /text-\[#0e1726\]\/70 dark:text-white/);
