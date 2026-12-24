@@ -4,6 +4,7 @@ export const SETTINGS_NAV_ITEMS = [
     { href: '/settings/import', labelKey: 'nav_import' },
     { href: '/settings/integrations', labelKey: 'nav_integrations' },
     { href: '/settings/api', labelKey: 'nav_api' },
+    { href: '/settings/dev-tools', labelKey: 'nav_dev_tools', devOnly: true as const },
     { href: '/settings/security', labelKey: 'account_tab_security' },
 ] as const;
 
