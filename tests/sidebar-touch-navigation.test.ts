@@ -35,6 +35,20 @@ test('collapsible vertical sidebar width hover is inside the fine-pointer media 
     assert.ok(mediaIdx > -1 && mediaIdx < hoverWidthIdx, 'hover expand is inside @media (hover: hover) and (pointer: fine)');
 });
 
+test('collapsible vertical hides the header horizontal-logo from md up unless hide-left-nav', () => {
+    const css = read('styles/tailwind.css');
+    const collapsibleStart = css.indexOf('/* Collapsible vertical layouts');
+    const boxedStart = css.indexOf('/* boxed-layout');
+    const section = css.slice(collapsibleStart, boxedStart);
+
+    assert.match(
+        section,
+        /\.collapsible-vertical:not\(\.hide-left-nav\) \.horizontal-logo \{[^}]*@apply md:hidden;/,
+    );
+    assert.match(section, /\.collapsible-vertical\.hide-left-nav \.horizontal-logo,/);
+    assert.match(section, /\.collapsible-vertical\.hide-left-nav \.collapse-icon \{[^}]*@apply flex;/);
+});
+
 test('sidebar uses native scrolling instead of PerfectScrollbar', () => {
     const sidebar = read('components/layouts/sidebar.tsx');
     assert.doesNotMatch(sidebar, /PerfectScrollbar/);
