@@ -2,7 +2,7 @@ import { applyLoadPay, loadFromWrite, mergeLoad } from '@/lib/api/v1/loads';
 import type { ControlStore, RateWindow } from '@/lib/api/v1/store';
 import { COST_PROFILE_DEFAULTS } from '@/lib/cost-profile/defaults';
 import type { CostProfileRecord } from '@/lib/cost-profile/types';
-import type { ProfitMapLoad } from '@/lib/profit-map/types';
+import type { ProfitMapContact, ProfitMapLoad } from '@/lib/profit-map/types';
 import type {
     ApiKeyRecord,
     CompanyRow,
@@ -43,8 +43,10 @@ export class MemoryApiStore implements ControlStore {
     pausedCompanies = new Set<string>();
     trafficPaused = false;
     profitMapLoads: ProfitMapLoad[] = [];
+    profitMapContacts: Array<ProfitMapContact & { tenantId: string }> = [];
     costProfiles = new Map<string, CostProfileRecord>();
     equipmentHints = new Map<string, string>();
+    profileEquipment = new Map<string, string[]>();
 
     addCompany(id: string, name: string, planTier: PlanTier) {
         this.companies.push({ id, name, planTier });
@@ -159,6 +161,9 @@ export class MemoryApiStore implements ControlStore {
                 rpm: row.rpm,
                 equipmentType: null,
                 createdAt: row.createdAt,
+                loadNumber: row.loadNumber,
+                brokerOrAgent: row.brokerOrAgent,
+                agentCode: null,
             }));
     }
 
@@ -173,6 +178,16 @@ export class MemoryApiStore implements ControlStore {
 
     async getProfitMapEquipmentHint(tenantId: string): Promise<string | null> {
         return this.equipmentHints.get(tenantId) ?? null;
+    }
+
+    async listProfitMapContacts(tenantId: string): Promise<ProfitMapContact[]> {
+        return this.profitMapContacts
+            .filter((contact) => contact.tenantId === tenantId)
+            .map(({ tenantId: _tenantId, ...contact }) => contact);
+    }
+
+    async listProfitMapProfileEquipment(tenantId: string): Promise<string[]> {
+        return this.profileEquipment.get(tenantId) ?? [];
     }
 
     async getCostProfile(tenantId: string): Promise<CostProfileRecord> {

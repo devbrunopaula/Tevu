@@ -41,19 +41,23 @@ export async function handleGetProfitMap(request: Request, store: ApiV1Store, no
             return validationError(parsed.error);
         }
         const query = parseProfitMapQuery(parsed.data);
-        const [loads, cost, companyName, equipmentHint] = await Promise.all([
+        const [loads, cost, companyName, equipmentHint, contacts, profileEquipment] = await Promise.all([
             store.listProfitMapLoads(auth.tenantId),
             store.getProfitMapCostProfile(auth.tenantId),
             store.getCompanyName(auth.tenantId),
             store.getProfitMapEquipmentHint(auth.tenantId),
+            store.listProfitMapContacts(auth.tenantId),
+            store.listProfitMapProfileEquipment(auth.tenantId),
         ]);
         const scoped = loads.filter((load) => load.tenantId === auth.tenantId);
+        const loadEquipment = collectEquipmentTypes(scoped, [equipmentHint]);
         const snapshot = buildProfitMapSnapshot({
             companyName: companyName ?? 'Your company',
             loads: scoped,
             query,
             tiers: tiersFromCostProfile(cost.profile, cost.saved),
-            equipmentTypes: collectEquipmentTypes(scoped, [equipmentHint]),
+            equipmentTypes: query.view === 'agents' && profileEquipment.length > 0 ? profileEquipment : loadEquipment,
+            contacts,
             now,
         });
         return Response.json({ data: snapshot });

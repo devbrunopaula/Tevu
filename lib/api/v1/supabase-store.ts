@@ -4,8 +4,9 @@ import { applyLoadPay } from '@/lib/api/v1/loads';
 import { COST_PROFILE_DEFAULTS } from '@/lib/cost-profile/defaults';
 import { COST_PROFILE_SELECT_COLUMNS, costProfileToRow, mapCostProfileRow } from '@/lib/cost-profile/schema';
 import type { CostProfileRecord } from '@/lib/cost-profile/types';
+import { equipmentFromProfiles, normalizeEquipmentLabel } from '@/lib/profit-map/agents';
 import { asNumber as asProfitNumber, asString as asProfitString, equipmentTypeFromPayload } from '@/lib/profit-map/payload';
-import type { ProfitMapLoad } from '@/lib/profit-map/types';
+import type { ProfitMapContact, ProfitMapLoad } from '@/lib/profit-map/types';
 import type { AdminSnapshot, ControlStore, RateWindow } from '@/lib/api/v1/store';
 import type {
     ApiKeyRecord,
@@ -185,7 +186,7 @@ export class SupabaseApiStore implements ControlStore {
         const { data, error } = await this.client
             .from('loads')
             .select(
-                'id, tenant_id, status, origin_city, origin_state, destination_city, destination_state, pickup_date, delivery_date, loaded_miles, linehaul_cents, fsc_cents, accessorials_cents, bco_gross_cents, rpm, parsed_payload, created_at',
+                'id, tenant_id, load_number, status, origin_city, origin_state, destination_city, destination_state, pickup_date, delivery_date, loaded_miles, linehaul_cents, fsc_cents, accessorials_cents, bco_gross_cents, rpm, parsed_payload, created_at, broker_or_agent, agent_code',
             )
             .eq('tenant_id', tenantId)
             .neq('status', 'draft')
@@ -207,8 +208,22 @@ export class SupabaseApiStore implements ControlStore {
             accessorialsCents: asProfitNumber(row.accessorials_cents),
             bcoGrossCents: asProfitNumber(row.bco_gross_cents),
             rpm: asProfitNumber(row.rpm),
-            equipmentType: equipmentTypeFromPayload(row.parsed_payload),
+            equipmentType: normalizeEquipmentLabel(equipmentTypeFromPayload(row.parsed_payload)),
             createdAt: asProfitString(row.created_at),
+            loadNumber: asProfitString(row.load_number),
+            brokerOrAgent: asProfitString(row.broker_or_agent),
+            agentCode: asProfitString(row.agent_code),
+        }));
+    }
+
+    async listProfitMapContacts(tenantId: string): Promise<ProfitMapContact[]> {
+        const { data, error } = await this.client.from('contacts').select('id, full_name, company, contact_type').eq('tenant_id', tenantId).limit(500);
+        assertOk(error, 'list profit map contacts');
+        return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+            id: String(row.id),
+            fullName: asProfitString(row.full_name) ?? 'Contact',
+            company: asProfitString(row.company),
+            contactType: asProfitString(row.contact_type),
         }));
     }
 
@@ -231,6 +246,18 @@ export class SupabaseApiStore implements ControlStore {
         const { data, error } = await this.client.from('tenant_truck_setup').select('equipment_type').eq('tenant_id', tenantId).maybeSingle();
         assertOk(error, 'read equipment');
         return asString((data as { equipment_type?: string | null } | null)?.equipment_type);
+    }
+
+    async listProfitMapProfileEquipment(tenantId: string): Promise<string[]> {
+        const [truckResult, unitsResult] = await Promise.all([
+            this.client.from('tenant_truck_setup').select('equipment_type').eq('tenant_id', tenantId).maybeSingle(),
+            this.client.from('equipment_units').select('unit_type').eq('tenant_id', tenantId).limit(500),
+        ]);
+        assertOk(truckResult.error, 'read truck equipment');
+        assertOk(unitsResult.error, 'list equipment units');
+        const truckType = asString((truckResult.data as { equipment_type?: string | null } | null)?.equipment_type);
+        const unitTypes = ((unitsResult.data as Array<{ unit_type?: string | null }> | null) ?? []).map((row) => row.unit_type ?? '');
+        return equipmentFromProfiles(truckType, unitTypes);
     }
 
     async getLoad(tenantId: string, id: string): Promise<LoadRecord | null> {

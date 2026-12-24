@@ -1,5 +1,6 @@
 'use client';
 
+import { ProfitMapTabs } from '@/components/profit-map/profit-map-tabs';
 import { ProfitTrendChart } from '@/components/profit-map/profit-trend-chart';
 import IconCalendar from '@/components/icon/icon-calendar';
 import IconCaretDown from '@/components/icon/icon-caret-down';
@@ -58,9 +59,10 @@ export function ProfitMapScreen({ initialSnapshot, loads, costProfile, costProfi
     const [inspectorOpen, setInspectorOpen] = useState(true);
 
     useEffect(() => {
-        const sync = () => setDark(document.documentElement.classList.contains('dark'));
+        const sync = () => setDark(document.body.classList.contains('dark') || document.documentElement.classList.contains('dark'));
         sync();
         const observer = new MutationObserver(sync);
+        observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
         observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
         return () => observer.disconnect();
     }, []);
@@ -104,6 +106,7 @@ export function ProfitMapScreen({ initialSnapshot, loads, costProfile, costProfi
 
     return (
         <div data-testid="profit-map-screen">
+            <ProfitMapTabs view="loads" />
             <div className="tevu-page-header !mb-2.5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>

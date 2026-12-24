@@ -48,6 +48,8 @@ export const profitMapQuerySchema = z.object({
         .trim()
         .regex(/^[A-Za-z]{2}$/)
         .optional(),
+    agent: z.string().trim().min(1).max(80).optional(),
+    view: z.enum(['loads', 'agents']).optional(),
 });
 
 export const listLoadsQuerySchema = z.object({
