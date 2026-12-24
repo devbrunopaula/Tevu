@@ -216,6 +216,14 @@
         @apply max-md:w-full max-md:ltr:ml-0 max-md:rtl:mr-0 md:w-[calc(100%-100px)] md:ltr:ml-[100px] md:rtl:mr-[100px] lg:ltr:ml-[100px] lg:rtl:mr-[100px];
     }
 
+    .collapsible-vertical:not(.hide-left-nav) .horizontal-logo {
+        @apply md:hidden;
+    }
+    .collapsible-vertical.hide-left-nav .horizontal-logo,
+    .collapsible-vertical.hide-left-nav .collapse-icon {
+        @apply flex;
+    }
+
     .collapsible-vertical .sidebar .collapse-icon,
     .collapsible-vertical .sidebar .pin-sidebar,
     .collapsible-vertical .main-logo > span {
