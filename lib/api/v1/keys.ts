@@ -22,7 +22,16 @@ export function generateApiKey(): { plaintext: string; keyPrefix: string; keyHas
 }
 
 export function isApiScope(value: string): value is ApiScope {
-    return value === 'loads:read' || value === 'loads:write' || value === 'documents:read' || value === 'documents:write' || value === 'costs:read' || value === 'costs:write';
+    return (
+        value === 'loads:read' ||
+        value === 'loads:write' ||
+        value === 'documents:read' ||
+        value === 'documents:write' ||
+        value === 'costs:read' ||
+        value === 'costs:write' ||
+        value === 'settlements:read' ||
+        value === 'settlements:write'
+    );
 }
 
 export function expirationFromChoice(choice: 'never' | '90d' | '1y', now: Date): string | null {

@@ -36,6 +36,8 @@ export function permissionBadges(scopes: readonly ApiScope[], muted: boolean): P
     const docsWrite = scopes.includes('documents:write');
     const costsRead = scopes.includes('costs:read');
     const costsWrite = scopes.includes('costs:write');
+    const settlementsRead = scopes.includes('settlements:read');
+    const settlementsWrite = scopes.includes('settlements:write');
     if (loadsRead || loadsWrite) {
         badges.push({
             label: loadsRead && loadsWrite ? 'Loads: Read & Write' : loadsWrite ? 'Loads: Write' : 'Loads: Read',
@@ -52,6 +54,12 @@ export function permissionBadges(scopes: readonly ApiScope[], muted: boolean): P
         badges.push({
             label: costsRead && costsWrite ? 'Cost Per Mile: Read & Write' : costsWrite ? 'Cost Per Mile: Write' : 'Cost Per Mile: Read',
             tone: tone(costsWrite ? 'write' : 'read'),
+        });
+    }
+    if (settlementsRead || settlementsWrite) {
+        badges.push({
+            label: settlementsRead && settlementsWrite ? 'Settlements: Read & Write' : settlementsWrite ? 'Settlements: Write' : 'Settlements: Read',
+            tone: tone(settlementsWrite ? 'write' : 'read'),
         });
     }
     return badges;

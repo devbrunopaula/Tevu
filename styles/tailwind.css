@@ -3093,3 +3093,91 @@ html[dir='rtl'] .bruno-panel {
 .tevu-dev-only-badge {
     @apply inline-flex items-center rounded-full border border-info/40 bg-info/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-info;
 }
+
+.settlements-page {
+    @apply min-w-0 max-w-full;
+}
+.settlements-stack {
+    @apply flex min-w-0 flex-col gap-[10px];
+}
+.settlements-toolbar {
+    @apply flex min-w-0 flex-wrap items-center gap-2;
+}
+.settlements-view-switch {
+    @apply inline-flex flex-wrap gap-2;
+}
+.settlements-filter {
+    @apply min-w-[10rem] flex-1 sm:flex-none;
+}
+.settlements-run-cta {
+    @apply w-full sm:w-auto;
+}
+.settlements-kpi-grid {
+    @apply grid min-w-0 grid-cols-1 gap-[10px] sm:grid-cols-2 xl:grid-cols-4;
+}
+.settlements-kpi-card {
+    @apply min-w-0;
+}
+.settlements-table-panel {
+    @apply min-w-0 overflow-hidden;
+}
+.settlements-table-wrap {
+    @apply w-full min-w-0 max-w-full overflow-x-auto;
+}
+.settlements-table {
+    @apply w-full min-w-0 text-left text-sm;
+}
+.settlements-table th {
+    @apply border-b border-white-light px-2 py-2 text-xs font-semibold uppercase tracking-wide text-white-dark sm:px-3 dark:border-[#191e3a];
+}
+.settlements-table td {
+    @apply border-b border-white-light px-2 py-2 align-middle sm:px-3 dark:border-[#191e3a];
+}
+.settlements-row-actions {
+    @apply flex flex-wrap gap-2;
+}
+.settlements-builder-fields {
+    @apply grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3;
+}
+.settlements-field {
+    @apply flex min-w-0 flex-col gap-1 text-sm font-semibold;
+}
+.settlements-my-pay {
+    @apply flex min-w-0 flex-col gap-3;
+}
+.settlements-my-pay-card {
+    @apply min-w-0;
+}
+.settlements-my-pay-list {
+    @apply flex min-w-0 flex-col gap-2;
+}
+.settlements-my-pay-row {
+    @apply flex min-h-[64px] items-center justify-between gap-3;
+}
+.settlements-mobile-cards {
+    @apply flex min-w-0 flex-col gap-[10px];
+}
+.settlements-mobile-card {
+    @apply flex min-w-0 flex-col gap-3;
+}
+.settlements-mobile-meta {
+    @apply grid min-w-0 grid-cols-2 gap-2 text-sm;
+}
+.settlements-mobile-meta dt {
+    @apply text-xs font-semibold uppercase tracking-wide text-white-dark;
+}
+.settlements-mobile-meta dd {
+    @apply mt-0.5 text-black dark:text-white-light;
+}
+.settlements-print {
+    @apply bg-white text-black;
+}
+@media print {
+    .settlements-tabs,
+    .tevu-page-back,
+    .settlements-toolbar,
+    .sidebar,
+    .main-content header {
+        display: none !important;
+    }
+}
