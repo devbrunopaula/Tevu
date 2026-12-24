@@ -8,6 +8,7 @@ import {
     activeSessionCookieOptions,
     authCookieNamesToClear,
     expiredAuthCookieOptions,
+    isSingleSessionDisabled,
     readNonce,
     secureCookie,
     sessionClaimsFromAccessToken,
