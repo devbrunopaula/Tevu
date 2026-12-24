@@ -220,6 +220,35 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
         ],
     },
     {
+        id: 'profit-map',
+        title: 'Profit Map',
+        status: 'live',
+        description: 'State and lane profitability for your company, using the same filters as the Profit Map screen.',
+        endpoints: [
+            {
+                id: 'get-profit-map',
+                method: 'GET',
+                path: '/profit-map',
+                title: 'Get Profit Map',
+                description: 'Returns KPIs, state rows, cost-profile tiers, and an optional state inspector. Filter with mode, metric, equipment, range, and state.',
+                status: 'live',
+                scope: 'loads:read',
+                responseSchema: `{
+  "data": {
+    "companyName": "North Freight",
+    "query": { "mode": "pickup", "metric": "rpm", "equipment": null, "range": "6m", "state": "FL" },
+    "rangeLabel": "Last 6 Months",
+    "equipmentTypes": ["Dry Van", "Reefer"],
+    "kpis": { "statesRun": 18, "loadsTotal": 42, "fleetAvgRpm": 3.24 },
+    "states": [{ "code": "FL", "avgRpm": 3.82, "loadCount": 9, "tone": "strong" }],
+    "selectedState": "FL"
+  }
+}`,
+                examples: ex('GET', '/profit-map?mode=pickup&metric=rpm&range=6m&state=FL'),
+            },
+        ],
+    },
+    {
         id: 'fuel',
         title: 'Fuel',
         status: 'planned',

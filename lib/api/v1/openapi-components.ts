@@ -135,6 +135,45 @@ export const openApiComponents = {
                 total: { type: 'integer', minimum: 0 },
             },
         },
+        ProfitMapEnvelope: {
+            type: 'object',
+            required: ['data'],
+            properties: {
+                data: { $ref: '#/components/schemas/ProfitMap' },
+            },
+        },
+        ProfitMap: {
+            type: 'object',
+            properties: {
+                companyName: { type: 'string', example: 'North Freight' },
+                query: {
+                    type: 'object',
+                    properties: {
+                        mode: { type: 'string', enum: ['pickup', 'delivery'] },
+                        metric: { type: 'string', enum: ['rpm', 'net_profit', 'load_count'] },
+                        equipment: { type: 'string', nullable: true },
+                        range: { type: 'string', enum: ['6m', '3m', '12m', 'ytd', 'all'] },
+                        state: { type: 'string', nullable: true, example: 'FL' },
+                    },
+                },
+                rangeLabel: { type: 'string', example: 'Last 6 Months' },
+                rangeCaption: { type: 'string', example: 'Last 6 Months (Jul–Dec 2026)' },
+                equipmentTypes: { type: 'array', items: { type: 'string' }, example: ['Dry Van', 'Reefer'] },
+                tiers: {
+                    type: 'object',
+                    properties: {
+                        strongMinPerMile: { type: 'number', example: 3.25 },
+                        averageMinPerMile: { type: 'number', example: 2.5 },
+                        breakEvenPerMile: { type: 'number', example: 2.5 },
+                        source: { type: 'string', enum: ['cost_profile', 'defaults'] },
+                    },
+                },
+                kpis: { type: 'object' },
+                states: { type: 'array', items: { type: 'object' } },
+                inspector: { type: 'object', nullable: true },
+                selectedState: { type: 'string', nullable: true, example: 'FL' },
+            },
+        },
         LoadEnvelope: {
             type: 'object',
             required: ['data'],
