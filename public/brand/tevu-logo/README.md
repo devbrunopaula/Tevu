@@ -1,8 +1,12 @@
 # Tevu logo assets
 
-Chosen logo: T25, with T23 as the matching light-background version.
-Lowercase "tevu", rounded lettering, only the horizontal bar of the t in bright blue (#2889FE), and a small plain bright blue dot after the u. No registered mark.
-Deep navy: #001C56.
+Approved Option 1 mark: `T` + bright blue right wing from Figma node `4724:8`.
+- `T` fill: deep navy `#001C56` on light surfaces, pure white `#FFFFFF` on deep navy / dark surfaces.
+- Wing fill: bright blue `#2889FE` on all surfaces.
+Wordmark: lowercase `tevu` in Nunito Bold (inline UI is a single clean text glyph; raster PNGs match).
+Palette: only `#001C56`, `#2889FE`, and `#FFFFFF` in logo and loader assets.
+
+Regenerate rasters: `npx tsx scripts/generate-option1-brand-assets.ts` then `npx tsx scripts/generate-ipad-splash.ts` (mark polygons via `scripts/option1_rasterize.py` / Pillow). Verify: `python3 scripts/option1_rasterize.py --verify`.
 
 All PNG and WebP logo files below have transparent backgrounds.
 

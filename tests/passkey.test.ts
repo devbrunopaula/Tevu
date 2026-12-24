@@ -162,8 +162,9 @@ test('sign-in keeps the password form and adds the frosted Face ID button', () =
     assert.match(cover, /absolute bottom-6 z-10 w-full text-center/);
     assert.match(cover, /© \{year\} Tevu\./);
     assert.match(cover, /SIGN_IN_PANEL_LOGO_CLASS/);
-    assert.equal(SIGN_IN_PANEL_LOGO_CLASS.includes('h-[15.2rem]'), true);
-    assert.match(cover, /h-\[15\.2rem\]|SIGN_IN_PANEL_LOGO_CLASS/);
+    assert.equal(SIGN_IN_PANEL_LOGO_CLASS.includes('h-28'), true);
+    assert.equal(SIGN_IN_PANEL_LOGO_CLASS.includes('xl:h-32'), true);
+    assert.match(cover, /SIGN_IN_PANEL_LOGO_CLASS/);
     const language = read('components/language-dropdown.tsx');
     assert.match(language, /SIGN_IN_LANGUAGE_BUTTON_CLASS/);
     assert.match(SIGN_IN_LANGUAGE_BUTTON_CLASS, /h-\[34px\] w-\[34px\]/);

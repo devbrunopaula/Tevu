@@ -161,7 +161,8 @@ test('profile, preferences, subscription, and dashboard render Portuguese and Sp
             const dashboard = render(createElement(ComponentsDashboardAnalytics, { showBreadcrumb: true }));
             assert.equal(dashboard.includes(item.dashboard), true);
             assert.equal(dashboard.includes(translate(item.locale, 'dash_statistics')), true);
-            assert.equal(dashboard.includes(translate(item.locale, 'dashboard')), true);
+            // The Dashboard landing page no longer renders a breadcrumb.
+            assert.equal(dashboard.includes(translate(item.locale, 'fleet_overview')), false);
 
             const tabs = render(createElement(AccountSettingsTabBar, { role: 'tenant_owner', active: 'personal', onSelect: () => {} }));
             const order = ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences'].map((key) => translate(item.locale, key));
@@ -173,8 +174,9 @@ test('profile, preferences, subscription, and dashboard render Portuguese and Sp
             }
 
             const crumb = render(createElement(AccountBreadcrumb, { current: 'profile' }));
-            assert.equal(crumb.includes(item.breadcrumb), true);
-            assert.equal(crumb.includes(translate(item.locale, 'profile')), true);
+            // Account sub-pages now use a single parent back link instead of the breadcrumb trail.
+            assert.equal(crumb.includes('Back to Dashboard'), true);
+            assert.equal(crumb.includes('href="/"'), true);
         }
         assert.ok(heard >= cases.length);
     } finally {

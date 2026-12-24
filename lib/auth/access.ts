@@ -48,13 +48,26 @@ const PUBLIC_PATHS = [
     '/api/mailgun/inbound',
     // POST /api/fuel/ocr authenticates Bearer JWT and cookies in the route handler.
     '/api/fuel/ocr',
+    // POST /api/documents/scan authenticates Bearer JWT and cookies in the route handler.
+    '/api/documents/scan',
     '/api/v1',
     '/docs',
     '/api/auth/passkey/authenticate',
     '/api/auth/session',
+    // Cron routes authorize with CRON_SECRET inside the handler.
+    '/api/cron',
     '/sw.js',
     '/manifest.webmanifest',
+    '/splash',
 ] as const;
+
+const UNGATED_ASSET_PATHS = ['/sw.js', '/manifest.webmanifest', '/splash'] as const;
+
+/** Files the home-screen install must fetch with no session and no redirect. */
+export function isUngatedAssetPath(pathname: string): boolean {
+    const path = normalizePath(pathname);
+    return UNGATED_ASSET_PATHS.some((entry) => path === entry || path.startsWith(`${entry}/`));
+}
 
 const AUTH_ENTRY_PATHS = ['/auth/login', '/auth/boxed-signin', '/auth/signup', '/auth/forgot-password'] as const;
 
@@ -84,6 +97,7 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/settings', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher'] },
     { path: '/maintenance', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/fuel', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
+    { path: '/api/ifta', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/api/contacts', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/contacts', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/loads', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },

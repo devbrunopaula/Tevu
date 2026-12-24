@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createElement } from 'react';
+import { Provider } from 'react-redux';
+import store from '../store';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { TrialStatusBanner, trialBannerCopy } from '../components/layouts/trial-status-banner';
 import { setLocale, translate } from '../i18n';
@@ -28,7 +30,8 @@ function model(input: { role?: AppRole; status?: SubscriptionSnapshot['status'];
 }
 
 function markup(trial: TrialBannerModel | null) {
-    return renderToStaticMarkup(createElement(TrialStatusBanner, { trial }));
+    const reduxStore = 'getState' in store ? store : (store as { default: typeof store }).default;
+    return renderToStaticMarkup(createElement(Provider, { store: reduxStore } as never, createElement(TrialStatusBanner, { trial })));
 }
 
 test('the trial banner is visible only while the subscription is trialing', () => {
@@ -145,8 +148,8 @@ test('rendered banner links to the subscription tab and uses normal vs final-day
     assert.match(calmHtml, /data-trial-state="default"/);
     assert.match(calmHtml, /Free Trial · 14 days left/);
     assert.match(calmHtml, /bg-\[#f18e94\]/);
-    assert.match(calmHtml, /border-\[#e7515a\]\/30/);
-    assert.match(calmHtml, /bg-\[#e7515a\]/);
+    assert.match(calmHtml, /border-danger\/30/);
+    assert.match(calmHtml, /bg-danger/);
     assert.equal(calmHtml.includes('data-trial-banner="pill"'), false);
     assert.equal(/Fleet Trial|Solo Trial/.test(calmHtml), false);
     assert.equal(/stripe/i.test(calmHtml), false);
@@ -155,7 +158,7 @@ test('rendered banner links to the subscription tab and uses normal vs final-day
     const urgentHtml = markup(urgent);
     assert.match(urgentHtml, /data-trial-state="ending-soon"/);
     assert.match(urgentHtml, /Free Trial · 2 days left/);
-    assert.match(urgentHtml, /bg-\[#e7515a\]/);
+    assert.match(urgentHtml, /bg-danger/);
     assert.match(urgentHtml, /bg-\[#b91c1c\]/);
     assert.equal(/stripe/i.test(urgentHtml), false);
 });

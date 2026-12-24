@@ -2,11 +2,19 @@ export type CostProfileMode = 'solo' | 'fleet';
 
 export type CostProfileRecord = {
     mode: CostProfileMode;
+    monthlyMiles: number;
     estimatedAnnualMiles: number;
-    insuranceMonthly: number;
-    permitsAnnual: number;
     truckTrailerPaymentMonthly: number;
+    insuranceMonthly: number;
+    licensePlatesMonthly: number;
+    permitsPrepassMonthly: number;
+    permitsAnnual: number;
     eldSoftwareMonthly: number;
+    fuelMonthly: number;
+    foodMonthly: number;
+    freightCostsMonthly: number;
+    maintenanceTiresMonthly: number;
+    miscVariableMonthly: number;
     fuelPricePerGallon: number;
     fuelMpg: number;
     maintenancePerMile: number;
@@ -17,6 +25,8 @@ export type CostProfileRecord = {
 };
 
 export type CostProfileMetrics = {
+    totalFixedMonthly: number;
+    totalVariableMonthly: number;
     fixedPerMile: number;
     fuelPerMile: number;
     variablePerMile: number;

@@ -1,50 +1,45 @@
 'use client';
 
-import { createLoadDocumentUrl, deleteLoads, updateLoadWorkflow } from '@/app/(defaults)/loads/actions';
-import Dropdown from '@/components/dropdown';
-import IconCircleCheck from '@/components/icon/icon-circle-check';
-import IconDownload from '@/components/icon/icon-download';
-import IconHorizontalDots from '@/components/icon/icon-horizontal-dots';
-import IconInfoTriangle from '@/components/icon/icon-info-triangle';
-import IconPencil from '@/components/icon/icon-pencil';
-import IconShare from '@/components/icon/icon-share';
+import { deleteLoads } from '@/app/(defaults)/loads/actions';
 import IconTrashLines from '@/components/icon/icon-trash-lines';
 import DeleteLoadsConfirmModal, { type DeleteLoadsConfirmState } from '@/components/loads/delete-loads-confirm-modal';
 import DispatchKpiCards from '@/components/loads/dispatch-kpi-cards';
-import { DispatchToggle, StatusHoverSelect } from '@/components/loads/load-workflow';
-import ViewPdfButton from '@/components/loads/view-pdf-button';
+import { LoadStatusBadge, LoadStatusBar } from '@/components/loads/load-workflow';
+import { LoadsToolbar } from '@/components/loads/loads-toolbar';
+import { DEFAULT_LOADS_APPLIED_FILTERS, sortDirectionForLoadsOrder, type LoadsAppliedFilters } from '@/lib/loads/filters';
+import { readImportDraftCount } from '@/lib/loads/import-drafts';
+import { CityStateNowrap, LoadRouteNowrap } from '@/components/loads/load-route-text';
 import {
     DISPATCH_COLUMN_ALIGN,
     DISPATCH_COLUMN_LABELS,
-    DISPATCH_PERIODS,
-    DISPATCH_PERIOD_LABELS,
-    LOAD_STATUSES,
-    LOAD_STATUS_LABELS,
     agentLabel,
-    cityState,
+    dispatchBoardLabel,
     driverLabel,
-    filterDispatchTable,
-    formatAppointment,
+    filterDispatchTableWithFilters,
     nextSort,
-    podMark,
-    rpmTone,
     compareDispatchColumn,
     sortDispatchLoads,
     type DispatchColumn,
     type DispatchLoad,
-    type DispatchPeriod,
-    type LoadStatus,
     type SortDirection,
 } from '@/lib/loads/dispatch';
 import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
 import { attachLoadsListRealtime } from '@/lib/loads/realtime';
-import { formatRpm } from '@/lib/ratecon-parser';
+import { roundRpm } from '@/lib/ratecon-parser';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { MantineProvider, createTheme } from '@mantine/core';
 import '@mantine/core/styles.layer.css';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import 'mantine-datatable/styles.layer.css';
+import { ResizableColumnHeader } from '@/components/table/resizable-column-header';
+import { useFillTableColumnWidths } from '@/hooks/use-fill-table-column-widths';
+import { useLoadsDispatchTablePreferences } from '@/hooks/use-loads-dispatch-table-preferences';
+import { dispatchColumnWidthForBucket } from '@/lib/loads/resizable-table-columns';
+import { filledTableLayoutMode, tableColumnWidthStyle } from '@/lib/table/fill-table-column-layout';
+import type { AppRole } from '@/lib/auth/access';
+import { canSeeLoadsFinancialColumns } from '@/lib/loads/navigation';
 import { useRouter } from 'next/navigation';
+import { useBodyDarkMantineScheme } from '@/hooks/use-body-dark-mantine-scheme';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const stopRowNav = (event: React.MouseEvent | React.KeyboardEvent) => {
@@ -65,31 +60,44 @@ const DispatchBoard = ({
     userId,
     weekDefinition = DEFAULT_WEEK_DEFINITION,
     canDeleteLoads,
+    role,
+    savedDraftCount = 0,
 }: {
     loads: DispatchLoad[];
     tenantId: string;
     userId: string;
     weekDefinition?: WeekDefinition;
     canDeleteLoads: boolean;
+    role: AppRole;
+    savedDraftCount?: number;
 }) => {
     const router = useRouter();
     const [rows, setRows] = useState(loads);
     const [query, setQuery] = useState('');
-    const [period, setPeriod] = useState<DispatchPeriod>('all');
-    const [status, setStatus] = useState<LoadStatus | 'all'>('all');
+    const [filters, setFilters] = useState<LoadsAppliedFilters>(DEFAULT_LOADS_APPLIED_FILTERS);
     const [sort, setSort] = useState<{ column: DispatchColumn; direction: SortDirection }>({ column: 'delivery', direction: 'desc' });
-    const [pendingId, setPendingId] = useState<string | null>(null);
+    const [draftCount, setDraftCount] = useState(savedDraftCount);
     const [error, setError] = useState<string | null>(null);
     const [selectedRecords, setSelectedRecords] = useState<DispatchLoad[]>([]);
     const [deletePrompt, setDeletePrompt] = useState<DeleteLoadsConfirmState | null>(null);
     const [deletePending, setDeletePending] = useState(false);
-    const [shareFeedbackId, setShareFeedbackId] = useState<string | null>(null);
-    const [mantineScheme, setMantineScheme] = useState<'light' | 'dark'>('light');
+    const mantineScheme = useBodyDarkMantineScheme();
     const now = useMemo(() => new Date(), []);
 
     useEffect(() => {
         setRows(loads);
     }, [loads]);
+
+    useEffect(() => {
+        const syncDrafts = () => setDraftCount(savedDraftCount + readImportDraftCount(tenantId));
+        syncDrafts();
+        window.addEventListener('storage', syncDrafts);
+        window.addEventListener('tevu:loads-draft', syncDrafts);
+        return () => {
+            window.removeEventListener('storage', syncDrafts);
+            window.removeEventListener('tevu:loads-draft', syncDrafts);
+        };
+    }, [tenantId, savedDraftCount]);
 
     useEffect(() => {
         setSelectedRecords((current) => current.filter((row) => rows.some((item) => item.id === row.id)));
@@ -109,26 +117,17 @@ const DispatchBoard = ({
         });
     }, [router, tenantId, userId]);
 
-    useEffect(() => {
-        const root = document.documentElement;
-        const sync = () => setMantineScheme(root.classList.contains('dark') ? 'dark' : 'light');
-        sync();
-        const observer = new MutationObserver(sync);
-        observer.observe(root, { attributes: true, attributeFilter: ['class'] });
-        return () => observer.disconnect();
-    }, []);
-
-    const visible = useMemo(
-        () => sortDispatchLoads(filterDispatchTable(rows, { period, now, query, status, weekDef: weekDefinition }), sort.column, sort.direction),
-        [rows, period, now, query, status, sort, weekDefinition],
-    );
+    const visible = useMemo(() => {
+        const filtered = filterDispatchTableWithFilters(rows, { filters, now, query, weekDef: weekDefinition });
+        const dateDirection = sortDirectionForLoadsOrder(filters.sortOrder);
+        if (sort.column === 'delivery') {
+            return sortDispatchLoads(filtered, 'delivery', dateDirection);
+        }
+        return sortDispatchLoads(filtered, sort.column, sort.direction);
+    }, [rows, filters, now, query, sort, weekDefinition]);
 
     const openLoad = (id: string) => {
         router.push(`/loads/${id}`);
-    };
-
-    const patchRow = (id: string, patch: Partial<DispatchLoad>) => {
-        setRows((current) => current.map((row) => (row.id === id ? { ...row, ...patch } : row)));
     };
 
     const removeRows = useCallback((ids: string[]) => {
@@ -136,50 +135,6 @@ const DispatchBoard = ({
         setRows((current) => current.filter((row) => !idSet.has(row.id)));
         setSelectedRecords((current) => current.filter((row) => !idSet.has(row.id)));
     }, []);
-
-    const saveStatus = async (load: DispatchLoad, next: LoadStatus) => {
-        if (next === load.status) {
-            return;
-        }
-        const previous = load.status;
-        setError(null);
-        setPendingId(load.id);
-        patchRow(load.id, { status: next });
-        try {
-            const result = await updateLoadWorkflow(load.id, { status: next });
-            if (!result.ok) {
-                patchRow(load.id, { status: previous });
-                setError(result.error);
-            }
-        } catch {
-            patchRow(load.id, { status: previous });
-            setError('Could not save that status.');
-        } finally {
-            setPendingId(null);
-        }
-    };
-
-    const saveDispatch = async (load: DispatchLoad, next: 'not_sent' | 'confirmed') => {
-        if (next === load.dispatchStatus) {
-            return;
-        }
-        const previous = load.dispatchStatus;
-        setError(null);
-        setPendingId(load.id);
-        patchRow(load.id, { dispatchStatus: next });
-        try {
-            const result = await updateLoadWorkflow(load.id, { dispatchStatus: next });
-            if (!result.ok) {
-                patchRow(load.id, { dispatchStatus: previous });
-                setError(result.error);
-            }
-        } catch {
-            patchRow(load.id, { dispatchStatus: previous });
-            setError('Could not save that dispatch status.');
-        } finally {
-            setPendingId(null);
-        }
-    };
 
     const openSingleDelete = (load: DispatchLoad) => {
         if (!canDeleteLoads) {
@@ -221,212 +176,210 @@ const DispatchBoard = ({
         }
     };
 
-    const downloadRateCon = async (load: DispatchLoad) => {
-        if (!load.rateConfirmationId) {
-            return;
-        }
-        const result = await createLoadDocumentUrl(load.rateConfirmationId);
-        if (!result.ok) {
-            setError(result.error);
-            return;
-        }
-        window.open(result.url, '_blank', 'noopener,noreferrer');
-    };
-
-    const shareLoad = async (load: DispatchLoad) => {
-        const url = `${window.location.origin}/loads/${load.id}`;
-        try {
-            await navigator.clipboard.writeText(url);
-            setShareFeedbackId(load.id);
-            window.setTimeout(() => setShareFeedbackId((current) => (current === load.id ? null : current)), 2000);
-        } catch {
-            setError('Could not copy that link.');
-        }
-    };
-
     const sortStatus: DataTableSortStatus<DispatchLoad> = {
         columnAccessor: sort.column,
         direction: sort.direction,
     };
 
+    const {
+        getWidth,
+        beginResize,
+        onResizeDoubleClick,
+        activeResizeColumnId,
+        resizableColumnIds,
+        visibility: columnVisibility,
+        setColumnVisible,
+        isColumnVisible,
+        resetTableColumns,
+        bucket: widthBucket,
+        isCustom: widthsCustom,
+    } = useLoadsDispatchTablePreferences({ userId, tenantId, role });
+
+    const sizedDispatchColumns = useMemo(
+        () =>
+            (['freightBill', 'status', 'agent', 'driver', 'dispatch', 'pickup', 'delivery', 'rpm'] as const).filter((key) => isColumnVisible(key)),
+        [isColumnVisible],
+    );
+
+    const baseTableWidths = useMemo(() => {
+        const out: Record<string, number> = {};
+        for (const key of sizedDispatchColumns) {
+            out[key] = resizableColumnIds.has(key) ? getWidth(key) : dispatchColumnWidthForBucket(key, widthBucket);
+        }
+        return out;
+    }, [getWidth, resizableColumnIds, sizedDispatchColumns, widthBucket]);
+
+    const { containerRef: tableContainerRef, filledWidths: filledTableWidths, fillToContainer } = useFillTableColumnWidths(
+        baseTableWidths,
+        sizedDispatchColumns,
+        widthBucket === 'desktop' && !widthsCustom,
+        undefined,
+        widthBucket === 'tablet' && !widthsCustom,
+    );
+
+    const columnPixelWidth = (key: DispatchColumn) => filledTableWidths[key] ?? (resizableColumnIds.has(key) ? getWidth(key) : dispatchColumnWidthForBucket(key, widthBucket));
+    const filledColumnSum = useMemo(
+        () => sizedDispatchColumns.reduce((total, key) => total + columnPixelWidth(key), 0),
+        [columnPixelWidth, sizedDispatchColumns],
+    );
+    const columnWidthLayout = filledTableLayoutMode(fillToContainer);
+    const dataTableColumnWidth = (key: DispatchColumn) => {
+        const px = columnPixelWidth(key);
+        if (columnWidthLayout === 'percent') {
+            return `${(px / filledColumnSum) * 100}%`;
+        }
+        return px;
+    };
+
     const columns = useMemo(() => {
-        const col = (key: DispatchColumn) => DISPATCH_COLUMN_LABELS[key];
+        const col = (key: DispatchColumn) => {
+            if (resizableColumnIds.has(key)) {
+                return (
+                    <ResizableColumnHeader
+                        label={DISPATCH_COLUMN_LABELS[key]}
+                        resizable
+                        active={activeResizeColumnId === key}
+                        onResizePointerDown={(event) => beginResize(key, event)}
+                        onResizeDoubleClick={onResizeDoubleClick}
+                    />
+                );
+            }
+            return DISPATCH_COLUMN_LABELS[key];
+        };
         const align = (key: DispatchColumn) => DISPATCH_COLUMN_ALIGN[key];
+        const width = (key: DispatchColumn) => dataTableColumnWidth(key);
         const sortFn = (key: DispatchColumn) => (left: DispatchLoad, right: DispatchLoad) => compareDispatchColumn(left, right, key, sort.direction);
-        return [
+        const defs = [
             {
                 accessor: 'freightBill' as const,
                 title: col('freightBill'),
+                width: width('freightBill'),
                 sortable: true,
                 sortFn: sortFn('freightBill'),
                 textAlign: align('freightBill'),
                 render: (load: DispatchLoad) => (
                     <div className="flex items-center gap-2 whitespace-nowrap">
-                        <span className="font-mono font-bold text-black dark:text-white-light">{load.loadNumber || '—'}</span>
-                        {load.stopCount != null && load.stopCount > 2 ? <span className="badge badge-outline-primary shrink-0">{load.stopCount} stops</span> : null}
+                        <LoadStatusBar status={load.status} />
+                        <span className="font-bold text-[#0e1726] dark:text-white-light">{load.loadNumber || '—'}</span>
                     </div>
                 ),
             },
             {
                 accessor: 'status' as const,
                 title: col('status'),
+                width: width('status'),
                 sortable: true,
                 sortFn: sortFn('status'),
                 textAlign: align('status'),
-                render: (load: DispatchLoad) => (
-                    <div className="flex justify-center" onClick={stopRowNav} onKeyDown={stopRowNav}>
-                        <StatusHoverSelect
-                            value={load.status}
-                            disabled={pendingId === load.id}
-                            label={`Status for ${load.loadNumber || 'load'}`}
-                            onChange={(next) => void saveStatus(load, next)}
-                        />
-                    </div>
-                ),
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
+                render: (load: DispatchLoad) => <LoadStatusBadge status={load.status} />,
             },
             {
                 accessor: 'agent' as const,
                 title: col('agent'),
+                width: width('agent'),
                 sortable: true,
                 sortFn: sortFn('agent'),
                 textAlign: align('agent'),
-                render: (load: DispatchLoad) => <span className="font-semibold text-black dark:text-white-light">{agentLabel(load.agentCode)}</span>,
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
+                render: (load: DispatchLoad) => (
+                    <span className="whitespace-nowrap font-semibold text-black dark:text-white-light">{agentLabel(load.agentCode)}</span>
+                ),
             },
             {
                 accessor: 'driver' as const,
                 title: col('driver'),
+                width: width('driver'),
                 sortable: true,
                 sortFn: sortFn('driver'),
                 textAlign: align('driver'),
-                render: (load: DispatchLoad) => driverLabel(load.driverName),
+                cellsClassName: 'whitespace-nowrap',
+                render: (load: DispatchLoad) => (
+                    <span className="whitespace-nowrap font-semibold text-black dark:text-white-light">{driverLabel(load.driverName)}</span>
+                ),
             },
             {
                 accessor: 'dispatch' as const,
                 title: col('dispatch'),
+                width: width('dispatch'),
                 sortable: true,
                 sortFn: sortFn('dispatch'),
                 textAlign: align('dispatch'),
+                titleClassName: '!text-center',
+                cellsClassName: '!text-center',
                 render: (load: DispatchLoad) => (
-                    <div className="flex justify-center" onClick={stopRowNav} onKeyDown={stopRowNav}>
-                        <DispatchToggle
-                            value={load.dispatchStatus}
-                            disabled={pendingId === load.id}
-                            label={`Dispatch for ${load.loadNumber || 'load'}`}
-                            onChange={(next) => void saveDispatch(load, next)}
-                        />
-                    </div>
+                    <span className="whitespace-nowrap text-[13px] font-semibold text-[#0e1726] dark:text-white-light">{dispatchBoardLabel(load)}</span>
                 ),
             },
             {
                 accessor: 'pickup' as const,
                 title: col('pickup'),
+                width: width('pickup'),
                 sortable: true,
                 sortFn: sortFn('pickup'),
                 textAlign: align('pickup'),
-                render: (load: DispatchLoad) => <PlaceLine city={load.originCity} state={load.originState} date={load.pickupDate} timestamp={load.pickupAt} />,
+                render: (load: DispatchLoad) => <CityStateNowrap city={load.originCity} state={load.originState} className="font-semibold text-[#0e1726] dark:text-white-light" />,
             },
             {
                 accessor: 'delivery' as const,
                 title: col('delivery'),
+                width: width('delivery'),
                 sortable: true,
                 sortFn: sortFn('delivery'),
                 textAlign: align('delivery'),
                 render: (load: DispatchLoad) => (
-                    <PlaceLine city={load.destinationCity} state={load.destinationState} date={load.deliveryDate} timestamp={load.deliveryAt} />
+                    <CityStateNowrap city={load.destinationCity} state={load.destinationState} className="font-semibold text-[#0e1726] dark:text-white-light" />
                 ),
             },
             {
                 accessor: 'rpm' as const,
                 title: col('rpm'),
+                width: width('rpm'),
                 sortable: true,
                 sortFn: sortFn('rpm'),
                 textAlign: align('rpm'),
-                render: (load: DispatchLoad) => <RpmValue rpm={load.rpm} />,
-            },
-            {
-                accessor: 'pod' as const,
-                title: col('pod'),
-                sortable: true,
-                sortFn: sortFn('pod'),
-                textAlign: align('pod'),
-                render: (load: DispatchLoad) => <PodMark load={load} />,
-            },
-            {
-                accessor: 'rateCon' as const,
-                title: col('rateCon'),
-                sortable: true,
-                sortFn: sortFn('rateCon'),
-                textAlign: align('rateCon'),
-                render: (load: DispatchLoad) =>
-                    load.rateConfirmationId ? <ViewPdfButton documentId={load.rateConfirmationId} compact /> : <span className="text-white-dark">—</span>,
+                render: (load: DispatchLoad) => <span className="text-[13px] font-semibold text-[#0e1726] dark:text-white-light">{formatRpmPlain(load.rpm)}</span>,
             },
             {
                 accessor: 'actions' as const,
-                title: 'Action',
+                title: 'Actions',
+                width: 72,
                 sortable: false,
                 textAlign: 'center' as const,
-                render: (load: DispatchLoad) => (
-                    <div className="flex items-center justify-center gap-1" onClick={stopRowNav} onKeyDown={stopRowNav}>
-                        <div className="dropdown">
-                            <Dropdown
-                                offset={[0, 5]}
-                                placement="bottom-end"
-                                btnClassName="flex items-center p-1 hover:text-primary"
-                                button={<IconHorizontalDots className="h-5 w-5 text-black/70 dark:text-white/70" />}
-                                closeOnContentClick
-                                ariaLabel={`Actions for ${load.loadNumber || 'load'}`}
-                            >
-                                <ul className="text-black dark:text-white-dark">
-                                    <li>
-                                        <button
-                                            type="button"
-                                            disabled={!load.rateConfirmationId}
-                                            className="disabled:cursor-not-allowed disabled:opacity-50"
-                                            onClick={() => void downloadRateCon(load)}
-                                        >
-                                            <IconDownload className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                            Download
-                                        </button>
-                                    </li>
-                                    <li>
-                                        <button type="button" onClick={() => void shareLoad(load)}>
-                                            <IconShare className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                            {shareFeedbackId === load.id ? 'Link copied' : 'Share'}
-                                        </button>
-                                    </li>
-                                    <li>
-                                        <button type="button" onClick={() => openLoad(load.id)}>
-                                            <IconPencil className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                            Edit
-                                        </button>
-                                    </li>
-                                    {canDeleteLoads ? (
-                                        <li>
-                                            <button type="button" className="hover:!text-danger" onClick={() => openSingleDelete(load)}>
-                                                <IconTrashLines className="h-4.5 w-4.5 shrink-0 ltr:mr-2 rtl:ml-2" />
-                                                Delete
-                                            </button>
-                                        </li>
-                                    ) : null}
-                                </ul>
-                            </Dropdown>
-                        </div>
-                        {canDeleteLoads ? (
-                            <button
-                                type="button"
-                                className="flex items-center p-1 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
-                                disabled={pendingId === load.id || deletePending}
-                                aria-label="Delete load"
-                                onClick={() => openSingleDelete(load)}
-                            >
-                                <IconTrashLines />
-                            </button>
-                        ) : null}
-                    </div>
-                ),
+                render: (load: DispatchLoad) =>
+                    canDeleteLoads ? (
+                        <button
+                            type="button"
+                            className="inline-flex items-center p-1 text-[#e7515a] hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+                            disabled={deletePending}
+                            aria-label="Delete load"
+                            onClick={(event) => {
+                                stopRowNav(event);
+                                openSingleDelete(load);
+                            }}
+                        >
+                            <IconTrashLines className="h-4 w-4" />
+                        </button>
+                    ) : (
+                        <span className="text-white-dark">—</span>
+                    ),
             },
         ];
-    }, [canDeleteLoads, deletePending, pendingId, shareFeedbackId, sort.direction]);
+        return defs.filter((column) => column.accessor === 'actions' || column.accessor === 'dispatch' || isColumnVisible(column.accessor as DispatchColumn));
+    }, [
+        activeResizeColumnId,
+        beginResize,
+        canDeleteLoads,
+        dataTableColumnWidth,
+        deletePending,
+        isColumnVisible,
+        onResizeDoubleClick,
+        openSingleDelete,
+        resizableColumnIds,
+        sort.direction,
+    ]);
 
     const selectedCount = selectedRecords.length;
     const bulkTrashDisabled = selectedCount === 0 || !canDeleteLoads || deletePending;
@@ -434,62 +387,34 @@ const DispatchBoard = ({
 
     return (
         <div>
-            <DispatchKpiCards loads={rows} tablePeriod={period} weekDefinition={weekDefinition} now={now} />
-            <div className="panel">
-                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-                    <div className="relative w-56 shrink-0">
-                        <input
-                            type="text"
-                            value={query}
-                            onChange={(event) => setQuery(event.target.value)}
-                            placeholder="Search Freight Bill #"
-                            aria-label="Search Freight Bill #"
-                            className="form-input w-56 pe-8"
-                        />
-                        {query ? (
-                            <button type="button" className="absolute end-2 top-1/2 -translate-y-1/2 px-1 text-lg leading-none text-white-dark" aria-label="Clear search" onClick={() => setQuery('')}>
-                                ×
-                            </button>
-                        ) : null}
-                    </div>
-                    <select className="form-select w-40 shrink-0" aria-label="Period" value={period} onChange={(event) => setPeriod(event.target.value as DispatchPeriod)}>
-                        {DISPATCH_PERIODS.map((item) => (
-                            <option key={item} value={item}>
-                                {DISPATCH_PERIOD_LABELS[item]}
-                            </option>
-                        ))}
-                    </select>
-                    <select
-                        className="form-select w-44 shrink-0"
-                        aria-label="Status"
-                        value={status}
-                        onChange={(event) => setStatus(event.target.value === 'all' ? 'all' : (event.target.value as LoadStatus))}
-                    >
-                        <option value="all">All Statuses</option>
-                        {LOAD_STATUSES.map((item) => (
-                            <option key={item} value={item}>
-                                {LOAD_STATUS_LABELS[item]}
-                            </option>
-                        ))}
-                    </select>
-                    <div className="flex shrink-0 items-center">
+            <DispatchKpiCards loads={rows} weekDefinition={weekDefinition} now={now} />
+            <div className="panel !p-3 md:!p-4 xl:!p-5">
+                <LoadsToolbar
+                    query={query}
+                    onQueryChange={setQuery}
+                    filters={filters}
+                    onFiltersChange={setFilters}
+                    draftCount={draftCount}
+                    role={role}
+                    columnVisibility={columnVisibility}
+                    onColumnVisibilityChange={setColumnVisible}
+                    onResetTableColumns={resetTableColumns}
+                    deleteAction={
                         <button
                             type="button"
                             data-loads-toolbar-action="delete-selected"
-                            className="flex items-center p-1 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+                            className="loads-toolbar-delete inline-flex h-10 w-10 items-center justify-center text-[#e7515a] hover:text-danger disabled:cursor-not-allowed disabled:opacity-40 md:h-8 md:w-8"
                             disabled={bulkTrashDisabled}
                             aria-label={bulkTrashLabel}
                             onClick={openBulkDelete}
                         >
-                            <IconTrashLines className="shrink-0" />
+                            <IconTrashLines className="h-4 w-4 shrink-0" />
                             {selectedCount > 0 ? (
-                                <span className="badge badge-outline-danger ml-1.5 text-xs tabular-nums" aria-hidden>
-                                    {selectedCount}
-                                </span>
+                                <span className="sr-only">{selectedCount}</span>
                             ) : null}
                         </button>
-                    </div>
-                </div>
+                    }
+                />
                 {error ? (
                     <p className="mb-3 text-sm font-semibold text-danger" role="alert">
                         {error}
@@ -515,15 +440,27 @@ const DispatchBoard = ({
                                     }}
                                     tabIndex={0}
                                 >
-                                    <LoadSummary load={load} pending={pendingId === load.id} onStatus={(next) => void saveStatus(load, next)} onDispatch={(next) => void saveDispatch(load, next)} />
+                                    <LoadSummary
+                                        load={load}
+                                        selected={selectedRecords.some((row) => row.id === load.id)}
+                                        showFinancials={canSeeLoadsFinancialColumns(role)}
+                                        canDelete={canDeleteLoads}
+                                        deletePending={deletePending}
+                                        onToggle={() => {
+                                            setSelectedRecords((current) =>
+                                                current.some((row) => row.id === load.id) ? current.filter((row) => row.id !== load.id) : [...current, load],
+                                            );
+                                        }}
+                                        onDelete={() => openSingleDelete(load)}
+                                    />
                                 </article>
                             ))}
                         </div>
-                        <div className="datatables hidden md:block">
+                        <div ref={tableContainerRef} className="loads-dispatch-datatable datatables hidden min-w-0 w-full overflow-x-auto md:block">
                             <MantineProvider theme={dispatchMantineTheme} forceColorScheme={mantineScheme}>
                                 <DataTable
                                     highlightOnHover
-                                    withTableBorder
+                                    withTableBorder={false}
                                     borderRadius="md"
                                     minHeight={200}
                                     idAccessor="id"
@@ -568,99 +505,78 @@ const DispatchBoard = ({
     );
 };
 
-function PlaceLine({ city, state, date, timestamp }: { city: string | null; state: string | null; date: string | null; timestamp: string | null }) {
-    return (
-        <div>
-            <div className="font-semibold text-black dark:text-white-light">{cityState(city, state)}</div>
-            <div className="whitespace-nowrap text-xs text-white-dark">{formatAppointment(date, timestamp)}</div>
-        </div>
-    );
-}
-
-function RpmValue({ rpm }: { rpm: number | null }) {
-    const tone = rpmTone(rpm);
-    return (
-        <span className="inline-flex w-full items-center justify-end gap-1.5 whitespace-nowrap">
-            {tone === 'none' ? null : <span className={`inline-block h-2 w-2 rounded-full ${tone === 'meet' ? 'bg-success' : 'bg-warning'}`} aria-hidden />}
-            <span>{formatRpm(rpm)}</span>
-        </span>
-    );
-}
-
-function PodMark({ load }: { load: DispatchLoad }) {
-    const mark = podMark(load);
-    if (mark === 'present') {
-        return (
-            <span className="inline-flex justify-center" role="img" aria-label="POD on file">
-                <IconCircleCheck className="h-5 w-5 text-success" />
-            </span>
-        );
+function formatRpmPlain(rpm: number | null): string {
+    if (rpm == null || !Number.isFinite(rpm)) {
+        return '—';
     }
-    if (mark === 'missing') {
-        return (
-            <span className="inline-flex justify-center" role="img" aria-label="Delivered, POD missing">
-                <IconInfoTriangle className="h-5 w-5 text-warning" />
-            </span>
-        );
-    }
-    return <span className="text-white-dark">—</span>;
+    return `$${roundRpm(rpm).toFixed(2)}`;
 }
 
 function LoadSummary({
     load,
-    pending,
-    onStatus,
-    onDispatch,
+    selected,
+    showFinancials,
+    canDelete,
+    deletePending,
+    onToggle,
+    onDelete,
 }: {
     load: DispatchLoad;
-    pending: boolean;
-    onStatus: (status: LoadStatus) => void;
-    onDispatch: (status: 'not_sent' | 'confirmed') => void;
+    selected: boolean;
+    showFinancials: boolean;
+    canDelete: boolean;
+    deletePending: boolean;
+    onToggle: () => void;
+    onDelete: () => void;
 }) {
     return (
-        <div>
-            <div className="flex items-start justify-between gap-3">
-                <div>
-                    <p className="font-mono text-lg font-bold text-black dark:text-white-light">{load.loadNumber || '—'}</p>
-                    <p className="mt-1 text-sm text-white-dark">
-                        {cityState(load.originCity, load.originState)} → {cityState(load.destinationCity, load.destinationState)}
+        <div className="relative ps-3">
+            <span className="absolute left-0 top-1">
+                <LoadStatusBar status={load.status} />
+            </span>
+            <div className="flex items-start gap-2">
+                <input
+                    type="checkbox"
+                    className="form-checkbox mt-0.5 h-4 w-4 shrink-0"
+                    checked={selected}
+                    aria-label={`Select ${load.loadNumber || 'load'}`}
+                    onClick={stopRowNav}
+                    onChange={onToggle}
+                />
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold text-[#0e1726] dark:text-white-light">{load.loadNumber || '—'}</p>
+                        <LoadStatusBadge status={load.status} />
+                    </div>
+                    <p className="mt-2 text-sm font-semibold text-[#0e1726] dark:text-white-light">
+                        <LoadRouteNowrap
+                            originCity={load.originCity}
+                            originState={load.originState}
+                            destinationCity={load.destinationCity}
+                            destinationState={load.destinationState}
+                        />
                     </p>
+                    <p className="mt-1 text-xs text-[#888ea8]">
+                        Agent {agentLabel(load.agentCode)} · {driverLabel(load.driverName)}
+                    </p>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                        {showFinancials ? <span className="text-xs font-semibold text-primary">RPM {formatRpmPlain(load.rpm)}</span> : <span />}
+                        {canDelete ? (
+                            <button
+                                type="button"
+                                className="text-[#e7515a] disabled:opacity-40"
+                                aria-label="Delete load"
+                                disabled={deletePending}
+                                onClick={(event) => {
+                                    stopRowNav(event);
+                                    onDelete();
+                                }}
+                            >
+                                <IconTrashLines className="h-4 w-4" />
+                            </button>
+                        ) : null}
+                    </div>
                 </div>
-                <StatusHoverSelect value={load.status} disabled={pending} label={`Status for ${load.loadNumber || 'load'}`} onChange={onStatus} />
-            </div>
-            <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                <div>
-                    <dt className="text-white-dark">Agent</dt>
-                    <dd className="font-semibold text-black dark:text-white-light">{agentLabel(load.agentCode)}</dd>
-                </div>
-                <div>
-                    <dt className="text-white-dark">Driver</dt>
-                    <dd className="font-semibold text-black dark:text-white-light">{driverLabel(load.driverName)}</dd>
-                </div>
-                <div>
-                    <dt className="text-white-dark">Pickup</dt>
-                    <dd className="font-semibold text-black dark:text-white-light">{formatAppointment(load.pickupDate, load.pickupAt)}</dd>
-                </div>
-                <div>
-                    <dt className="text-white-dark">Delivery</dt>
-                    <dd className="font-semibold text-black dark:text-white-light">{formatAppointment(load.deliveryDate, load.deliveryAt)}</dd>
-                </div>
-                <div>
-                    <dt className="text-white-dark">RPM</dt>
-                    <dd>
-                        <RpmValue rpm={load.rpm} />
-                    </dd>
-                </div>
-                <div>
-                    <dt className="text-white-dark">POD</dt>
-                    <dd>
-                        <PodMark load={load} />
-                    </dd>
-                </div>
-            </dl>
-            <div className="mt-4 flex items-center justify-between gap-3">
-                <DispatchToggle value={load.dispatchStatus} disabled={pending} label={`Dispatch for ${load.loadNumber || 'load'}`} onChange={onDispatch} />
-                {load.rateConfirmationId ? <ViewPdfButton documentId={load.rateConfirmationId} compact /> : <span className="text-sm text-white-dark">No rate con</span>}
             </div>
         </div>
     );

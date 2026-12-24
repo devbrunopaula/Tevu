@@ -24,6 +24,23 @@ export type FuelPurchaseRecord = {
     fuelType: FuelType;
 } & FuelPurchaseReceiptMetadata;
 
+/** JSON-safe fuel row for server → client Reports (Date becomes an ISO string). */
+export type SerializedFuelPurchase = Omit<FuelPurchaseRecord, 'purchasedAt'> & { purchasedAt: string };
+
+export function hydrateFuelPurchases(rows: readonly SerializedFuelPurchase[]): FuelPurchaseRecord[] {
+    return rows.map((row) => ({
+        ...row,
+        purchasedAt: new Date(row.purchasedAt),
+    }));
+}
+
+export function serializeFuelPurchases(rows: readonly FuelPurchaseRecord[]): SerializedFuelPurchase[] {
+    return rows.map((row) => ({
+        ...row,
+        purchasedAt: row.purchasedAt.toISOString(),
+    }));
+}
+
 export type FuelSnapshotPeriod = 'week' | 'month' | 'last_month' | '30_days' | 'ytd';
 
 export const FUEL_SNAPSHOT_PERIOD_OPTIONS: { value: FuelSnapshotPeriod; label: string }[] = [

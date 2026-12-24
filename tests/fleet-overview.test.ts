@@ -161,7 +161,7 @@ test('fleet overview dashboard renders core sections and TevuLoader usage', () =
     assert.match(read('styles/tailwind.css'), /\.fleet-kpi-value,\s*\n\s*\.fleet-kpi-delivered \.fleet-kpi-value \{[^}]*top: 67px/);
     const loads = read('components/dashboard/fleet-overview/fleet-latest-loads.tsx');
     assert.match(loads, /table-hover/);
-    assert.match(loads, /table-fixed/);
+    assert.match(loads, /<table className="table-hover w-full/);
     assert.match(loads, /fleet-loads-table/);
     assert.match(loads, /fleet-loads-route/);
     assert.doesNotMatch(loads, /lg:block/);
@@ -189,10 +189,12 @@ test('fleet overview component renders tenant metrics snapshot', () => {
             createElement(Provider, { store: reduxStore() } as never, createElement(ComponentsDashboardFleetOverview, { metrics, showBreadcrumb: true })),
         ),
     );
-    assert.match(html, /Trucks in Route/);
+    // Solo owner-operator (fleet size 1) sees Rate per Mile instead of Trucks in Route.
+    assert.match(html, /Rate per Mile/);
+    assert.match(html, /data-kpi-card="rate-per-mile"/);
     assert.match(html, /Profit Map/);
     assert.match(html, /\/profit-map\?state=FL/);
-    assert.match(html, /Avg RPM/);
+    assert.match(html, /Cost per Mile/);
     assert.match(html, /Fuel Cost/);
     assert.match(html, /Latest Loads/);
     assert.match(html, /Profitability/);
@@ -265,8 +267,14 @@ test('fleet overview container queries keep two-column desktop layout with sideb
     const css = read('styles/tailwind.css');
     assert.match(css, /@container fleet \(min-width: 920px\)/);
     assert.doesNotMatch(css, /@container fleet \(min-width: 1100px\)/);
-    assert.match(css, /\.fleet-span-side \{[^}]*grid-column: span 4/);
-    assert.match(css, /\.fleet-span-main \{[^}]*grid-column: span 8/);
+    const wideBlock = css.slice(css.indexOf('@container fleet (min-width: 920px)'));
+    assert.match(wideBlock, /\.fleet-span-side \{[^}]*grid-column: 2/);
+    assert.match(wideBlock, /\.fleet-span-main \{[^}]*grid-column: 1/);
+    assert.match(css, /@container fleet \(min-width: 1240px\)/);
+    const ipadBlock = css.slice(css.indexOf('@container fleet (min-width: 920px)'), css.indexOf('@container fleet (min-width: 1240px)'));
+    assert.match(ipadBlock, /\.fleet-span-revenue \{[^}]*grid-column: span 12/);
+    const desktopBlock = css.slice(css.indexOf('@container fleet (min-width: 1240px)'));
+    assert.match(desktopBlock, /\.fleet-span-revenue \{[^}]*grid-column: span 4/);
     assert.match(css, /@container kpi \(min-width: 620px\)/);
     const kpi = read('components/dashboard/fleet-overview/fleet-kpi-row.tsx');
     assert.match(kpi, /const WIDE_KPI_QUERY = 620;/);

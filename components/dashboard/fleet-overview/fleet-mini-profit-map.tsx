@@ -1,6 +1,5 @@
 'use client';
 
-import IconCaretDown from '@/components/icon/icon-caret-down';
 import IconMapPin from '@/components/icon/icon-map-pin';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -11,6 +10,20 @@ const TONE_FILL: Record<Exclude<FleetStateProfitTone, 'empty'>, string> = {
     strong: '#00AB55',
     average: '#E2A03F',
     weak: '#E7515A',
+};
+
+const TONE_LABEL: Record<FleetStateProfitTone, string> = {
+    strong: 'Strong',
+    average: 'Average',
+    weak: 'Weak',
+    empty: 'No loads',
+};
+
+const TONE_BADGE_CLASS: Record<FleetStateProfitTone, string> = {
+    strong: 'bg-[#00AB55]/15 text-[#00AB55]',
+    average: 'bg-[#E2A03F]/15 text-[#B45309] dark:text-[#E2A03F]',
+    weak: 'bg-[#E7515A]/15 text-[#E7515A]',
+    empty: 'bg-[#E0E6ED] text-[#64748b] dark:bg-[#253554] dark:text-[#94a3b8]',
 };
 
 const STATE_NAMES: Record<string, string> = {
@@ -66,7 +79,11 @@ const STATE_NAMES: Record<string, string> = {
 
 export default function FleetMiniProfitMap({ states }: { states: FleetStateProfit[] }) {
     const byCode = new Map(states.map((state) => [state.code, state]));
-    const [zoom, setZoom] = useState(1);
+    const [hoveredCode, setHoveredCode] = useState<string | null>(null);
+
+    const hoveredProfit = hoveredCode ? byCode.get(hoveredCode) : undefined;
+    const hoveredTone: FleetStateProfitTone = hoveredCode ? stateProfitTone(hoveredProfit?.avgRpm ?? null) : 'empty';
+    const hoveredName = hoveredCode ? STATE_NAMES[hoveredCode] ?? hoveredCode : null;
 
     return (
         <div className="panel flex h-full min-h-[240px] flex-col border border-[#e0e6ed] !p-0 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
@@ -79,62 +96,73 @@ export default function FleetMiniProfitMap({ states }: { states: FleetStateProfi
                     More
                 </Link>
             </div>
-            <div className="relative flex flex-1 flex-col bg-[#fbfcff] px-3 pb-12 pt-2 dark:bg-[#0e1726]/40">
-                <div className="overflow-hidden">
-                <svg viewBox={US_MAP_VIEW_BOX} className="mx-auto h-[148px] w-full origin-center lg:h-[168px]" style={{ transform: `scale(${zoom})` }} role="img" aria-label="United States profit map">
-                    {US_CONTIGUOUS_STATE_PATHS.map((state) => {
-                        const profit = byCode.get(state.code);
-                        const tone = stateProfitTone(profit?.avgRpm ?? null);
-                        const name = STATE_NAMES[state.code] ?? state.code;
-                        const fill = tone === 'empty' ? undefined : TONE_FILL[tone];
-                        return (
-                            <a key={state.code} href={`/profit-map?state=${state.code}`} aria-label={`${name} (${state.code})`}>
-                                <path
-                                    d={state.d}
-                                    fill={fill}
-                                    className={tone === 'empty' ? 'fill-[#E0E6ED] dark:fill-[#253554]' : undefined}
-                                    stroke="#ffffff"
-                                    strokeWidth={1.2}
-                                    strokeLinejoin="round"
-                                />
-                            </a>
-                        );
-                    })}
-                </svg>
+            <div
+                className="relative flex flex-1 flex-col justify-between bg-[#fbfcff] px-3 pb-3 pt-2 dark:bg-[#0e1726]/40"
+                onMouseLeave={() => setHoveredCode(null)}
+            >
+                {hoveredCode && hoveredName ? (
+                    <div
+                        role="status"
+                        className="pointer-events-none absolute right-3 top-2.5 z-10 rounded-lg border border-[#e0e6ed] bg-white/95 px-2.5 py-1.5 shadow-md backdrop-blur-sm dark:border-[#1b2e4b] dark:bg-[#0e1726]/95"
+                    >
+                        <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-[#0e1726] dark:text-white-light">
+                                {hoveredName} ({hoveredCode})
+                            </span>
+                            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none ${TONE_BADGE_CLASS[hoveredTone]}`}>
+                                {TONE_LABEL[hoveredTone]}
+                            </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] font-semibold tabular-nums text-[#506690] dark:text-[#888ea8]">
+                            {hoveredProfit && hoveredProfit.loadCount > 0 ? (
+                                <>
+                                    {hoveredProfit.avgRpm != null ? `$${hoveredProfit.avgRpm.toFixed(2)}/mi avg` : 'No RPM'}
+                                    {' · '}
+                                    {hoveredProfit.loadCount} {hoveredProfit.loadCount === 1 ? 'load' : 'loads'}
+                                </>
+                            ) : (
+                                'No loads in this period'
+                            )}
+                        </p>
+                    </div>
+                ) : null}
+
+                <div className="flex flex-1 items-center justify-center py-1">
+                    <svg viewBox={US_MAP_VIEW_BOX} preserveAspectRatio="xMidYMid meet" className="h-auto max-h-[210px] w-full" role="img" aria-label="United States profit map">
+                        {US_CONTIGUOUS_STATE_PATHS.map((state) => {
+                            const profit = byCode.get(state.code);
+                            const tone = stateProfitTone(profit?.avgRpm ?? null);
+                            const name = STATE_NAMES[state.code] ?? state.code;
+                            const fill = tone === 'empty' ? undefined : TONE_FILL[tone];
+                            const isHovered = hoveredCode === state.code;
+                            return (
+                                <a
+                                    key={state.code}
+                                    href={`/profit-map?state=${state.code}`}
+                                    aria-label={`${name} (${state.code})`}
+                                    onMouseEnter={() => setHoveredCode(state.code)}
+                                    onFocus={() => setHoveredCode(state.code)}
+                                    onBlur={() => setHoveredCode((cur) => (cur === state.code ? null : cur))}
+                                >
+                                    <path
+                                        d={state.d}
+                                        fill={fill}
+                                        className={`cursor-pointer transition-opacity duration-150 ${tone === 'empty' ? 'fill-[#E0E6ED] hover:fill-[#cbd5e1] dark:fill-[#253554] dark:hover:fill-[#33486f]' : 'hover:opacity-85'}`}
+                                        stroke={isHovered ? '#001C56' : '#ffffff'}
+                                        strokeWidth={isHovered ? 2 : 1.2}
+                                        strokeLinejoin="round"
+                                    />
+                                </a>
+                            );
+                        })}
+                    </svg>
                 </div>
-                <ul className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-semibold text-[#64748b]">
+                <ul className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-semibold text-[#64748b]">
                     <LegendDot className="bg-[#00AB55]" label="Strong" />
                     <LegendDot className="bg-[#E2A03F]" label="Average" />
                     <LegendDot className="bg-[#E7515A]" label="Weak" />
                     <LegendDot className="bg-[#E0E6ED]" label="No loads" />
                 </ul>
-                <div className="absolute bottom-3 left-3">
-                    <button
-                        type="button"
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E0E6ED] bg-white px-2.5 py-1 text-xs font-semibold text-[#506690] shadow-sm dark:border-[#1b2e4b] dark:bg-[#0e1726]"
-                    >
-                        This month
-                        <IconCaretDown className="h-3.5 w-3.5 opacity-70" />
-                    </button>
-                </div>
-                <div className="absolute bottom-3 right-3 inline-flex overflow-hidden rounded-lg border border-[#E0E6ED] bg-white shadow-sm dark:border-[#1b2e4b] dark:bg-[#0e1726]">
-                    <button
-                        type="button"
-                        className="px-2.5 py-1 text-sm font-bold text-[#506690] hover:bg-[#F4F6FB] dark:hover:bg-[#1b2e4b]"
-                        aria-label="Zoom in"
-                        onClick={() => setZoom((value) => Math.min(2.2, Number((value + 0.25).toFixed(2))))}
-                    >
-                        +
-                    </button>
-                    <button
-                        type="button"
-                        className="border-l border-[#E0E6ED] px-2.5 py-1 text-sm font-bold text-[#506690] hover:bg-[#F4F6FB] dark:border-[#1b2e4b] dark:hover:bg-[#1b2e4b]"
-                        aria-label="Zoom out"
-                        onClick={() => setZoom((value) => Math.max(1, Number((value - 0.25).toFixed(2))))}
-                    >
-                        −
-                    </button>
-                </div>
             </div>
         </div>
     );

@@ -67,7 +67,7 @@ export function FleetPeriodButton({
         <div className="dropdown inline-flex">
             <Dropdown
                 offset={[0, 4]}
-                placement="bottom-start"
+                placement="bottom-end"
                 btnClassName={periodTriggerClass}
                 closeOnContentClick
                 ariaLabel={ariaLabel ?? label}
@@ -113,7 +113,7 @@ export function FleetChartSlot({
     height: number;
     series: ApexOptions['series'];
     options: ApexOptions;
-    type: 'donut' | 'bar' | 'line';
+    type: 'donut' | 'bar' | 'line' | 'area';
     chartKey: string;
     emptyLabel?: string;
 }) {

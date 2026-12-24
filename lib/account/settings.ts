@@ -1,4 +1,5 @@
 import type { AppRole } from '@/lib/auth/access';
+import { clampSidebarIdleSeconds } from '@/lib/navigation/sidebar-idle';
 import { isLayoutDirection, isLayoutStyle, isNavbarType, isNavigationPosition, isRouterTransition, layoutFromRow, type LayoutPreferences } from '@/lib/theme/layout';
 import { effectiveTheme, isThemePreference, type ThemePreference } from '@/lib/theme/preference';
 
@@ -71,6 +72,7 @@ export type PreferenceRowUpdate = {
     direction?: LayoutPreferences['direction'];
     navbar_type?: LayoutPreferences['navbarType'];
     router_transition?: LayoutPreferences['routerTransition'];
+    sidebar_idle_seconds?: number;
 };
 
 type Ok<T> = { ok: true; value: T };
@@ -225,6 +227,7 @@ export function preferencesFromRow(
         direction?: string | null;
         navbar_type?: string | null;
         router_transition?: string | null;
+        sidebar_idle_seconds?: number | null;
     } | null | undefined,
     fallback: { theme: ThemePreference | null; language: ProfileLanguage },
 ): PreferenceSettings {
@@ -389,6 +392,15 @@ export function preferencePatch(input: Partial<PreferenceSettings>): Result<Pref
             return { ok: false, error: 'Choose a router transition.' };
         }
         value.router_transition = input.routerTransition;
+    }
+    if ('sidebarIdleSeconds' in input) {
+        if (typeof input.sidebarIdleSeconds !== 'number' || !Number.isInteger(input.sidebarIdleSeconds)) {
+            return { ok: false, error: 'Enter idle seconds between 5 and 600.' };
+        }
+        if (input.sidebarIdleSeconds < 5 || input.sidebarIdleSeconds > 600) {
+            return { ok: false, error: 'Enter idle seconds between 5 and 600.' };
+        }
+        value.sidebar_idle_seconds = input.sidebarIdleSeconds;
     }
 
     return { ok: true, value };

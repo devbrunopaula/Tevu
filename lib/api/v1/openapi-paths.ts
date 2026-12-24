@@ -1,0 +1,568 @@
+const json = 'application/json';
+
+export const openApiPaths = {
+    '/': {
+        get: {
+            tags: ['System'],
+            operationId: 'getApiStatus',
+            summary: 'API status',
+            description: 'Health and discovery payload for the Tevu Public API. No authentication required.',
+            security: [],
+            'x-status': 'live',
+            responses: {
+                '200': {
+                    description: 'API is operational.',
+                    content: { [json]: { schema: { $ref: '#/components/schemas/ApiStatus' } } },
+                },
+            },
+        },
+    },
+    '/openapi.json': {
+        get: {
+            tags: ['System'],
+            operationId: 'getOpenApiSpec',
+            summary: 'OpenAPI document',
+            description: 'Machine-readable OpenAPI 3.1 specification for this API.',
+            security: [],
+            'x-status': 'live',
+            responses: {
+                '200': {
+                    description: 'OpenAPI 3.1 JSON document.',
+                    content: { [json]: { schema: { type: 'object' } } },
+                },
+            },
+        },
+    },
+    '/loads': {
+        get: {
+            tags: ['Loads'],
+            operationId: 'listLoads',
+            summary: 'List loads',
+            description: 'List loads for the company that owns the API key. Requires `loads:read`.',
+            'x-status': 'live',
+            parameters: [
+                { name: 'status', in: 'query', schema: { type: 'string', enum: ['booked', 'picked_up', 'in_route', 'delivered', 'settled'] } },
+                { name: 'pickup_from', in: 'query', schema: { type: 'string', format: 'date' } },
+                { name: 'pickup_to', in: 'query', schema: { type: 'string', format: 'date' } },
+                { name: 'delivery_from', in: 'query', schema: { type: 'string', format: 'date' } },
+                { name: 'delivery_to', in: 'query', schema: { type: 'string', format: 'date' } },
+                { name: 'load_number', in: 'query', schema: { type: 'string' } },
+                { name: 'page', in: 'query', schema: { type: 'integer', default: 1, minimum: 1 } },
+                { name: 'per_page', in: 'query', schema: { type: 'integer', default: 25, minimum: 1, maximum: 100 } },
+            ],
+            responses: {
+                '200': { description: 'A page of loads.', content: { [json]: { schema: { $ref: '#/components/schemas/LoadList' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '429': { $ref: '#/components/responses/RateLimited' },
+                '503': { description: 'API traffic is paused globally.', content: { [json]: { schema: { $ref: '#/components/schemas/Error' } } } },
+            },
+        },
+        post: {
+            tags: ['Loads'],
+            operationId: 'createLoad',
+            summary: 'Create a load',
+            description: 'Create a load for the company that owns the API key. Requires `loads:write`.',
+            'x-status': 'live',
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/LoadWrite' } } } },
+            responses: {
+                '201': { description: 'Load created.', content: { [json]: { schema: { $ref: '#/components/schemas/LoadEnvelope' } } } },
+                '400': { description: 'The body did not match the schema.', content: { [json]: { schema: { $ref: '#/components/schemas/Error' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '429': { $ref: '#/components/responses/RateLimited' },
+            },
+        },
+    },
+    '/loads/{id}': {
+        get: {
+            tags: ['Loads'],
+            operationId: 'getLoad',
+            summary: 'Get a load',
+            description: 'Load details. A load owned by another company is not found. Requires `loads:read`.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            responses: {
+                '200': { description: 'Load details.', content: { [json]: { schema: { $ref: '#/components/schemas/LoadEnvelope' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+        patch: {
+            tags: ['Loads'],
+            operationId: 'updateLoad',
+            summary: 'Update a load',
+            description: 'Update status or other load fields. Requires `loads:write`.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/LoadWrite' } } } },
+            responses: {
+                '200': { description: 'Updated load.', content: { [json]: { schema: { $ref: '#/components/schemas/LoadEnvelope' } } } },
+                '400': { description: 'Invalid fields.', content: { [json]: { schema: { $ref: '#/components/schemas/Error' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+    },
+    '/loads/{id}/documents': {
+        get: {
+            tags: ['Loads', 'Documents'],
+            operationId: 'listLoadDocuments',
+            summary: 'List load documents',
+            description: 'Documents on a load, each with a short-lived download URL. Requires `documents:read`.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            responses: {
+                '200': { description: 'Documents and download links.', content: { [json]: { schema: { $ref: '#/components/schemas/DocumentList' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+        post: {
+            tags: ['Loads', 'Documents'],
+            operationId: 'createLoadDocument',
+            summary: 'Upload a load document',
+            description: 'Attach a document to a load. Send JSON or multipart form data. Requires `documents:write`.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            requestBody: {
+                required: true,
+                content: {
+                    [json]: { schema: { $ref: '#/components/schemas/DocumentCreateJson' } },
+                    'multipart/form-data': {
+                        schema: {
+                            type: 'object',
+                            required: ['file'],
+                            properties: {
+                                file: { type: 'string', format: 'binary' },
+                                doc_type: { type: 'string', enum: ['rate_confirmation', 'bol', 'pod', 'other'] },
+                            },
+                        },
+                    },
+                },
+            },
+            responses: {
+                '201': { description: 'Document stored.', content: { [json]: { schema: { $ref: '#/components/schemas/DocumentEnvelope' } } } },
+                '400': { description: 'Invalid file or fields.', content: { [json]: { schema: { $ref: '#/components/schemas/Error' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+    },
+    '/fuel/entries': {
+        get: {
+            tags: ['Fuel'],
+            operationId: 'listFuelEntries',
+            summary: 'List fuel entries',
+            description: 'Fuel purchases for mileage and IFTA. Requires `fuel:read`.',
+            'x-status': 'planned',
+            parameters: [
+                { name: 'from', in: 'query', schema: { type: 'string', format: 'date' } },
+                { name: 'to', in: 'query', schema: { type: 'string', format: 'date' } },
+                { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+            ],
+            responses: {
+                '200': {
+                    description: 'Fuel entries.',
+                    content: {
+                        [json]: {
+                            schema: {
+                                type: 'object',
+                                properties: {
+                                    data: { type: 'array', items: { $ref: '#/components/schemas/FuelEntry' } },
+                                },
+                            },
+                        },
+                    },
+                },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+            },
+        },
+        post: {
+            tags: ['Fuel'],
+            operationId: 'createFuelEntry',
+            summary: 'Create a fuel entry',
+            description: 'Record a fuel purchase. Requires `fuel:write`.',
+            'x-status': 'planned',
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/FuelEntryWrite' } } } },
+            responses: {
+                '201': {
+                    description: 'Entry created.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/FuelEntry' } } } } },
+                },
+            },
+        },
+    },
+    '/fuel/receipts/scan': {
+        post: {
+            tags: ['Fuel'],
+            operationId: 'scanFuelReceipt',
+            summary: 'Scan a fuel receipt',
+            description: 'Upload a receipt image or PDF for OCR extraction. Requires `fuel:write`.',
+            'x-status': 'planned',
+            requestBody: {
+                required: true,
+                content: {
+                    'multipart/form-data': {
+                        schema: {
+                            type: 'object',
+                            required: ['file'],
+                            properties: { file: { type: 'string', format: 'binary' } },
+                        },
+                    },
+                },
+            },
+            responses: {
+                '202': {
+                    description: 'Scan accepted.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/FuelReceiptScan' } } } } },
+                },
+                '422': { $ref: '#/components/responses/Unprocessable' },
+            },
+        },
+    },
+    '/fuel/mileage-summary': {
+        get: {
+            tags: ['Fuel'],
+            operationId: 'getFuelMileageSummary',
+            summary: 'Fuel and mileage summary',
+            description: 'Aggregated MPG and gallons by state for a date range. Requires `fuel:read`.',
+            'x-status': 'planned',
+            parameters: [
+                { name: 'from', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+                { name: 'to', in: 'query', required: true, schema: { type: 'string', format: 'date' } },
+            ],
+            responses: {
+                '200': {
+                    description: 'Summary statistics.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/FuelMileageSummary' } } } } },
+                },
+            },
+        },
+    },
+    '/eld/imports/csv': {
+        post: {
+            tags: ['ELD Ingestion'],
+            operationId: 'importEldCsv',
+            summary: 'Import FMCSA ELD CSV',
+            description:
+                'Import a universal FMCSA 49 CFR 395 CSV export from any certified ELD. Requires `eld:write`.',
+            'x-status': 'planned',
+            requestBody: {
+                required: true,
+                content: {
+                    'multipart/form-data': {
+                        schema: {
+                            type: 'object',
+                            required: ['file'],
+                            properties: { file: { type: 'string', format: 'binary' } },
+                        },
+                    },
+                },
+            },
+            responses: {
+                '202': {
+                    description: 'Import queued.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/EldImport' } } } } },
+                },
+                '422': { $ref: '#/components/responses/Unprocessable' },
+            },
+        },
+    },
+    '/eld/imports/pdf': {
+        post: {
+            tags: ['ELD Ingestion'],
+            operationId: 'importEldPdf',
+            summary: 'Import ELD log PDF',
+            description: 'Import an 8–14 day ELD log PDF for mileage reconciliation. Requires `eld:write`.',
+            'x-status': 'planned',
+            requestBody: {
+                required: true,
+                content: {
+                    'multipart/form-data': {
+                        schema: {
+                            type: 'object',
+                            required: ['file'],
+                            properties: { file: { type: 'string', format: 'binary' } },
+                        },
+                    },
+                },
+            },
+            responses: {
+                '202': {
+                    description: 'Import queued.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/EldImport' } } } } },
+                },
+                '422': { $ref: '#/components/responses/Unprocessable' },
+            },
+        },
+    },
+    '/eld/imports': {
+        get: {
+            tags: ['ELD Ingestion'],
+            operationId: 'listEldImports',
+            summary: 'List ELD imports',
+            description: 'Recent CSV and PDF import jobs. Requires `eld:write`.',
+            'x-status': 'planned',
+            responses: {
+                '200': {
+                    description: 'Import jobs.',
+                    content: {
+                        [json]: {
+                            schema: {
+                                type: 'object',
+                                properties: { data: { type: 'array', items: { $ref: '#/components/schemas/EldImport' } } },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+    '/eld/state-mileage': {
+        get: {
+            tags: ['ELD Ingestion'],
+            operationId: 'getEldStateMileage',
+            summary: 'State mileage from ELD',
+            description: 'State-by-state miles for a quarter derived from imported logs. Requires `eld:write`.',
+            'x-status': 'planned',
+            parameters: [{ name: 'quarter', in: 'query', required: true, schema: { type: 'string', pattern: '^\\d{4}-Q[1-4]$' } }],
+            responses: {
+                '200': {
+                    description: 'Mileage by state.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/EldStateMileage' } } } } },
+                },
+            },
+        },
+    },
+    '/ifta/reports': {
+        get: {
+            tags: ['IFTA'],
+            operationId: 'listIftaReports',
+            summary: 'List IFTA reports',
+            description: 'Quarterly IFTA report summaries. Requires `ifta:read`.',
+            'x-status': 'planned',
+            responses: {
+                '200': {
+                    description: 'Reports.',
+                    content: {
+                        [json]: {
+                            schema: {
+                                type: 'object',
+                                properties: { data: { type: 'array', items: { $ref: '#/components/schemas/IftaReport' } } },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+    '/ifta/reports/{quarter}': {
+        get: {
+            tags: ['IFTA'],
+            operationId: 'getIftaReport',
+            summary: 'Get IFTA report',
+            description: 'Detailed quarterly IFTA report. Requires `ifta:read`.',
+            'x-status': 'planned',
+            parameters: [{ name: 'quarter', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{4}-Q[1-4]$' } }],
+            responses: {
+                '200': {
+                    description: 'Report detail.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/IftaReport' } } } } },
+                },
+            },
+        },
+    },
+    '/ifta/tax-rates': {
+        get: {
+            tags: ['IFTA'],
+            operationId: 'listIftaTaxRates',
+            summary: 'IFTA tax rates',
+            description: 'Published tax rates by state and quarter. Requires `ifta:read`.',
+            'x-status': 'planned',
+            parameters: [{ name: 'quarter', in: 'query', schema: { type: 'string', pattern: '^\\d{4}-Q[1-4]$' } }],
+            responses: {
+                '200': {
+                    description: 'Tax rates.',
+                    content: {
+                        [json]: {
+                            schema: {
+                                type: 'object',
+                                properties: { data: { type: 'array', items: { $ref: '#/components/schemas/IftaTaxRate' } } },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+    '/ifta/filings/{quarter}/export': {
+        post: {
+            tags: ['IFTA'],
+            operationId: 'exportIftaFiling',
+            summary: 'Export IFTA filing package',
+            description: 'Generate a filing export for the given quarter. Requires `ifta:read`.',
+            'x-status': 'planned',
+            parameters: [{ name: 'quarter', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{4}-Q[1-4]$' } }],
+            responses: {
+                '200': {
+                    description: 'Signed download URL for the export.',
+                    content: {
+                        [json]: {
+                            schema: {
+                                type: 'object',
+                                properties: {
+                                    data: {
+                                        type: 'object',
+                                        properties: {
+                                            download_url: { type: 'string', format: 'uri' },
+                                            expires_at: { type: 'string', format: 'date-time' },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+    '/settlements': {
+        get: {
+            tags: ['Settlements'],
+            operationId: 'listSettlements',
+            summary: 'List settlements',
+            description: 'Driver settlement periods. Requires `settlements:read`.',
+            'x-status': 'planned',
+            responses: {
+                '200': {
+                    description: 'Settlements.',
+                    content: {
+                        [json]: {
+                            schema: {
+                                type: 'object',
+                                properties: { data: { type: 'array', items: { $ref: '#/components/schemas/Settlement' } } },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+    '/settlements/deductions': {
+        get: {
+            tags: ['Settlements'],
+            operationId: 'listSettlementDeductions',
+            summary: 'List settlement deductions',
+            description: 'Recurring and one-off deduction templates. Requires `settlements:read`.',
+            'x-status': 'planned',
+            responses: {
+                '200': {
+                    description: 'Deductions.',
+                    content: {
+                        [json]: {
+                            schema: {
+                                type: 'object',
+                                properties: { data: { type: 'array', items: { $ref: '#/components/schemas/SettlementDeduction' } } },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+    '/settlements/{id}': {
+        get: {
+            tags: ['Settlements'],
+            operationId: 'getSettlement',
+            summary: 'Get settlement',
+            description: 'Settlement detail including line items. Requires `settlements:read`.',
+            'x-status': 'planned',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            responses: {
+                '200': {
+                    description: 'Settlement.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/Settlement' } } } } },
+                },
+            },
+        },
+    },
+    '/settlements/{id}/approve': {
+        post: {
+            tags: ['Settlements'],
+            operationId: 'approveSettlement',
+            summary: 'Approve settlement',
+            description: 'Mark a settlement as approved for payout. Requires `settlements:approve`.',
+            'x-status': 'planned',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            responses: {
+                '200': {
+                    description: 'Approved settlement.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/Settlement' } } } } },
+                },
+            },
+        },
+    },
+    '/webhooks': {
+        get: {
+            tags: ['Webhooks'],
+            operationId: 'listWebhooks',
+            summary: 'List webhooks',
+            description: 'Configured outbound webhook endpoints. Requires `webhooks:manage`.',
+            'x-status': 'planned',
+            responses: {
+                '200': {
+                    description: 'Webhooks.',
+                    content: {
+                        [json]: {
+                            schema: {
+                                type: 'object',
+                                properties: { data: { type: 'array', items: { $ref: '#/components/schemas/Webhook' } } },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        post: {
+            tags: ['Webhooks'],
+            operationId: 'createWebhook',
+            summary: 'Create webhook',
+            description: 'Subscribe to Tevu events at your HTTPS URL. Requires `webhooks:manage`.',
+            'x-status': 'planned',
+            requestBody: { required: true, content: { [json]: { schema: { $ref: '#/components/schemas/WebhookCreate' } } } },
+            responses: {
+                '201': {
+                    description: 'Webhook created; signing secret shown once.',
+                    content: {
+                        [json]: {
+                            schema: {
+                                type: 'object',
+                                properties: {
+                                    data: { $ref: '#/components/schemas/Webhook' },
+                                    secret: { type: 'string' },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+    '/webhooks/{id}': {
+        delete: {
+            tags: ['Webhooks'],
+            operationId: 'deleteWebhook',
+            summary: 'Delete webhook',
+            description: 'Remove a webhook subscription. Requires `webhooks:manage`.',
+            'x-status': 'planned',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            responses: {
+                '204': { description: 'Webhook deleted.' },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+    },
+} as const;

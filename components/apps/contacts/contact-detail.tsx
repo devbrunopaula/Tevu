@@ -163,18 +163,14 @@ export function ContactDetail({ bundle }: { bundle: ContactBundle }) {
 
     return (
         <div>
-            <ul className="flex space-x-2 rtl:space-x-reverse">
-                <li>
-                    <Link href="/contacts" className="text-primary hover:underline">
-                        Contacts
-                    </Link>
-                </li>
-                <li className="before:content-['/'] ltr:before:mr-2 rtl:before:ml-2">
-                    <span>{contact.fullName}</span>
-                </li>
-            </ul>
+            <div className="tevu-page-header">
+                <Link href="/contacts" className="tevu-page-back">
+                    ← Back to Contacts
+                </Link>
+                <h1 className="tevu-page-title">{contact.fullName}</h1>
+            </div>
             {banner ? <p className="mt-4 text-sm text-danger">{banner}</p> : null}
-            <div className="pt-5">
+            <div>
                 <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-3 xl:grid-cols-4">
                     <div className="panel">
                         <div className="mb-5 flex items-center justify-between">

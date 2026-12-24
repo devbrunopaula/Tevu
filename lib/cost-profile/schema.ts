@@ -6,31 +6,22 @@ import type { CostProfileMode, CostProfileRecord } from '@/lib/cost-profile/type
 const nonNegative = z.number().finite().min(0);
 const positive = z.number().finite().positive();
 
-const baseFieldSchema = z.object({
-    fuelPricePerGallon: positive.max(20),
-    fuelMpg: positive.max(50),
+const monthlyFieldSchema = z.object({
+    mode: z.literal('fleet').optional(),
+    monthlyMiles: positive.max(1_000_000),
+    truckTrailerPaymentMonthly: nonNegative.max(1_000_000),
+    insuranceMonthly: nonNegative.max(1_000_000),
+    licensePlatesMonthly: nonNegative.max(1_000_000),
+    permitsPrepassMonthly: nonNegative.max(1_000_000),
+    fuelMonthly: nonNegative.max(1_000_000),
+    foodMonthly: nonNegative.max(1_000_000),
+    freightCostsMonthly: nonNegative.max(1_000_000),
+    maintenanceTiresMonthly: nonNegative.max(1_000_000),
+    miscVariableMonthly: nonNegative.max(1_000_000),
     targetMarginPercent: z.number().finite().min(0).max(60),
 });
 
-const fleetFieldSchema = baseFieldSchema.extend({
-    mode: z.literal('fleet'),
-    estimatedAnnualMiles: positive.max(5_000_000),
-    insuranceMonthly: nonNegative.max(1_000_000),
-    permitsAnnual: nonNegative.max(1_000_000),
-    truckTrailerPaymentMonthly: nonNegative.max(1_000_000),
-    eldSoftwareMonthly: nonNegative.max(1_000_000),
-    maintenancePerMile: nonNegative.max(100),
-    tiresPerMile: nonNegative.max(100),
-    driverPayPerMile: nonNegative.max(100),
-    soloAllOtherPerMile: nonNegative.max(100).optional(),
-});
-
-const soloFieldSchema = baseFieldSchema.extend({
-    mode: z.literal('solo'),
-    soloAllOtherPerMile: nonNegative.max(100),
-});
-
-export const costProfilePatchSchema = z.discriminatedUnion('mode', [fleetFieldSchema, soloFieldSchema]);
+export const costProfilePatchSchema = monthlyFieldSchema;
 
 export type CostProfilePatchInput = z.infer<typeof costProfilePatchSchema>;
 
@@ -44,23 +35,25 @@ export function parseCostProfilePatch(body: unknown): { data: CostProfilePatchIn
 }
 
 export function mergeCostProfilePatch(current: CostProfileRecord, patch: CostProfilePatchInput): CostProfileRecord {
-  const next: CostProfileRecord = { ...current, mode: patch.mode, fuelPricePerGallon: patch.fuelPricePerGallon, fuelMpg: patch.fuelMpg, targetMarginPercent: patch.targetMarginPercent };
-    if (patch.mode === 'solo') {
-        next.soloAllOtherPerMile = patch.soloAllOtherPerMile;
-        return next;
-    }
-    next.estimatedAnnualMiles = patch.estimatedAnnualMiles;
-    next.insuranceMonthly = patch.insuranceMonthly;
-    next.permitsAnnual = patch.permitsAnnual;
-    next.truckTrailerPaymentMonthly = patch.truckTrailerPaymentMonthly;
-    next.eldSoftwareMonthly = patch.eldSoftwareMonthly;
-    next.maintenancePerMile = patch.maintenancePerMile;
-    next.tiresPerMile = patch.tiresPerMile;
-    next.driverPayPerMile = patch.driverPayPerMile;
-    if (patch.soloAllOtherPerMile !== undefined) {
-        next.soloAllOtherPerMile = patch.soloAllOtherPerMile;
-    }
-    return next;
+    const next: CostProfileRecord = {
+        ...current,
+        mode: 'fleet',
+        monthlyMiles: patch.monthlyMiles,
+        estimatedAnnualMiles: Math.round(patch.monthlyMiles * 12),
+        truckTrailerPaymentMonthly: patch.truckTrailerPaymentMonthly,
+        insuranceMonthly: patch.insuranceMonthly,
+        licensePlatesMonthly: patch.licensePlatesMonthly,
+        permitsPrepassMonthly: patch.permitsPrepassMonthly,
+        permitsAnnual: Math.round(patch.licensePlatesMonthly * 12 * 100) / 100,
+        eldSoftwareMonthly: patch.permitsPrepassMonthly,
+        fuelMonthly: patch.fuelMonthly,
+        foodMonthly: patch.foodMonthly,
+        freightCostsMonthly: patch.freightCostsMonthly,
+        maintenanceTiresMonthly: patch.maintenanceTiresMonthly,
+        miscVariableMonthly: patch.miscVariableMonthly,
+        targetMarginPercent: patch.targetMarginPercent,
+    };
+    return syncSoloAllOtherFromFleet(next);
 }
 
 export function syncSoloAllOtherFromFleet(profile: CostProfileRecord): CostProfileRecord {
@@ -75,17 +68,29 @@ export function mapCostProfileRow(row: Record<string, unknown> | null): CostProf
     }
     const num = (key: string, fallback: number) => {
         const value = row[key];
-        return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+        if (typeof value === 'number' && Number.isFinite(value)) return value;
+        if (typeof value === 'string' && value.trim() !== '') {
+            const parsed = Number(value);
+            if (Number.isFinite(parsed)) return parsed;
+        }
+        return fallback;
     };
-    const modeRaw = row.mode;
-    const mode: CostProfileMode = modeRaw === 'fleet' ? 'fleet' : 'solo';
+    const mode: CostProfileMode = 'fleet';
     return {
         mode,
+        monthlyMiles: num('monthly_miles', COST_PROFILE_DEFAULTS.monthlyMiles),
         estimatedAnnualMiles: num('estimated_annual_miles', COST_PROFILE_DEFAULTS.estimatedAnnualMiles),
-        insuranceMonthly: num('insurance_monthly', COST_PROFILE_DEFAULTS.insuranceMonthly),
-        permitsAnnual: num('permits_annual', COST_PROFILE_DEFAULTS.permitsAnnual),
         truckTrailerPaymentMonthly: num('truck_trailer_payment_monthly', COST_PROFILE_DEFAULTS.truckTrailerPaymentMonthly),
+        insuranceMonthly: num('insurance_monthly', COST_PROFILE_DEFAULTS.insuranceMonthly),
+        licensePlatesMonthly: num('license_plates_monthly', COST_PROFILE_DEFAULTS.licensePlatesMonthly),
+        permitsPrepassMonthly: num('permits_prepass_monthly', COST_PROFILE_DEFAULTS.permitsPrepassMonthly),
+        permitsAnnual: num('permits_annual', COST_PROFILE_DEFAULTS.permitsAnnual),
         eldSoftwareMonthly: num('eld_software_monthly', COST_PROFILE_DEFAULTS.eldSoftwareMonthly),
+        fuelMonthly: num('fuel_monthly', COST_PROFILE_DEFAULTS.fuelMonthly),
+        foodMonthly: num('food_monthly', COST_PROFILE_DEFAULTS.foodMonthly),
+        freightCostsMonthly: num('freight_costs_monthly', COST_PROFILE_DEFAULTS.freightCostsMonthly),
+        maintenanceTiresMonthly: num('maintenance_tires_monthly', COST_PROFILE_DEFAULTS.maintenanceTiresMonthly),
+        miscVariableMonthly: num('misc_variable_monthly', COST_PROFILE_DEFAULTS.miscVariableMonthly),
         fuelPricePerGallon: num('fuel_price_per_gallon', COST_PROFILE_DEFAULTS.fuelPricePerGallon),
         fuelMpg: num('fuel_mpg', COST_PROFILE_DEFAULTS.fuelMpg),
         maintenancePerMile: num('maintenance_per_mile', COST_PROFILE_DEFAULTS.maintenancePerMile),
@@ -98,12 +103,20 @@ export function mapCostProfileRow(row: Record<string, unknown> | null): CostProf
 
 export function costProfileToRow(profile: CostProfileRecord): Record<string, unknown> {
     return {
-        mode: profile.mode,
+        mode: 'fleet',
+        monthly_miles: profile.monthlyMiles,
         estimated_annual_miles: profile.estimatedAnnualMiles,
-        insurance_monthly: profile.insuranceMonthly,
-        permits_annual: profile.permitsAnnual,
         truck_trailer_payment_monthly: profile.truckTrailerPaymentMonthly,
+        insurance_monthly: profile.insuranceMonthly,
+        license_plates_monthly: profile.licensePlatesMonthly,
+        permits_prepass_monthly: profile.permitsPrepassMonthly,
+        permits_annual: profile.permitsAnnual,
         eld_software_monthly: profile.eldSoftwareMonthly,
+        fuel_monthly: profile.fuelMonthly,
+        food_monthly: profile.foodMonthly,
+        freight_costs_monthly: profile.freightCostsMonthly,
+        maintenance_tires_monthly: profile.maintenanceTiresMonthly,
+        misc_variable_monthly: profile.miscVariableMonthly,
         fuel_price_per_gallon: profile.fuelPricePerGallon,
         fuel_mpg: profile.fuelMpg,
         maintenance_per_mile: profile.maintenancePerMile,

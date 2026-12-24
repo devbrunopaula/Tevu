@@ -28,10 +28,11 @@ test('collapsible vertical sidebar width hover is inside the fine-pointer media 
     const boxedStart = css.indexOf('/* boxed-layout');
     const section = css.slice(collapsibleStart, boxedStart);
 
-    const hoverWidthIdx = section.indexOf('hover:w-[260px]');
+    const hoverWidthIdx = section.indexOf(':hover {');
+    assert.match(section, /md:w-\[100px\]/);
     const mediaIdx = section.lastIndexOf('@media (hover: hover) and (pointer: fine)', hoverWidthIdx);
-    assert.ok(hoverWidthIdx > -1, 'collapsible hover width rule exists');
-    assert.ok(mediaIdx > -1 && mediaIdx < hoverWidthIdx, 'hover:w is inside @media (hover: hover) and (pointer: fine)');
+    assert.ok(hoverWidthIdx > -1, 'collapsible hover expand rule exists');
+    assert.ok(mediaIdx > -1 && mediaIdx < hoverWidthIdx, 'hover expand is inside @media (hover: hover) and (pointer: fine)');
 });
 
 test('sidebar uses native scrolling instead of PerfectScrollbar', () => {
@@ -63,7 +64,8 @@ test('active sidebar nav item uses Tevu primary icon and wordmark navy label', (
 
 test('sidebar link taps defer mobile drawer close until after the click cycle', () => {
     const sidebar = read('components/layouts/sidebar.tsx');
-    assert.match(sidebar, /onClick=\{onSidebarNavigate\}/);
+    assert.match(sidebar, /onClick=\{onSidebarShellClick\}/);
+    assert.match(sidebar, /onSidebarNavigate\(event\)/);
     assert.match(sidebar, /requestAnimationFrame\(\(\) => \{[\s\S]*closeMobileDrawer\(\)/);
     assert.match(sidebar, /useEffect\(\(\) => \{[\s\S]*pathname[\s\S]*closeMobileDrawer\(\)/);
     const css = read('styles/tailwind.css');

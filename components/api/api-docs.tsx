@@ -1,21 +1,13 @@
 'use client';
 
-import { ApiReferenceReact } from '@scalar/api-reference-react';
-import '@scalar/api-reference-react/style.css';
+import DocsPortal from '@/components/api/docs/docs-portal';
+import ScalarApiReference from '@/components/api/docs/scalar-api-reference';
 
 export default function ApiDocs() {
     return (
-        <div className="min-h-screen bg-white">
-            <ApiReferenceReact
-                configuration={{
-                    url: '/api/v1/openapi.json',
-                    theme: 'default',
-                    hideModels: false,
-                    authentication: {
-                        preferredSecurityScheme: 'bearerAuth',
-                    },
-                }}
-            />
-        </div>
+        <>
+            <DocsPortal />
+            <ScalarApiReference />
+        </>
     );
 }

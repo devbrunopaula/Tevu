@@ -10,18 +10,31 @@ import {
     MANUAL_SIGNOUT_COOKIE,
     OTHER_DEVICE_REASON,
     secureCookie,
+    isSingleSessionDisabled,
     shouldEnforceActiveSession,
     type ActiveSessionDecision,
 } from '@/lib/auth/active-session';
 import { loadAccount } from '@/lib/auth/account';
-import { decideAccess, type AppRole } from '@/lib/auth/access';
+import { userFromAccessClaims } from '@/lib/auth/access-claims';
+import { decideAccess, isUngatedAssetPath, type AppRole } from '@/lib/auth/access';
+import { settleTwo } from '@/lib/auth/parallel-lookups';
 import { isEmailVerified } from '@/lib/auth/verified-email';
 import { avatarUrlFromMetadata, encodeForwardedSession, FORWARDED_SESSION_HEADER } from '@/lib/auth/forwarded-session';
 import { hasSupabaseAuthCookie, hintedUserFromAuthCookies, hintedUserRecord } from '@/lib/auth/session-hint';
 import { resolveVerifiedAccount } from '@/lib/auth/verified-account';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { createMiddlewareClient } from '@/lib/supabase/middleware';
+import type { User } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
+
+function publicOrigin(request: NextRequest) {
+    const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
+    const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+    if (forwardedHost) {
+        return `${forwardedProto || 'https'}://${forwardedHost}`;
+    }
+    return request.nextUrl.origin;
+}
 
 function rewriteSetup(request: NextRequest) {
     const url = request.nextUrl.clone();
@@ -48,7 +61,7 @@ function clearReplacedSession(request: NextRequest, response: NextResponse) {
 
 function respondToSessionDecision(request: NextRequest, requestHeaders: Headers, decision: ActiveSessionDecision) {
     if (decision.type === 'redirect') {
-        return clearReplacedSession(request, NextResponse.redirect(new URL(decision.location, request.url)));
+        return clearReplacedSession(request, NextResponse.redirect(new URL(decision.location, publicOrigin(request))));
     }
     if (decision.type === 'unauthorized') {
         return clearReplacedSession(
@@ -65,6 +78,9 @@ function respondToSessionDecision(request: NextRequest, requestHeaders: Headers,
 
 export async function middleware(request: NextRequest) {
     const { pathname, search } = request.nextUrl;
+    if (isUngatedAssetPath(pathname)) {
+        return NextResponse.next();
+    }
     const pathWithSearch = `${pathname}${search}`;
 
     const env = getSupabaseEnv();
@@ -90,17 +106,19 @@ export async function middleware(request: NextRequest) {
         void hintedAccount.catch(() => undefined);
     }
 
-    const enforceSession = shouldEnforceActiveSession(pathname);
+    const enforceSession = !isSingleSessionDisabled() && shouldEnforceActiveSession(pathname);
     const hintedNonce =
         enforceSession && hinted
             ? client.supabase.from('user_active_sessions').select('session_nonce').eq('user_id', hinted.id).maybeSingle()
             : null;
 
-    let user: Awaited<ReturnType<typeof client.supabase.auth.getUser>>['data']['user'] = null;
+    let user: User | null = null;
     let authVerificationUnavailable = false;
     try {
-        const verified = hinted ? await client.supabase.auth.getUser(hinted.accessToken) : await client.supabase.auth.getUser();
-        user = verified.data.user;
+        // ES256 projects verify this locally from the cached JWKS. Passing no
+        // token lets the client refresh a near-expiry session and write cookies.
+        const verified = hinted ? await client.supabase.auth.getClaims(hinted.accessToken) : await client.supabase.auth.getClaims();
+        user = userFromAccessClaims(verified.data?.claims);
         if (!user && isAuthVerificationUnavailable(verified.error)) {
             authVerificationUnavailable = true;
         }
@@ -109,21 +127,36 @@ export async function middleware(request: NextRequest) {
         authVerificationUnavailable = true;
     }
 
+    const signedInUser = user;
+    const accountPromise = signedInUser
+        ? resolveVerifiedAccount(signedInUser.id, hinted?.id ?? null, hintedAccount, () => loadAccount(client.supabase, signedInUser))
+        : null;
+
     let sessionDowngraded = false;
-    if (user && enforceSession) {
+    let prefetchedAccount: Awaited<NonNullable<typeof accountPromise>> | null | undefined;
+    if (signedInUser && enforceSession && accountPromise) {
+        if (hintedNonce && hinted?.id !== signedInUser.id) {
+            void hintedNonce.then(
+                () => undefined,
+                () => undefined,
+            );
+        }
+        const noncePromise = (async () => {
+            if (hinted?.id === signedInUser.id && hintedNonce) {
+                return hintedNonce;
+            }
+            return client.supabase.from('user_active_sessions').select('session_nonce').eq('user_id', signedInUser.id).maybeSingle();
+        })();
+        const [nonceResult, accountResult] = await settleTwo(noncePromise, accountPromise);
         let storedNonce: string | null = null;
         let lookupFailed = false;
-        try {
-            const nonce = hinted?.id === user.id && hintedNonce ? await hintedNonce : await client.supabase.from('user_active_sessions').select('session_nonce').eq('user_id', user.id).maybeSingle();
-            if (nonce.error) {
-                lookupFailed = true;
-            } else {
-                const row = nonce.data as { session_nonce?: string | null } | null;
-                storedNonce = row?.session_nonce ?? null;
-            }
-        } catch {
+        if (nonceResult.status !== 'fulfilled' || nonceResult.value.error) {
             lookupFailed = true;
+        } else {
+            const row = nonceResult.value.data as { session_nonce?: string | null } | null;
+            storedNonce = row?.session_nonce ?? null;
         }
+        prefetchedAccount = accountResult.status === 'fulfilled' ? accountResult.value : null;
 
         const sessionDecision = decideActiveSession({
             authenticated: true,
@@ -139,6 +172,7 @@ export async function middleware(request: NextRequest) {
         if (sessionDecision.type === 'continue-signed-out') {
             user = null;
             sessionDowngraded = true;
+            prefetchedAccount = undefined;
         }
     } else if (enforceSession) {
         const cookieNonce = request.cookies.get(ACTIVE_SESSION_COOKIE)?.value ?? null;
@@ -170,7 +204,7 @@ export async function middleware(request: NextRequest) {
     if (user) {
         const verifiedUser = user;
         try {
-            const account = await resolveVerifiedAccount(verifiedUser.id, hinted?.id ?? null, hintedAccount, () => loadAccount(client.supabase, verifiedUser));
+            const account = prefetchedAccount !== undefined ? prefetchedAccount : accountPromise ? await accountPromise : null;
             if (!account) {
                 role = 'unassigned';
             } else {
@@ -187,6 +221,11 @@ export async function middleware(request: NextRequest) {
         } catch {
             role = 'unassigned';
         }
+    } else if (accountPromise) {
+        void accountPromise.then(
+            () => undefined,
+            () => undefined,
+        );
     }
 
     const decision = decideAccess({
@@ -198,23 +237,22 @@ export async function middleware(request: NextRequest) {
     });
 
     if (!decision.allow) {
-        if (pathname.startsWith('/api/admin/api') || pathname.startsWith('/api/settings/api-keys')) {
+        if (pathname.startsWith('/api/admin/') || pathname.startsWith('/api/settings/api-keys')) {
             const status = user ? 403 : 401;
             const message = !user
                 ? 'Sign in to continue.'
-                : pathname.startsWith('/api/admin/api')
-                  ? 'You do not have access to API controls.'
-                  : 'Only the account owner can create or revoke API keys.';
+                : pathname.startsWith('/api/settings/api-keys')
+                  ? 'Only the account owner can create or revoke API keys.'
+                  : pathname.startsWith('/api/admin/api')
+                    ? 'You do not have access to API controls.'
+                    : 'You do not have access to this admin page.';
             return withSessionCookies(
                 client.getResponse(),
                 NextResponse.json({ error: { code: status === 401 ? 'unauthorized' : 'forbidden', message } }, { status, headers: { 'cache-control': 'no-store' } }),
             );
         }
-        const redirectUrl = new URL(decision.redirectTo, request.url);
-        const url = request.nextUrl.clone();
-        url.pathname = redirectUrl.pathname;
-        url.search = redirectUrl.search;
-        return withSessionCookies(client.getResponse(), NextResponse.redirect(url));
+        const redirectUrl = new URL(decision.redirectTo, publicOrigin(request));
+        return withSessionCookies(client.getResponse(), NextResponse.redirect(redirectUrl));
     }
 
     if (sessionDowngraded) {
@@ -225,5 +263,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-    matcher: ['/((?!_next/static|_next/image|favicon.ico|assets/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+    matcher: ['/((?!_next/static|_next/image|favicon.ico|assets/|splash(?:/|$)|sw\\.js$|manifest\\.webmanifest$|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 };

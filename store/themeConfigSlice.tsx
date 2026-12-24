@@ -1,10 +1,13 @@
 import { createSlice } from '@reduxjs/toolkit';
 import themeConfig from '@/theme.config';
+import { clampSidebarIdleSeconds, writeSidebarIdleSecondsToStorage } from '@/lib/navigation/sidebar-idle';
+import { applyDocumentDarkAppearance } from '@/lib/theme/document-appearance';
 import { effectiveTheme, isDarkAppearance, isThemePreference } from '@/lib/theme/preference';
 
 const initialState = {
     isDarkMode: false,
     sidebar: false,
+    sidebarIdleSeconds: 60,
     hideLeftNav: false,
     theme: themeConfig.theme,
     menu: themeConfig.menu,
@@ -30,7 +33,7 @@ const themeConfigSlice = createSlice({
             const systemDark = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : false;
             state.theme = next;
             state.isDarkMode = isDarkAppearance(next, systemDark);
-            document.querySelector('body')?.classList.toggle('dark', state.isDarkMode);
+            applyDocumentDarkAppearance(state.isDarkMode);
         },
         toggleMenu(state, { payload }) {
             payload = payload || state.menu; // vertical, collapsible-vertical, horizontal
@@ -73,9 +76,17 @@ const themeConfigSlice = createSlice({
         resetToggleSidebar(state) {
             state.sidebar = false;
         },
+        openSidebar(state) {
+            state.sidebar = true;
+        },
+        setSidebarIdleSeconds(state, { payload }) {
+            const next = clampSidebarIdleSeconds(payload);
+            state.sidebarIdleSeconds = next;
+            writeSidebarIdleSecondsToStorage(next);
+        },
     },
 });
 
-export const { toggleTheme, toggleMenu, toggleLayout, toggleRTL, toggleAnimation, toggleNavbar, toggleSemidark, toggleSidebar, setHideLeftNav, resetToggleSidebar } = themeConfigSlice.actions;
+export const { toggleTheme, toggleMenu, toggleLayout, toggleRTL, toggleAnimation, toggleNavbar, toggleSemidark, toggleSidebar, setHideLeftNav, resetToggleSidebar, openSidebar, setSidebarIdleSeconds } = themeConfigSlice.actions;
 
 export default themeConfigSlice.reducer;

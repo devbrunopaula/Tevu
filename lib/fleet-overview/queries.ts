@@ -8,6 +8,8 @@ import {
 } from '@/lib/fleet-overview/metrics';
 import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
 import { getTenantWeekDefinition, listTenantLoads } from '@/lib/loads/queries';
+import { calculateCostProfileMetrics } from '@/lib/cost-profile/calculations';
+import { getTenantCostProfile } from '@/lib/cost-profile/queries';
 import { getNationalDieselBenchmark } from '@/lib/fuel/national-diesel';
 import { listTenantFuelPurchases } from '@/lib/fuel/queries';
 import { buildFuelMpgSnapshot } from '@/lib/fuel/snapshot';
@@ -116,7 +118,16 @@ export async function loadFleetOverview(tenantId: string, now = new Date()): Pro
         operators: operatorAlerts,
     };
 
-    const [fuelPurchases, nationalBenchmark] = await Promise.all([listTenantFuelPurchases(tenantId), getNationalDieselBenchmark(now)]);
+    const [fuelPurchases, nationalBenchmark, costProfile] = await Promise.all([
+        listTenantFuelPurchases(tenantId),
+        getNationalDieselBenchmark(now),
+        getTenantCostProfile(tenantId),
+    ]);
+    const costProfileMetrics = calculateCostProfileMetrics(costProfile);
+    const fuelMonthlyDollars = Math.max(0, Math.round(costProfile.fuelMonthly));
+    const fixedMonthlyDollars = Math.max(0, Math.round(costProfileMetrics.totalFixedMonthly));
+    const variableMonthlyDollars = Math.max(0, Math.round(costProfileMetrics.totalVariableMonthly - costProfile.fuelMonthly));
+    const totalMonthlyDollars = fixedMonthlyDollars + variableMonthlyDollars + fuelMonthlyDollars;
 
     const metrics = {
         ...buildFleetOverviewMetrics({
@@ -135,6 +146,12 @@ export async function loadFleetOverview(tenantId: string, now = new Date()): Pro
             now,
             weekDefinition,
         }),
+        costBreakdown: {
+            fixedMonthlyDollars,
+            variableMonthlyDollars,
+            fuelMonthlyDollars,
+            totalMonthlyDollars,
+        },
     };
 
     return {

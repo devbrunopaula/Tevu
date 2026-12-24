@@ -14,35 +14,47 @@ function readSql(relativePath: string) {
     return readFileSync(path.join(root, relativePath), 'utf8');
 }
 
-test('fleet and solo cost profile metrics match approved demo values', () => {
-    const solo = calculateCostProfileMetrics({ ...COST_PROFILE_DEFAULTS, mode: 'solo' });
-    assert.equal(solo.breakEvenPerMile, 1.86);
-    assert.equal(solo.targetRatePerMile, 2.66);
-    assert.equal(solo.fuelPerMile, 0.57);
-    assert.equal(solo.variablePerMile, 1.32);
-    assert.equal(solo.fixedPerMile, 0.54);
+test('monthly ledger cost profile metrics match the Two-Pane Live Calculator defaults', () => {
+    const metrics = calculateCostProfileMetrics(COST_PROFILE_DEFAULTS);
+    assert.equal(metrics.totalFixedMonthly, 4179);
+    assert.equal(metrics.totalVariableMonthly, 6086);
+    assert.equal(metrics.fixedPerMile, 0.42);
+    assert.equal(metrics.fuelPerMile, 0.29);
+    assert.equal(metrics.variablePerMile, 0.61);
+    assert.equal(metrics.breakEvenPerMile, 1.03);
+    assert.equal(metrics.targetRatePerMile, 1.47);
 
-    const fleet = calculateCostProfileMetrics({ ...COST_PROFILE_DEFAULTS, mode: 'fleet' });
-    assert.equal(fleet.breakEvenPerMile, 1.86);
-    assert.equal(fleet.variablePerMile, 1.32);
-    assert.equal(fleet.fuelPerMile, 0.57);
-    assert.equal(fleet.fixedPerMile, 0.54);
+    const zeroMiles = calculateCostProfileMetrics({ ...COST_PROFILE_DEFAULTS, monthlyMiles: 0 });
+    assert.equal(zeroMiles.breakEvenPerMile, 0);
 });
 
-test('cost profile patch schema validates mode-specific payloads', () => {
-    const solo = parseCostProfilePatch({ mode: 'solo', fuelPricePerGallon: 3.5, fuelMpg: 7, soloAllOtherPerMile: 1.1, targetMarginPercent: 25 });
-    assert.equal(solo.error, null);
-    assert.equal(solo.data?.mode, 'solo');
+test('cost profile patch schema validates monthly ledger payloads', () => {
+    const valid = parseCostProfilePatch({
+        monthlyMiles: 10_000,
+        truckTrailerPaymentMonthly: 2_850,
+        insuranceMonthly: 1_150,
+        licensePlatesMonthly: 154,
+        permitsPrepassMonthly: 25,
+        fuelMonthly: 2_908,
+        foodMonthly: 350,
+        freightCostsMonthly: 2_000,
+        maintenanceTiresMonthly: 628,
+        miscVariableMonthly: 200,
+        targetMarginPercent: 25,
+    });
+    assert.equal(valid.error, null);
 
-    const bad = parseCostProfilePatch({ mode: 'solo', fuelPricePerGallon: -1, fuelMpg: 7, soloAllOtherPerMile: 1.1, targetMarginPercent: 25 });
+    const bad = parseCostProfilePatch({ ...valid.data, monthlyMiles: -1 });
     assert.ok(bad.error);
 
-    const merged = mergeCostProfilePatch(COST_PROFILE_DEFAULTS, solo.data!);
-    assert.equal(merged.mode, 'solo');
-    assert.equal(merged.fuelPricePerGallon, 3.5);
+    const merged = mergeCostProfilePatch(COST_PROFILE_DEFAULTS, valid.data!);
+    assert.equal(merged.mode, 'fleet');
+    assert.equal(merged.monthlyMiles, 10_000);
+    assert.equal(merged.estimatedAnnualMiles, 120_000);
+    assert.equal(merged.targetMarginPercent, 25);
 
     const fleetSynced = syncSoloAllOtherFromFleet({ ...COST_PROFILE_DEFAULTS, mode: 'fleet' });
-    assert.ok(fleetSynced.soloAllOtherPerMile > 1);
+    assert.ok(fleetSynced.soloAllOtherPerMile > 0);
 });
 
 test('cost profile screen wiring uses TevuLoader and settings navigation', () => {

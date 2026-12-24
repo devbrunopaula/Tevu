@@ -158,8 +158,11 @@ test('route skeletons use the Vristo panel treatment in light and dark', () => {
 test('signed-in navigation shows a progress bar and skeletons without touching sign-in', () => {
     const layout = read('app/(defaults)/layout.tsx');
     const early = layout.indexOf('shellSubscriptionTenantId');
-    const awaited = layout.indexOf('await getAccessContext');
-    assert.ok(early > -1 && awaited > early, 'billing starts before the access context is awaited');
+    const awaited = layout.indexOf('await getShellAccess');
+    assert.ok(early > -1 && awaited > early, 'billing starts before the shell access context is awaited');
+    const header = layout.slice(layout.indexOf('async function ShellHeader'), layout.indexOf('export default async function DefaultLayout'));
+    assert.match(header, /await getAccessContext/);
+    assert.match(layout, /<Suspense fallback=\{<Header[\s\S]*<ShellHeader/);
     assert.match(layout, /loadTenantSubscription/);
     assert.match(layout, /canSeeTrialBanner/);
     assert.match(layout, /trialBannerFromSnapshot/);
@@ -172,10 +175,11 @@ test('signed-in navigation shows a progress bar and skeletons without touching s
 
     const middleware = read('middleware.ts');
     const hint = middleware.indexOf('hintedUserFromAuthCookies');
-    const verified = middleware.indexOf('auth.getUser');
+    const verified = middleware.indexOf('auth.getClaims');
     assert.ok(hint > -1 && verified > hint, 'the profile hint starts before session verification');
-    assert.match(middleware, /auth\.getUser\(hinted\.accessToken\)/);
-    assert.match(middleware, /auth\.getUser\(\)/);
+    assert.match(middleware, /auth\.getClaims\(hinted\.accessToken\)/);
+    assert.match(middleware, /auth\.getClaims\(\)/);
+    assert.doesNotMatch(middleware, /auth\.getUser\(/);
     assert.match(middleware, /resolveVerifiedAccount/);
     assert.match(middleware, /decideAccess/);
     assert.match(middleware, /requestHeaders\.delete\(FORWARDED_SESSION_HEADER\)/);
@@ -190,14 +194,15 @@ test('signed-in navigation shows a progress bar and skeletons without touching s
     assert.match(css, /#4361ee/);
 
     const sidebar = read('components/layouts/sidebar.tsx');
-    assert.match(sidebar, /onClick=\{onSidebarNavigate\}/);
+    assert.match(sidebar, /onClick=\{onSidebarShellClick\}/);
+    assert.match(sidebar, /onSidebarNavigate\(event\)/);
     assert.match(sidebar, /requestAnimationFrame\(\(\) => \{[\s\S]*closeMobileDrawer\(\)/);
     assert.doesNotMatch(sidebar, /PerfectScrollbar/);
     assert.match(sidebar, /shouldCloseMobileDrawer/);
     assert.match(sidebar, /resetToggleSidebar/);
     assert.match(sidebar, /href="\/apps\/chat" prefetch/);
     assert.match(sidebar, /href="\/apps\/mailbox" prefetch/);
-    assert.match(sidebar, /href="\/loads" prefetch/);
+    assert.match(sidebar, /LOADS_SECTION_PATHS\[item\.tab\]/);
     assert.match(read('components/layouts/route-prefetch.tsx'), /CORE_SIGNED_IN_ROUTES/);
     assert.match(read('components/layouts/header.tsx'), /isCoreSignedInRoute/);
 

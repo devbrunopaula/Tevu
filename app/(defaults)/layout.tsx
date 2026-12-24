@@ -4,6 +4,8 @@ import { TabUnreadIndicator } from '@/components/notifications/tab-unread-indica
 import { RegisterServiceWorker } from '@/components/push/register-service-worker';
 import { StandalonePushPrompt } from '@/components/push/standalone-push-prompt';
 import OnlineProvider from '@/components/presence/online-provider';
+import { TevuLoader } from '@/components/elements/tevu-loader';
+import BrunoAssistant from '@/components/assistant/bruno-assistant';
 import ContentAnimation from '@/components/layouts/content-animation';
 import Footer from '@/components/layouts/footer';
 import Header from '@/components/layouts/header';
@@ -11,12 +13,11 @@ import MainContainer from '@/components/layouts/main-container';
 import NavigationProgress from '@/components/layouts/navigation-progress';
 import Overlay from '@/components/layouts/overlay';
 import RoutePrefetch from '@/components/layouts/route-prefetch';
-import ScrollToTop from '@/components/layouts/scroll-to-top';
 import Sidebar from '@/components/layouts/sidebar';
 import Portals from '@/components/portals';
-import { loginRedirect, safeNextPath } from '@/lib/auth/access';
+import { loginRedirect, safeNextPath, type AccountSummary } from '@/lib/auth/access';
 import { decodeForwardedSession, FORWARDED_SESSION_HEADER } from '@/lib/auth/forwarded-session';
-import { getAccessContext } from '@/lib/auth/session';
+import { getAccessContext, getShellAccess } from '@/lib/auth/session';
 import { loadTenantSubscription } from '@/lib/billing/load-subscription';
 import { shellSubscriptionTenantId } from '@/lib/billing/shell-subscription';
 import { canSeeTrialBanner, trialBannerFromSnapshot } from '@/lib/billing/trial-banner';
@@ -28,33 +29,61 @@ import { Suspense } from 'react';
 
 export const dynamic = 'force-dynamic';
 
+async function ShellHeader({ userId }: { userId: string }) {
+    const access = await getAccessContext();
+    const account = access.account;
+    const tenantId = account && canSeeTrialBanner(account.role) ? (access.tenant?.id ?? null) : null;
+    const subscription = tenantId ? await loadTenantSubscription(tenantId) : null;
+    const trial = account && subscription ? trialBannerFromSnapshot(account.role, subscription) : null;
+    return <Header account={account} trial={trial} userId={userId} />;
+}
+
 export default async function DefaultLayout({ children }: { children: React.ReactNode }) {
     const headerList = headers();
     const forwarded = decodeForwardedSession(headerList.get(FORWARDED_SESSION_HEADER));
     const earlyTenantId = shellSubscriptionTenantId(forwarded?.account.role, forwarded?.account.tenant?.id ?? null);
-    const earlySubscription = earlyTenantId ? loadTenantSubscription(earlyTenantId) : null;
-    const access = await getAccessContext();
+    if (earlyTenantId) {
+        void loadTenantSubscription(earlyTenantId);
+    }
+    const launchPromise =
+        forwarded?.account.role === 'tenant_owner' && forwarded.account.tenant
+            ? membershipLaunchCompleted(createClient(), forwarded.userId, forwarded.account.tenant.id)
+            : null;
+    const access = await getShellAccess();
     if (!access.configured) {
+        if (launchPromise) {
+            void launchPromise.then(
+                () => undefined,
+                () => undefined,
+            );
+        }
         return <SetupNotice />;
     }
     if (!access.user || !access.account) {
+        if (launchPromise) {
+            void launchPromise.then(
+                () => undefined,
+                () => undefined,
+            );
+        }
         redirect(loginRedirect(safeNextPath(headerList.get('x-dashve-pathname'))));
     }
     const pathname = safeNextPath(headerList.get('x-dashve-pathname') ?? '/');
     if (access.role === 'tenant_owner' && access.tenant) {
-        const supabase = createClient();
-        const launchCompleted = await membershipLaunchCompleted(supabase, access.user.id, access.tenant.id);
+        const launchCompleted =
+            launchPromise && forwarded?.userId === access.user.id && forwarded.account.tenant?.id === access.tenant.id
+                ? await launchPromise
+                : await membershipLaunchCompleted(createClient(), access.user.id, access.tenant.id);
         if (mustCompleteLaunchBeforeApp(access.role, launchCompleted, pathname)) {
             redirect('/onboarding/launch');
         }
+    } else if (launchPromise) {
+        void launchPromise.then(
+            () => undefined,
+            () => undefined,
+        );
     }
-    const subscription =
-        earlySubscription && access.tenant?.id === earlyTenantId
-            ? await earlySubscription
-            : canSeeTrialBanner(access.account.role) && access.tenant
-              ? await loadTenantSubscription(access.tenant.id)
-              : null;
-    const trial = subscription ? trialBannerFromSnapshot(access.account.role, subscription) : null;
+    const account = access.account;
     return (
         <OnlineProvider userId={access.user.id} tenantId={access.tenant?.id ?? null}>
             <ActiveSessionGuard />
@@ -66,19 +95,23 @@ export default async function DefaultLayout({ children }: { children: React.Reac
             {/* BEGIN MAIN CONTAINER */}
             <div className="relative">
                 <Overlay />
-                <ScrollToTop />
+                <BrunoAssistant />
 
                 <MainContainer>
                     {/* BEGIN SIDEBAR */}
-                    <Sidebar account={access.account} />
+                    <Sidebar account={account} />
                     {/* END SIDEBAR */}
                     <div className="main-content flex min-h-screen min-w-0 max-w-full flex-col">
                         {/* BEGIN TOP NAVBAR */}
-                        <Header account={access.account} trial={trial} userId={access.user.id} />
+                        <Suspense fallback={<Header account={shellAccount(account)} trial={null} userId={access.user.id} />}>
+                            <ShellHeader userId={access.user.id} />
+                        </Suspense>
                         {/* END TOP NAVBAR */}
 
                         {/* BEGIN CONTENT AREA */}
-                        <ContentAnimation>{children}</ContentAnimation>
+                        <ContentAnimation>
+                            <Suspense fallback={<TevuLoader label="Loading" />}>{children}</Suspense>
+                        </ContentAnimation>
                         {/* END CONTENT AREA */}
 
                         {/* BEGIN FOOTER */}
@@ -92,4 +125,8 @@ export default async function DefaultLayout({ children }: { children: React.Reac
             </div>
         </OnlineProvider>
     );
+}
+
+function shellAccount(account: AccountSummary): AccountSummary {
+    return { ...account, avatarUrl: null };
 }

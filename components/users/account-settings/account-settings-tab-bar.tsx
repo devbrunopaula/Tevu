@@ -44,13 +44,13 @@ function TabIcon({ tab }: { tab: AccountSettingsTabId }) {
 export function AccountSettingsTabBar({ role, active, onSelect }: { role: AppRole; active: string; onSelect: (tab: AccountSettingsTabId) => void }) {
     const { t } = useTranslation();
     return (
-        <ul className="mb-5 flex w-full min-w-0 max-w-full flex-nowrap overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-[#ebedf2] font-semibold dark:border-[#191e3a]">
+        <ul className="mb-6 flex w-full min-w-0 max-w-full flex-nowrap overflow-x-auto lg:mb-8 overflow-y-hidden overscroll-x-contain border-b border-[#ebedf2] font-semibold dark:border-[#191e3a]">
             {visibleAccountSettingsTabs(role).map((tab) => (
                 <li key={tab} className="shrink-0">
                     <button
                         type="button"
                         onClick={() => onSelect(tab)}
-                        className={`flex shrink-0 items-center gap-2 whitespace-nowrap border-b border-transparent p-4 hover:border-primary hover:text-primary ${active === tab ? '!border-primary text-primary' : ''}`}
+                        className={`btn-touch-tab flex shrink-0 items-center gap-2 whitespace-nowrap border-b border-transparent p-4 ${active === tab ? '!border-primary text-primary' : ''}`}
                     >
                         <TabIcon tab={tab} />
                         {t(TAB_LABEL[tab])}

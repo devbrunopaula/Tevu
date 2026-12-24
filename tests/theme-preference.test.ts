@@ -28,6 +28,7 @@ test('signed-out auth pages follow the device and ignore a stored theme', () => 
     assert.equal(effectiveTheme('nope'), 'light');
     assert.doesNotMatch(COLOR_SCHEME_BOOT, /localStorage/);
     assert.match(COLOR_SCHEME_BOOT, /prefers-color-scheme: dark/);
+    assert.match(COLOR_SCHEME_BOOT, /data-mantine-color-scheme/);
 });
 
 test('theme is stored on the user profile and is not written to localStorage', () => {

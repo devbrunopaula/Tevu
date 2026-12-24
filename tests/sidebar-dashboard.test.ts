@@ -70,7 +70,8 @@ test('Dashboard renders as a direct home link with no submenu and no caret', () 
     assert.match(link, /href="\/"/);
     assert.match(link, /\bactive\b/);
     assert.match(html, /class="main-logo/);
-    assert.match(html, /alt="tevu"/);
+    // Default menu is now collapsible-vertical, so the idle slim strip shows the Tevu T icon.
+    assert.match(html, /data-tevu-t-mark/);
     assert.equal(item.includes('<button'), false);
     assert.equal(item.includes('sub-menu'), false);
     assert.equal(item.includes(caretPath), false);
@@ -94,6 +95,8 @@ test('Dashboard renders as a direct home link with no submenu and no caret', () 
     assert.ok(userAt > loadsAt, 'User heading follows the app links');
     assert.ok(roleAt > loadsAt && roleAt < userAt, 'Role Test View stays with the app links');
     assert.match(html, /href="\/loads"/);
+    assert.match(html, /data-menu="loads"/);
+    assert.match(html, /href="\/loads\/billing"/);
     assert.match(html, /href="\/bco-driver-test"/);
     assert.match(html, /href="\/settings\/account"/);
     assert.match(html, /href="\/docs"/);
@@ -171,6 +174,7 @@ test('the horizontal menu keeps Dashboard as a direct home link without those su
     assert.doesNotMatch(dashboardSource, /t\('loads'\)/);
     assert.doesNotMatch(dashboardSource, /toggleMenu\('dashboard'\)/);
     assert.doesNotMatch(dashboardSource, /t\('sales'\)|t\('analytics'\)|t\('finance'\)|t\('crypto'\)/);
-    assert.match(source, /href="\/loads"/);
+    assert.match(source, /LOADS_SECTION_PATHS/);
     assert.match(source, /t\('loads'\)/);
+    assert.match(source, /IconTruck/);
 });

@@ -29,6 +29,7 @@ function shellFromSignInRow(
         direction?: string | null;
         navbar_type?: string | null;
         router_transition?: string | null;
+        sidebar_idle_seconds?: number | null;
     } | null,
 ): AccountShell {
     return {
@@ -48,7 +49,7 @@ export async function loadSignInProfile(userId: string): Promise<{ shell: Accoun
 
     const { data, error } = await supabase
         .from('user_profiles')
-        .select('theme, hide_left_nav, language, is_platform_super_admin, navigation_position, layout_style, direction, navbar_type, router_transition')
+        .select('theme, hide_left_nav, language, is_platform_super_admin, navigation_position, layout_style, direction, navbar_type, router_transition, sidebar_idle_seconds')
         .eq('id', userId)
         .maybeSingle();
     if (error) {

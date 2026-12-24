@@ -153,12 +153,11 @@ export default function ApiKeysScreen({
 
     return (
         <div className="space-y-6">
-            <p className="text-sm">
-                <Link href="/settings" className="text-primary">
-                    Settings
+            <div className="mb-[15px]">
+                <Link href="/settings" className="tevu-page-back !mb-0">
+                    ← Back to Settings
                 </Link>
-                <span className="text-white-dark"> / API</span>
-            </p>
+            </div>
 
             {unavailable ? <p className="panel text-danger">{unavailable}</p> : null}
             {!unavailable && !planEnabled ? (
@@ -366,7 +365,12 @@ export default function ApiKeysScreen({
                     <p className="mt-3 text-lg font-bold text-black dark:text-white-light">Your new API key is ready</p>
                 </div>
                 <div className="mt-5 flex h-11 overflow-hidden rounded-md border border-[#e0e6ed] dark:border-[#191e3a]">
-                    <input readOnly className="form-input h-full flex-1 rounded-none border-0 bg-[#f6f8fa] font-semibold text-dark" value={secret ?? ''} aria-label="API key" />
+                    <input
+                        readOnly
+                        className="form-input h-full flex-1 rounded-none border-0 bg-[#f6f8fa] font-semibold text-dark dark:bg-[#121e32] dark:text-[#e0e6ed]"
+                        value={secret ?? ''}
+                        aria-label="API key"
+                    />
                     <button type="button" className="inline-flex items-center gap-1.5 bg-primary px-4 text-sm font-semibold text-white" onClick={() => secret && void onCopy(secret, 'secret')}>
                         <IconCopy className="h-4 w-4" />
                         {copied === 'secret' ? 'Copied' : 'Copy'}

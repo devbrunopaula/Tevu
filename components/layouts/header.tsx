@@ -25,13 +25,12 @@ import { useSyncedAvatarUrl } from '@/lib/account/use-avatar-sync';
 import { activeNavHref, canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { isCoreSignedInRoute } from '@/lib/navigation/core-routes';
 import type { TrialBannerModel } from '@/lib/billing/trial-banner';
-import { saveHideLeftNav } from '@/lib/account/client-settings';
 import { isProfileLanguage } from '@/lib/account/settings';
 import { saveAccountPreferences } from '@/lib/account/client-settings';
 import { saveProfileTheme } from '@/lib/theme/profile-theme';
 import type { ThemePreference } from '@/lib/theme/preference';
 import { IRootState } from '@/store';
-import { setHideLeftNav, toggleSidebar, toggleTheme } from '@/store/themeConfigSlice';
+import { toggleSidebar, toggleTheme } from '@/store/themeConfigSlice';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useState } from 'react';
@@ -109,12 +108,6 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                             type="button"
                             className={`collapse-icon flex flex-none shrink-0 rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary ltr:ml-2 rtl:mr-2 dark:bg-dark/40 dark:text-[#d0d2d6] dark:hover:bg-dark/60 dark:hover:text-primary ${themeConfig.hideLeftNav ? '' : 'lg:hidden'}`}
                             onClick={() => {
-                                if (window.innerWidth >= 1024) {
-                                    const next = !themeConfig.hideLeftNav;
-                                    dispatch(setHideLeftNav(next));
-                                    void saveHideLeftNav(next);
-                                    return;
-                                }
                                 dispatch(toggleSidebar());
                             }}
                             aria-label={themeConfig.hideLeftNav ? 'Show navigation' : 'Open menu'}
@@ -250,7 +243,11 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                                                 <div className="min-w-0 ltr:pl-4 rtl:pr-4">
                                                     <h4 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
                                                         <span className="truncate">{account?.name ?? t('account')}</span>
-                                                        {account ? <span className="rounded bg-success-light px-1 text-xs font-semibold text-success">{account.roleLabel}</span> : null}
+                                                        {account ? (
+                                                            <span className="rounded bg-success-light px-1 text-xs font-semibold text-success dark:bg-success-dark-light dark:text-success">
+                                                                {account.roleLabel}
+                                                            </span>
+                                                        ) : null}
                                                     </h4>
                                                     <p className="truncate text-xs font-normal text-black/60 dark:text-dark-light/60">{account?.email ?? t('not_signed_in')}</p>
                                                 </div>

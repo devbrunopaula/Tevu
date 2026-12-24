@@ -1,4 +1,6 @@
-export const NAVIGATION_POSITIONS = ['vertical', 'horizontal', 'collapsible-vertical'] as const;
+import { clampSidebarIdleSeconds } from '@/lib/navigation/sidebar-idle';
+
+export const NAVIGATION_POSITIONS = ['vertical', 'horizontal', 'collapsible-vertical', 'auto-close'] as const;
 export const LAYOUT_STYLES = ['full', 'boxed-layout'] as const;
 export const DIRECTIONS = ['ltr', 'rtl'] as const;
 export const NAVBAR_TYPES = ['navbar-sticky', 'navbar-floating', 'navbar-static'] as const;
@@ -16,20 +18,23 @@ export type LayoutPreferences = {
     direction: LayoutDirection;
     navbarType: NavbarType;
     routerTransition: RouterTransition;
+    sidebarIdleSeconds: number;
 };
 
 export const DEFAULT_LAYOUT: LayoutPreferences = {
-    navigationPosition: 'vertical',
+    navigationPosition: 'auto-close',
     layoutStyle: 'full',
     direction: 'ltr',
     navbarType: 'navbar-sticky',
     routerTransition: 'animate__fadeIn',
+    sidebarIdleSeconds: 60,
 };
 
 export const NAVIGATION_OPTIONS: ReadonlyArray<{ value: NavigationPosition; label: string }> = [
     { value: 'vertical', label: 'Vertical' },
     { value: 'horizontal', label: 'Horizontal' },
     { value: 'collapsible-vertical', label: 'Collapsible' },
+    { value: 'auto-close', label: 'Auto-Close' },
 ];
 
 export const LAYOUT_STYLE_OPTIONS: ReadonlyArray<{ value: LayoutStyle; label: string }> = [
@@ -95,6 +100,8 @@ type LayoutSource = {
     navbar_type?: string | null;
     routerTransition?: string | null;
     router_transition?: string | null;
+    sidebarIdleSeconds?: number | null;
+    sidebar_idle_seconds?: number | null;
 };
 
 export function layoutFromRow(row: LayoutSource | null | undefined): LayoutPreferences {
@@ -102,11 +109,13 @@ export function layoutFromRow(row: LayoutSource | null | undefined): LayoutPrefe
     const layout = row?.layoutStyle ?? row?.layout_style;
     const navbar = row?.navbarType ?? row?.navbar_type;
     const transition = row?.routerTransition ?? row?.router_transition;
+    const idleRaw = row?.sidebarIdleSeconds ?? row?.sidebar_idle_seconds;
     return {
         navigationPosition: isNavigationPosition(navigation) ? navigation : DEFAULT_LAYOUT.navigationPosition,
         layoutStyle: isLayoutStyle(layout) ? layout : DEFAULT_LAYOUT.layoutStyle,
         direction: isLayoutDirection(row?.direction) ? row.direction : DEFAULT_LAYOUT.direction,
         navbarType: isNavbarType(navbar) ? navbar : DEFAULT_LAYOUT.navbarType,
         routerTransition: isRouterTransition(transition) ? transition : DEFAULT_LAYOUT.routerTransition,
+        sidebarIdleSeconds: clampSidebarIdleSeconds(idleRaw ?? DEFAULT_LAYOUT.sidebarIdleSeconds),
     };
 }

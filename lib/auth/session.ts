@@ -2,6 +2,7 @@ import { cache } from '@/lib/react-cache';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { ACTIVE_SESSION_REJECTED_HEADER } from '@/lib/auth/active-session';
+import { settleTwo } from '@/lib/auth/parallel-lookups';
 import { activeSessionAllows } from '@/lib/auth/session-check';
 import { decideAccess, loginRedirect, roleLabel, safeNextPath, type AccountSummary, type AppRole } from '@/lib/auth/access';
 import { confirmEmailRedirect, requireVerifiedEmailUser, type VerifiedEmailApiResult } from '@/lib/auth/verified-email';
@@ -75,6 +76,11 @@ async function withUploadedAvatar(context: AccessContext, avatarPath: string | n
 
 const loadAccountForRequest = cache(loadAccount);
 
+type AccessLoad = {
+    context: AccessContext;
+    avatarPath: string | null;
+};
+
 const signedOut = (): AccessContext => ({
     configured: true,
     user: null,
@@ -87,52 +93,78 @@ const signedOut = (): AccessContext => ({
     layout: DEFAULT_LAYOUT,
 });
 
-export const getAccessContext = cache(async (): Promise<AccessContext> => {
-    if (!getSupabaseEnv()) {
-        return {
-            configured: false,
-            user: null,
-            role: null,
-            account: null,
-            tenant: null,
-            theme: null,
-            hideLeftNav: false,
-            language: 'en',
-            layout: DEFAULT_LAYOUT,
-        };
-    }
+const unconfigured = (): AccessContext => ({
+    configured: false,
+    user: null,
+    role: null,
+    account: null,
+    tenant: null,
+    theme: null,
+    hideLeftNav: false,
+    language: 'en',
+    layout: DEFAULT_LAYOUT,
+});
 
+/**
+ * Theme and account fields already attached by middleware. This does not call
+ * Supabase and does not sign an avatar URL.
+ */
+export function peekShellAccess(): AccessContext | null {
+    if (!getSupabaseEnv()) {
+        return unconfigured();
+    }
     if (headers().get(ACTIVE_SESSION_REJECTED_HEADER) === 'rejected') {
         return signedOut();
     }
-
     const forwarded = decodeForwardedSession(headers().get(FORWARDED_SESSION_HEADER));
-    if (forwarded) {
-        return withUploadedAvatar(accessFromForwarded(forwarded), forwarded.account.avatarPath);
+    if (!forwarded) {
+        return null;
+    }
+    return accessFromForwarded(forwarded);
+}
+
+const loadAccessRecord = cache(async (): Promise<AccessLoad> => {
+    const peeked = peekShellAccess();
+    if (peeked) {
+        const forwarded = decodeForwardedSession(headers().get(FORWARDED_SESSION_HEADER));
+        return { context: peeked, avatarPath: forwarded?.account.avatarPath ?? null };
     }
 
     try {
         const supabase = createClient();
         const { data, error } = await supabase.auth.getUser();
         if (error || !data.user) {
-            return signedOut();
+            return { context: signedOut(), avatarPath: null };
         }
-        if (!(await activeSessionAllows(supabase, data.user.id))) {
-            return signedOut();
+        const [sessionResult, accountResult] = await settleTwo(
+            activeSessionAllows(supabase, data.user.id),
+            loadAccountForRequest(supabase, data.user),
+        );
+        if (sessionResult.status !== 'fulfilled' || !sessionResult.value || accountResult.status !== 'fulfilled') {
+            return { context: signedOut(), avatarPath: null };
         }
-
-        const loaded = await loadAccountForRequest(supabase, data.user);
-        return withUploadedAvatar(
-            accessFromForwarded({
+        const loaded = accountResult.value;
+        return {
+            context: accessFromForwarded({
                 userId: data.user.id,
                 account: loaded,
                 avatarUrl: avatarUrlFromMetadata(data.user.user_metadata),
             }),
-            loaded.avatarPath,
-        );
+            avatarPath: loaded.avatarPath,
+        };
     } catch {
-        return signedOut();
+        return { context: signedOut(), avatarPath: null };
     }
+});
+
+/** Signed-in shell without waiting on a storage URL for the avatar. */
+export const getShellAccess = cache(async (): Promise<AccessContext> => {
+    return (await loadAccessRecord()).context;
+});
+
+export const getAccessContext = cache(async (): Promise<AccessContext> => {
+    const loaded = await loadAccessRecord();
+    return withUploadedAvatar(loaded.context, loaded.avatarPath);
 });
 
 export async function requireVerifiedEmail(): Promise<{ email: string } | null> {

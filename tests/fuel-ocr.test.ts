@@ -13,6 +13,7 @@ import {
     parseFuelOcrJsonText,
     parseGeminiGenerateContentPayload,
     readGeminiApiKey,
+    resolveFuelOcrActorFromAccount,
     resolveFuelOcrGate,
     runFuelOcr,
     stripBase64DataUrl,
@@ -60,6 +61,53 @@ test('fuelOcrRequestSchema requires at least one image field', () => {
     assert.equal(odometerOnly.success, true);
 });
 
+test('fuelOcrRequestSchema accepts camelCase and snake_case mobile payload keys', () => {
+    const snake = fuelOcrRequestSchema.safeParse({
+        receipt_image_base64: tinyPngBase64,
+        receipt_mime_type: 'image/png',
+        odometer_image_base64: tinyPngBase64,
+        odometer_mime_type: 'image/webp',
+    });
+    assert.equal(snake.success, true);
+    if (snake.success) {
+        assert.equal(snake.data.receiptImageBase64, tinyPngBase64);
+        assert.equal(snake.data.receiptMimeType, 'image/png');
+        assert.equal(snake.data.odometerImageBase64, tinyPngBase64);
+        assert.equal(snake.data.odometerMimeType, 'image/webp');
+    }
+
+    const camel = fuelOcrRequestSchema.safeParse({
+        receiptImageBase64: tinyPngBase64,
+        receiptMimeType: 'image/jpeg',
+    });
+    assert.equal(camel.success, true);
+});
+
+test('resolveFuelOcrActorFromAccount allows tenants and platform super admins', () => {
+    const tenantActor = resolveFuelOcrActorFromAccount('user-1', {
+        role: 'tenant_owner',
+        tenant: { id: 'tenant-abc', name: 'ABC', slug: 'abc' },
+    });
+    assert.deepEqual(tenantActor, { userId: 'user-1', tenantId: 'tenant-abc' });
+
+    const adminActor = resolveFuelOcrActorFromAccount('admin-1', {
+        role: 'platform_super_admin',
+        tenant: null,
+    });
+    assert.deepEqual(adminActor, { userId: 'admin-1', tenantId: 'platform' });
+
+    const unassigned = resolveFuelOcrActorFromAccount('user-2', { role: 'unassigned', tenant: null });
+    assert.equal(unassigned, null);
+});
+
+test('resolveFuelOcrGate wires Bearer JWT into the Supabase client for RLS', () => {
+    const source = readFileSync('lib/fuel-ocr.ts', 'utf8');
+    assert.match(source, /createSupabaseJwtClient\(env\.url, env\.anonKey,\s*\{/);
+    assert.match(source, /global:\s*\{\s*headers:\s*\{\s*Authorization:\s*`Bearer \$\{bearer\}`/);
+    assert.match(source, /persistSession:\s*false/);
+    assert.match(source, /autoRefreshToken:\s*false/);
+});
+
 test('normalizeFuelOcrResult coerces enums, cents, jurisdiction, and odometer', () => {
     const normalized = normalizeFuelOcrResult({
         vendor: "Love's",
@@ -73,7 +121,9 @@ test('normalizeFuelOcrResult coerces enums, cents, jurisdiction, and odometer', 
         carrier_discount_price_per_gallon: '4.199',
         discount_cents: '30',
         total_cents: 41236.9,
+        diesel_total_cents: null,
         def_gallons: null,
+        def_price_per_gallon: null,
         def_total_cents: null,
         payment_method: 'COMDATA',
         receipt_number: '99075609',
@@ -91,6 +141,87 @@ test('normalizeFuelOcrResult coerces enums, cents, jurisdiction, and odometer', 
     assert.equal(normalized.odometer, 451278);
     assert.equal(normalized.invoice_number, null);
     assert.equal(normalized.confidence, 'high');
+    assert.equal(normalized.diesel_total_cents, null);
+    assert.equal(normalized.def_price_per_gallon, null);
+});
+
+test('normalizeFuelOcrResult extracts combined diesel and DEF on one truck-stop receipt', () => {
+    const normalized = normalizeFuelOcrResult({
+        vendor: 'TA',
+        purchased_at: '2026-12-15',
+        station_city: 'Amarillo',
+        jurisdiction: 'TX',
+        station_address: null,
+        fuel_type: 'diesel',
+        gallons: 91.657,
+        pump_price_per_gallon: 4.499,
+        carrier_discount_price_per_gallon: null,
+        discount_cents: null,
+        total_cents: 46699,
+        diesel_total_cents: 41236,
+        def_gallons: 12.5,
+        def_price_per_gallon: 4.37,
+        def_total_cents: 5463,
+        payment_method: 'COMDATA',
+        receipt_number: '12345',
+        invoice_number: null,
+        auth_code: null,
+        odometer: null,
+        confidence: 'high',
+        notes: 'diesel and bulk DEF on same receipt',
+    });
+
+    assert.equal(normalized.fuel_type, 'diesel');
+    assert.equal(normalized.gallons, 91.657);
+    assert.equal(normalized.pump_price_per_gallon, 4.499);
+    assert.equal(normalized.diesel_total_cents, 41236);
+    assert.equal(normalized.def_gallons, 12.5);
+    assert.equal(normalized.def_price_per_gallon, 4.37);
+    assert.equal(normalized.def_total_cents, 5463);
+    assert.equal(normalized.total_cents, 46699);
+    assert.notEqual(normalized.gallons, normalized.def_gallons);
+});
+
+test('normalizeFuelOcrResult keeps diesel-only and DEF-only receipts backward compatible', () => {
+    const dieselOnly = normalizeFuelOcrResult({
+        fuel_type: 'diesel',
+        gallons: 50,
+        pump_price_per_gallon: 3.99,
+        total_cents: 19950,
+        confidence: 'high',
+    });
+    assert.equal(dieselOnly.fuel_type, 'diesel');
+    assert.equal(dieselOnly.gallons, 50);
+    assert.equal(dieselOnly.diesel_total_cents, null);
+    assert.equal(dieselOnly.def_gallons, null);
+    assert.equal(dieselOnly.def_price_per_gallon, null);
+    assert.equal(dieselOnly.def_total_cents, null);
+
+    const defOnly = normalizeFuelOcrResult({
+        fuel_type: 'def',
+        gallons: 8.2,
+        pump_price_per_gallon: 4.1,
+        total_cents: 3362,
+        def_gallons: 8.2,
+        def_price_per_gallon: 4.1,
+        def_total_cents: 3362,
+        confidence: 'medium',
+    });
+    assert.equal(defOnly.fuel_type, 'def');
+    assert.equal(defOnly.gallons, 8.2);
+    assert.equal(defOnly.diesel_total_cents, null);
+    assert.equal(defOnly.def_gallons, null);
+    assert.equal(defOnly.def_price_per_gallon, null);
+    assert.equal(defOnly.def_total_cents, null);
+});
+
+test('buildFuelOcrPrompt instructs Gemini to separate diesel and DEF product lines', () => {
+    const prompt = buildFuelOcrPrompt({ hasReceipt: true, hasOdometer: false });
+    assert.match(prompt, /DEF|Diesel Exhaust Fluid/i);
+    assert.match(prompt, /diesel_total_cents/);
+    assert.match(prompt, /def_price_per_gallon/);
+    assert.match(prompt, /never add DEF gallons into gallons/i);
+    assert.match(prompt, /TA, Petro, Pilot/i);
 });
 
 test('parseFuelOcrJsonText accepts raw JSON and fenced blocks', () => {
@@ -107,7 +238,9 @@ test('parseFuelOcrJsonText accepts raw JSON and fenced blocks', () => {
             carrier_discount_price_per_gallon: null,
             discount_cents: null,
             total_cents: 1000,
+            diesel_total_cents: null,
             def_gallons: null,
+            def_price_per_gallon: null,
             def_total_cents: null,
             payment_method: null,
             receipt_number: null,
@@ -144,7 +277,7 @@ test('geminiGenerateFuelOcrJson falls back to flash-lite on HTTP 429', async () 
     const fetchFn = async (url: string | URL | Request) => {
         const target = String(url);
         calls.push(target);
-        if (target.includes('gemini-2.5-flash-lite')) {
+        if (target.includes('gemini-3.5-flash-lite')) {
             return new Response(
                 JSON.stringify({
                     candidates: [{ content: { parts: [{ text: JSON.stringify({ fuel_type: 'diesel', confidence: 'high' }) }] } }],
@@ -166,7 +299,7 @@ test('geminiGenerateFuelOcrJson falls back to flash-lite on HTTP 429', async () 
     assert.equal(result.ok, true);
     assert.equal(calls.length, 2);
     assert.match(calls[0], /gemini-2.5-flash:/);
-    assert.match(calls[1], /gemini-2.5-flash-lite:/);
+    assert.match(calls[1], /gemini-3.5-flash-lite:/);
 });
 
 test('runFuelOcr returns 503 when GEMINI_API_KEY is missing', async () => {
@@ -202,7 +335,9 @@ test('runFuelOcr supports odometer-only requests', async () => {
                                         carrier_discount_price_per_gallon: null,
                                         discount_cents: null,
                                         total_cents: null,
+                                        diesel_total_cents: null,
                                         def_gallons: null,
+                                        def_price_per_gallon: null,
                                         def_total_cents: null,
                                         payment_method: null,
                                         receipt_number: null,

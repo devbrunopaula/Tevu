@@ -1,41 +1,52 @@
-const iconOnLight = '/brand/tevu-logo/tevu-app-icon-dark-512-transparent.png';
-const iconOnDark = '/brand/tevu-logo/tevu-app-icon-light-512-transparent.png';
-const wordmarkOnLight = '/brand/tevu-logo/tevu-wordmark-for-light-backgrounds-transparent.png';
-const wordmarkOnDark = '/brand/tevu-logo/tevu-wordmark-for-dark-backgrounds-transparent.png';
-const lockupOnLight = '/brand/tevu-logo/tevu-horizontal-lockup-for-light-backgrounds-transparent.png';
-const lockupOnDark = '/brand/tevu-logo/tevu-horizontal-lockup-for-dark-backgrounds-transparent.png';
+import { TevuTMark, TevuTMarkAdaptive } from '@/components/brand/tevu-t-mark';
+import { TevuWordmarkSvg } from '@/components/brand/tevu-wordmark-svg';
 
 type MarkProps = {
     className?: string;
 };
 
+const LOCKUP_CHILD = 'block h-full w-auto max-h-full shrink-0';
+
+function lockupRootClass(className: string) {
+    const hasHeight = /\bh-/.test(className);
+    return ['inline-flex max-h-full items-center gap-[0.35em]', hasHeight ? null : 'h-9', className].filter(Boolean).join(' ');
+}
+
 export function TevuIcon({ className = '' }: MarkProps) {
-    return (
-        <>
-            <img src={iconOnLight} alt="" className={`light-img ${className}`} />
-            <img src={iconOnDark} alt="" className={`dark-img ${className}`} />
-        </>
-    );
+    return <TevuTMarkAdaptive className={className} />;
 }
 
 export function TevuWordmark({ className = '' }: MarkProps) {
     return (
         <>
-            <img src={wordmarkOnLight} alt="tevu" className={`light-img block w-auto ${className}`} />
-            <img src={wordmarkOnDark} alt="tevu" className={`dark-img block w-auto ${className}`} />
+            <TevuWordmarkSvg className={`block w-auto dark:hidden ${className}`} tone="light-bg" />
+            <TevuWordmarkSvg className={`hidden w-auto dark:block ${className}`} tone="dark-bg" />
         </>
     );
 }
 
 export function TevuLockup({ className = '' }: MarkProps) {
+    const root = lockupRootClass(className);
     return (
         <>
-            <img src={lockupOnLight} alt="tevu" className={`light-img w-auto ${className}`} />
-            <img src={lockupOnDark} alt="tevu" className={`dark-img w-auto ${className}`} />
+            <div className={`${root} dark:hidden`} aria-label="tevu">
+                <TevuTMarkAdaptive className={LOCKUP_CHILD} />
+                <TevuWordmarkSvg className={LOCKUP_CHILD} tone="light-bg" />
+            </div>
+            <div className={`hidden ${root} dark:inline-flex`} aria-label="tevu">
+                <TevuTMarkAdaptive className={LOCKUP_CHILD} />
+                <TevuWordmarkSvg className={LOCKUP_CHILD} tone="dark-bg" />
+            </div>
         </>
     );
 }
 
+/** Lockup for deep navy / gradient panels — always white T + blue wing (not theme-adaptive). */
 export function TevuLockupOnDark({ className = '' }: MarkProps) {
-    return <img src={lockupOnDark} alt="tevu" className={`w-auto ${className}`} />;
+    return (
+        <div className={lockupRootClass(className)} aria-label="tevu">
+            <TevuTMark className={LOCKUP_CHILD} tone="dark-bg" />
+            <TevuWordmarkSvg className={LOCKUP_CHILD} tone="dark-bg" />
+        </div>
+    );
 }
