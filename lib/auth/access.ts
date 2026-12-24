@@ -100,6 +100,7 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/equipment', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/maintenance', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/fuel', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
+    { path: '/ifta', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/api/ifta', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/api/contacts', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/contacts', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },

@@ -78,8 +78,8 @@ test('tevu toast host uses opaque panel tokens and provider mount', () => {
     assert.equal(TOAST_DEFAULT_DURATION_MS, 3500);
 });
 
-test('app version is 1.2.0', () => {
-    assert.match(read('lib/app-version.ts'), /APP_VERSION = '1.2.0'/);
+test('app version is 1.3.0', () => {
+    assert.match(read('lib/app-version.ts'), /APP_VERSION = '1.3.0'/);
 });
 
 test('playwright: tevu toast variants render with built css', async () => {

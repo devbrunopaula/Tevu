@@ -8,13 +8,14 @@ import Link from 'next/link';
 import { toast } from '@/lib/ui/toast';
 import { useMemo, useState } from 'react';
 
-export type FuelTabId = 'fuel' | 'mileage' | 'imports' | 'diesel-map';
+export type FuelTabId = 'fuel' | 'mileage' | 'imports' | 'diesel-map' | 'map-helper';
 
 const TABS: { id: FuelTabId; desktop: string; mobile: string }[] = [
     { id: 'fuel', desktop: 'Fuel', mobile: 'Fuel' },
     { id: 'mileage', desktop: 'Mileage Report', mobile: 'Mileage' },
     { id: 'imports', desktop: 'Fuel Card Imports', mobile: 'Imports' },
     { id: 'diesel-map', desktop: 'Diesel Price Map', mobile: 'Price Map' },
+    { id: 'map-helper', desktop: 'Smart IFTA Map', mobile: 'IFTA Map' },
 ];
 
 export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPriceSnapshot }) {
@@ -91,7 +92,13 @@ export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPric
                             role="tab"
                             aria-selected={selected}
                             className={`relative mr-[44px] pb-3 text-[15px] last:mr-0 ${selected ? 'font-bold text-primary' : 'font-semibold text-[#888ea8]'}`}
-                            onClick={() => setTab(item.id)}
+                            onClick={() => {
+                                if (item.id === 'map-helper') {
+                                    window.location.assign('/ifta/map-helper');
+                                    return;
+                                }
+                                setTab(item.id);
+                            }}
                         >
                             {item.desktop}
                             {selected ? <span className="absolute bottom-0 left-[-4px] h-[3px] w-[calc(100%+8px)] rounded-[2px] bg-primary" /> : null}
@@ -109,8 +116,14 @@ export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPric
                             type="button"
                             role="tab"
                             aria-selected={selected}
-                            className={`h-9 shrink-0 rounded-[18px] text-[14px] ${item.id === 'fuel' ? 'w-14' : item.id === 'mileage' ? 'w-[79px]' : item.id === 'imports' ? 'w-[78px]' : 'w-[93px]'} ${selected ? 'bg-primary font-bold text-white' : 'border border-[#e0e6ed] bg-white font-semibold text-[#888ea8] dark:border-[#1b2e4b] dark:bg-black'}`}
-                            onClick={() => setTab(item.id)}
+                            className={`h-9 shrink-0 rounded-[18px] px-3 text-[14px] ${selected ? 'bg-primary font-bold text-white' : 'border border-[#e0e6ed] bg-white font-semibold text-[#888ea8] dark:border-[#1b2e4b] dark:bg-black'}`}
+                            onClick={() => {
+                                if (item.id === 'map-helper') {
+                                    window.location.assign('/ifta/map-helper');
+                                    return;
+                                }
+                                setTab(item.id);
+                            }}
                         >
                             {item.mobile}
                         </button>
@@ -129,7 +142,7 @@ export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPric
 
             <div key={active.id}>
                 {tab === 'fuel' ? <FuelLogPanel /> : null}
-                {tab === 'mileage' ? <EmptyFuelPanel title="Mileage Report" body="State mileage for quarterly fuel tax reporting will appear here." href="/fuel/route-compare" action="Open route comparison" /> : null}
+                {tab === 'mileage' ? <EmptyFuelPanel title="Mileage Report" body="State mileage for quarterly fuel tax reporting will appear here." href="/ifta/map-helper" action="Open Smart IFTA Map Helper" /> : null}
                 {tab === 'imports' ? <EmptyFuelPanel title="Fuel Card Imports" body="Imported fuel card lines will appear here once a file is connected." /> : null}
                 {tab === 'diesel-map' ? <DieselPriceMapTab snapshot={snapshot} /> : null}
             </div>
@@ -151,9 +164,14 @@ function FuelLogPanel() {
             <div className="rounded-md border border-primary/25 bg-primary/5 px-4 py-3">
                 <h2 className="text-base font-semibold text-black dark:text-white-light">Compare direct vs multi-stop mileage</h2>
                 <p className="mt-1 text-sm text-white-dark">Run heavy-truck routes on a saved trip and see state-by-state mileage for quarterly fuel tax reporting.</p>
-                <Link href="/fuel/route-compare" className="btn btn-primary btn-sm mt-3 inline-flex text-white">
-                    Open route comparison
-                </Link>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    <Link href="/fuel/route-compare" className="btn btn-primary btn-sm inline-flex text-white">
+                        Open route comparison
+                    </Link>
+                    <Link href="/ifta/map-helper" className="btn btn-outline-primary btn-sm inline-flex">
+                        Open Smart IFTA Map Helper
+                    </Link>
+                </div>
             </div>
             <div>
                 <h2 className="text-lg font-semibold">No fuel entries yet</h2>

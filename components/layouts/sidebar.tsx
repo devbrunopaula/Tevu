@@ -47,16 +47,22 @@ export function initialSidebarMenu(pathname: string): string {
     if (pathname === '/settings' || pathname.startsWith('/settings/')) {
         return 'settings';
     }
+    if (pathname === '/fuel' || pathname.startsWith('/fuel/') || pathname === '/ifta' || pathname.startsWith('/ifta/')) {
+        return 'fuel';
+    }
     return initialLoadsSidebarMenu(pathname);
 }
 
 type SidebarIcon = ComponentType<{ className?: string }>;
 
 const APP_LINKS: Array<{ href: string; labelKey: string; Icon: SidebarIcon }> = [
-    { href: '/fuel', labelKey: 'fuel_ifta', Icon: IconDroplet },
     { href: '/equipment', labelKey: 'equipment_maintenance', Icon: IconWheel },
     { href: '/settlements', labelKey: 'settlements', Icon: IconCashBanknotes },
 ];
+
+function isFuelAreaPath(pathname: string): boolean {
+    return pathname === '/fuel' || pathname.startsWith('/fuel/') || pathname === '/ifta' || pathname.startsWith('/ifta/');
+}
 
 function SectionHeading({ label }: { label: string }) {
     return (
@@ -205,6 +211,8 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
             setCurrentMenu('settings');
         } else if (isLoadsAreaPath(pathname)) {
             setCurrentMenu('loads');
+        } else if (isFuelAreaPath(pathname)) {
+            setCurrentMenu('fuel');
         } else {
             expandMenuForActiveSubLink(activeLink);
         }
@@ -319,6 +327,38 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
 
                             {canSee('/profit-map') ? (
                                 <SidebarLink href="/profit-map" label={t('profit_map')} Icon={IconMapPin} active={isSidebarLinkActive(pathname, '/profit-map')} />
+                            ) : null}
+
+                            {canSee('/fuel') ? (
+                                <li className="menu nav-item" data-menu="fuel">
+                                    <button
+                                        type="button"
+                                        className={`${currentMenu === 'fuel' || isFuelAreaPath(pathname) ? 'active' : ''} nav-link group w-full`}
+                                        onClick={() => openMenuSection('fuel')}
+                                    >
+                                        <div className="flex items-center">
+                                            <IconDroplet className="shrink-0 group-hover:!text-primary" />
+                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{t('fuel_ifta')}</span>
+                                        </div>
+                                        <div className={currentMenu !== 'fuel' && !isFuelAreaPath(pathname) ? '-rotate-90 rtl:rotate-90' : ''}>
+                                            <IconCaretDown />
+                                        </div>
+                                    </button>
+                                    <AnimateHeight duration={300} height={currentMenu === 'fuel' || isFuelAreaPath(pathname) ? 'auto' : 0}>
+                                        <ul className="sub-menu text-gray-500">
+                                            <li>
+                                                <Link href="/fuel" className={pathname === '/fuel' ? 'active' : ''}>
+                                                    {t('fuel_ifta')}
+                                                </Link>
+                                            </li>
+                                            <li>
+                                                <Link href="/ifta/map-helper" className={isSidebarLinkActive(pathname, '/ifta/map-helper') ? 'active' : ''}>
+                                                    {t('smart_ifta_map')}
+                                                </Link>
+                                            </li>
+                                        </ul>
+                                    </AnimateHeight>
+                                </li>
                             ) : null}
 
                             {appLinks.map((item) => (

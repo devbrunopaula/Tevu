@@ -401,6 +401,72 @@ export const openApiPaths = {
             },
         },
     },
+    '/ifta/smart-optimize': {
+        post: {
+            tags: ['IFTA'],
+            operationId: 'smartOptimizeIftaRoute',
+            summary: 'Smart IFTA fuel optimizer',
+            description: 'State mileage, net-of-tax diesel prices, and a reserve-aware fuel plan. Requires `ifta:read`.',
+            'x-status': 'live',
+            requestBody: {
+                required: true,
+                content: {
+                    [json]: {
+                        schema: { $ref: '#/components/schemas/SmartIftaOptimizeRequest' },
+                        example: {
+                            origin: 'Dallas, TX',
+                            destination: 'Atlanta, GA',
+                            mpg: 6.5,
+                            tank_capacity_gal: 200,
+                            current_fuel_gal: 80,
+                            reserve_percent: 15,
+                            sample: true,
+                        },
+                    },
+                },
+            },
+            responses: {
+                '200': {
+                    description: 'Optimized fuel plan.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/SmartIftaOptimizeResult' } } } } },
+                },
+            },
+        },
+    },
+    '/telematics/gps': {
+        post: {
+            tags: ['Telematics'],
+            operationId: 'ingestGpsBreadcrumb',
+            summary: 'Ingest GPS breadcrumb',
+            description: 'Store a GPS point from Teltonika/Traccar, Geotab, Samsara, or Motive and roll recent points into state miles. Requires `telematics:write`.',
+            'x-status': 'live',
+            requestBody: {
+                required: true,
+                content: {
+                    [json]: {
+                        schema: { $ref: '#/components/schemas/GpsBreadcrumbWrite' },
+                        example: {
+                            vehicle_id: '101',
+                            lat: 32.7767,
+                            lng: -96.797,
+                            timestamp: '2026-12-20T15:04:00.000Z',
+                            speed_mph: 62,
+                            heading: 88,
+                            odometer: 120512,
+                            ignition: true,
+                            source: 'motive',
+                        },
+                    },
+                },
+            },
+            responses: {
+                '201': {
+                    description: 'Breadcrumb stored.',
+                    content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/GpsBreadcrumb' } } } } },
+                },
+            },
+        },
+    },
     '/ifta/reports': {
         get: {
             tags: ['IFTA'],

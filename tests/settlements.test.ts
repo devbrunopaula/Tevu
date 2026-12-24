@@ -255,7 +255,7 @@ test('settlement screens keep Loads spacing, tabs, and skip the profit-mode togg
     assert.match(board, /settlements-mobile-cards/);
     assert.doesNotMatch(board, /style=\{\{/);
     assert.doesNotMatch(builder, /style=\{\{/);
-    assert.match(read('lib/app-version.ts'), /1\.2\.0/);
+    assert.match(read('lib/app-version.ts'), /1\.3\.0/);
     assert.match(read('components/dashboard/fleet-overview/fleet-pending-settlement.tsx'), /href="\/settlements"/);
     assert.match(read('components/layouts/sidebar.tsx'), /href: '\/settlements'/);
     assert.match(read('app/(defaults)/settlements/[id]/page.tsx'), /canManageSettlements/);
