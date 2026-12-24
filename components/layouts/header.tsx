@@ -27,6 +27,7 @@ import { isCoreSignedInRoute } from '@/lib/navigation/core-routes';
 import type { TrialBannerModel } from '@/lib/billing/trial-banner';
 import { isProfileLanguage } from '@/lib/account/settings';
 import { saveAccountPreferences } from '@/lib/account/client-settings';
+import { toast } from '@/lib/ui/toast';
 import { saveProfileTheme } from '@/lib/theme/profile-theme';
 import type { ThemePreference } from '@/lib/theme/preference';
 import { IRootState } from '@/store';
@@ -68,6 +69,7 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
         void saveAccountPreferences({ language: flag }).then((result) => {
             if (!result.ok) {
                 persistLocale(previous);
+                toast.error(result.error ?? 'Could not save language preference.');
                 return;
             }
             router.refresh();

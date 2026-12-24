@@ -12,6 +12,7 @@ import {
     type PayPlanType,
     type SettlementDriverOption,
 } from '@/lib/settlements/types';
+import { toast } from '@/lib/ui/toast';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -44,6 +45,11 @@ export function PayPlansBoard({ plans, drivers }: { plans: PayPlanRecord[]; driv
             assignedDriverUserIds: drivers.filter((driver) => driver.driverType === driverType).map((driver) => driver.userId),
         });
         setNotice(result.ok ? 'Pay plan saved.' : result.error);
+        if (result.ok) {
+            toast.success('Pay plan saved');
+        } else {
+            toast.error(result.error);
+        }
         if (result.ok) {
             setName('');
             router.refresh();

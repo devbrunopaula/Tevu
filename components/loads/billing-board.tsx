@@ -1,6 +1,7 @@
 'use client';
 
 import { importLoadSettlement, saveLoadInvoice } from '@/app/(defaults)/loads/actions';
+import { toast } from '@/lib/ui/toast';
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import IconFilter from '@/components/icon/icon-filter';
 import IconSearch from '@/components/icon/icon-search';
@@ -613,8 +614,10 @@ function InvoiceModal({ open, loads, onClose, onSaved }: { open: boolean; loads:
             const result = await saveLoadInvoice({ loadId, paymentDue: due, invoiceAmountCents: parsed.cents });
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
+            toast.success('Invoice saved');
             onSaved();
         } finally {
             setPending(false);
@@ -699,8 +702,10 @@ function SettlementModal({ open, onClose, onSaved }: { open: boolean; onClose: (
             });
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
+            toast.success('Settlement imported');
             onSaved();
         } finally {
             setPending(false);

@@ -8,6 +8,7 @@ import IconListCheck from '@/components/icon/icon-list-check';
 import IconSearch from '@/components/icon/icon-search';
 import IconUserPlus from '@/components/icon/icon-user-plus';
 import { companyRoleLine, contactInitials, draftFromContact, filterContacts, type ContactFieldErrors, type ContactRecord, type ContactWrite } from '@/lib/contacts/schema';
+import { toast } from '@/lib/ui/toast';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
@@ -45,8 +46,11 @@ export function ComponentsAppsContacts({ contacts: initialContacts }: { contacts
         const payload = (await response.json().catch(() => null)) as { contact?: ContactRecord; error?: string; fields?: ContactFieldErrors } | null;
         setPending(false);
         if (!response.ok || !payload?.contact) {
-            return { error: payload?.error ?? 'Could not save the contact.', fields: payload?.fields };
+            const error = payload?.error ?? 'Could not save the contact.';
+            toast.error(error);
+            return { error, fields: payload?.fields };
         }
+        toast.success(editing ? 'Contact updated' : 'Contact created');
         setContacts((current) => {
             const next = editing ? current.map((item) => (item.id === payload.contact?.id ? payload.contact : item)) : [...current, payload.contact as ContactRecord];
             return next.filter((item): item is ContactRecord => Boolean(item)).sort((left, right) => left.fullName.localeCompare(right.fullName));
@@ -65,10 +69,13 @@ export function ComponentsAppsContacts({ contacts: initialContacts }: { contacts
         const response = await fetch(`/api/contacts/${removing.id}`, { method: 'DELETE' });
         setPending(false);
         if (!response.ok) {
-            setBanner(await readError(response));
+            const error = await readError(response);
+            setBanner(error);
+            toast.error(error);
             setRemoving(null);
             return;
         }
+        toast.success('Contact deleted');
         setContacts((current) => current.filter((item) => item.id !== removing.id));
         setRemoving(null);
         router.refresh();

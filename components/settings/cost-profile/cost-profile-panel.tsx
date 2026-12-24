@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { toast } from '@/lib/ui/toast';
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import { CostPerMileSummary } from '@/components/settings/cost-profile/cost-per-mile-summary';
 import IconInfoCircle from '@/components/icon/icon-info-circle';
@@ -246,7 +247,6 @@ export function CostProfilePanel({ tenantId }: { tenantId: string }) {
     const [fields, setFields] = useState<FieldBag>(() => fieldsFromProfile(COST_PROFILE_DEFAULTS));
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
-    const [savedToast, setSavedToast] = useState(false);
 
     const liveProfile = useMemo(() => profileFromFields(fields, seedProfile, auto), [fields, seedProfile, auto]);
     const previewProfile = useMemo(() => liveProfile ?? (load.status === 'ready' ? applyFuelAutoSources(load.profile, auto) : COST_PROFILE_DEFAULTS), [liveProfile, load, auto]);
@@ -287,7 +287,6 @@ export function CostProfilePanel({ tenantId }: { tenantId: string }) {
     const patchField = <K extends keyof FieldBag>(key: K, value: FieldBag[K]) => {
         setFields((current) => ({ ...current, [key]: value }));
         setSaveError('');
-        setSavedToast(false);
     };
 
     const toggleLock = (field: FuelLockField) => {
@@ -297,7 +296,6 @@ export function CostProfilePanel({ tenantId }: { tenantId: string }) {
         setSeedProfile(next);
         setFields(fieldsFromProfile(next));
         setSaveError('');
-        setSavedToast(false);
     };
 
     const save = async () => {
@@ -307,7 +305,6 @@ export function CostProfilePanel({ tenantId }: { tenantId: string }) {
         }
         setSaving(true);
         setSaveError('');
-        setSavedToast(false);
         try {
             const response = await fetch('/api/settings/cost-profile', {
                 method: 'PATCH',
@@ -344,7 +341,9 @@ export function CostProfilePanel({ tenantId }: { tenantId: string }) {
             });
             const payload = (await response.json()) as { error?: string; profile?: CostProfileRecord; canEdit?: boolean; auto?: CostProfileAutoSources };
             if (!response.ok || !payload.profile) {
-                setSaveError(payload.error ?? 'Could not save cost profile.');
+                const message = payload.error ?? 'Could not save cost profile.';
+                setSaveError(message);
+                toast.error(message);
                 return;
             }
             const nextAuto = payload.auto ?? auto;
@@ -353,9 +352,11 @@ export function CostProfilePanel({ tenantId }: { tenantId: string }) {
             setAuto(nextAuto);
             setFields(fieldsFromProfile(profile));
             setLoad({ status: 'ready', profile, canEdit: payload.canEdit === true, auto: nextAuto });
-            setSavedToast(true);
+            toast.success('Cost profile saved');
         } catch {
-            setSaveError('Could not save cost profile.');
+            const message = 'Could not save cost profile.';
+            setSaveError(message);
+            toast.error(message);
         } finally {
             setSaving(false);
         }
@@ -561,7 +562,6 @@ export function CostProfilePanel({ tenantId }: { tenantId: string }) {
                         saveLabel="Save Cost Profile"
                         onSave={() => void save()}
                     />
-                    {savedToast ? <p className="text-sm font-semibold text-success">Cost profile saved.</p> : null}
                     {saveError ? <p className="text-sm text-danger">{saveError}</p> : null}
                     <p className="text-[12px] text-white-dark">{formatLastUpdated(previewProfile.updatedAt)}</p>
                 </div>

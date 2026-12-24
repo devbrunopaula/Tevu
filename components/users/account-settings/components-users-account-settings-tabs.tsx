@@ -15,6 +15,7 @@ import { canSeeCompanySettings } from '@/lib/account/company-settings';
 import { fetchCompanyTruckSetup, shouldPreloadCompanySettings, type CompanySettingsPreloadState } from '@/lib/account/company-truck-setup-client';
 import { accountDataExport, canSeePaymentDetails, formatProfilePhone, languageLabel, PROFILE_COUNTRIES, PROFILE_LANGUAGES, type AccountProfile, type PreferenceSettings } from '@/lib/account/settings';
 import { saveAccountPreferences, saveAccountProfile } from '@/lib/account/client-settings';
+import { toast } from '@/lib/ui/toast';
 import { useSyncedAvatarUrl } from '@/lib/account/use-avatar-sync';
 import { goToSavedProfile, profileCardModel } from '@/lib/account/profile-card';
 import { commitAccountHistory, externalBillingTraversalActive, installExternalBillingReturnRepair, planAccountTabChange, planBillingQueryCleanup } from '@/lib/billing/navigation';
@@ -503,11 +504,14 @@ const ComponentsUsersAccountSettingsTabs = ({
                 void (async () => {
                     const result = await saveAccountPreferences({ sidebarIdleSeconds: seconds });
                     if (!result.ok) {
-                        setSidebarIdleSecondsError(translateKnown(t, result.error));
+                        const message = translateKnown(t, result.error);
+                        setSidebarIdleSecondsError(message);
+                        toast.error(message);
                         setIdleSaveStatus('idle');
                         return;
                     }
                     setPreferences((current) => ({ ...current, sidebarIdleSeconds: seconds }));
+                    toast.success('Sidebar idle preference saved');
                     setIdleSaveStatus('saved');
                     idleSavedTimerRef.current = setTimeout(() => setIdleSaveStatus('idle'), 2000);
                 })();
@@ -615,8 +619,10 @@ const ComponentsUsersAccountSettingsTabs = ({
         if (!result.ok) {
             setSavingGeneral(false);
             setGeneralError(result.error);
+            toast.error(result.error);
             return;
         }
+        toast.success('Profile saved');
         setEditing(false);
         setSavingGeneral(false);
         goToSavedProfile(router);
@@ -631,8 +637,10 @@ const ComponentsUsersAccountSettingsTabs = ({
         if (!result.ok) {
             setPreferences(preferences);
             setPreferenceError(result.error);
+            toast.error(result.error);
             return false;
         }
+        toast.success('Preferences saved');
         setPreferenceSaved(true);
         if (patch.language) {
             setLocale(patch.language);

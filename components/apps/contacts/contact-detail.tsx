@@ -23,6 +23,7 @@ import {
     type ContactWrite,
 } from '@/lib/contacts/schema';
 import Link from 'next/link';
+import { toast } from '@/lib/ui/toast';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -76,8 +77,11 @@ export function ContactDetail({ bundle }: { bundle: ContactBundle }) {
         setPending(false);
         const saved = payload?.contact as ContactBundle['contact'] | undefined;
         if (!response.ok || !saved) {
-            return { error: typeof payload?.error === 'string' ? payload.error : 'Could not update the contact.', fields: payload?.fields as Record<string, string> | undefined };
+            const error = typeof payload?.error === 'string' ? payload.error : 'Could not update the contact.';
+            toast.error(error);
+            return { error, fields: payload?.fields as Record<string, string> | undefined };
         }
+        toast.success('Contact updated');
         setDetail((current) => ({ ...current, contact: saved }));
         setEditing(false);
         router.refresh();
@@ -95,9 +99,12 @@ export function ContactDetail({ bundle }: { bundle: ContactBundle }) {
         const payload = await readPayload(response);
         setPending(false);
         if (!response.ok || !payload?.note) {
-            setNoteError(typeof payload?.error === 'string' ? payload.error : 'Could not save the note.');
+            const error = typeof payload?.error === 'string' ? payload.error : 'Could not save the note.';
+            setNoteError(error);
+            toast.error(error);
             return;
         }
+        toast.success('Note added');
         setDetail((current) => ({ ...current, notes: [payload.note as ContactBundle['notes'][number], ...current.notes] }));
         setNote('');
         router.refresh();
@@ -110,9 +117,12 @@ export function ContactDetail({ bundle }: { bundle: ContactBundle }) {
         setPending(false);
         if (!response.ok) {
             const payload = await readPayload(response);
-            setBanner(typeof payload?.error === 'string' ? payload.error : 'Could not delete the note.');
+            const error = typeof payload?.error === 'string' ? payload.error : 'Could not delete the note.';
+            setBanner(error);
+            toast.error(error);
             return;
         }
+        toast.success('Note deleted');
         setDetail((current) => ({ ...current, notes: current.notes.filter((item) => item.id !== noteId) }));
         router.refresh();
     };
@@ -128,9 +138,12 @@ export function ContactDetail({ bundle }: { bundle: ContactBundle }) {
         const payload = await readPayload(response);
         setPending(false);
         if (!response.ok || !payload?.conversation) {
-            setConversationError(typeof payload?.error === 'string' ? payload.error : 'Could not save the conversation.');
+            const error = typeof payload?.error === 'string' ? payload.error : 'Could not save the conversation.';
+            setConversationError(error);
+            toast.error(error);
             return;
         }
+        toast.success('Conversation logged');
         const created = payload.conversation as ContactBundle['conversations'][number];
         setDetail((current) => ({
             ...current,
@@ -153,9 +166,12 @@ export function ContactDetail({ bundle }: { bundle: ContactBundle }) {
         const payload = await readPayload(response);
         setPending(false);
         if (!response.ok || !payload?.loads) {
-            setLoadError(typeof payload?.error === 'string' ? payload.error : 'Could not update the linked load.');
+            const error = typeof payload?.error === 'string' ? payload.error : 'Could not update the linked load.';
+            setLoadError(error);
+            toast.error(error);
             return;
         }
+        toast.success(method === 'POST' ? 'Load linked' : 'Load unlinked');
         setDetail(payload as unknown as ContactBundle);
         setLoadId('');
         router.refresh();

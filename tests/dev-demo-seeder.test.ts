@@ -132,5 +132,5 @@ test('settings dev tools page and API routes are wired', () => {
     assert.match(page, /DevToolsSettingsCard/);
     const api = readFileSync(path.join(root, 'app/api/dev-tools/demo-data/seed/route.ts'), 'utf8');
     assert.match(api, /authorizeDevToolsApi/);
-    assert.match(readFileSync(path.join(root, 'lib/app-version.ts'), 'utf8'), /1\.1\.0/);
+    assert.match(readFileSync(path.join(root, 'lib/app-version.ts'), 'utf8'), /1\.1\.2/);
 });

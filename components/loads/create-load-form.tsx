@@ -38,6 +38,7 @@ import {
     type CreateStopKind,
 } from '@/lib/loads/create-form';
 import { LOAD_STATUS_LABELS } from '@/lib/loads/dispatch';
+import { toast } from '@/lib/ui/toast';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -113,7 +114,9 @@ export function CreateLoadForm({
             return null;
         }
         if (!tenantReady) {
-            setError('Choose an active carrier before saving a draft.');
+            const message = 'Choose an active carrier before saving a draft.';
+            setError(message);
+            toast.error(message);
             return null;
         }
         setSaveState('saving');
@@ -123,12 +126,14 @@ export function CreateLoadForm({
             if (!result.ok) {
                 setSaveState('error');
                 setError(result.error);
+                toast.error(result.error);
                 return null;
             }
             draftIdRef.current = result.loadId;
             setDraftId(result.loadId);
             setSavedAt(result.updatedAt);
             setSaveState('saved');
+            toast.success('Draft saved');
             if (reason === 'manual') {
                 setDrafts((current) => {
                     const next: CreateLoadDraftSummary = {
@@ -144,7 +149,9 @@ export function CreateLoadForm({
             return result.loadId;
         } catch {
             setSaveState('error');
-            setError('Could not save this draft.');
+            const message = 'Could not save this draft.';
+            setError(message);
+            toast.error(message);
             return null;
         }
     };
@@ -177,12 +184,16 @@ export function CreateLoadForm({
             const result = await publishCreatedLoad({ draftId: draftIdRef.current, form });
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
+            toast.success('Load created');
             router.push(`/loads/${result.loadId}`);
             router.refresh();
         } catch {
-            setError('Could not create this load.');
+            const message = 'Could not create this load.';
+            setError(message);
+            toast.error(message);
         } finally {
             setPending(null);
         }
@@ -195,8 +206,10 @@ export function CreateLoadForm({
             const result = await discardLoadDraft(id);
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
+            toast.success('Draft discarded');
             setDrafts((current) => current.filter((item) => item.id !== id));
             if (draftIdRef.current === id) {
                 userEditedRef.current = false;
@@ -205,7 +218,9 @@ export function CreateLoadForm({
                 setForm(emptyCreateLoadForm({ equipmentType: options.defaultEquipment }));
             }
         } catch {
-            setError('Could not discard that draft.');
+            const message = 'Could not discard that draft.';
+            setError(message);
+            toast.error(message);
         } finally {
             setPending(null);
         }

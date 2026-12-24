@@ -12,6 +12,7 @@ import {
     type LoadDetailView,
 } from '@/lib/loads/detail';
 import { type LoadStatus } from '@/lib/loads/dispatch';
+import { toast } from '@/lib/ui/toast';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
@@ -53,11 +54,14 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
             const result = await createLoadDocumentUrl(documentId);
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
             window.open(result.url, '_blank', 'noopener,noreferrer');
         } catch {
-            setError('Could not open that file.');
+            const message = 'Could not open that file.';
+            setError(message);
+            toast.error(message);
         } finally {
             setPending(null);
         }
@@ -70,11 +74,15 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
             const result = await markLoadPickedUp(view.id);
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
+            toast.success('Pickup recorded');
             router.refresh();
         } catch {
-            setError('Could not record the pickup time.');
+            const message = 'Could not record the pickup time.';
+            setError(message);
+            toast.error(message);
         } finally {
             setPending(null);
         }
@@ -90,11 +98,15 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
             const result = await updateLoadWorkflow(view.id, { status });
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
+            toast.success('Status updated');
             router.refresh();
         } catch {
-            setError('Could not update that status.');
+            const message = 'Could not update that status.';
+            setError(message);
+            toast.error(message);
         } finally {
             setPending(null);
         }
@@ -107,13 +119,17 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
             const result = await markLoadDelivered(view.id);
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
+            toast.success('Delivery recorded');
             setPodRequired(true);
             setPodOpen(true);
             router.refresh();
         } catch {
-            setError('Could not record the delivery time.');
+            const message = 'Could not record the delivery time.';
+            setError(message);
+            toast.error(message);
         } finally {
             setPending(null);
         }
@@ -128,12 +144,16 @@ const LoadDetail = ({ view }: { view: LoadDetailView }) => {
             const result = kind === 'bol' ? await uploadLoadBol(view.id, body) : await uploadLoadPod(view.id, body);
             if (!result.ok) {
                 setError(result.error);
+                toast.error(result.error);
                 return;
             }
+            toast.success(kind === 'bol' ? 'BOL uploaded' : 'POD uploaded');
             setPodOpen(false);
             router.refresh();
         } catch {
-            setError(kind === 'bol' ? 'Could not upload that BOL.' : 'Could not upload that POD.');
+            const message = kind === 'bol' ? 'Could not upload that BOL.' : 'Could not upload that POD.';
+            setError(message);
+            toast.error(message);
         } finally {
             setPending(null);
         }
