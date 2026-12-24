@@ -20,10 +20,20 @@ const IPAD_SCREENS = [
     { id: 'ipad-11-m4', deviceWidth: 834, deviceHeight: 1210 },
     { id: 'ipad-12.9', deviceWidth: 1024, deviceHeight: 1366 },
     { id: 'ipad-13', deviceWidth: 1032, deviceHeight: 1376 },
+    { id: 'ipad-11-more-space', deviceWidth: 954, deviceHeight: 1373 },
+    { id: 'ipad-11-m4-more-space', deviceWidth: 954, deviceHeight: 1384 },
+    { id: 'ipad-12.9-more-space', deviceWidth: 1192, deviceHeight: 1590 },
+    { id: 'ipad-13-more-space', deviceWidth: 1202, deviceHeight: 1602 },
 ] as const;
 
-function startupMedia(deviceWidth: number, deviceHeight: number, orientation: 'portrait' | 'landscape') {
-    return `screen and (device-width: ${deviceWidth}px) and (device-height: ${deviceHeight}px) and (-webkit-device-pixel-ratio: 2) and (orientation: ${orientation})`;
+function portraitStartupMedia(deviceWidth: number, deviceHeight: number) {
+    return `screen and (device-width: ${deviceWidth}px) and (device-height: ${deviceHeight}px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)`;
+}
+
+function landscapeStartupMedia(deviceWidth: number, deviceHeight: number) {
+    const portraitOrdered = `screen and (device-width: ${deviceWidth}px) and (device-height: ${deviceHeight}px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)`;
+    const swapped = `screen and (device-width: ${deviceHeight}px) and (device-height: ${deviceWidth}px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)`;
+    return `${portraitOrdered}, ${swapped}`;
 }
 
 export const IPAD_STARTUP_IMAGES: readonly IpadStartupImage[] = IPAD_SCREENS.flatMap((screen) => {
@@ -34,13 +44,13 @@ export const IPAD_STARTUP_IMAGES: readonly IpadStartupImage[] = IPAD_SCREENS.fla
             url: `/splash/${screen.id}-portrait.png`,
             width: portraitWidth,
             height: portraitHeight,
-            media: startupMedia(screen.deviceWidth, screen.deviceHeight, 'portrait'),
+            media: portraitStartupMedia(screen.deviceWidth, screen.deviceHeight),
         },
         {
             url: `/splash/${screen.id}-landscape.png`,
             width: portraitHeight,
             height: portraitWidth,
-            media: startupMedia(screen.deviceWidth, screen.deviceHeight, 'landscape'),
+            media: landscapeStartupMedia(screen.deviceWidth, screen.deviceHeight),
         },
     ];
 });
