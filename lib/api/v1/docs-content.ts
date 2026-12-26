@@ -265,13 +265,13 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
         id: 'freight-intel',
         title: 'Freight Intel',
         status: 'live',
-        description: 'Book-this-load calculator, in-and-out state scores, and market heat for the company that owns the API key.',
+        description: 'Load Calculator, in-and-out state scores, and market heat for the company that owns the API key.',
         endpoints: [
             {
                 id: 'calculate-freight-intel',
                 method: 'POST',
                 path: '/freight-intel/calculate',
-                title: 'Calculate Book This Load',
+                title: 'Calculate Load Calculator',
                 description: 'Returns true RPM, cost split, net profit, destination exit risk, and a good, borderline, or pass verdict. Uses the company Cost Per Mile profile.',
                 status: 'live',
                 scope: 'freight_intel:write',

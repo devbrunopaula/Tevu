@@ -15,6 +15,7 @@ import { buildApiStatusPayload } from '../lib/api/v1/status';
 import type { ApiKeyRecord, ApiScope } from '../lib/api/v1/types';
 import { canAccessPath } from '../lib/auth/access';
 import { CALCULATOR_SAMPLE_GOOD, CALCULATOR_SAMPLE_PASS, calculateLoad, ratesFromCostProfile } from '../lib/freight-intel/calculator';
+import { lastDeliveredDropoff } from '../lib/freight-intel/deadhead-from';
 import { attributeExitDeadhead, buildInOutSnapshot } from '../lib/freight-intel/in-out';
 import { buildMarketSnapshot } from '../lib/freight-intel/market';
 import type { FreightIntelLoad } from '../lib/freight-intel/types';
@@ -55,7 +56,7 @@ function intelLoad(partial: Partial<FreightIntelLoad> & Pick<FreightIntelLoad, '
     };
 }
 
-test('calculator math matches the approved Book This Load samples and verdicts', () => {
+test('calculator math matches the approved Load Calculator samples and verdicts', () => {
     const pass = calculateLoad(CALCULATOR_SAMPLE_PASS, FIGMA_RATES, { bailOut: 38, exitDh: 110 });
     assert.equal(pass.boardRpm, 2.09);
     assert.equal(pass.trueRpm, 1.59);
@@ -79,6 +80,40 @@ test('calculator math matches the approved Book This Load samples and verdicts',
     );
     assert.equal(borderline.verdict, 'borderline');
     assert.match(borderline.badge, /BORDERLINE/);
+});
+
+test('last delivered drop-off becomes the calculator deadhead origin', () => {
+    const loads = [
+        intelLoad({
+            id: 'older',
+            tenantId: tenantA,
+            status: 'delivered',
+            destinationCity: 'Jacksonville',
+            destinationState: 'FL',
+            deliveryDate: '2026-12-02',
+        }),
+        intelLoad({
+            id: 'booked',
+            tenantId: tenantA,
+            status: 'booked',
+            destinationCity: 'Dallas',
+            destinationState: 'TX',
+            deliveryDate: '2026-12-20',
+        }),
+        intelLoad({
+            id: 'latest',
+            tenantId: tenantA,
+            status: 'settled',
+            destinationCity: 'Savannah',
+            destinationState: 'GA',
+            deliveryDate: '2026-12-19',
+        }),
+    ];
+    assert.equal(lastDeliveredDropoff(loads), 'Savannah, GA');
+    assert.equal(lastDeliveredDropoff([]), null);
+    const routeSource = readFileSync(path.join(process.cwd(), 'lib/freight-intel/routing.ts'), 'utf8');
+    assert.match(routeSource, /deadheadFrom/);
+    assert.doesNotMatch(routeSource, /Jacksonville, FL/);
 });
 
 test('FL drop charges exit deadhead to Florida when the next pickup is in Georgia', () => {
@@ -138,11 +173,21 @@ test('freight intel screens render approved copy without banned branding or inli
             rates: FIGMA_RATES,
             loads,
             inOutStates: [],
+            initialDeadheadFrom: 'Savannah, GA',
         }),
     );
-    assert.match(calc, /Book This Load\?/);
+    assert.match(calc, /Load Calculator/);
+    assert.match(calc, /Deadhead From/);
+    assert.match(calc, /From last load/);
+    assert.match(calc, /Savannah, GA/);
+    assert.match(calc, /Last drop-off or current city/);
+    assert.doesNotMatch(calc, /Book This Load/);
     assert.match(calc, /Scan Screenshot/);
-    assert.match(calc, /PASS — NOT WORTH BOOKING|PASS/);
+    assert.match(calc, /READY TO CALCULATE/);
+    assert.match(calc, /placeholder="City, ST"/);
+    assert.match(calc, /placeholder="\$0"/);
+    assert.doesNotMatch(calc, /Pooler, GA|Topeka, KS/);
+    assert.doesNotMatch(calc, /PASS — NOT WORTH BOOKING|GOOD LOAD — BOOK IT/);
     assert.doesNotMatch(calc, /Counter-Offer|counter-offer/);
     assert.doesNotMatch(calc, /Landstar|BCODash/);
     assert.doesNotMatch(calc, /style=\{\{/);
@@ -292,9 +337,17 @@ test('freight intel routes, docs, and queries stay tenant scoped', () => {
     const sidebar = readFileSync(path.join(process.cwd(), 'components/layouts/sidebar.tsx'), 'utf8');
     assert.match(sidebar, /freight-intel/);
     assert.match(sidebar, /FREIGHT_INTEL_SIDEBAR_ITEMS/);
+    const nav = readFileSync(path.join(process.cwd(), 'lib/freight-intel/navigation.ts'), 'utf8');
+    assert.match(nav, /Load Calculator/);
+    assert.doesNotMatch(nav, /Book This Load/);
     const redirect = readFileSync(path.join(process.cwd(), 'app/(defaults)/profit-map/page.tsx'), 'utf8');
     assert.match(redirect, /\/freight-intel\/states/);
     assert.match(redirect, /\/freight-intel\/agents/);
     const calcPage = readFileSync(path.join(process.cwd(), 'app/(defaults)/freight-intel/calculator/page.tsx'), 'utf8');
+    assert.match(calcPage, /Load Calculator/);
+    assert.match(calcPage, /lastDeliveredDropoff/);
+    assert.doesNotMatch(calcPage, /Book This Load/);
     assert.doesNotMatch(calcPage, /Landstar|BCODash/);
+    const queriesSource = readFileSync(path.join(process.cwd(), 'lib/freight-intel/queries.ts'), 'utf8');
+    assert.match(queriesSource, /order\('delivery_date'/);
 });

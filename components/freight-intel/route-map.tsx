@@ -41,10 +41,9 @@ export function RouteMap({ route, pickupLabel, dropoffLabel }: RouteMapProps) {
             L.polyline(loaded, { color: '#2563eb', weight: 4, opacity: 0.9 }).addTo(map);
         }
         if (route.deadheadPath.length > 1) {
-            L.polyline(
-                route.deadheadPath.map((point) => [point.lat, point.lon] as [number, number]),
-                { color: '#d97706', weight: 3, dashArray: '8 8', opacity: 0.95 },
-            ).addTo(map);
+            const deadheadLine = route.deadheadPath.map((point) => [point.lat, point.lon] as [number, number]);
+            L.polyline(deadheadLine, { color: '#ffffff', weight: 8, opacity: 0.95 }).addTo(map).bringToFront();
+            L.polyline(deadheadLine, { color: '#d97706', weight: 5, dashArray: '8 6', opacity: 1 }).addTo(map).bringToFront();
         }
 
         L.circleMarker([route.pickup.lat, route.pickup.lon], {
@@ -57,15 +56,17 @@ export function RouteMap({ route, pickupLabel, dropoffLabel }: RouteMapProps) {
             .addTo(map)
             .bindTooltip(pickupLabel, { permanent: true, direction: 'bottom', className: 'freight-intel-pin' });
 
-        L.circleMarker([route.dropoff.lat, route.dropoff.lon], {
-            radius: 8,
-            color: '#ffffff',
-            weight: 2,
-            fillColor: '#e11d48',
-            fillOpacity: 1,
-        })
-            .addTo(map)
-            .bindTooltip(dropoffLabel, { permanent: true, direction: 'top', className: 'freight-intel-pin' });
+        if (route.dropoff && dropoffLabel.trim()) {
+            L.circleMarker([route.dropoff.lat, route.dropoff.lon], {
+                radius: 8,
+                color: '#ffffff',
+                weight: 2,
+                fillColor: '#e11d48',
+                fillOpacity: 1,
+            })
+                .addTo(map)
+                .bindTooltip(dropoffLabel, { permanent: true, direction: 'top', className: 'freight-intel-pin' });
+        }
 
         if (route.deadheadFrom) {
             const deadheadLabel =
@@ -83,12 +84,13 @@ export function RouteMap({ route, pickupLabel, dropoffLabel }: RouteMapProps) {
                 .bindTooltip(deadheadLabel, { permanent: true, direction: 'bottom', className: 'freight-intel-pin' });
         }
 
-        const bounds = L.latLngBounds([
+        const boundsPoints: [number, number][] = [
             ...loaded,
             ...route.deadheadPath.map((point) => [point.lat, point.lon] as [number, number]),
             [route.pickup.lat, route.pickup.lon],
-            [route.dropoff.lat, route.dropoff.lon],
-        ]);
+        ];
+        if (route.dropoff) boundsPoints.push([route.dropoff.lat, route.dropoff.lon]);
+        const bounds = L.latLngBounds(boundsPoints);
         map.fitBounds(bounds.pad(0.28));
         const timer = window.setTimeout(() => map.invalidateSize(), 80);
         return () => window.clearTimeout(timer);

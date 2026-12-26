@@ -185,7 +185,7 @@ export const openApiPaths = {
         post: {
             tags: ['Freight Intel'],
             operationId: 'calculateFreightIntel',
-            summary: 'Calculate Book This Load',
+            summary: 'Calculate Load Calculator',
             description:
                 'Scores a candidate load with the company Cost Per Mile profile. Returns true RPM, cost split, net profit, destination exit risk, and a good / borderline / pass verdict. Requires `freight_intel:write`.',
             'x-status': 'live',

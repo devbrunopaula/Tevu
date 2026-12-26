@@ -38,7 +38,13 @@ export async function loadFreightIntelSource(tenantId: string): Promise<FreightI
     try {
         const supabase = createClient();
         const [loadsResult, profileResult, dieselResult] = await Promise.all([
-            supabase.from('loads').select(LOAD_COLUMNS).eq('tenant_id', tenantId).neq('status', 'draft').limit(2000),
+            supabase
+                .from('loads')
+                .select(LOAD_COLUMNS)
+                .eq('tenant_id', tenantId)
+                .neq('status', 'draft')
+                .order('delivery_date', { ascending: false, nullsFirst: false })
+                .limit(2000),
             supabase.from('cost_profiles').select(COST_PROFILE_SELECT_COLUMNS).eq('tenant_id', tenantId).maybeSingle(),
             supabase.from('state_diesel_prices').select('state_code, pump_price, as_of_date').order('as_of_date', { ascending: false }).limit(120),
         ]);

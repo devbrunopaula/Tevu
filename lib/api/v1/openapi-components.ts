@@ -29,7 +29,7 @@ export const openApiComponents = {
                         'equipment:read': 'Read equipment and maintenance',
                         'equipment:write': 'Create and update equipment and maintenance',
                         'freight_intel:read': 'Read Freight Intel in-and-out and market snapshots',
-                        'freight_intel:write': 'Calculate a book-this-load verdict',
+                        'freight_intel:write': 'Calculate a Load Calculator verdict',
                         'webhooks:manage': 'Create and delete webhooks',
                     },
                 },

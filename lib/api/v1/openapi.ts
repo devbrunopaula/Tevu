@@ -38,7 +38,7 @@ export const openApiDocument = {
         { name: 'System', description: 'Discovery and specification. **Live**', 'x-status': 'live' },
         { name: 'Loads', description: 'Freight loads for your company. **Live**', 'x-status': 'live' },
         { name: 'Profit Map', description: 'State and lane profitability for your company. **Live**', 'x-status': 'live' },
-        { name: 'Freight Intel', description: 'Book-this-load calculator, in-and-out state scores, and market heat. **Live**', 'x-status': 'live' },
+        { name: 'Freight Intel', description: 'Load Calculator, in-and-out state scores, and market heat. **Live**', 'x-status': 'live' },
         { name: 'Documents', description: 'Rate confirmations, BOLs, and PODs on loads. **Live**', 'x-status': 'live' },
         { name: 'Cost Per Mile', description: 'Company Cost Per Mile profile used by Profit Map. **Live**', 'x-status': 'live' },
         { name: 'Fuel', description: 'Fuel entries, receipt OCR, and MPG summaries. **Planned**', 'x-status': 'planned' },

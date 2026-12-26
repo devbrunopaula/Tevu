@@ -7,7 +7,7 @@ export const FREIGHT_INTEL_PATHS = {
 } as const;
 
 export const FREIGHT_INTEL_SIDEBAR_ITEMS = [
-    { href: FREIGHT_INTEL_PATHS.calculator, label: 'Book This Load?' },
+    { href: FREIGHT_INTEL_PATHS.calculator, label: 'Load Calculator' },
     { href: FREIGHT_INTEL_PATHS.states, label: 'State Profit' },
     { href: FREIGHT_INTEL_PATHS.agents, label: 'Agent Profit' },
     { href: FREIGHT_INTEL_PATHS.inOut, label: 'In & Out States' },

@@ -5,10 +5,11 @@ export type RoutePoint = { lat: number; lon: number };
 
 export type FreightRoute = {
     pickup: CityPoint;
-    dropoff: CityPoint;
+    dropoff: CityPoint | null;
     deadheadFrom: CityPoint | null;
     loadedPath: RoutePoint[];
     deadheadPath: RoutePoint[];
+    deadheadMiles: number;
 };
 
 async function geocodeLabel(label: string): Promise<CityPoint | null> {
@@ -45,26 +46,33 @@ async function roadPath(from: CityPoint, to: CityPoint): Promise<RoutePoint[]> {
     ];
 }
 
-export async function buildFreightRoute(input: { pickup: string; dropoff: string; deadheadMiles: number; homeHint?: string | null }): Promise<FreightRoute | null> {
+export async function buildFreightRoute(input: {
+    pickup: string;
+    dropoff?: string | null;
+    deadheadMiles?: number;
+    deadheadFrom?: string | null;
+}): Promise<FreightRoute | null> {
     const pickup = await geocodeLabel(input.pickup);
-    const dropoff = await geocodeLabel(input.dropoff);
-    if (!pickup || !dropoff) return null;
-    const loadedPath = await roadPath(pickup, dropoff);
+    if (!pickup) return null;
+    const dropoffLabel = input.dropoff?.trim() ?? '';
+    const dropoff = dropoffLabel ? await geocodeLabel(dropoffLabel) : null;
+    if (dropoffLabel && !dropoff) return null;
+    const loadedPath = dropoff ? await roadPath(pickup, dropoff) : [];
     let deadheadFrom: CityPoint | null = null;
     let deadheadPath: RoutePoint[] = [];
-    if (input.deadheadMiles > 0) {
-        const hint = input.homeHint ? await geocodeLabel(input.homeHint) : null;
-        deadheadFrom =
-            hint ??
-            ({
-                city: 'Deadhead',
-                state: pickup.state,
-                lat: pickup.lat - 0.85,
-                lon: pickup.lon + 0.35,
-            } satisfies CityPoint);
-        deadheadPath = await roadPath(deadheadFrom, pickup);
+    const fromLabel = input.deadheadFrom?.trim() ?? '';
+    if (fromLabel) {
+        deadheadFrom = await geocodeLabel(fromLabel);
+        if (deadheadFrom) deadheadPath = await roadPath(deadheadFrom, pickup);
     }
-    return { pickup, dropoff, deadheadFrom, loadedPath, deadheadPath };
+    return {
+        pickup,
+        dropoff,
+        deadheadFrom,
+        loadedPath,
+        deadheadPath,
+        deadheadMiles: deadheadPath.length > 1 ? Math.round(routeMiles(deadheadPath)) : 0,
+    };
 }
 
 export function routeMiles(path: RoutePoint[]): number {
