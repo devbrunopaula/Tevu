@@ -636,7 +636,7 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                 </div>
             </div>
 
-            <div className={step === 'start' ? '' : 'hidden'}>{startCard}</div>
+            <div className={step === 'start' ? 'pb-16 lg:pb-0' : 'hidden'}>{startCard}</div>
 
             {step === 'result' && result ? (
                 <div data-testid="freight-intel-result" className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(420px,1.08fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_auto] lg:overflow-hidden">
