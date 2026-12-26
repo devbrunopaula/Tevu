@@ -1,6 +1,7 @@
 import type { DocumentRecord, ListLoadsQuery, LoadRecord, LoadWrite, UsageLog } from '@/lib/api/v1/types';
 import type { ApiKeyRecord, PlanSetting, RuntimePolicy } from '@/lib/api/v1/types';
 import type { CostProfileRecord } from '@/lib/cost-profile/types';
+import type { FreightIntelLoad } from '@/lib/freight-intel/types';
 import type { ProfitMapContact, ProfitMapLoad } from '@/lib/profit-map/types';
 
 export type RateWindow = {
@@ -22,6 +23,7 @@ export type ApiV1Store = {
     createDocument(record: DocumentRecord, bytes: Uint8Array): Promise<DocumentRecord>;
     signDocument(record: DocumentRecord, expiresAt: string): Promise<string>;
     listProfitMapLoads(tenantId: string): Promise<ProfitMapLoad[]>;
+    listFreightIntelLoads(tenantId: string): Promise<FreightIntelLoad[]>;
     listProfitMapContacts(tenantId: string): Promise<ProfitMapContact[]>;
     getProfitMapCostProfile(tenantId: string): Promise<{ profile: CostProfileRecord; saved: boolean }>;
     getCompanyName(tenantId: string): Promise<string | null>;

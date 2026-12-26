@@ -25,6 +25,7 @@ import { shouldCloseMobileDrawer } from '@/lib/navigation/mobile-sidebar';
 import { LOADS_SECTION_PATHS, LOADS_SIDEBAR_ITEMS, canSeeLoadsBilling, canSeeLoadsReports, initialLoadsSidebarMenu, isLoadsAreaPath } from '@/lib/loads/navigation';
 import { canUseDevToolsRole } from '@/lib/dev-tools/env';
 import { SETTINGS_NAV_ITEMS } from '@/lib/settings/navigation';
+import { FREIGHT_INTEL_SIDEBAR_ITEMS, isFreightIntelPath } from '@/lib/freight-intel/navigation';
 import { IRootState } from '@/store';
 import { resetToggleSidebar, toggleSidebar } from '@/store/themeConfigSlice';
 import Link from 'next/link';
@@ -49,6 +50,9 @@ export function initialSidebarMenu(pathname: string): string {
     }
     if (pathname === '/fuel' || pathname.startsWith('/fuel/') || pathname === '/ifta' || pathname.startsWith('/ifta/')) {
         return 'fuel';
+    }
+    if (isFreightIntelPath(pathname)) {
+        return 'freight-intel';
     }
     return initialLoadsSidebarMenu(pathname);
 }
@@ -213,6 +217,8 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
             setCurrentMenu('loads');
         } else if (isFuelAreaPath(pathname)) {
             setCurrentMenu('fuel');
+        } else if (isFreightIntelPath(pathname)) {
+            setCurrentMenu('freight-intel');
         } else {
             expandMenuForActiveSubLink(activeLink);
         }
@@ -325,8 +331,33 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
                                 </li>
                             ) : null}
 
-                            {canSee('/profit-map') ? (
-                                <SidebarLink href="/profit-map" label={t('profit_map')} Icon={IconMapPin} active={isSidebarLinkActive(pathname, '/profit-map')} />
+                            {canSee('/freight-intel/calculator') || canSee('/profit-map') ? (
+                                <li className="menu nav-item" data-menu="freight-intel">
+                                    <button
+                                        type="button"
+                                        className={`${currentMenu === 'freight-intel' || isFreightIntelPath(pathname) ? 'active' : ''} nav-link group w-full`}
+                                        onClick={() => openMenuSection('freight-intel')}
+                                    >
+                                        <div className="flex items-center">
+                                            <IconMapPin className="shrink-0 group-hover:!text-primary" />
+                                            <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{t('freight_intel')}</span>
+                                        </div>
+                                        <div className={currentMenu !== 'freight-intel' && !isFreightIntelPath(pathname) ? '-rotate-90 rtl:rotate-90' : ''}>
+                                            <IconCaretDown />
+                                        </div>
+                                    </button>
+                                    <AnimateHeight duration={300} height={currentMenu === 'freight-intel' || isFreightIntelPath(pathname) ? 'auto' : 0}>
+                                        <ul className="sub-menu text-gray-500">
+                                            {FREIGHT_INTEL_SIDEBAR_ITEMS.map((item) => (
+                                                <li key={item.href}>
+                                                    <Link href={item.href} className={isSidebarLinkActive(pathname, item.href) ? 'active' : ''}>
+                                                        {item.label}
+                                                    </Link>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </AnimateHeight>
+                                </li>
                             ) : null}
 
                             {canSee('/fuel') ? (

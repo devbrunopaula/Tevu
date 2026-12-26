@@ -1,0 +1,300 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { CalculatorScreen } from '../components/freight-intel/calculator-screen';
+import { InOutScreen } from '../components/freight-intel/in-out-screen';
+import { MarketScreen } from '../components/freight-intel/market-screen';
+import { handleCalculateFreightIntel, handleGetFreightIntelInOut, handleGetFreightIntelMarket } from '../lib/api/v1/freight-intel-handlers';
+import { generateApiKey, newId } from '../lib/api/v1/keys';
+import { MemoryApiStore } from '../lib/api/v1/memory-store';
+import { openApiDocument } from '../lib/api/v1/openapi';
+import { buildApiStatusPayload } from '../lib/api/v1/status';
+import type { ApiKeyRecord, ApiScope } from '../lib/api/v1/types';
+import { canAccessPath } from '../lib/auth/access';
+import { CALCULATOR_SAMPLE_GOOD, CALCULATOR_SAMPLE_PASS, calculateLoad, ratesFromCostProfile } from '../lib/freight-intel/calculator';
+import { attributeExitDeadhead, buildInOutSnapshot } from '../lib/freight-intel/in-out';
+import { buildMarketSnapshot } from '../lib/freight-intel/market';
+import type { FreightIntelLoad } from '../lib/freight-intel/types';
+
+const tenantA = '00000000-0000-4000-8000-0000000000c1';
+const tenantB = '00000000-0000-4000-8000-0000000000c2';
+const now = new Date('2026-12-24T15:00:00.000Z');
+
+const FIGMA_RATES = ratesFromCostProfile({
+    breakEvenPerMile: 1.85,
+    fuelPricePerGallon: 3.926,
+    fuelMpg: 6.5,
+    targetRatePerMile: 2.4,
+});
+
+function intelLoad(partial: Partial<FreightIntelLoad> & Pick<FreightIntelLoad, 'id' | 'tenantId'>): FreightIntelLoad {
+    return {
+        status: 'delivered',
+        originCity: 'Miami',
+        originState: 'FL',
+        destinationCity: 'Jacksonville',
+        destinationState: 'FL',
+        pickupDate: '2026-12-01',
+        deliveryDate: '2026-12-02',
+        loadedMiles: 340,
+        deadheadMiles: 20,
+        linehaulCents: 120000,
+        fscCents: 0,
+        accessorialsCents: 0,
+        bcoGrossCents: 120000,
+        rpm: 3.53,
+        equipmentType: 'Dry Van',
+        brokerOrAgent: 'UNR',
+        agentCode: 'UNR',
+        driverName: 'Solo',
+        createdAt: '2026-12-01T12:00:00.000Z',
+        ...partial,
+    };
+}
+
+test('calculator math matches the approved Book This Load samples and verdicts', () => {
+    const pass = calculateLoad(CALCULATOR_SAMPLE_PASS, FIGMA_RATES, { bailOut: 38, exitDh: 110 });
+    assert.equal(pass.boardRpm, 2.09);
+    assert.equal(pass.trueRpm, 1.59);
+    assert.equal(pass.totalCost, 2658);
+    assert.equal(pass.netProfit, -368);
+    assert.equal(pass.verdict, 'pass');
+    assert.match(pass.badge, /PASS/);
+    assert.match(pass.whyBody, /Kansas exit is a 38% bail-out/);
+
+    const good = calculateLoad(CALCULATOR_SAMPLE_GOOD, FIGMA_RATES, { bailOut: 12, exitDh: 40 });
+    assert.equal(good.trueRpm, 3.9);
+    assert.equal(good.totalCost, 925);
+    assert.equal(good.netProfit, 1025);
+    assert.equal(good.verdict, 'good');
+    assert.match(good.badge, /GOOD LOAD/);
+
+    const borderline = calculateLoad(
+        { pickup: 'Atlanta, GA', dropoff: 'Charlotte, NC', offer: 520, loadedMiles: 245, deadheadMiles: 20, tripDays: 1 },
+        FIGMA_RATES,
+        { bailOut: 21, exitDh: 60 },
+    );
+    assert.equal(borderline.verdict, 'borderline');
+    assert.match(borderline.badge, /BORDERLINE/);
+});
+
+test('FL drop charges exit deadhead to Florida when the next pickup is in Georgia', () => {
+    const loads = [
+        intelLoad({
+            id: 'fl-drop',
+            tenantId: tenantA,
+            originCity: 'Savannah',
+            originState: 'GA',
+            destinationCity: 'Jacksonville',
+            destinationState: 'FL',
+            pickupDate: '2026-12-01',
+            deliveryDate: '2026-12-02',
+            loadedMiles: 140,
+            deadheadMiles: 18,
+            bcoGrossCents: 72000,
+            rpm: 5.14,
+        }),
+        intelLoad({
+            id: 'ga-pickup',
+            tenantId: tenantA,
+            originCity: 'Savannah',
+            originState: 'GA',
+            destinationCity: 'Atlanta',
+            destinationState: 'GA',
+            pickupDate: '2026-12-04',
+            deliveryDate: '2026-12-05',
+            loadedMiles: 250,
+            deadheadMiles: 285,
+            bcoGrossCents: 90000,
+            rpm: 3.6,
+        }),
+    ];
+    const attributed = attributeExitDeadhead(loads);
+    assert.equal(attributed.length, 1);
+    assert.equal(attributed[0]?.dropState, 'FL');
+    assert.equal(attributed[0]?.pickupState, 'GA');
+    assert.equal(attributed[0]?.deadheadMiles, 285);
+    assert.equal(attributed[0]?.bailOut, true);
+
+    const snapshot = buildInOutSnapshot({ companyName: 'North Freight', loads, selectedState: 'FL' });
+    const florida = snapshot.states.find((row) => row.code === 'FL');
+    const georgia = snapshot.states.find((row) => row.code === 'GA');
+    assert.equal(florida?.avgExitDeadhead, 285);
+    assert.ok((florida?.bailOutRate ?? 0) >= 100);
+    assert.equal(georgia?.exitDeadheadMiles ?? 0, 0);
+    assert.ok((florida?.trueInboundRpm ?? 99) < (florida?.paperInboundRpm ?? 0));
+
+    const emptyDeepLink = buildInOutSnapshot({ companyName: 'North Freight', loads: [], selectedState: 'FL' });
+    assert.equal(emptyDeepLink.selected?.code, 'FL');
+});
+
+test('freight intel screens render approved copy without banned branding or inline styles', () => {
+    const loads = [intelLoad({ id: '1', tenantId: tenantA })];
+    const calc = renderToStaticMarkup(
+        createElement(CalculatorScreen, {
+            rates: FIGMA_RATES,
+            loads,
+            inOutStates: [],
+        }),
+    );
+    assert.match(calc, /Book This Load\?/);
+    assert.match(calc, /Scan Screenshot/);
+    assert.match(calc, /PASS — NOT WORTH BOOKING|PASS/);
+    assert.doesNotMatch(calc, /Counter-Offer|counter-offer/);
+    assert.doesNotMatch(calc, /Landstar|BCODash/);
+    assert.doesNotMatch(calc, /style=\{\{/);
+
+    const inout = renderToStaticMarkup(
+        createElement(InOutScreen, {
+            initial: buildInOutSnapshot({ companyName: 'North Freight', loads, selectedState: 'FL' }),
+            loads,
+            cpm: 1.85,
+            targetRpm: 2.4,
+        }),
+    );
+    assert.match(inout, /In &amp; Out States|In & Out States/);
+    assert.match(inout, /Worth Entering/);
+    assert.match(inout, /Should I Take This Load In\?/);
+    assert.doesNotMatch(inout, /Landstar|BCODash/);
+
+    const market = renderToStaticMarkup(
+        createElement(MarketScreen, {
+            initial: buildMarketSnapshot({ loads, equipment: 'Dry Van', selectedState: 'GA' }),
+            loads,
+            dieselByState: { GA: 3.49 },
+        }),
+    );
+    assert.match(market, /Market Heat Map/);
+    assert.match(market, /Dry Van/);
+    assert.match(market, /Step Deck/);
+    assert.match(market, /Hot states/);
+    assert.match(market, /USDA AMS/);
+    assert.doesNotMatch(market, /Landstar|BCODash/);
+});
+
+test('GET and POST /api/v1/freight-intel stay inside the API key company', async () => {
+    const memory = new MemoryApiStore();
+    memory.addCompany(tenantA, 'North Freight', 'fleet');
+    memory.addCompany(tenantB, 'South Freight', 'enterprise');
+    memory.freightIntelLoads.push(
+        intelLoad({ id: 'a1', tenantId: tenantA, destinationState: 'FL' }),
+        intelLoad({
+            id: 'b1',
+            tenantId: tenantB,
+            originState: 'TX',
+            destinationState: 'TX',
+            originCity: 'Dallas',
+            destinationCity: 'Houston',
+            bcoGrossCents: 8800000,
+        }),
+    );
+
+    async function addKey(tenantId: string, scopes: ApiScope[]) {
+        const generated = generateApiKey();
+        const record: ApiKeyRecord = {
+            id: newId(),
+            tenantId,
+            name: 'Intel',
+            keyPrefix: generated.keyPrefix,
+            keyHash: generated.keyHash,
+            scopes,
+            expiresAt: null,
+            rateLimitPerMinute: 60,
+            lastUsedAt: null,
+            revokedAt: null,
+            createdAt: now.toISOString(),
+        };
+        await memory.insertKey(record, '00000000-0000-4000-8000-0000000000a1');
+        return generated.plaintext;
+    }
+
+    const readA = await addKey(tenantA, ['freight_intel:read']);
+    const writeA = await addKey(tenantA, ['freight_intel:write']);
+    const loadsOnly = await addKey(tenantA, ['loads:read']);
+
+    const calc = await handleCalculateFreightIntel(
+        new Request('https://tevu.app/api/v1/freight-intel/calculate', {
+            method: 'POST',
+            headers: { authorization: `Bearer ${writeA}`, 'content-type': 'application/json' },
+            body: JSON.stringify({
+                pickup: 'Pooler, GA',
+                dropoff: 'Topeka, KS',
+                offer: 2290,
+                loaded_miles: 1098,
+                deadhead_miles: 339,
+                trip_days: 3.5,
+            }),
+        }),
+        memory,
+        now,
+    );
+    assert.equal(calc.status, 200);
+    const calcBody = (await calc.json()) as { data: { verdict: string; trueRpm: number } };
+    assert.equal(calcBody.data.trueRpm, 1.59);
+
+    const inout = await handleGetFreightIntelInOut(
+        new Request('https://tevu.app/api/v1/freight-intel/in-out?state=FL', { headers: { authorization: `Bearer ${readA}` } }),
+        memory,
+        now,
+    );
+    assert.equal(inout.status, 200);
+    const inoutBody = (await inout.json()) as { data: { companyName: string; states: Array<{ code: string }> } };
+    assert.equal(inoutBody.data.companyName, 'North Freight');
+    assert.equal(JSON.stringify(inoutBody).includes('South Freight'), false);
+    assert.equal(JSON.stringify(inoutBody).includes('8800000'), false);
+
+    const market = await handleGetFreightIntelMarket(
+        new Request('https://tevu.app/api/v1/freight-intel/market?equipment=Dry%20Van&state=GA', {
+            headers: { authorization: `Bearer ${readA}` },
+        }),
+        memory,
+        now,
+    );
+    assert.equal(market.status, 200);
+
+    const forbiddenRead = await handleGetFreightIntelInOut(
+        new Request('https://tevu.app/api/v1/freight-intel/in-out', { headers: { authorization: `Bearer ${loadsOnly}` } }),
+        memory,
+        now,
+    );
+    assert.equal(forbiddenRead.status, 403);
+
+    const forbiddenWrite = await handleCalculateFreightIntel(
+        new Request('https://tevu.app/api/v1/freight-intel/calculate', {
+            method: 'POST',
+            headers: { authorization: `Bearer ${readA}`, 'content-type': 'application/json' },
+            body: JSON.stringify({ pickup: 'Pooler, GA', dropoff: 'Topeka, KS', offer: 2290, loaded_miles: 1098 }),
+        }),
+        memory,
+        now,
+    );
+    assert.equal(forbiddenWrite.status, 403);
+
+    const unauth = await handleGetFreightIntelMarket(new Request('https://tevu.app/api/v1/freight-intel/market'), memory, now);
+    assert.equal(unauth.status, 401);
+});
+
+test('freight intel routes, docs, and queries stay tenant scoped', () => {
+    assert.equal(canAccessPath('driver', '/freight-intel/calculator'), true);
+    assert.equal(canAccessPath('unassigned', '/freight-intel/market'), false);
+    assert.ok(openApiDocument.paths['/freight-intel/calculate']);
+    assert.ok(openApiDocument.paths['/freight-intel/in-out']);
+    assert.ok(openApiDocument.paths['/freight-intel/market']);
+    assert.match(buildApiStatusPayload(new Request('https://tevu.app/api/v1')).live_endpoints.join(','), /\/freight-intel\/calculate/);
+    const queries = readFileSync(path.join(process.cwd(), 'lib/freight-intel/queries.ts'), 'utf8');
+    assert.match(queries, /eq\('tenant_id', tenantId\)/);
+    const store = readFileSync(path.join(process.cwd(), 'lib/api/v1/supabase-store.ts'), 'utf8');
+    assert.match(store, /listFreightIntelLoads/);
+    assert.match(store, /eq\('tenant_id', tenantId\)/);
+    const sidebar = readFileSync(path.join(process.cwd(), 'components/layouts/sidebar.tsx'), 'utf8');
+    assert.match(sidebar, /freight-intel/);
+    assert.match(sidebar, /FREIGHT_INTEL_SIDEBAR_ITEMS/);
+    const redirect = readFileSync(path.join(process.cwd(), 'app/(defaults)/profit-map/page.tsx'), 'utf8');
+    assert.match(redirect, /\/freight-intel\/states/);
+    assert.match(redirect, /\/freight-intel\/agents/);
+    const calcPage = readFileSync(path.join(process.cwd(), 'app/(defaults)/freight-intel/calculator/page.tsx'), 'utf8');
+    assert.doesNotMatch(calcPage, /Landstar|BCODash/);
+});

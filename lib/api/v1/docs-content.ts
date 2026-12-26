@@ -42,6 +42,8 @@ export const API_SCOPES_DOCS = [
     { id: 'settlements:write', label: 'Settlements: write' },
     { id: 'equipment:read', label: 'Equipment: read' },
     { id: 'equipment:write', label: 'Equipment: write' },
+    { id: 'freight_intel:read', label: 'Freight Intel: read' },
+    { id: 'freight_intel:write', label: 'Freight Intel: write' },
     { id: 'webhooks:manage', label: 'Webhooks: manage' },
 ] as const;
 
@@ -256,6 +258,70 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
   }
 }`,
                 examples: ex('GET', '/profit-map?mode=pickup&metric=rpm&range=6m&state=FL'),
+            },
+        ],
+    },
+    {
+        id: 'freight-intel',
+        title: 'Freight Intel',
+        status: 'live',
+        description: 'Book-this-load calculator, in-and-out state scores, and market heat for the company that owns the API key.',
+        endpoints: [
+            {
+                id: 'calculate-freight-intel',
+                method: 'POST',
+                path: '/freight-intel/calculate',
+                title: 'Calculate Book This Load',
+                description: 'Returns true RPM, cost split, net profit, destination exit risk, and a good, borderline, or pass verdict. Uses the company Cost Per Mile profile.',
+                status: 'live',
+                scope: 'freight_intel:write',
+                requestSchema: `{
+  "pickup": "Pooler, GA",
+  "dropoff": "Topeka, KS",
+  "offer": 2290,
+  "loaded_miles": 1098,
+  "deadhead_miles": 339,
+  "trip_days": 3.5
+}`,
+                responseSchema: `{
+  "data": {
+    "verdict": "pass",
+    "netProfit": -368,
+    "trueRpm": 1.59,
+    "boardRpm": 2.09,
+    "totalCost": 2658
+  }
+}`,
+                examples: ex(
+                    'POST',
+                    '/freight-intel/calculate',
+                    '{"pickup":"Pooler, GA","dropoff":"Topeka, KS","offer":2290,"loaded_miles":1098,"deadhead_miles":339,"trip_days":3.5}',
+                ),
+            },
+            {
+                id: 'get-freight-intel-in-out',
+                method: 'GET',
+                path: '/freight-intel/in-out',
+                title: 'Get In & Out States',
+                description: 'Per-state inbound RPM, outbound RPM, exit deadhead, and bail-out rate. Empty miles after a drop stay charged to the drop state.',
+                status: 'live',
+                scope: 'freight_intel:read',
+                responseSchema: `{
+  "data": {
+    "states": [{ "code": "FL", "trueInboundRpm": 2.59, "bailOutRate": 72, "avgExitDeadhead": 285 }]
+  }
+}`,
+                examples: ex('GET', '/freight-intel/in-out?state=FL'),
+            },
+            {
+                id: 'get-freight-intel-market',
+                method: 'GET',
+                path: '/freight-intel/market',
+                title: 'Get Market Heat Map',
+                description: 'State market heat from company lane history blended with public baselines. Filter with equipment and state.',
+                status: 'live',
+                scope: 'freight_intel:read',
+                examples: ex('GET', '/freight-intel/market?equipment=Dry%20Van&state=GA'),
             },
         ],
     },

@@ -181,6 +181,77 @@ export const openApiPaths = {
             },
         },
     },
+    '/freight-intel/calculate': {
+        post: {
+            tags: ['Freight Intel'],
+            operationId: 'calculateFreightIntel',
+            summary: 'Calculate Book This Load',
+            description:
+                'Scores a candidate load with the company Cost Per Mile profile. Returns true RPM, cost split, net profit, destination exit risk, and a good / borderline / pass verdict. Requires `freight_intel:write`.',
+            'x-status': 'live',
+            requestBody: {
+                required: true,
+                content: {
+                    [json]: {
+                        schema: { $ref: '#/components/schemas/FreightIntelCalculateRequest' },
+                        example: {
+                            pickup: 'Pooler, GA',
+                            dropoff: 'Topeka, KS',
+                            offer: 2290,
+                            loaded_miles: 1098,
+                            deadhead_miles: 339,
+                            trip_days: 3.5,
+                        },
+                    },
+                },
+            },
+            responses: {
+                '200': { description: 'Calculator verdict.', content: { [json]: { schema: { $ref: '#/components/schemas/FreightIntelCalculateEnvelope' } } } },
+                '400': { description: 'The body did not match the schema.', content: { [json]: { schema: { $ref: '#/components/schemas/Error' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '429': { $ref: '#/components/responses/RateLimited' },
+            },
+        },
+    },
+    '/freight-intel/in-out': {
+        get: {
+            tags: ['Freight Intel'],
+            operationId: 'getFreightIntelInOut',
+            summary: 'Get In & Out States',
+            description:
+                'Per-state inbound RPM, outbound RPM, exit deadhead, and bail-out rate for the company that owns the API key. Empty miles after a drop are charged to the drop state, even when the next pickup is in a neighboring state. Requires `freight_intel:read`.',
+            'x-status': 'live',
+            parameters: [{ name: 'state', in: 'query', schema: { type: 'string', minLength: 2, maxLength: 2 }, description: 'Two-letter state code to inspect.' }],
+            responses: {
+                '200': { description: 'In & Out snapshot.', content: { [json]: { schema: { $ref: '#/components/schemas/FreightIntelInOutEnvelope' } } } },
+                '400': { description: 'A query parameter did not match the schema.', content: { [json]: { schema: { $ref: '#/components/schemas/Error' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '429': { $ref: '#/components/responses/RateLimited' },
+            },
+        },
+    },
+    '/freight-intel/market': {
+        get: {
+            tags: ['Freight Intel'],
+            operationId: 'getFreightIntelMarket',
+            summary: 'Get Market Heat Map',
+            description:
+                'State market heat from the company lane history blended with public baselines. Filter with equipment and state. Requires `freight_intel:read`.',
+            'x-status': 'live',
+            parameters: [
+                { name: 'equipment', in: 'query', schema: { type: 'string', enum: ['Dry Van', 'Reefer', 'Flatbed', 'Step Deck'] } },
+                { name: 'state', in: 'query', schema: { type: 'string', minLength: 2, maxLength: 2 } },
+            ],
+            responses: {
+                '200': { description: 'Market snapshot.', content: { [json]: { schema: { $ref: '#/components/schemas/FreightIntelMarketEnvelope' } } } },
+                '401': { $ref: '#/components/responses/Unauthorized' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+                '429': { $ref: '#/components/responses/RateLimited' },
+            },
+        },
+    },
     '/cost-profile': {
         get: {
             tags: ['Cost Per Mile'],

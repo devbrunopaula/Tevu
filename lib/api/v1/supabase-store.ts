@@ -6,6 +6,8 @@ import { COST_PROFILE_SELECT_COLUMNS, costProfileToRow, mapCostProfileRow } from
 import type { CostProfileRecord } from '@/lib/cost-profile/types';
 import { equipmentFromProfiles, normalizeEquipmentLabel } from '@/lib/profit-map/agents';
 import { asNumber as asProfitNumber, asString as asProfitString, equipmentTypeFromPayload } from '@/lib/profit-map/payload';
+import { mapFreightIntelLoad } from '@/lib/freight-intel/map-load';
+import type { FreightIntelLoad } from '@/lib/freight-intel/types';
 import type { ProfitMapContact, ProfitMapLoad } from '@/lib/profit-map/types';
 import type { AdminSnapshot, ControlStore, RateWindow } from '@/lib/api/v1/store';
 import type {
@@ -180,6 +182,19 @@ export class SupabaseApiStore implements ControlStore {
         const { data, error, count } = await request.order('created_at', { ascending: false }).range(start, start + query.perPage - 1);
         assertOk(error, 'list loads');
         return { rows: ((data ?? []) as Record<string, unknown>[]).map(mapLoad), total: count ?? 0 };
+    }
+
+    async listFreightIntelLoads(tenantId: string): Promise<FreightIntelLoad[]> {
+        const { data, error } = await this.client
+            .from('loads')
+            .select(
+                'id, tenant_id, load_number, status, origin_city, origin_state, destination_city, destination_state, pickup_date, delivery_date, loaded_miles, deadhead_miles, linehaul_cents, fsc_cents, accessorials_cents, bco_gross_cents, rpm, parsed_payload, created_at, broker_or_agent, agent_code, driver_name',
+            )
+            .eq('tenant_id', tenantId)
+            .neq('status', 'draft')
+            .limit(2000);
+        assertOk(error, 'list freight intel loads');
+        return ((data ?? []) as Record<string, unknown>[]).map((row) => mapFreightIntelLoad(row));
     }
 
     async listProfitMapLoads(tenantId: string): Promise<ProfitMapLoad[]> {
