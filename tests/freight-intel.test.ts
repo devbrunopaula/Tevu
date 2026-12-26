@@ -16,6 +16,8 @@ import type { ApiKeyRecord, ApiScope } from '../lib/api/v1/types';
 import { canAccessPath } from '../lib/auth/access';
 import { CALCULATOR_SAMPLE_GOOD, CALCULATOR_SAMPLE_PASS, calculateLoad, ratesFromCostProfile } from '../lib/freight-intel/calculator';
 import { lastDeliveredDropoff } from '../lib/freight-intel/deadhead-from';
+import { filledScanFields, mergeScanResults } from '../lib/freight-intel/scan-merge';
+import { parseLoadBoardText, scanLoadScreenshots } from '../lib/freight-intel/scan';
 import { attributeExitDeadhead, buildInOutSnapshot } from '../lib/freight-intel/in-out';
 import { buildMarketSnapshot } from '../lib/freight-intel/market';
 import type { FreightIntelLoad } from '../lib/freight-intel/types';
@@ -116,6 +118,77 @@ test('last delivered drop-off becomes the calculator deadhead origin', () => {
     assert.doesNotMatch(routeSource, /Jacksonville, FL/);
 });
 
+test('multi-screenshot scan merges fields without overwriting earlier values', async () => {
+    const first = parseLoadBoardText('Pickup: Pooler, GA\nDrop-off: Topeka, KS\nOffer: $2290\nLoaded miles: 1098');
+    const second = parseLoadBoardText('Pickup: Savannah, GA\nTrip days: 3.5\nDeadhead: 35');
+    const third = parseLoadBoardText('Agency: UNR\nWeight: 42000 lbs');
+    const merged = mergeScanResults([first, second, third]);
+    assert.equal(merged.pickup, 'Pooler, GA');
+    assert.equal(merged.dropoff, 'Topeka, KS');
+    assert.equal(merged.offer, 2290);
+    assert.equal(merged.loadedMiles, 1098);
+    assert.equal(merged.deadheadMiles, 35);
+    assert.equal(merged.tripDays, 3.5);
+    assert.equal(merged.agency, 'UNR');
+    assert.equal(merged.weightLbs, 42000);
+    assert.deepEqual(filledScanFields(merged), ['pickup', 'dropoff', 'offer', 'loadedMiles', 'deadheadMiles', 'tripDays', 'agency', 'weightLbs']);
+
+    const laterOffer = mergeScanResults([
+        { pickup: 'Pooler, GA', offer: 2290, confidence: 'high' },
+        { pickup: 'Savannah, GA', offer: 1800, tripDays: 2, confidence: 'medium' },
+    ]);
+    assert.equal(laterOffer.pickup, 'Pooler, GA');
+    assert.equal(laterOffer.offer, 2290);
+    assert.equal(laterOffer.tripDays, 2);
+
+    const tooMany = await scanLoadScreenshots({
+        images: Array.from({ length: 6 }, () => ({ imageBase64: 'aaaa', mimeType: 'image/png' })),
+    });
+    assert.equal(tooMany.ok, false);
+    if (!tooMany.ok) assert.equal(tooMany.status, 400);
+
+    const previousKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const payloads = [
+        { pickup: 'Pooler, GA', dropoff: 'Topeka, KS', offer: 2290, loadedMiles: 1098, deadheadMiles: null, tripDays: null, agency: null, weightLbs: null, confidence: 'high' },
+        { pickup: 'Savannah, GA', dropoff: null, offer: 1800, loadedMiles: null, deadheadMiles: 35, tripDays: 3.5, agency: null, weightLbs: 42000, confidence: 'medium' },
+        { pickup: null, dropoff: null, offer: null, loadedMiles: null, deadheadMiles: null, tripDays: null, agency: 'UNR', weightLbs: null, confidence: 'medium' },
+    ];
+    let scanCalls = 0;
+    try {
+        const scanned = await scanLoadScreenshots({
+            images: payloads.map(() => ({ imageBase64: 'aaaa', mimeType: 'image/png' })),
+            fetchFn: async () => {
+                const payload = payloads[scanCalls] ?? payloads[0];
+                scanCalls += 1;
+                return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }] }), { status: 200 });
+            },
+        });
+        assert.equal(scanned.ok, true);
+        if (scanned.ok) {
+            assert.equal(scanned.result.pickup, 'Pooler, GA');
+            assert.equal(scanned.result.offer, 2290);
+            assert.equal(scanned.result.tripDays, 3.5);
+            assert.equal(scanned.result.agency, 'UNR');
+            assert.equal(scanned.result.weightLbs, 42000);
+            assert.equal(scanned.screenshots.length, 3);
+        }
+    } finally {
+        if (previousKey == null) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = previousKey;
+    }
+
+    const routeSource = readFileSync(path.join(process.cwd(), 'app/api/freight-intel/scan-screenshot/route.ts'), 'utf8');
+    assert.match(routeSource, /images/);
+    assert.match(routeSource, /scanLoadScreenshots/);
+    const uploader = readFileSync(path.join(process.cwd(), 'components/freight-intel/screenshot-uploader.tsx'), 'utf8');
+    assert.match(uploader, /multiple/);
+    assert.match(uploader, /Add screenshots/);
+    assert.match(uploader, /Reading screenshot/);
+    assert.match(uploader, /Combining load details/);
+    assert.doesNotMatch(uploader, /style=\{\{/);
+});
+
 test('FL drop charges exit deadhead to Florida when the next pickup is in Georgia', () => {
     const loads = [
         intelLoad({
@@ -182,7 +255,11 @@ test('freight intel screens render approved copy without banned branding or inli
     assert.match(calc, /Savannah, GA/);
     assert.match(calc, /Last drop-off or current city/);
     assert.doesNotMatch(calc, /Book This Load/);
-    assert.match(calc, /Scan Screenshot/);
+    assert.match(calc, /Add screenshots|Drop screenshots or add up to 5/);
+    assert.match(calc, /accept="image\/\*"/);
+    assert.match(calc, /multiple/);
+    assert.match(calc, /Offer \(\$\)/);
+    assert.match(calc, /Deadhead Mi/);
     assert.match(calc, /READY TO CALCULATE/);
     assert.match(calc, /placeholder="City, ST"/);
     assert.match(calc, /placeholder="\$0"/);
