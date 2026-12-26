@@ -639,22 +639,23 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
             <div className={step === 'start' ? '' : 'hidden'}>{startCard}</div>
 
             {step === 'result' && result ? (
-                <div data-testid="freight-intel-result" className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(420px,1.08fr)_minmax(0,1fr)] lg:overflow-hidden">
-                    <div className="flex min-h-0 flex-col gap-2">
+                <div data-testid="freight-intel-result" className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(420px,1.08fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)_auto] lg:overflow-hidden">
+                    <div className="flex min-h-0 flex-col gap-2 lg:col-start-1 lg:row-start-1">
                         {verdictCard}
                         <div className="rounded-2xl border border-[#e0e6ed] bg-white p-2 dark:border-[#1b2e4b] dark:bg-[#0e1726]">
                             <CostBar result={result} />
                         </div>
                         {whyBox}
                         {summaryPill}
-                        <div className="lg:hidden">{mapCard}</div>
+                    </div>
+                    <div className="min-h-[220px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-full lg:min-h-0">{mapCard}</div>
+                    <div className="flex min-h-0 flex-col gap-2 lg:col-start-1 lg:row-start-2">
                         {mobileMarket}
                         <p className="flex items-start gap-1.5 text-[10px] leading-4 text-[#94a3b8] lg:text-[10px] lg:leading-4">
                             <span className="mt-0.5 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#cbd5e1] text-[9px]">!</span>
                             Calculated from your Settings · Costs (${rates.cpm.toFixed(2)}/mi CPM), live EIA diesel prices, In & Out exit deadhead, and Agent Profit history.
                         </p>
                     </div>
-                    <div className="hidden min-h-0 lg:flex lg:h-full lg:flex-col">{mapCard}</div>
                 </div>
             ) : null}
         </div>
