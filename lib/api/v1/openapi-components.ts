@@ -704,6 +704,17 @@ export const openApiComponents = {
                         trueRpm: { type: 'number' },
                         boardRpm: { type: 'number' },
                         totalCost: { type: 'number' },
+                        hos: {
+                            type: 'object',
+                            properties: {
+                                milesPerShift: { type: 'number', example: 650 },
+                                shifts: { type: 'number', example: 2.2 },
+                                driveHours: { type: 'number', example: 24.3 },
+                                resets10h: { type: 'integer', example: 2 },
+                                minDaysSolo: { type: 'number', example: 2 },
+                                feasibleSolo: { type: 'boolean', example: true },
+                            },
+                        },
                     },
                 },
             },

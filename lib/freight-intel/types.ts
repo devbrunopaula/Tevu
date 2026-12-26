@@ -4,6 +4,15 @@ export type FreightEquipment = (typeof FREIGHT_EQUIPMENT)[number];
 
 export type LoadVerdict = 'good' | 'borderline' | 'pass';
 
+export type HosPlan = {
+    milesPerShift: 650;
+    shifts: number;
+    driveHours: number;
+    resets10h: number;
+    minDaysSolo: number;
+    feasibleSolo: boolean;
+};
+
 export type CalculatorInput = {
     pickup: string;
     dropoff: string;
@@ -45,6 +54,7 @@ export type CalculatorResult = {
     destExitPercent: number;
     destExitDeadhead: number;
     destExitLabel: string;
+    hos: HosPlan;
     verdict: LoadVerdict;
     badge: string;
     whyTitle: string;

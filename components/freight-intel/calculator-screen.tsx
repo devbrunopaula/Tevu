@@ -4,6 +4,7 @@ import { RouteMapLoader } from '@/components/freight-intel/route-map-loader';
 import { ScreenshotUploader } from '@/components/freight-intel/screenshot-uploader';
 import { exitBaseline } from '@/lib/freight-intel/baselines';
 import { calculateLoad, parseCalculatorNumber } from '@/lib/freight-intel/calculator';
+import { autoTripDays, formatHosSummary } from '@/lib/freight-intel/hos';
 import { formatMiles, formatMoney, formatRpm, parseCityState } from '@/lib/freight-intel/format';
 import { freightIntelInOutHref } from '@/lib/freight-intel/navigation';
 import type { FreightRoute } from '@/lib/freight-intel/routing';
@@ -58,6 +59,24 @@ function Field({
                 className={`form-input h-8 w-full rounded-lg bg-[#f8fafc] text-[13px] font-semibold text-[#0e1726] placeholder:font-medium placeholder:text-[#94a3b8] dark:bg-[#0e1726] dark:text-white-light ${highlighted ? 'border-[#4361ee] ring-2 ring-[#4361ee]/30' : 'border-[#e0e6ed] dark:border-[#1b2e4b]'}`}
             />
         </label>
+    );
+}
+
+function HosDockStatus({ result, compact }: { result: CalculatorResult; compact?: boolean }) {
+    const detail = compact ? 'text-[10px] leading-4 text-[#64748b]' : 'text-[12px] text-[#64748b]';
+    const status = compact ? 'text-[10px] font-semibold leading-4' : 'text-[12px] font-semibold';
+    return (
+        <>
+            <p className={compact ? 'mt-1 text-[10px] leading-4 text-[#64748b]' : 'text-[#64748b]'}>{formatHosSummary(result.hos)}</p>
+            <p className={`${status} ${result.hos.feasibleSolo ? 'text-[#059669]' : 'text-[#d97706]'}`}>
+                {result.hos.feasibleSolo ? 'Solo HOS OK' : 'Tight / Team needed'}
+            </p>
+            <p className={detail}>
+                {result.hos.feasibleSolo
+                    ? `~${Math.round(result.totalMiles / Math.max(result.tripDays, 0.5))} mi/day · doable solo`
+                    : `Needs ≥ ${result.hos.minDaysSolo.toFixed(1)} days solo @ 650 mi/shift`}
+            </p>
+        </>
     );
 }
 
@@ -163,6 +182,8 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
     const [loadedMiles, setLoadedMiles] = useState('');
     const [deadhead, setDeadhead] = useState('');
     const [tripDays, setTripDays] = useState('');
+    const [tripDaysManual, setTripDaysManual] = useState(false);
+    const [tripDaysFromScan, setTripDaysFromScan] = useState(false);
     const [deadheadManual, setDeadheadManual] = useState(false);
     const [route, setRoute] = useState<FreightRoute | null>(null);
     const [highlighted, setHighlighted] = useState<string[]>([]);
@@ -170,6 +191,7 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
     const [scannedWeight, setScannedWeight] = useState('');
     const ready = Boolean(pickup.trim() && dropoff.trim() && offer.trim() && loadedMiles.trim());
     const fromLastLoad = Boolean(autoDeadheadFrom && deadheadFrom.trim() === autoDeadheadFrom);
+    const autoHos = !tripDaysManual && !tripDaysFromScan && Boolean(tripDays.trim());
 
     const input: CalculatorInput = useMemo(
         () => ({
@@ -225,6 +247,18 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
         return () => window.clearTimeout(handle);
     }, [deadheadFrom, deadheadManual, dropoff, pickup]);
 
+    useEffect(() => {
+        const nextDays = autoTripDays(parseCalculatorNumber(loadedMiles) + parseCalculatorNumber(deadhead), {
+            manual: tripDaysManual,
+            scanned: tripDaysFromScan,
+        });
+        if (nextDays == null) {
+            if (!tripDaysManual && !tripDaysFromScan && !loadedMiles.trim() && !deadhead.trim()) setTripDays('');
+            return;
+        }
+        setTripDays(String(nextDays));
+    }, [deadhead, loadedMiles, tripDaysFromScan, tripDaysManual]);
+
     const agency = agencyHistory(loads);
     const nearby = liveExit?.outboundLoads || baseline.nearbyLoads;
     const outboundRpm = liveExit?.outboundRpm ?? baseline.outboundRpm;
@@ -254,6 +288,8 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
             next.push('deadhead');
         }
         if (result.tripDays != null) {
+            setTripDaysFromScan(true);
+            setTripDaysManual(false);
             setTripDays(String(result.tripDays));
             next.push('tripDays');
         }
@@ -281,7 +317,7 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                       ? `${deadheadFrom} → ${pickup}${deadhead ? ` · ${deadhead} mi DH` : ''}`
                       : 'Enter pickup and drop-off to plot the route'}
             </div>
-            <div className="absolute inset-x-3 bottom-3 z-[400] hidden rounded-xl border border-[#e0e6ed] bg-white/95 p-3 shadow-lg dark:border-[#1b2e4b] dark:bg-[#0e1726]/95 lg:grid lg:grid-cols-3 lg:gap-3">
+            <div className="absolute inset-x-3 bottom-3 z-[400] hidden rounded-xl border border-[#e0e6ed] bg-white/95 p-2.5 shadow-lg dark:border-[#1b2e4b] dark:bg-[#0e1726]/95 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)_minmax(0,1.2fr)] lg:gap-2.5">
                 {result ? (
                     <>
                         <div>
@@ -303,11 +339,9 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                         </div>
                         <div>
                             <p className="flex items-center gap-1.5 text-[12px] font-bold text-[#0e1726] dark:text-white-light">
-                                <span className="h-2 w-2 rounded-full bg-[#059669]" /> Solo {result.tripDays} Days
+                                <span className={`h-2 w-2 rounded-full ${result.hos.feasibleSolo ? 'bg-[#059669]' : 'bg-[#d97706]'}`} /> Solo {result.tripDays} Days
                             </p>
-                            <p className="mt-1 text-[11px] text-[#64748b]">
-                                {formatMiles(result.totalMiles)} total mi (~{Math.round(result.totalMiles / 500)}d) · Easily double solo
-                            </p>
+                            <HosDockStatus result={result} compact />
                             <Link href={freightIntelInOutHref(dropState)} className="text-[11px] font-semibold text-primary hover:underline">
                                 View {dropState ?? destCity} on In & Out Map →
                             </Link>
@@ -442,7 +476,23 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                     inputMode="decimal"
                     placeholder="0"
                 />
-                <Field label="Trip Days" value={tripDays} highlighted={highlighted.includes('tripDays')} onChange={setTripDays} inputMode="decimal" placeholder="0" />
+                <label className="block min-w-0">
+                    <span className="mb-0.5 flex min-h-[1.1rem] items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#888ea8] lg:mb-1">
+                        <span className="whitespace-nowrap">Trip Days</span>
+                        {autoHos ? <span className="shrink-0 whitespace-nowrap rounded-full bg-[#eef2ff] px-1.5 py-0.5 text-[8px] font-semibold normal-case tracking-normal text-[#4361ee] dark:bg-[#1b2e4b]">Auto HOS</span> : null}
+                    </span>
+                    <input
+                        value={tripDays}
+                        placeholder="0"
+                        inputMode="decimal"
+                        onChange={(event) => {
+                            setTripDaysManual(true);
+                            setTripDaysFromScan(false);
+                            setTripDays(event.target.value);
+                        }}
+                        className={`form-input h-8 w-full rounded-lg bg-[#f8fafc] text-[13px] font-semibold text-[#0e1726] placeholder:font-medium placeholder:text-[#94a3b8] dark:bg-[#0e1726] dark:text-white-light ${highlighted.includes('tripDays') ? 'border-[#4361ee] ring-2 ring-[#4361ee]/30' : 'border-[#e0e6ed] dark:border-[#1b2e4b]'}`}
+                    />
+                </label>
             </div>
             <div className="mt-3 lg:hidden">
                 <Link href="/settings/costs" className="text-[12px] font-semibold text-primary">
@@ -506,9 +556,7 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                                     </div>
                                     <div>
                                         <p className="font-bold text-[#0e1726] dark:text-white-light">Solo {result.tripDays} Days</p>
-                                        <p className="text-[#64748b]">
-                                            {formatMiles(result.totalMiles)} total mi · Easily double solo
-                                        </p>
+                                        <HosDockStatus result={result} />
                                         <Link href={freightIntelInOutHref(dropState)} className="font-semibold text-primary">
                                             View {dropState ?? destCity} on In & Out Map →
                                         </Link>

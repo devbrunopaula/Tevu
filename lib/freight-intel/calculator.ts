@@ -1,5 +1,6 @@
 import { exitBaseline } from '@/lib/freight-intel/baselines';
 import { formatMoney, formatRpm, parseCityState, roundMoney, roundRpm } from '@/lib/freight-intel/format';
+import { calculateHos, formatHosSummary } from '@/lib/freight-intel/hos';
 import type { CalculatorInput, CalculatorResult, CostRates, LoadVerdict } from '@/lib/freight-intel/types';
 
 export type { CostRates };
@@ -60,25 +61,34 @@ function badgeFor(verdict: LoadVerdict): string {
     return 'PASS — NOT WORTH BOOKING';
 }
 
+function hosWhy(result: Pick<CalculatorResult, 'hos' | 'tripDays' | 'totalMiles'>): string {
+    if (result.totalMiles <= 0) return '';
+    if (!result.hos.feasibleSolo) {
+        return ` Solo HOS needs at least ${result.hos.minDaysSolo.toFixed(1)} days at 650 mi/shift (${formatHosSummary(result.hos)}).`;
+    }
+    return ` Solo HOS is OK for ${result.tripDays} days (${formatHosSummary(result.hos)}).`;
+}
+
 function whyFor(result: Omit<CalculatorResult, 'whyTitle' | 'whyBody' | 'badge' | 'verdict'> & { verdict: LoadVerdict }): { title: string; body: string } {
     const dest = result.dropoffState ?? 'this';
     const risk = result.destExitPercent >= 30 ? 'a ' + Math.round(result.destExitPercent) + '% bail-out' : 'low risk';
+    const hos = hosWhy(result);
     if (result.verdict === 'good') {
         return {
             title: 'Why this is a good load',
-            body: `The ${formatMoney(result.offer)} offer clears cost by ${formatMoney(result.netProfit)}. True RPM ${formatRpm(result.trueRpm)} beats the board, and the ${result.dropoff.split(',')[0] ?? dest} exit is ${risk}.`,
+            body: `The ${formatMoney(result.offer)} offer clears cost by ${formatMoney(result.netProfit)}. True RPM ${formatRpm(result.trueRpm)} beats the board, and the ${result.dropoff.split(',')[0] ?? dest} exit is ${risk}.${hos}`,
         };
     }
     if (result.verdict === 'borderline') {
         return {
             title: 'Why this is borderline',
-            body: `The ${formatMoney(result.offer)} offer only clears cost by ${formatMoney(result.netProfit)}. True RPM ${formatRpm(result.trueRpm)} is close to your ${formatRpm(result.cpm)} cost, and the ${dest} exit is a ${Math.round(result.destExitPercent)}% bail-out.`,
+            body: `The ${formatMoney(result.offer)} offer only clears cost by ${formatMoney(result.netProfit)}. True RPM ${formatRpm(result.trueRpm)} is close to your ${formatRpm(result.cpm)} cost, and the ${dest} exit is a ${Math.round(result.destExitPercent)}% bail-out.${hos}`,
         };
     }
     const gap = Math.abs(result.netProfit);
     return {
         title: 'Why this is a pass',
-        body: `The ${formatMoney(result.offer)} offer is ${formatMoney(gap)} under cost. True RPM ${formatRpm(result.trueRpm)} trails the ${formatRpm(result.boardRpm)} board, and the ${dest === 'KS' ? 'Kansas' : dest} exit is a ${Math.round(result.destExitPercent)}% bail-out.`,
+        body: `The ${formatMoney(result.offer)} offer is ${formatMoney(gap)} under cost. True RPM ${formatRpm(result.trueRpm)} trails the ${formatRpm(result.boardRpm)} board, and the ${dest === 'KS' ? 'Kansas' : dest} exit is a ${Math.round(result.destExitPercent)}% bail-out.${hos}`,
     };
 }
 
@@ -107,6 +117,7 @@ export function calculateLoad(
     const destExitPercent = baseline.bailOut;
     const destExitDeadhead = baseline.exitDh;
     const destExitLabel = destExitPercent >= 30 ? 'Bail-Out' : destExitPercent >= 18 ? 'Watch' : 'Low Risk';
+    const hos = calculateHos(totalMiles, tripDays);
 
     const partial = {
         pickup: input.pickup,
@@ -131,6 +142,7 @@ export function calculateLoad(
         destExitPercent,
         destExitDeadhead,
         destExitLabel,
+        hos,
     };
     const verdict = verdictFor(partial);
     const why = whyFor({ ...partial, verdict });

@@ -15,6 +15,7 @@ import { buildApiStatusPayload } from '../lib/api/v1/status';
 import type { ApiKeyRecord, ApiScope } from '../lib/api/v1/types';
 import { canAccessPath } from '../lib/auth/access';
 import { CALCULATOR_SAMPLE_GOOD, CALCULATOR_SAMPLE_PASS, calculateLoad, ratesFromCostProfile } from '../lib/freight-intel/calculator';
+import { autoTripDays, calculateHos } from '../lib/freight-intel/hos';
 import { lastDeliveredDropoff } from '../lib/freight-intel/deadhead-from';
 import { filledScanFields, mergeScanResults } from '../lib/freight-intel/scan-merge';
 import { parseLoadBoardText, scanLoadScreenshots } from '../lib/freight-intel/scan';
@@ -82,6 +83,53 @@ test('calculator math matches the approved Load Calculator samples and verdicts'
     );
     assert.equal(borderline.verdict, 'borderline');
     assert.match(borderline.badge, /BORDERLINE/);
+});
+
+test('HOS trip duration uses 650 miles per 11-hour shift and solo minimum days', () => {
+    const short = calculateHos(650, 1);
+    assert.equal(short.milesPerShift, 650);
+    assert.equal(short.shifts, 1);
+    assert.equal(short.driveHours, 11);
+    assert.equal(short.resets10h, 0);
+    assert.equal(short.minDaysSolo, 0.5);
+    assert.equal(short.feasibleSolo, true);
+
+    const twoShifts = calculateHos(1300, 1.5);
+    assert.equal(twoShifts.shifts, 2);
+    assert.equal(twoShifts.driveHours, 22);
+    assert.equal(twoShifts.resets10h, 1);
+    assert.equal(twoShifts.minDaysSolo, 1.5);
+    assert.equal(twoShifts.feasibleSolo, true);
+
+    const withDeadhead = calculateHos(1098 + 339, 3.5);
+    assert.equal(withDeadhead.shifts, 2.2);
+    assert.equal(withDeadhead.driveHours, 24.3);
+    assert.equal(withDeadhead.resets10h, 2);
+    assert.equal(withDeadhead.minDaysSolo, 2);
+    assert.equal(withDeadhead.feasibleSolo, true);
+
+    const tight = calculateLoad(
+        { pickup: 'Pooler, GA', dropoff: 'Topeka, KS', offer: 2290, loadedMiles: 1098, deadheadMiles: 339, tripDays: 1.5 },
+        FIGMA_RATES,
+        { bailOut: 38, exitDh: 110 },
+    );
+    assert.equal(tight.hos.minDaysSolo, 2);
+    assert.equal(tight.hos.feasibleSolo, false);
+    assert.match(tight.whyBody, /Solo HOS needs at least 2\.0 days/);
+
+    assert.equal(autoTripDays(1437, { manual: false, scanned: false }), 2);
+    assert.equal(autoTripDays(1437, { manual: true, scanned: false }), null);
+    assert.equal(autoTripDays(1437, { manual: false, scanned: true }), null);
+
+    const calcSource = readFileSync(path.join(process.cwd(), 'components/freight-intel/calculator-screen.tsx'), 'utf8');
+    assert.match(calcSource, /Auto HOS/);
+    assert.match(calcSource, /Solo HOS OK/);
+    assert.match(calcSource, /Tight \/ Team needed/);
+    assert.match(calcSource, /Needs ≥ \$\{result\.hos\.minDaysSolo\.toFixed\(1\)\} days solo @ 650 mi\/shift/);
+    assert.match(calcSource, /formatHosSummary\(result\.hos\)/);
+    const openApi = readFileSync(path.join(process.cwd(), 'lib/api/v1/openapi-components.ts'), 'utf8');
+    assert.match(openApi, /feasibleSolo/);
+    assert.match(openApi, /milesPerShift/);
 });
 
 test('last delivered drop-off becomes the calculator deadhead origin', () => {
@@ -354,8 +402,12 @@ test('GET and POST /api/v1/freight-intel stay inside the API key company', async
         now,
     );
     assert.equal(calc.status, 200);
-    const calcBody = (await calc.json()) as { data: { verdict: string; trueRpm: number } };
+    const calcBody = (await calc.json()) as { data: { verdict: string; trueRpm: number; hos: { shifts: number; minDaysSolo: number; feasibleSolo: boolean; milesPerShift: number } } };
     assert.equal(calcBody.data.trueRpm, 1.59);
+    assert.equal(calcBody.data.hos.milesPerShift, 650);
+    assert.equal(calcBody.data.hos.shifts, 2.2);
+    assert.equal(calcBody.data.hos.minDaysSolo, 2);
+    assert.equal(calcBody.data.hos.feasibleSolo, true);
 
     const inout = await handleGetFreightIntelInOut(
         new Request('https://tevu.app/api/v1/freight-intel/in-out?state=FL', { headers: { authorization: `Bearer ${readA}` } }),

@@ -272,7 +272,7 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
                 method: 'POST',
                 path: '/freight-intel/calculate',
                 title: 'Calculate Load Calculator',
-                description: 'Returns true RPM, cost split, net profit, destination exit risk, and a good, borderline, or pass verdict. Uses the company Cost Per Mile profile.',
+                description: 'Returns true RPM, cost split, net profit, destination exit risk, HOS shifts at 650 miles per 11-hour drive, and a good, borderline, or pass verdict. Uses the company Cost Per Mile profile.',
                 status: 'live',
                 scope: 'freight_intel:write',
                 requestSchema: `{
@@ -289,7 +289,8 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
     "netProfit": -368,
     "trueRpm": 1.59,
     "boardRpm": 2.09,
-    "totalCost": 2658
+    "totalCost": 2658,
+    "hos": { "milesPerShift": 650, "shifts": 2.2, "driveHours": 24.3, "resets10h": 2, "minDaysSolo": 2, "feasibleSolo": true }
   }
 }`,
                 examples: ex(
