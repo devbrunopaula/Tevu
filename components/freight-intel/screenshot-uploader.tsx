@@ -17,6 +17,8 @@ type Shot = {
 
 type ScreenshotUploaderProps = {
     onMerged: (result: ScanFields, filledCount: number, screenshotCount: number) => void;
+    prominent?: boolean;
+    resetKey?: number;
 };
 
 const STATUS_LABEL: Record<ShotStatus, string> = {
@@ -52,20 +54,33 @@ function mimeFor(file: File): string {
     return 'image/jpeg';
 }
 
-export function ScreenshotUploader({ onMerged }: ScreenshotUploaderProps) {
+export function ScreenshotUploader({ onMerged, prominent = false, resetKey = 0 }: ScreenshotUploaderProps) {
     const inputRef = useRef<HTMLInputElement | null>(null);
     const shotsRef = useRef<Shot[]>([]);
     const [shots, setShots] = useState<Shot[]>([]);
-
-    useEffect(() => {
-        shotsRef.current = shots;
-    }, [shots]);
     const [dragOver, setDragOver] = useState(false);
     const [busy, setBusy] = useState(false);
     const [step, setStep] = useState('');
     const [progress, setProgress] = useState(0);
     const [error, setError] = useState<string | null>(null);
     const [doneLabel, setDoneLabel] = useState<string | null>(null);
+
+    useEffect(() => {
+        shotsRef.current = shots;
+    }, [shots]);
+    useEffect(() => {
+        if (resetKey === 0) return;
+        setShots((current) => {
+            current.forEach((shot) => URL.revokeObjectURL(shot.previewUrl));
+            shotsRef.current = [];
+            return [];
+        });
+        setBusy(false);
+        setStep('');
+        setProgress(0);
+        setError(null);
+        setDoneLabel(null);
+    }, [resetKey]);
 
     function updateShot(id: string, patch: Partial<Shot>) {
         setShots((current) => {
@@ -175,7 +190,11 @@ export function ScreenshotUploader({ onMerged }: ScreenshotUploaderProps) {
     return (
         <div
             data-testid="freight-intel-uploader"
-            className={`rounded-2xl border bg-white p-2 dark:bg-[#0e1726] ${dragOver ? 'border-primary' : 'border-[#e0e6ed] dark:border-[#1b2e4b]'}`}
+            className={
+                prominent
+                    ? `rounded-2xl ${dragOver ? 'ring-2 ring-primary' : ''}`
+                    : `rounded-2xl border bg-white p-2 dark:bg-[#0e1726] ${dragOver ? 'border-primary' : 'border-[#e0e6ed] dark:border-[#1b2e4b]'}`
+            }
             onDragOver={(event) => {
                 event.preventDefault();
                 setDragOver(true);
@@ -187,18 +206,33 @@ export function ScreenshotUploader({ onMerged }: ScreenshotUploaderProps) {
                 if (event.dataTransfer.files?.length) addFiles(event.dataTransfer.files);
             }}
         >
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-                <p className="text-[13px] font-bold text-[#0e1726] dark:text-white-light">Screenshots</p>
-                <p className="text-[11px] text-[#888ea8]">Up to 5</p>
-            </div>
+            {prominent ? null : (
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <p className="text-[13px] font-bold text-[#0e1726] dark:text-white-light">Screenshots</p>
+                    <p className="text-[11px] text-[#888ea8]">Up to 5</p>
+                </div>
+            )}
             {shots.length === 0 ? (
                 <button
                     type="button"
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-[12px] font-semibold text-[#4361ee] dark:border-[#1b2e4b] dark:bg-[#0b1220]"
+                    className={
+                        prominent
+                            ? 'flex w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#93c5fd] bg-[#eff6ff] px-4 py-8 text-center dark:border-[#1d4ed8] dark:bg-[#0b1220]'
+                            : 'flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#cbd5e1] bg-[#f8fafc] px-3 py-2 text-[12px] font-semibold text-[#4361ee] dark:border-[#1b2e4b] dark:bg-[#0b1220]'
+                    }
                     onClick={() => inputRef.current?.click()}
                 >
-                    <IconCamera className="h-4 w-4" />
-                    Drop screenshots or add up to 5
+                    <IconCamera className={prominent ? 'h-8 w-8 text-[#4361ee]' : 'h-4 w-4'} />
+                    {prominent ? (
+                        <>
+                            <span className="text-[16px] font-bold text-[#0e1726] dark:text-white-light">Upload Load Screenshots (1–5)</span>
+                            <span className="max-w-md text-[12px] font-medium leading-5 text-[#64748b]">
+                                Pick or drop load-board screenshots — we&apos;ll read the route, offer, miles, and dates automatically.
+                            </span>
+                        </>
+                    ) : (
+                        'Drop screenshots or add up to 5'
+                    )}
                 </button>
             ) : (
                 <div className="flex flex-wrap items-center gap-2">

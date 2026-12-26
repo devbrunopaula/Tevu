@@ -189,7 +189,10 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
     const [highlighted, setHighlighted] = useState<string[]>([]);
     const [scannedAgency, setScannedAgency] = useState('');
     const [scannedWeight, setScannedWeight] = useState('');
+    const [step, setStep] = useState<'start' | 'result'>('start');
+    const [uploaderReset, setUploaderReset] = useState(0);
     const ready = Boolean(pickup.trim() && dropoff.trim() && offer.trim() && loadedMiles.trim());
+    const canCalculate = Boolean(offer.trim() && loadedMiles.trim());
     const fromLastLoad = Boolean(autoDeadheadFrom && deadheadFrom.trim() === autoDeadheadFrom);
     const autoHos = !tripDaysManual && !tripDaysFromScan && Boolean(tripDays.trim());
 
@@ -308,8 +311,51 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
             setScannedWeight(String(Math.round(result.weightLbs)));
             next.push('weight');
         }
+        const nextPickup = result.pickup?.trim() || pickup.trim();
+        const nextDropoff = result.dropoff?.trim() || dropoff.trim();
+        const nextOffer = result.offer != null ? String(result.offer) : offer.trim();
+        const nextLoaded = result.loadedMiles != null ? String(result.loadedMiles) : loadedMiles.trim();
+        const complete = Boolean(nextPickup && nextDropoff && nextOffer && nextLoaded);
+        if (!complete) {
+            if (!nextPickup) next.push('pickup');
+            if (!nextDropoff) next.push('dropoff');
+            if (!nextOffer) next.push('offer');
+            if (!nextLoaded) next.push('loadedMiles');
+        }
         setHighlighted(next);
         toast.success(`Scanned ${screenshotCount} screenshot${screenshotCount === 1 ? '' : 's'} · Filled ${filledCount} fields`);
+        if (complete) setStep('result');
+    }
+
+    function calculateNow() {
+        if (!canCalculate) return;
+        if (!ready) {
+            const missing: string[] = [];
+            if (!pickup.trim()) missing.push('pickup');
+            if (!dropoff.trim()) missing.push('dropoff');
+            setHighlighted(missing);
+            return;
+        }
+        setStep('result');
+    }
+
+    function startNewLoad() {
+        setPickup('');
+        setDropoff('');
+        setOffer('');
+        setLoadedMiles('');
+        setDeadhead('');
+        setTripDays('');
+        setTripDaysManual(false);
+        setTripDaysFromScan(false);
+        setDeadheadManual(false);
+        setDeadheadFrom(autoDeadheadFrom);
+        setRoute(null);
+        setHighlighted([]);
+        setScannedAgency('');
+        setScannedWeight('');
+        setStep('start');
+        setUploaderReset((value) => value + 1);
     }
 
     const mapCard = (
@@ -406,42 +452,29 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                 </div>
             </div>
         </div>
-    ) : (
-        <div className="rounded-2xl bg-gradient-to-br from-[#334155] to-[#0f172a] p-2.5 text-white shadow-sm">
-            <p className="inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-white" />
-                READY TO CALCULATE
-            </p>
-            <p className="mt-1.5 text-[28px] font-extrabold leading-none tracking-tight">—</p>
-            <p className="mt-1 text-[12px] leading-4 text-white/80">Enter load details or scan a screenshot to see if it&apos;s worth booking</p>
-            <div className="mt-1.5 grid grid-cols-3 gap-2">
-                <div className="rounded-xl bg-white/15 px-2 py-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-white/80">True RPM</p>
-                    <p className="text-[15px] font-extrabold">—</p>
-                </div>
-                <div className="rounded-xl bg-white/15 px-2 py-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-white/80">Profit / Day</p>
-                    <p className="text-[15px] font-extrabold">—</p>
-                </div>
-                <div className="rounded-xl bg-white/15 px-2 py-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wide text-white/80">Exit Risk</p>
-                    <p className="text-[15px] font-extrabold">—</p>
-                </div>
-            </div>
+    ) : null;
+
+    const summaryPill = (
+        <div className="rounded-full border border-[#e0e6ed] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#0e1726] dark:border-[#1b2e4b] dark:bg-[#0e1726] dark:text-white-light">
+            {pickup} → {dropoff}
+            {scannedAgency ? ` · Agency ${scannedAgency}` : ''}
+            {scannedWeight ? ` · ${Number(scannedWeight).toLocaleString('en-US')} lbs` : ''}
         </div>
     );
 
     const inputs = (
-        <div className="rounded-2xl border border-[#e0e6ed] bg-white p-2 dark:border-[#1b2e4b] dark:bg-[#0e1726] lg:p-2.5">
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-                <p className="text-[13px] font-bold text-[#0e1726] dark:text-white-light">Load details</p>
-                <p className="truncate text-[11px] font-semibold text-[#4361ee]">
-                    {scannedAgency || scannedWeight
-                        ? `${scannedAgency ? `Agency ${scannedAgency}` : ''}${scannedAgency && scannedWeight ? ' · ' : ''}${scannedWeight ? `${Number(scannedWeight).toLocaleString('en-US')} lbs` : ''}`
-                        : '7 fields'}
-                </p>
+        <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-[13px] font-bold text-[#0e1726] dark:text-white-light">Enter load details</p>
+                {scannedAgency || scannedWeight ? (
+                    <p className="truncate text-[11px] font-semibold text-[#4361ee]">
+                        {scannedAgency ? `Agency ${scannedAgency}` : ''}
+                        {scannedAgency && scannedWeight ? ' · ' : ''}
+                        {scannedWeight ? `${Number(scannedWeight).toLocaleString('en-US')} lbs` : ''}
+                    </p>
+                ) : null}
             </div>
-            <div className="grid grid-cols-1 gap-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <label className="block min-w-0">
                     <span className="mb-0.5 flex min-h-[1.1rem] items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#888ea8] lg:mb-1">
                         <span className="whitespace-nowrap">Deadhead From</span>
@@ -469,7 +502,7 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                 />
                 <Field label="Drop-off" value={dropoff} highlighted={highlighted.includes('dropoff')} onChange={setDropoff} placeholder="City, ST" />
             </div>
-            <div className="mt-2 grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <Field label="Offer ($)" value={offer} highlighted={highlighted.includes('offer')} onChange={setOffer} inputMode="decimal" placeholder="$0" />
                 <Field label="Loaded Mi" value={loadedMiles} highlighted={highlighted.includes('loadedMiles')} onChange={setLoadedMiles} inputMode="decimal" placeholder="0" />
                 <Field
@@ -501,16 +534,68 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                     />
                 </label>
             </div>
-            <div className="mt-3 lg:hidden">
-                <Link href="/settings/costs" className="text-[12px] font-semibold text-primary">
-                    CPM {formatRpm(rates.cpm)} ›
-                </Link>
-            </div>
         </div>
     );
 
+    const startCard = (
+        <div data-testid="freight-intel-start" className="mx-auto w-full max-w-2xl rounded-2xl border border-[#e0e6ed] bg-white p-4 shadow-sm dark:border-[#1b2e4b] dark:bg-[#0e1726] sm:p-5">
+            <ScreenshotUploader onMerged={applyScan} prominent resetKey={uploaderReset} />
+            <div className="my-4 flex items-center gap-3 text-[12px] font-semibold uppercase tracking-wide text-[#94a3b8]">
+                <span className="h-px flex-1 bg-[#e2e8f0] dark:bg-[#1b2e4b]" />
+                — or enter manually —
+                <span className="h-px flex-1 bg-[#e2e8f0] dark:bg-[#1b2e4b]" />
+            </div>
+            {inputs}
+            <button
+                type="button"
+                className="btn btn-primary mt-4 w-full disabled:cursor-not-allowed disabled:opacity-50"
+                disabled={!canCalculate}
+                onClick={calculateNow}
+            >
+                Calculate Load
+            </button>
+        </div>
+    );
+
+    const whyBox = result ? (
+        <div className={`rounded-2xl border px-2 py-1.5 ${WHY_BOX[result.verdict]}`}>
+            <p className="text-[12px] font-bold">{result.whyTitle}</p>
+            <p className="mt-0.5 text-[11px] leading-4">{result.whyBody}</p>
+        </div>
+    ) : null;
+
+    const mobileMarket = result ? (
+        <div className="rounded-2xl border border-[#e0e6ed] bg-white p-3 dark:border-[#1b2e4b] dark:bg-[#0e1726] lg:hidden">
+            <p className="mb-2 text-[13px] font-bold text-[#0e1726] dark:text-white-light">Market & Trip</p>
+            <div className="space-y-2 text-[12px]">
+                <div>
+                    <p className="font-bold text-[#0e1726] dark:text-white-light">{dropoff}</p>
+                    <p className="text-[#64748b]">
+                        {nearby} loads nearby · ~{Math.round(result.destExitDeadhead)} mi exit DH · {formatRpm(outboundRpm)} out
+                    </p>
+                </div>
+                <div>
+                    <p className="font-bold text-[#0e1726] dark:text-white-light">Agency {scannedAgency || agency.name}</p>
+                    <p className="text-[#64748b]">
+                        {agency.loads} prior loads · {agency.rpm != null ? `${formatRpm(agency.rpm)} avg` : 'No history yet'} · Reliable pay
+                    </p>
+                </div>
+                <div>
+                    <p className="font-bold text-[#0e1726] dark:text-white-light">Solo {result.tripDays} Days</p>
+                    <HosDockStatus result={result} />
+                    <Link href={freightIntelInOutHref(dropState)} className="font-semibold text-primary">
+                        View {dropState ?? destCity} on In & Out Map →
+                    </Link>
+                </div>
+            </div>
+        </div>
+    ) : null;
+
     return (
-        <div data-testid="freight-intel-calculator" className="flex min-h-0 flex-col pt-1.5 lg:h-[calc(100dvh-9.4rem)] lg:overflow-hidden">
+        <div
+            data-testid="freight-intel-calculator"
+            className={`flex min-h-0 flex-col pt-1.5 ${step === 'result' ? 'lg:h-[calc(100dvh-9.4rem)] lg:overflow-hidden' : ''}`}
+        >
             <div className="mb-1.5">
                 <ul className="flex space-x-2 text-xs font-medium rtl:space-x-reverse">
                     <li>
@@ -521,79 +606,57 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                     <li className="text-[#888ea8] before:mr-2 before:content-['/']">Freight Intel</li>
                 </ul>
             </div>
-            <div className="mb-1.5 flex items-start justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                 <h1 className="tevu-page-title">Load Calculator</h1>
-                <Link
-                    href="/settings/costs"
-                    className="rounded-full border border-[#dbe4f0] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#4361ee] hover:border-primary dark:border-[#1b2e4b] dark:bg-[#0e1726]"
-                >
-                    CPM {formatRpm(rates.cpm)} ›
-                </Link>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                    {step === 'result' ? (
+                        <>
+                            <button
+                                type="button"
+                                className="rounded-full border border-[#dbe4f0] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#0e1726] hover:border-primary dark:border-[#1b2e4b] dark:bg-[#0e1726] dark:text-white-light"
+                                onClick={() => setStep('start')}
+                            >
+                                Edit Load
+                            </button>
+                            <button
+                                type="button"
+                                className="rounded-full border border-[#dbe4f0] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#4361ee] hover:border-primary dark:border-[#1b2e4b] dark:bg-[#0e1726]"
+                                onClick={startNewLoad}
+                            >
+                                New Load
+                            </button>
+                        </>
+                    ) : null}
+                    <Link
+                        href="/settings/costs"
+                        className="rounded-full border border-[#dbe4f0] bg-white px-2.5 py-1 text-[12px] font-semibold text-[#4361ee] hover:border-primary dark:border-[#1b2e4b] dark:bg-[#0e1726]"
+                    >
+                        CPM {formatRpm(rates.cpm)} ›
+                    </Link>
+                </div>
             </div>
 
-            <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(420px,1.08fr)_minmax(0,1fr)] lg:overflow-hidden">
-                <div className="flex min-h-0 flex-col gap-0.5">
-                    <div className="lg:hidden">{mapCard}</div>
-                    {verdictCard}
-                    <ScreenshotUploader onMerged={applyScan} />
-                    {inputs}
-                    <div className="rounded-2xl border border-[#e0e6ed] bg-white p-2 dark:border-[#1b2e4b] dark:bg-[#0e1726]">
-                        <CostBar result={result} />
-                    </div>
-                    <div className={`hidden rounded-2xl border px-2 py-1.5 lg:block ${result ? WHY_BOX[result.verdict] : 'border-[#e2e8f0] bg-[#f8fafc] text-[#334155] dark:border-[#1b2e4b] dark:bg-[#0e1726] dark:text-[#cbd5e1]'}`}>
-                        <p className="text-[12px] font-bold">{result ? result.whyTitle : 'Ready to calculate'}</p>
-                        <p className="mt-0.5 text-[11px] leading-4">{result ? result.whyBody : 'Enter load details or scan a screenshot to see if it is worth booking.'}</p>
-                    </div>
-                    <div className="rounded-2xl border border-[#e0e6ed] bg-white p-3 dark:border-[#1b2e4b] dark:bg-[#0e1726] lg:hidden">
-                        <p className="mb-2 text-[13px] font-bold text-[#0e1726] dark:text-white-light">Market & Trip</p>
-                        <div className="space-y-2 text-[12px]">
-                            {result ? (
-                                <>
-                                    <div>
-                                        <p className="font-bold text-[#0e1726] dark:text-white-light">{dropoff}</p>
-                                        <p className="text-[#64748b]">
-                                            {nearby} loads nearby · ~{Math.round(result.destExitDeadhead)} mi exit DH · {formatRpm(outboundRpm)} out
-                                        </p>
-                                    </div>
-                                    <div>
-                                        <p className="font-bold text-[#0e1726] dark:text-white-light">Agency {agency.name}</p>
-                                        <p className="text-[#64748b]">
-                                            {agency.loads} prior loads · {agency.rpm != null ? `${formatRpm(agency.rpm)} avg` : 'No history yet'} · Reliable pay
-                                        </p>
-                                    </div>
-                                    <div>
-                                        <p className="font-bold text-[#0e1726] dark:text-white-light">Solo {result.tripDays} Days</p>
-                                        <HosDockStatus result={result} />
-                                        <Link href={freightIntelInOutHref(dropState)} className="font-semibold text-primary">
-                                            View {dropState ?? destCity} on In & Out Map →
-                                        </Link>
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <div>
-                                        <p className="font-bold text-[#94a3b8]">Destination —</p>
-                                        <p className="text-[#94a3b8]">Exit market appears after drop-off</p>
-                                    </div>
-                                    <div>
-                                        <p className="font-bold text-[#94a3b8]">Agency —</p>
-                                        <p className="text-[#94a3b8]">History appears after a load is entered</p>
-                                    </div>
-                                    <div>
-                                        <p className="font-bold text-[#94a3b8]">Solo —</p>
-                                        <p className="text-[#94a3b8]">Schedule appears after trip days</p>
-                                    </div>
-                                </>
-                            )}
+            <div className={step === 'start' ? '' : 'hidden'}>{startCard}</div>
+
+            {step === 'result' && result ? (
+                <div data-testid="freight-intel-result" className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(420px,1.08fr)_minmax(0,1fr)] lg:overflow-hidden">
+                    <div className="flex min-h-0 flex-col gap-2">
+                        {verdictCard}
+                        <div className="rounded-2xl border border-[#e0e6ed] bg-white p-2 dark:border-[#1b2e4b] dark:bg-[#0e1726]">
+                            <CostBar result={result} />
                         </div>
+                        {whyBox}
+                        {summaryPill}
+                        <div className="lg:hidden">{mapCard}</div>
+                        {mobileMarket}
+                        <p className="flex items-start gap-1.5 text-[10px] leading-4 text-[#94a3b8] lg:text-[10px] lg:leading-4">
+                            <span className="mt-0.5 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#cbd5e1] text-[9px]">!</span>
+                            Calculated from your Settings · Costs (${rates.cpm.toFixed(2)}/mi CPM), live EIA diesel prices, In & Out exit deadhead, and Agent Profit history.
+                        </p>
                     </div>
-                    <p className="flex items-start gap-1.5 text-[10px] leading-4 text-[#94a3b8] lg:text-[10px] lg:leading-4">
-                        <span className="mt-0.5 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border border-[#cbd5e1] text-[9px]">!</span>
-                        Calculated from your Settings · Costs (${rates.cpm.toFixed(2)}/mi CPM), live EIA diesel prices, In & Out exit deadhead, and Agent Profit history.
-                    </p>
+                    <div className="hidden min-h-0 lg:flex lg:h-full lg:flex-col">{mapCard}</div>
                 </div>
-                <div className="hidden min-h-0 lg:flex lg:h-full lg:flex-col">{mapCard}</div>
-            </div>
+            ) : null}
         </div>
     );
 }
