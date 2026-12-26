@@ -17,7 +17,7 @@ import { canAccessPath } from '../lib/auth/access';
 import { CALCULATOR_SAMPLE_GOOD, CALCULATOR_SAMPLE_PASS, calculateLoad, ratesFromCostProfile } from '../lib/freight-intel/calculator';
 import { autoTripDays, calculateHos } from '../lib/freight-intel/hos';
 import { lastDeliveredDropoff } from '../lib/freight-intel/deadhead-from';
-import { filledScanFields, mergeScanResults } from '../lib/freight-intel/scan-merge';
+import { filledScanFields, mergeScanResults, resolveScanTripDays } from '../lib/freight-intel/scan-merge';
 import { parseLoadBoardText, scanLoadScreenshots } from '../lib/freight-intel/scan';
 import { attributeExitDeadhead, buildInOutSnapshot } from '../lib/freight-intel/in-out';
 import { buildMarketSnapshot } from '../lib/freight-intel/market';
@@ -130,6 +130,87 @@ test('HOS trip duration uses 650 miles per 11-hour shift and solo minimum days',
     const openApi = readFileSync(path.join(process.cwd(), 'lib/api/v1/openapi-components.ts'), 'utf8');
     assert.match(openApi, /feasibleSolo/);
     assert.match(openApi, /milesPerShift/);
+});
+
+test('Dillon SC to Defuniak Springs FL keeps HOS trip days and a good verdict', () => {
+    const totalMiles = 549 + 497;
+    const hos = calculateHos(totalMiles, 1.5);
+    assert.equal(hos.shifts, 1.6);
+    assert.equal(hos.minDaysSolo, 1.5);
+    assert.equal(autoTripDays(totalMiles, { manual: false, scanned: false }), 1.5);
+
+    const windows = {
+        tripDays: 3,
+        loadedMiles: 549,
+        deadheadMiles: 497,
+        pickupEarliest: '1/8/27 9:00 AM',
+        pickupLatest: '1/10/27 2:00 PM',
+        dropoffEarliest: '1/11/27 8:00 AM',
+        dropoffLatest: '1/11/27 1:00 PM',
+    };
+    assert.equal(resolveScanTripDays(windows), null);
+    const merged = mergeScanResults([
+        {
+            pickup: 'Dillon, SC',
+            dropoff: 'Defuniak Sprs, FL',
+            offer: 3285,
+            loadedMiles: 549,
+            deadheadMiles: 497,
+            tripDays: 3,
+            pickupEarliest: '1/8/27 9:00 AM',
+            pickupLatest: '1/10/27 2:00 PM',
+            dropoffEarliest: '1/11/27 8:00 AM',
+            dropoffLatest: '1/11/27 1:00 PM',
+            confidence: 'high',
+        },
+    ]);
+    assert.equal(merged.tripDays, null);
+
+    const parsed = parseLoadBoardText(
+        'Pickup: Dillon, SC\nDrop-off: Defuniak Sprs, FL\nOffer: $3285\nLoaded miles: 549\nDeadhead: 497\nTrip days: 3\nPickup window: 1/8/27 9:00 AM – 1/10/27 2:00 PM\nDrop-off window: 1/11/27 8:00 AM – 1/11/27 1:00 PM',
+    );
+    assert.equal(parsed.pickupLatest, '1/10/27 2:00 PM');
+    assert.equal(parsed.dropoffEarliest, '1/11/27 8:00 AM');
+    assert.equal(parsed.tripDays, null);
+
+    const held = resolveScanTripDays({
+        ...windows,
+        pickupLatest: '1/8/27 9:00 AM',
+        dropoffEarliest: '1/14/27 8:00 AM',
+    });
+    assert.ok((held ?? 0) > 1.5);
+
+    const rates = ratesFromCostProfile({
+        breakEvenPerMile: 1.22,
+        fuelPricePerGallon: 3.65,
+        fuelMpg: 6.5,
+        targetRatePerMile: 1.53,
+    });
+    const live = calculateLoad(
+        { pickup: 'Dillon, SC', dropoff: 'Defuniak Sprs, FL', offer: 3285, loadedMiles: 549, deadheadMiles: 497, tripDays: 1.5 },
+        rates,
+        { bailOut: 100, exitDh: 285 },
+    );
+    assert.equal(live.trueRpm, 3.14);
+    assert.equal(live.netProfit, 2009);
+    assert.equal(live.hos.shifts, 1.6);
+    assert.equal(live.tripDays, 1.5);
+    assert.equal(live.verdict, 'good');
+    assert.match(live.badge, /GOOD LOAD/);
+    assert.equal(live.destExitPercent, 100);
+    assert.equal(live.destExitDeadhead, 285);
+
+    const exitEaten = calculateLoad(
+        { pickup: 'Dillon, SC', dropoff: 'Defuniak Sprs, FL', offer: 400, loadedMiles: 200, deadheadMiles: 20, tripDays: 1 },
+        rates,
+        { bailOut: 100, exitDh: 285 },
+    );
+    assert.ok(exitEaten.netProfit > 0);
+    assert.equal(exitEaten.verdict, 'borderline');
+
+    const scanSource = readFileSync(path.join(process.cwd(), 'lib/freight-intel/scan.ts'), 'utf8');
+    assert.match(scanSource, /latest pickup to earliest delivery/);
+    assert.match(scanSource, /pickupLatest/);
 });
 
 test('last delivered drop-off becomes the calculator deadhead origin', () => {

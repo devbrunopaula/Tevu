@@ -8,7 +8,7 @@ import { autoTripDays, formatHosSummary } from '@/lib/freight-intel/hos';
 import { formatMiles, formatMoney, formatRpm, parseCityState } from '@/lib/freight-intel/format';
 import { freightIntelInOutHref } from '@/lib/freight-intel/navigation';
 import type { FreightRoute } from '@/lib/freight-intel/routing';
-import type { ScanFields } from '@/lib/freight-intel/scan-merge';
+import { resolveScanTripDays, type ScanFields } from '@/lib/freight-intel/scan-merge';
 import type { CalculatorInput, CalculatorResult, CostRates, FreightIntelLoad, InOutStateRow } from '@/lib/freight-intel/types';
 import { toast } from '@/lib/ui/toast';
 import Link from 'next/link';
@@ -287,11 +287,18 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
             setDeadhead(String(Math.round(result.deadheadMiles)));
             next.push('deadhead');
         }
-        if (result.tripDays != null) {
+        const scannedTripDays = resolveScanTripDays({
+            ...result,
+            loadedMiles: result.loadedMiles ?? parseCalculatorNumber(loadedMiles),
+            deadheadMiles: result.deadheadMiles ?? parseCalculatorNumber(deadhead),
+        });
+        if (scannedTripDays != null) {
             setTripDaysFromScan(true);
             setTripDaysManual(false);
-            setTripDays(String(result.tripDays));
+            setTripDays(String(scannedTripDays));
             next.push('tripDays');
+        } else {
+            setTripDaysFromScan(false);
         }
         if (result.agency) {
             setScannedAgency(result.agency);

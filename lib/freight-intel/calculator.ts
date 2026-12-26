@@ -45,11 +45,32 @@ export function ratesFromCostProfile(input: {
     };
 }
 
-export function verdictFor(result: Pick<CalculatorResult, 'netProfit' | 'trueRpm' | 'cpm' | 'marginPercent' | 'destExitPercent'>): LoadVerdict {
+export function exitAdjustedEconomics(result: Pick<CalculatorResult, 'offer' | 'netProfit' | 'cpm' | 'totalMiles' | 'destExitDeadhead'>): {
+    netAfterExitDh: number;
+    effectiveRpmAfterExit: number;
+    marginAfterExit: number;
+} {
+    const exitMiles = Math.max(0, result.destExitDeadhead);
+    const netAfterExitDh = result.netProfit - exitMiles * result.cpm;
+    const milesAfterExit = result.totalMiles + exitMiles;
+    return {
+        netAfterExitDh,
+        effectiveRpmAfterExit: milesAfterExit > 0 ? result.offer / milesAfterExit : 0,
+        marginAfterExit: result.offer > 0 ? (netAfterExitDh / result.offer) * 100 : 0,
+    };
+}
+
+export function verdictFor(
+    result: Pick<CalculatorResult, 'netProfit' | 'trueRpm' | 'cpm' | 'marginPercent' | 'offer' | 'totalMiles' | 'destExitDeadhead'>,
+): LoadVerdict {
     if (result.netProfit <= 0 || result.trueRpm + 1e-9 < result.cpm) {
         return 'pass';
     }
-    if (result.marginPercent < 12 || result.destExitPercent >= 30 || result.trueRpm < result.cpm * 1.15) {
+    if (result.marginPercent < 12 || result.trueRpm < result.cpm * 1.15) {
+        return 'borderline';
+    }
+    const exit = exitAdjustedEconomics(result);
+    if (result.destExitDeadhead > 0 && (exit.netAfterExitDh <= 0 || exit.marginAfterExit < 12 || exit.effectiveRpmAfterExit + 1e-9 < result.cpm * 1.15)) {
         return 'borderline';
     }
     return 'good';
@@ -80,9 +101,17 @@ function whyFor(result: Omit<CalculatorResult, 'whyTitle' | 'whyBody' | 'badge' 
         };
     }
     if (result.verdict === 'borderline') {
+        const exit = exitAdjustedEconomics(result);
+        const exitAteMargin =
+            result.marginPercent >= 12 &&
+            result.trueRpm >= result.cpm * 1.15 &&
+            result.destExitDeadhead > 0 &&
+            (exit.netAfterExitDh <= 0 || exit.marginAfterExit < 12 || exit.effectiveRpmAfterExit < result.cpm * 1.15);
         return {
             title: 'Why this is borderline',
-            body: `The ${formatMoney(result.offer)} offer only clears cost by ${formatMoney(result.netProfit)}. True RPM ${formatRpm(result.trueRpm)} is close to your ${formatRpm(result.cpm)} cost, and the ${dest} exit is a ${Math.round(result.destExitPercent)}% bail-out.${hos}`,
+            body: exitAteMargin
+                ? `The ${formatMoney(result.offer)} offer clears cost by ${formatMoney(result.netProfit)}, but ~${Math.round(result.destExitDeadhead)} mi of exit deadhead leaves ${formatMoney(exit.netAfterExitDh)} and ${formatRpm(exit.effectiveRpmAfterExit)}. The ${dest} exit is a ${Math.round(result.destExitPercent)}% bail-out.${hos}`
+                : `The ${formatMoney(result.offer)} offer only clears cost by ${formatMoney(result.netProfit)}. True RPM ${formatRpm(result.trueRpm)} is close to your ${formatRpm(result.cpm)} cost, and the ${dest} exit is a ${Math.round(result.destExitPercent)}% bail-out.${hos}`,
         };
     }
     const gap = Math.abs(result.netProfit);

@@ -1,6 +1,6 @@
 import { readGeminiApiKey, primaryGeminiOcrModel, GEMINI_OCR_FALLBACK_MODEL } from '@/lib/fuel-ocr';
 import { parseCalculatorNumber } from '@/lib/freight-intel/calculator';
-import { emptyScanFields, mergeScanResults, SCAN_MAX_SCREENSHOTS, type ScanFields } from '@/lib/freight-intel/scan-merge';
+import { emptyScanFields, mergeScanResults, resolveScanTripDays, SCAN_MAX_SCREENSHOTS, type ScanFields } from '@/lib/freight-intel/scan-merge';
 import { z } from 'zod';
 
 export const SCAN_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -14,6 +14,10 @@ export const scanResultSchema = z.object({
     loadedMiles: z.number().nullable().optional(),
     deadheadMiles: z.number().nullable().optional(),
     tripDays: z.number().nullable().optional(),
+    pickupEarliest: z.string().nullable().optional(),
+    pickupLatest: z.string().nullable().optional(),
+    dropoffEarliest: z.string().nullable().optional(),
+    dropoffLatest: z.string().nullable().optional(),
     agency: z.string().nullable().optional(),
     weightLbs: z.number().nullable().optional(),
     confidence: z.enum(['high', 'medium', 'low']).default('medium'),
@@ -32,6 +36,10 @@ function normalizeScanResult(value: z.infer<typeof scanResultSchema>): ScanResul
         loadedMiles: value.loadedMiles ?? null,
         deadheadMiles: value.deadheadMiles ?? null,
         tripDays: value.tripDays ?? null,
+        pickupEarliest: value.pickupEarliest?.trim() || null,
+        pickupLatest: value.pickupLatest?.trim() || null,
+        dropoffEarliest: value.dropoffEarliest?.trim() || null,
+        dropoffLatest: value.dropoffLatest?.trim() || null,
         agency: value.agency?.trim() || null,
         weightLbs: value.weightLbs ?? null,
         confidence: value.confidence,
@@ -47,17 +55,26 @@ export function parseLoadBoardText(text: string): ScanResult {
     const daysMatch = text.match(/(?:days|trip)[:\s]*([0-9]+(?:\.\d+)?)/i);
     const agencyMatch = text.match(/(?:agency|broker)[:\s]+([A-Za-z0-9][A-Za-z0-9 .&'-]{1,40})/i);
     const weightMatch = text.match(/(?:weight|lbs)[:\s]*([0-9][0-9,]*)/i);
-    return {
+    const pickupWindow = text.match(/(?:pickup|pick(?:\s|-)?up)[^\n]{0,48}?(\d{1,2}\/\d{1,2}\/\d{2,4}(?:\s+\d{1,2}:\d{2}\s*[AaPp][Mm])?)(?:\s*(?:-|–|—|to)\s*(\d{1,2}\/\d{1,2}\/\d{2,4}(?:\s+\d{1,2}:\d{2}\s*[AaPp][Mm])?))?/i);
+    const dropoffWindow = text.match(/(?:drop(?:-|\s)?off|deliver(?:y)?)[^\n]{0,48}?(\d{1,2}\/\d{1,2}\/\d{2,4}(?:\s+\d{1,2}:\d{2}\s*[AaPp][Mm])?)(?:\s*(?:-|–|—|to)\s*(\d{1,2}\/\d{1,2}\/\d{2,4}(?:\s+\d{1,2}:\d{2}\s*[AaPp][Mm])?))?/i);
+    const parsed: ScanResult = {
+        ...emptyScanFields(),
         pickup: pickup?.trim() ?? null,
         dropoff: dropoff?.trim() ?? null,
         offer: offerMatch ? parseCalculatorNumber(offerMatch[1]!) : null,
         loadedMiles: loadedMatch ? parseCalculatorNumber(loadedMatch[1]!) : null,
         deadheadMiles: dhMatch ? parseCalculatorNumber(dhMatch[1]!) : null,
         tripDays: daysMatch ? parseCalculatorNumber(daysMatch[1]!) : null,
+        pickupEarliest: pickupWindow?.[1] ?? null,
+        pickupLatest: pickupWindow?.[2] ?? pickupWindow?.[1] ?? null,
+        dropoffEarliest: dropoffWindow?.[1] ?? null,
+        dropoffLatest: dropoffWindow?.[2] ?? dropoffWindow?.[1] ?? null,
         agency: agencyMatch?.[1]?.trim() ?? null,
         weightLbs: weightMatch ? parseCalculatorNumber(weightMatch[1]!) : null,
         confidence: pickup && dropoff && offerMatch ? 'medium' : 'low',
     };
+    parsed.tripDays = resolveScanTripDays(parsed);
+    return parsed;
 }
 
 function decodeImage(base64: string, mimeType: string): { base64: string; mimeType: (typeof ALLOWED_MIME)[number] } | { error: string } {
@@ -76,7 +93,7 @@ async function geminiScan(base64: string, mimeType: string, fetchFn: typeof fetc
     const apiKey = readGeminiApiKey();
     if (!apiKey) return null;
     const prompt =
-        'Read this freight load-board screenshot. Return one JSON object only with keys pickup, dropoff, offer, loadedMiles, deadheadMiles, tripDays, agency, weightLbs, confidence. pickup and dropoff must be "City, ST". offer is dollars as a number. loadedMiles, deadheadMiles, tripDays, and weightLbs are numbers. agency is the broker or agency name. confidence is high, medium, or low. Use null when a field is missing.';
+        'Read this freight load-board screenshot. Return one JSON object only with keys pickup, dropoff, offer, loadedMiles, deadheadMiles, tripDays, pickupEarliest, pickupLatest, dropoffEarliest, dropoffLatest, agency, weightLbs, confidence. pickup and dropoff must be "City, ST". offer is dollars as a number. loadedMiles, deadheadMiles, tripDays, and weightLbs are numbers. pickupEarliest, pickupLatest, dropoffEarliest, and dropoffLatest are appointment window bounds as "M/D/YY h:mm AM/PM" or ISO strings. agency is the broker or agency name. confidence is high, medium, or low. Use null when a field is missing. When a pickup window is present, compute tripDays from latest pickup to earliest delivery, never from earliest pickup to latest delivery. Hours of Service running time is (loadedMiles + deadheadMiles) / 650 shifts, 11 drive hours per shift, plus a 10-hour reset between shifts, converted to days and rounded up to the nearest 0.5 day. Return tripDays only when that unavoidable latest-pickup to earliest-delivery window is longer than the HOS running time; otherwise return tripDays as null so the calculator can use HOS.';
     const models = [primaryGeminiOcrModel(), GEMINI_OCR_FALLBACK_MODEL];
     for (const model of models) {
         const response = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
@@ -97,7 +114,11 @@ async function geminiScan(base64: string, mimeType: string, fetchFn: typeof fetc
         const text = body.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('') ?? '';
         try {
             const parsed = scanResultSchema.safeParse(JSON.parse(text));
-            if (parsed.success) return normalizeScanResult(parsed.data);
+            if (parsed.success) {
+                const result = normalizeScanResult(parsed.data);
+                result.tripDays = resolveScanTripDays(result);
+                return result;
+            }
         } catch {
             const fallback = parseLoadBoardText(text);
             if (fallback.pickup || fallback.offer) return fallback;
