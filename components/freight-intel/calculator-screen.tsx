@@ -538,7 +538,7 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
     );
 
     const startCard = (
-        <div data-testid="freight-intel-start" className="mx-auto w-full max-w-2xl rounded-2xl border border-[#e0e6ed] bg-white p-4 shadow-sm dark:border-[#1b2e4b] dark:bg-[#0e1726] sm:p-5">
+        <div data-testid="freight-intel-start" className="mx-auto w-full max-w-2xl rounded-2xl border border-[#e0e6ed] bg-white p-4 pb-16 shadow-sm dark:border-[#1b2e4b] dark:bg-[#0e1726] sm:p-5">
             <ScreenshotUploader onMerged={applyScan} prominent resetKey={uploaderReset} />
             <div className="my-4 flex items-center gap-3 text-[12px] font-semibold uppercase tracking-wide text-[#94a3b8]">
                 <span className="h-px flex-1 bg-[#e2e8f0] dark:bg-[#1b2e4b]" />
