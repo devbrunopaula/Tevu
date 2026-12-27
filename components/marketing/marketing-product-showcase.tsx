@@ -45,20 +45,30 @@ function DashboardScreenshot() {
     );
 }
 
+function PhoneHardwareTicks({ className }: { className: string }) {
+    return <span aria-hidden className={`absolute w-[2px] rounded-full bg-gradient-to-b from-slate-300/90 via-slate-200 to-slate-400/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] ${className}`} />;
+}
+
 function PhoneScreenshot() {
     return (
         <div className="relative z-20 mx-auto w-[min(100%,228px)] sm:w-[212px] lg:absolute lg:-bottom-10 lg:right-0 lg:mx-0 lg:w-[220px] lg:translate-x-6">
-            <div className="rounded-[2.2rem] border-[7px] border-slate-950 bg-slate-950 p-1.5 shadow-[0_28px_60px_rgba(15,23,42,0.35)]">
-                <div className="absolute left-1/2 top-2.5 z-10 h-[18px] w-[72px] -translate-x-1/2 rounded-full bg-slate-950" aria-hidden />
-                <div className="overflow-hidden rounded-[1.65rem] bg-white">
-                    <img
-                        src="/assets/images/marketing/hero-mobile-signin-light.jpg"
-                        alt="Tevu mobile app sign-in screen"
-                        width={390}
-                        height={844}
-                        className="block h-auto w-full max-w-full"
-                        decoding="async"
-                    />
+            <div className="relative rounded-[2.75rem] bg-gradient-to-b from-slate-300 via-slate-400/80 to-slate-300 p-[2px] shadow-[0_28px_60px_-15px_rgba(15,23,42,0.28),0_12px_24px_-12px_rgba(15,23,42,0.16)]">
+                <PhoneHardwareTicks className="-left-[2px] top-[18%] h-5" />
+                <PhoneHardwareTicks className="-left-[2px] top-[28%] h-8" />
+                <PhoneHardwareTicks className="-left-[2px] top-[38%] h-8" />
+                <PhoneHardwareTicks className="-right-[2px] top-[26%] h-11" />
+                <div className="rounded-[2.6rem] bg-[#111827] p-[7px] ring-1 ring-inset ring-white/10">
+                    <div className="relative overflow-hidden rounded-[2.15rem] bg-white ring-1 ring-black/5">
+                        <div className="pointer-events-none absolute left-1/2 top-2 z-10 h-4 w-16 -translate-x-1/2 rounded-full bg-[#090D16]" aria-hidden />
+                        <img
+                            src="/assets/images/marketing/hero-mobile-signin-light.jpg"
+                            alt="Tevu mobile app sign-in screen"
+                            width={390}
+                            height={844}
+                            className="block h-auto w-full max-w-full"
+                            decoding="async"
+                        />
+                    </div>
                 </div>
             </div>
         </div>

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import PublicMarketingLayout from '../app/(public)/layout';
 import PublicMarketingHomePage from '../app/(public)/home/page';
 import { decideAccess, isPublicPath } from '../lib/auth/access';
 import { isProductionSeoHost, shouldNoIndexSeoHost } from '../lib/seo/hosts';
@@ -143,6 +144,8 @@ test('marketing homepage HTML includes metadata constants, JSON-LD, and no forbi
     assert.ok(lockupCount >= 2, 'header and footer light lockups');
     assert.doesNotMatch(combined, /href="\/docs"[^>]*>[\s\S]*?<\/header>/);
     assert.match(combined, /id="features"/);
+    assert.match(combined, /data-marketing-header/);
+    assert.match(combined, /sticky\s+top-0/);
     assert.match(combined, /id="showcase"/);
     assert.match(combined, /hero-dashboard-light\.jpg/);
     assert.match(combined, /hero-mobile-signin-light\.jpg/);
@@ -179,7 +182,7 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
     const artifactDir = '/opt/cursor/artifacts';
     mkdirSync(artifactDir, { recursive: true });
     const css = readNextBuiltCss();
-    const pageMarkup = renderToStaticMarkup(createElement(PublicMarketingHomePage));
+    const pageMarkup = renderToStaticMarkup(createElement(PublicMarketingLayout, null, createElement(PublicMarketingHomePage)));
     const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>${TEVU_HOME_TITLE}</title><link rel="canonical" href="${TEVU_HOME_CANONICAL}" />
 <style>${css}</style></head><body>${pageMarkup}</body></html>`;
@@ -197,11 +200,45 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
             const context = await browser.newContext({ viewport: { width, height } });
             const page = await context.newPage();
             await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+            const layoutBeforeScroll = await page.evaluate(`
+                (() => {
+                  const header = document.querySelector('[data-marketing-header]');
+                  const headerSignIn = document.querySelector('header [data-header-cta="sign-in"]');
+                  const headerTrial = document.querySelector('header [data-header-cta="trial"]');
+                  const headerStyle = header ? getComputedStyle(header) : null;
+                  const visible = (el) => {
+                    if (!el) return false;
+                    const rect = el.getBoundingClientRect();
+                    return rect.width > 2 && rect.height > 2;
+                  };
+                  return {
+                    headerSticky: headerStyle?.position === 'sticky',
+                    headerTop: headerStyle?.top === '0px',
+                    headerSignInVisible: visible(headerSignIn),
+                    headerTrialVisible: visible(headerTrial),
+                  };
+                })()
+            `);
+            assert.ok(layoutBeforeScroll.headerSticky, `${name}: header position sticky`);
+            assert.ok(layoutBeforeScroll.headerTop, `${name}: header top-0`);
+            assert.ok(layoutBeforeScroll.headerSignInVisible, `${name}: header sign-in pill visible`);
+
+            await page.evaluate(() => window.scrollTo(0, 1200));
+            const headerStuck = await page.evaluate(`
+                (() => {
+                  const header = document.querySelector('[data-marketing-header]');
+                  if (!header) return { ok: false };
+                  const rect = header.getBoundingClientRect();
+                  return { ok: rect.top >= -1 && rect.top <= 1, top: rect.top };
+                })()
+            `);
+            assert.ok(headerStuck.ok, `${name}: sticky header at scroll (top=${headerStuck.top})`);
+
             const layout = await page.evaluate(`
                 (() => {
                   const root = document.querySelector('div.min-h-dvh.flex-col');
-                  const signIn = document.querySelector('a[href="/auth/login"]');
-                  const trial = document.querySelector('a[href="/auth/signup"]');
+                  const signIn = document.querySelector('header [data-header-cta="sign-in"]');
+                  const trial = document.querySelector('header [data-header-cta="trial"]');
                   const lockup = document.querySelector('[data-tevu-lockup]');
                     const showcase = document.querySelector('#showcase');
                     const dashboardHero = document.querySelector('#showcase img[alt*="fleet profit dashboard"]');
@@ -240,7 +277,12 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
             `);
             assert.ok(layout.backgroundColor === 'rgb(255, 255, 255)' || layout.backgroundColor === 'rgba(255, 255, 255, 1)', `${name}: light bg ${layout.backgroundColor}`);
             assert.ok(layout.lockups >= 2, `${name}: lockups`);
-            assert.ok(layout.signInVisible && layout.trialVisible, `${name}: CTAs visible`);
+            assert.ok(layout.signInVisible, `${name}: header sign-in visible after scroll`);
+            if (name === 'seo-home-mobile-390') {
+                assert.equal(layout.trialVisible, false, `${name}: header trial hidden on mobile`);
+            } else {
+                assert.ok(layout.trialVisible, `${name}: header trial visible on desktop`);
+            }
             assert.ok(layout.lockupVisible, `${name}: lockup visible`);
             assert.ok(layout.showcaseVisible, `${name}: product showcase`);
             assert.ok(layout.dashboardHeroLoaded, `${name}: dashboard hero image loaded`);
