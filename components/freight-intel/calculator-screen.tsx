@@ -21,6 +21,15 @@ type CalculatorScreenProps = {
     loads: FreightIntelLoad[];
     inOutStates: InOutStateRow[];
     initialDeadheadFrom?: string | null;
+    /** Pre-filled result step for marketing screenshots (SSR-friendly). */
+    marketingPreview?: {
+        pickup: string;
+        dropoff: string;
+        offer: string;
+        loadedMiles: string;
+        deadhead: string;
+        tripDays: string;
+    };
 };
 
 const VERDICT_HERO: Record<CalculatorResult['verdict'], string> = {
@@ -216,23 +225,23 @@ function agencyHistory(loads: FreightIntelLoad[]) {
     return { name: top[0], loads: top[1].loads, rpm: top[1].miles > 0 ? top[1].revenue / top[1].miles : null };
 }
 
-export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFrom = null }: CalculatorScreenProps) {
+export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFrom = null, marketingPreview }: CalculatorScreenProps) {
     const autoDeadheadFrom = initialDeadheadFrom?.trim() || '';
     const [deadheadFrom, setDeadheadFrom] = useState(autoDeadheadFrom);
-    const [pickup, setPickup] = useState('');
-    const [dropoff, setDropoff] = useState('');
-    const [offer, setOffer] = useState('');
-    const [loadedMiles, setLoadedMiles] = useState('');
-    const [deadhead, setDeadhead] = useState('');
-    const [tripDays, setTripDays] = useState('');
-    const [tripDaysManual, setTripDaysManual] = useState(false);
+    const [pickup, setPickup] = useState(marketingPreview?.pickup ?? '');
+    const [dropoff, setDropoff] = useState(marketingPreview?.dropoff ?? '');
+    const [offer, setOffer] = useState(marketingPreview?.offer ?? '');
+    const [loadedMiles, setLoadedMiles] = useState(marketingPreview?.loadedMiles ?? '');
+    const [deadhead, setDeadhead] = useState(marketingPreview?.deadhead ?? '');
+    const [tripDays, setTripDays] = useState(marketingPreview?.tripDays ?? '');
+    const [tripDaysManual, setTripDaysManual] = useState(Boolean(marketingPreview));
     const [tripDaysFromScan, setTripDaysFromScan] = useState(false);
-    const [deadheadManual, setDeadheadManual] = useState(false);
+    const [deadheadManual, setDeadheadManual] = useState(Boolean(marketingPreview));
     const [route, setRoute] = useState<FreightRoute | null>(null);
     const [highlighted, setHighlighted] = useState<string[]>([]);
     const [scannedAgency, setScannedAgency] = useState('');
     const [scannedWeight, setScannedWeight] = useState('');
-    const [step, setStep] = useState<'start' | 'result'>('start');
+    const [step, setStep] = useState<'start' | 'result'>(marketingPreview ? 'result' : 'start');
     const [uploaderReset, setUploaderReset] = useState(0);
     const deadheadFromResolved = useResolvedLocationHint(deadheadFrom);
     const pickupResolved = useResolvedLocationHint(pickup);

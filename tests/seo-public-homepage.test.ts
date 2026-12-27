@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createElement } from 'react';
@@ -21,6 +22,48 @@ const root = process.cwd();
 
 function read(relativePath: string) {
     return readFileSync(path.join(root, relativePath), 'utf8');
+}
+
+async function withMarketingStaticServer<T>(handler: (baseUrl: string) => Promise<T>): Promise<T> {
+    const server = createServer((req, res) => {
+        try {
+            const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+            const pathname = decodeURIComponent(url.pathname);
+            let filePath: string;
+            if (pathname === '/' || pathname === '') {
+                filePath = path.join(root, '.tmp/seo-marketing-home.html');
+            } else if (pathname.startsWith('/assets/') || pathname.startsWith('/brand/')) {
+                filePath = path.join(root, 'public', pathname);
+            } else {
+                filePath = path.join(root, pathname.replace(/^\//, ''));
+            }
+            if (!filePath.startsWith(root) || !existsSync(filePath) || statSync(filePath).isDirectory()) {
+                res.statusCode = 404;
+                res.end('Not found');
+                return;
+            }
+            const ext = path.extname(filePath).toLowerCase();
+            const type =
+                ext === '.png' ? 'image/png' : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.svg' ? 'image/svg+xml' : ext === '.css' ? 'text/css' : 'text/html';
+            res.setHeader('Content-Type', type);
+            createReadStream(filePath).pipe(res);
+        } catch {
+            res.statusCode = 500;
+            res.end('Error');
+        }
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') {
+        server.close();
+        throw new Error('static server failed to bind');
+    }
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+    try {
+        return await handler(baseUrl);
+    } finally {
+        await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    }
 }
 
 function readNextBuiltCss() {
@@ -91,6 +134,10 @@ test('marketing homepage HTML includes metadata constants, JSON-LD, and no forbi
     assert.doesNotMatch(combined, /href="\/docs"[^>]*>[\s\S]*?<\/header>/);
     assert.match(combined, /id="features"/);
     assert.match(combined, /id="showcase"/);
+    assert.match(combined, /hero-dashboard-light\.png/);
+    assert.match(combined, /hero-mobile-light\.png/);
+    assert.ok(existsSync(path.join(root, 'public/assets/images/marketing/hero-dashboard-light.png')));
+    assert.ok(existsSync(path.join(root, 'public/assets/images/marketing/hero-mobile-light.png')));
     assert.match(combined, /id="bruno-ai"/);
 
     assert.match(pageHtml, /application\/ld\+json/);
@@ -130,21 +177,24 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
 
     const browser = await chromium.launch();
     try {
+        await withMarketingStaticServer(async (baseUrl) => {
         for (const { name, width, height } of [
             { name: 'seo-home-desktop-1440', width: 1440, height: 900 },
             { name: 'seo-home-mobile-390', width: 390, height: 844 },
         ] as const) {
             const context = await browser.newContext({ viewport: { width, height } });
             const page = await context.newPage();
-            await page.goto(`file://${htmlPath}`);
+            await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
             const layout = await page.evaluate(`
                 (() => {
                   const root = document.querySelector('div.min-h-dvh.flex-col');
                   const signIn = document.querySelector('a[href="/auth/login"]');
                   const trial = document.querySelector('a[href="/auth/signup"]');
                   const lockup = document.querySelector('[data-tevu-lockup]');
-                  const showcase = document.querySelector('#showcase');
-                  const feature = document.querySelector('#features li');
+                    const showcase = document.querySelector('#showcase');
+                    const dashboardHero = document.querySelector('#showcase img[alt*="fleet profit dashboard"]');
+                    const mobileHero = document.querySelector('#showcase img[alt*="load profitability calculator"]');
+                    const feature = document.querySelector('#features li');
                   const h1 = document.querySelector('h1');
                   const visible = (el) => {
                     if (!el) return false;
@@ -154,14 +204,20 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
                   const bg = root ? getComputedStyle(root).backgroundColor : '';
                   const overflowX = document.documentElement.scrollWidth > window.innerWidth + 1;
                   const heroDocs = Array.from(document.querySelectorAll('main a[href="/docs"]')).length;
+                  const heroLoaded = (img) => {
+                    if (!img) return false;
+                    return img.complete && img.naturalWidth > 40 && img.naturalHeight > 40;
+                  };
                   return {
-                    backgroundColor: bg,
-                    lockups: document.querySelectorAll('[data-tevu-lockup]').length,
-                    signInVisible: visible(signIn),
-                    trialVisible: visible(trial),
-                    lockupVisible: visible(lockup),
-                    showcaseVisible: visible(showcase),
-                    featureVisible: visible(feature),
+                        backgroundColor: bg,
+                        lockups: document.querySelectorAll('[data-tevu-lockup]').length,
+                        signInVisible: visible(signIn),
+                        trialVisible: visible(trial),
+                        lockupVisible: visible(lockup),
+                        showcaseVisible: visible(showcase),
+                        dashboardHeroLoaded: heroLoaded(dashboardHero),
+                        mobileHeroLoaded: heroLoaded(mobileHero),
+                        featureVisible: visible(feature),
                     profitHeadline: h1 ? h1.textContent.includes('Profit') : false,
                     noHorizontalOverflow: !overflowX,
                     heroDocsCount: heroDocs,
@@ -173,6 +229,8 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
             assert.ok(layout.signInVisible && layout.trialVisible, `${name}: CTAs visible`);
             assert.ok(layout.lockupVisible, `${name}: lockup visible`);
             assert.ok(layout.showcaseVisible, `${name}: product showcase`);
+            assert.ok(layout.dashboardHeroLoaded, `${name}: dashboard hero image loaded`);
+            assert.ok(layout.mobileHeroLoaded, `${name}: mobile hero image loaded`);
             assert.ok(layout.featureVisible, `${name}: bento feature`);
             assert.ok(layout.profitHeadline, `${name}: profit headline`);
             assert.ok(layout.noHorizontalOverflow, `${name}: horizontal overflow`);
@@ -180,6 +238,7 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
             await page.screenshot({ path: path.join(artifactDir, `${name}.png`), fullPage: true });
             await context.close();
         }
+        });
     } finally {
         await browser.close();
     }
