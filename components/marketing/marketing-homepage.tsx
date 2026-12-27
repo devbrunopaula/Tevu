@@ -1,59 +1,8 @@
 import { TevuLockupOnLight } from '@/components/brand/tevu-mark';
-import IconChartSquare from '@/components/icon/icon-chart-square';
-import IconClipboardText from '@/components/icon/icon-clipboard-text';
-import IconCpuBolt from '@/components/icon/icon-cpu-bolt';
-import IconDollarSign from '@/components/icon/icon-dollar-sign';
-import IconGlobe from '@/components/icon/icon-globe';
-import IconMail from '@/components/icon/icon-mail';
-import IconShield from '@/components/icon/icon-shield';
-import IconTruck from '@/components/icon/icon-truck';
+import { MarketingFeatureBento } from '@/components/marketing/marketing-feature-bento';
 import { MarketingProductShowcase } from '@/components/marketing/marketing-product-showcase';
 import { TEVU_ENTITY_DESCRIPTION } from '@/lib/seo/site';
 import Link from 'next/link';
-import type { ComponentType } from 'react';
-
-const FEATURES: Array<{ title: string; body: string; Icon: ComponentType<{ className?: string }> }> = [
-    {
-        title: 'Profit Dashboard',
-        body: 'Fleet overview with live KPIs so owners and dispatchers see margin and utilization at a glance.',
-        Icon: IconChartSquare,
-    },
-    {
-        title: 'Rate & cost per mile',
-        body: 'Track lane-level revenue against your cost profiles to know which freight actually pays.',
-        Icon: IconDollarSign,
-    },
-    {
-        title: 'U.S. profit map',
-        body: 'Visualize load profitability across states and regions on an interactive U.S. map.',
-        Icon: IconGlobe,
-    },
-    {
-        title: 'Loads & rate confirmations',
-        body: 'Import rate confirmation PDFs, build loads, and keep dispatch data in one workspace.',
-        Icon: IconTruck,
-    },
-    {
-        title: 'Billing, reports & history',
-        body: 'Invoice-ready billing views, operational reports, and searchable load history.',
-        Icon: IconClipboardText,
-    },
-    {
-        title: 'Mailbox',
-        body: 'Carrier mailbox for operational email without leaving the TMS.',
-        Icon: IconMail,
-    },
-    {
-        title: 'Multi-tenant isolation',
-        body: 'PostgreSQL row-level security keeps each carrier’s data isolated in the cloud.',
-        Icon: IconShield,
-    },
-    {
-        title: 'Bruno AI',
-        body: 'Screen-aware in-app workflow guidance that helps your team complete tasks in Tevu.',
-        Icon: IconCpuBolt,
-    },
-];
 
 const HEADER_NAV = [
     { href: '#', label: 'Home', active: true },
@@ -61,6 +10,17 @@ const HEADER_NAV = [
     { href: '#showcase', label: 'Freight Intel', active: false },
     { href: '#bruno-ai', label: 'Bruno AI', active: false },
 ] as const;
+
+function SignInLink({ className = '' }: { className?: string }) {
+    return (
+        <Link href="/auth/login" className={`inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 transition hover:text-[#001C56] ${className}`}>
+            Sign In
+            <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <path d="M5 10h10M11 6l4 4-4 4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+        </Link>
+    );
+}
 
 export function MarketingHomepage() {
     return (
@@ -90,14 +50,11 @@ export function MarketingHomepage() {
                     <div className="flex shrink-0 items-center gap-2 sm:gap-3">
                         <Link
                             href="/auth/signup"
-                            className="rounded-full border border-[#2889FE]/60 bg-white px-4 py-2 text-sm font-semibold text-[#001C56] transition hover:border-[#2889FE] hover:bg-[#2889FE]/5"
+                            className="rounded-full border border-[#2889FE]/50 bg-white px-4 py-2 text-sm font-semibold text-[#001C56] shadow-sm ring-1 ring-[#2889FE]/25 transition hover:border-[#2889FE] hover:bg-[#2889FE]/5"
                         >
                             Start Free Trial
                         </Link>
-                        <Link
-                            href="/auth/login"
-                            className="rounded-full bg-[#001C56] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#002875]"
-                        >
+                        <Link href="/auth/login" className="rounded-full bg-[#001C56] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#002875]">
                             Sign In
                         </Link>
                     </div>
@@ -105,35 +62,31 @@ export function MarketingHomepage() {
             </header>
 
             <main className="flex-1">
-                <section className="mx-auto max-w-6xl px-4 pb-4 pt-10 text-center sm:px-6 sm:pt-14 lg:px-8 lg:pt-16">
+                <section className="mx-auto max-w-6xl px-4 pb-2 pt-10 text-center sm:px-6 sm:pt-14 lg:px-8 lg:pt-16">
                     <p className="mx-auto inline-flex rounded-full border border-[#2889FE]/20 bg-[#2889FE]/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-[#2889FE]">
                         Manage every mile · Multi-tenant Cloud TMS
                     </p>
-                    <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-extrabold tracking-tight text-[#001C56] sm:text-5xl lg:text-6xl">
-                        Trucking TMS Built For <span className="text-[#2889FE]">Profit</span> On Every Mile
+                    <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-semibold leading-[1.08] tracking-[-0.03em] text-[#001C56] sm:text-5xl lg:text-6xl">
+                        Trucking TMS Built For{' '}
+                        <span className="bg-gradient-to-r from-[#2889FE] to-[#0EA5E9] bg-clip-text text-transparent">Profit</span> On Every Mile
                     </h1>
                     <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">{TEVU_ENTITY_DESCRIPTION}</p>
-                    <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                    <div className="mt-8 flex flex-wrap items-center justify-center gap-5">
                         <Link
                             href="/auth/signup"
-                            className="rounded-full bg-[#001C56] px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#001C56]/15 transition hover:bg-[#002875]"
+                            className="rounded-full bg-[#001C56] px-7 py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(0,28,86,0.18)] transition hover:bg-[#002875]"
                         >
                             Start Free Trial
                         </Link>
-                        <Link
-                            href="/auth/login"
-                            className="rounded-full border border-slate-200 bg-white px-7 py-3.5 text-sm font-semibold text-[#001C56] transition hover:border-[#2889FE]"
-                        >
-                            Sign In
-                        </Link>
+                        <SignInLink />
                     </div>
                     <MarketingProductShowcase />
                 </section>
 
-                <section id="features" className="scroll-mt-24 bg-[#F8FAFC] py-14 sm:py-16" aria-labelledby="features-heading">
+                <section id="features" className="scroll-mt-24 bg-white py-14 sm:py-16" aria-labelledby="features-heading">
                     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
                         <div className="text-center">
-                            <h2 id="features-heading" className="text-3xl font-bold tracking-tight text-[#001C56]">
+                            <h2 id="features-heading" className="text-3xl font-semibold tracking-tight text-[#001C56]">
                                 Built for real fleet operations
                             </h2>
                             <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base">
@@ -141,39 +94,36 @@ export function MarketingHomepage() {
                                 U.S.-built TMS. Start with a free trial and scale with your fleet.
                             </p>
                         </div>
-                        <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                            {FEATURES.map(({ title, body, Icon }) => (
-                                <li
-                                    key={title}
-                                    className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-6 transition hover:border-[#2889FE]/40 hover:bg-white hover:shadow-md"
-                                >
-                                    <span className="inline-flex rounded-xl bg-[#2889FE]/10 p-2.5 text-[#2889FE]">
-                                        <Icon className="h-5 w-5" />
-                                    </span>
-                                    <h3 className="mt-4 text-base font-semibold text-[#001C56]">{title}</h3>
-                                    <p className="mt-2 text-sm leading-relaxed text-slate-600">{body}</p>
-                                </li>
-                            ))}
-                        </ul>
+                        <MarketingFeatureBento />
                     </div>
                 </section>
 
                 <section id="bruno-ai" className="scroll-mt-24 px-4 py-14 sm:px-6 lg:px-8">
-                    <div className="mx-auto max-w-6xl rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-100 via-white to-[#2889FE]/5 px-6 py-10 sm:px-10 sm:py-12">
-                        <div className="mx-auto max-w-3xl text-center">
-                            <p className="text-sm font-semibold uppercase tracking-wide text-[#2889FE]">Bruno AI</p>
-                            <h2 className="mt-3 text-2xl font-bold text-[#001C56] sm:text-3xl">In-app workflow guidance, screen-aware inside Tevu</h2>
-                            <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
-                                Bruno AI is a screen-aware assistant that guides your team through Tevu workflows—helping dispatchers and owners complete
-                                steps in context. It does not query private financial records; it orients users inside the product they are already
-                                using.
+                    <div className="mx-auto grid max-w-6xl gap-8 rounded-3xl bg-gradient-to-br from-[#001C56] via-[#062870] to-[#0E3EA1] p-8 text-white shadow-xl lg:grid-cols-2 lg:items-center lg:p-12">
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#7CB8FF]">Bruno AI</p>
+                            <h2 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">Screen-aware workflow guidance inside Tevu</h2>
+                            <p className="mt-4 text-sm leading-relaxed text-blue-100/90 sm:text-base">
+                                Bruno AI guides owners and dispatchers step by step inside every Tevu screen—helping your team move faster without
+                                leaving the workflow.
                             </p>
                             <Link
                                 href="/auth/signup"
-                                className="mt-8 inline-flex rounded-full bg-[#001C56] px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-[#001C56]/15 transition hover:bg-[#002875]"
+                                className="mt-8 inline-flex rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-[#001C56] shadow-lg shadow-black/20 transition hover:bg-slate-50"
                             >
                                 Start Free Trial
                             </Link>
+                        </div>
+                        <div className="rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-md">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-[#A5D0FF]">In-app preview · sample</p>
+                            <div className="mt-4 rounded-2xl bg-white/95 p-4 text-[#001C56] shadow-lg">
+                                <p className="text-[11px] font-semibold text-slate-500">You asked</p>
+                                <p className="mt-1 text-sm font-medium">How do I send this load to billing?</p>
+                                <div className="mt-4 rounded-2xl bg-[#F8FAFC] p-3 text-sm leading-relaxed text-slate-700">
+                                    <p className="font-semibold text-[#2889FE]">Bruno</p>
+                                    <p className="mt-1">Open Loads → select the load → Billing tab → Mark ready once documents are attached.</p>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </section>
