@@ -685,11 +685,29 @@ export const openApiComponents = {
             type: 'object',
             required: ['pickup', 'dropoff', 'offer', 'loaded_miles'],
             properties: {
-                pickup: { type: 'string', example: 'Pooler, GA' },
-                dropoff: { type: 'string', example: 'Topeka, KS' },
+                pickup: {
+                    type: 'string',
+                    description: 'Pickup city as `City, ST` or a 5-digit US ZIP code (for example `29536`).',
+                    example: 'Pooler, GA',
+                },
+                dropoff: {
+                    type: 'string',
+                    description: 'Drop-off city as `City, ST` or a 5-digit US ZIP code (for example `32433`).',
+                    example: 'Topeka, KS',
+                },
+                deadhead_from: {
+                    type: 'string',
+                    description:
+                        'Optional deadhead origin as `City, ST` or a 5-digit US ZIP code. When `deadhead_miles` is omitted, road deadhead to `pickup` is calculated automatically.',
+                    example: '34986',
+                },
                 offer: { type: 'number', example: 2290 },
                 loaded_miles: { type: 'number', example: 1098 },
-                deadhead_miles: { type: 'number', example: 339 },
+                deadhead_miles: {
+                    type: 'number',
+                    description: 'Loaded deadhead miles. Omit to auto-calculate from `deadhead_from` and `pickup` when both are set.',
+                    example: 339,
+                },
                 trip_days: { type: 'number', example: 3.5 },
             },
         },

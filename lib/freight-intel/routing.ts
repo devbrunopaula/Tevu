@@ -1,5 +1,5 @@
-import { haversineMiles, resolveCityPoint, type CityPoint } from '@/lib/freight-intel/cities';
-import { nominatimGeocodeOneLineAddress } from '@/lib/ifta/nominatim-geocode';
+import { haversineMiles, type CityPoint } from '@/lib/freight-intel/cities';
+import { resolveLocationLabel, resolvedLocationToCityPoint } from '@/lib/freight-intel/location-resolve';
 
 export type RoutePoint = { lat: number; lon: number };
 
@@ -13,17 +13,9 @@ export type FreightRoute = {
 };
 
 async function geocodeLabel(label: string): Promise<CityPoint | null> {
-    const known = resolveCityPoint(label);
-    if (known) return known;
-    const remote = await nominatimGeocodeOneLineAddress(label);
-    if (!remote) return null;
-    const match = label.trim().match(/^(.*?)[,\s]+([A-Za-z]{2})$/);
-    return {
-        city: match?.[1]?.trim() || label,
-        state: match?.[2]?.toUpperCase() || '',
-        lat: remote.lat,
-        lon: remote.lon,
-    };
+    const resolved = await resolveLocationLabel(label);
+    if (!resolved) return null;
+    return resolvedLocationToCityPoint(resolved);
 }
 
 async function roadPath(from: CityPoint, to: CityPoint): Promise<RoutePoint[]> {

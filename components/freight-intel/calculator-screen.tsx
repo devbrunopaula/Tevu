@@ -5,14 +5,16 @@ import { ScreenshotUploader } from '@/components/freight-intel/screenshot-upload
 import { exitBaseline } from '@/lib/freight-intel/baselines';
 import { calculateLoad, parseCalculatorNumber } from '@/lib/freight-intel/calculator';
 import { autoTripDays, formatHosSummary } from '@/lib/freight-intel/hos';
-import { formatMiles, formatMoney, formatRpm, parseCityState } from '@/lib/freight-intel/format';
+import { formatMiles, formatMoney, formatRpm, parseCityState, stateFromLocationLabel } from '@/lib/freight-intel/format';
+import type { ResolvedLocation } from '@/lib/freight-intel/location-resolve';
+import { isUsZipCode } from '@/lib/freight-intel/location-resolve';
 import { freightIntelInOutHref } from '@/lib/freight-intel/navigation';
 import type { FreightRoute } from '@/lib/freight-intel/routing';
 import { resolveScanTripDays, type ScanFields } from '@/lib/freight-intel/scan-merge';
 import type { CalculatorInput, CalculatorResult, CostRates, FreightIntelLoad, InOutStateRow } from '@/lib/freight-intel/types';
 import { toast } from '@/lib/ui/toast';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 type CalculatorScreenProps = {
     rates: CostRates;
@@ -40,6 +42,8 @@ function Field({
     inputMode,
     placeholder,
     highlighted,
+    resolvedHint,
+    labelExtra,
 }: {
     label: string;
     value: string;
@@ -47,10 +51,15 @@ function Field({
     inputMode?: 'decimal' | 'text';
     placeholder: string;
     highlighted?: boolean;
+    resolvedHint?: string | null;
+    labelExtra?: ReactNode;
 }) {
     return (
         <label className="block min-w-0">
-            <span className="mb-0.5 block text-[10px] font-bold uppercase tracking-wide text-[#888ea8] lg:mb-1">{label}</span>
+            <span className="mb-0.5 flex min-h-[1.1rem] items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#888ea8] lg:mb-1">
+                <span className="whitespace-nowrap">{label}</span>
+                {labelExtra}
+            </span>
             <input
                 value={value}
                 placeholder={placeholder}
@@ -58,8 +67,42 @@ function Field({
                 onChange={(event) => onChange(event.target.value)}
                 className={`form-input h-8 w-full rounded-lg bg-[#f8fafc] text-[13px] font-semibold text-[#0e1726] placeholder:font-medium placeholder:text-[#94a3b8] dark:bg-[#0e1726] dark:text-white-light ${highlighted ? 'border-[#4361ee] ring-2 ring-[#4361ee]/30' : 'border-[#e0e6ed] dark:border-[#1b2e4b]'}`}
             />
+            {resolvedHint ? <span className="mt-0.5 block truncate text-[10px] font-medium text-[#64748b]">{resolvedHint}</span> : null}
         </label>
     );
+}
+
+function useResolvedLocationHint(label: string): ResolvedLocation | null {
+    const trimmed = label.trim();
+    const [resolved, setResolved] = useState<ResolvedLocation | null>(null);
+
+    useEffect(() => {
+        if (!trimmed) {
+            setResolved(null);
+            return;
+        }
+        const needsLookup = isUsZipCode(trimmed) || !parseCityState(trimmed).state;
+        if (!needsLookup) {
+            setResolved(null);
+            return;
+        }
+        const handle = window.setTimeout(() => {
+            void fetch('/api/freight-intel/resolve-location', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ label: trimmed }),
+            })
+                .then((response) => (response.ok ? response.json() : null))
+                .then((body: { data?: ResolvedLocation } | null) => {
+                    if (body?.data?.label) setResolved(body.data);
+                    else setResolved(null);
+                })
+                .catch(() => setResolved(null));
+        }, 300);
+        return () => window.clearTimeout(handle);
+    }, [trimmed]);
+
+    return resolved;
 }
 
 function HosDockStatus({ result, compact }: { result: CalculatorResult; compact?: boolean }) {
@@ -191,6 +234,9 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
     const [scannedWeight, setScannedWeight] = useState('');
     const [step, setStep] = useState<'start' | 'result'>('start');
     const [uploaderReset, setUploaderReset] = useState(0);
+    const deadheadFromResolved = useResolvedLocationHint(deadheadFrom);
+    const pickupResolved = useResolvedLocationHint(pickup);
+    const dropoffResolved = useResolvedLocationHint(dropoff);
     const ready = Boolean(pickup.trim() && dropoff.trim() && offer.trim() && loadedMiles.trim());
     const canCalculate = Boolean(offer.trim() && loadedMiles.trim());
     const fromLastLoad = Boolean(autoDeadheadFrom && deadheadFrom.trim() === autoDeadheadFrom);
@@ -208,18 +254,26 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
         [deadhead, dropoff, loadedMiles, offer, pickup, tripDays],
     );
 
-    const dropState = parseCityState(dropoff).state;
-    const liveExit = inOutStates.find((row) => row.code === dropState);
+    const dropState = stateFromLocationLabel(dropoff, dropoffResolved);
+    const liveExit = dropState ? inOutStates.find((row) => row.code === dropState) : undefined;
     const baseline = exitBaseline(dropState);
     const result = useMemo(
         () =>
             ready
-                ? calculateLoad(input, rates, {
-                      bailOut: liveExit && liveExit.dropCount > 0 ? liveExit.bailOutRate : baseline.bailOut,
-                      exitDh: liveExit && liveExit.avgExitDeadhead > 0 ? liveExit.avgExitDeadhead : baseline.exitDh,
-                  })
+                ? calculateLoad(
+                      input,
+                      rates,
+                      {
+                          bailOut: liveExit && liveExit.dropCount > 0 ? liveExit.bailOutRate : baseline.bailOut,
+                          exitDh: liveExit && liveExit.avgExitDeadhead > 0 ? liveExit.avgExitDeadhead : baseline.exitDh,
+                      },
+                      {
+                          pickupState: stateFromLocationLabel(pickup, pickupResolved),
+                          dropoffState: dropState,
+                      },
+                  )
                 : null,
-        [baseline.bailOut, baseline.exitDh, input, liveExit, rates, ready],
+        [baseline.bailOut, baseline.exitDh, dropState, input, liveExit, pickup, pickupResolved, rates, ready],
     );
 
     useEffect(() => {
@@ -265,7 +319,7 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
     const agency = agencyHistory(loads);
     const nearby = liveExit?.outboundLoads || baseline.nearbyLoads;
     const outboundRpm = liveExit?.outboundRpm ?? baseline.outboundRpm;
-    const destCity = parseCityState(dropoff).city || dropoff;
+    const destCity = dropoffResolved?.city || parseCityState(dropoff).city || dropoff;
 
     function applyScan(result: ScanFields, filledCount: number, screenshotCount: number) {
         const next: string[] = [];
@@ -475,21 +529,23 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                 ) : null}
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                <label className="block min-w-0">
-                    <span className="mb-0.5 flex min-h-[1.1rem] items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#888ea8] lg:mb-1">
-                        <span className="whitespace-nowrap">Deadhead From</span>
-                        {fromLastLoad ? <span className="shrink-0 whitespace-nowrap rounded-full bg-[#eef2ff] px-1.5 py-0.5 text-[8px] font-semibold normal-case tracking-normal text-[#4361ee] dark:bg-[#1b2e4b]">From last load</span> : null}
-                    </span>
-                    <input
-                        value={deadheadFrom}
-                        placeholder="Last drop-off or current city"
-                        onChange={(event) => {
-                            setDeadheadManual(false);
-                            setDeadheadFrom(event.target.value);
-                        }}
-                        className="form-input h-8 w-full rounded-lg border-[#e0e6ed] bg-[#f8fafc] text-[13px] font-semibold text-[#0e1726] placeholder:font-medium placeholder:text-[#94a3b8] dark:border-[#1b2e4b] dark:bg-[#0e1726] dark:text-white-light"
-                    />
-                </label>
+                <Field
+                    label="Deadhead From"
+                    value={deadheadFrom}
+                    placeholder="Last drop-off, city, or ZIP"
+                    resolvedHint={isUsZipCode(deadheadFrom.trim()) ? deadheadFromResolved?.label : null}
+                    labelExtra={
+                        fromLastLoad ? (
+                            <span className="shrink-0 whitespace-nowrap rounded-full bg-[#eef2ff] px-1.5 py-0.5 text-[8px] font-semibold normal-case tracking-normal text-[#4361ee] dark:bg-[#1b2e4b]">
+                                From last load
+                            </span>
+                        ) : null
+                    }
+                    onChange={(value) => {
+                        setDeadheadManual(false);
+                        setDeadheadFrom(value);
+                    }}
+                />
                 <Field
                     label="Pickup"
                     value={pickup}
@@ -498,9 +554,17 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                         setDeadheadManual(false);
                         setPickup(value);
                     }}
-                    placeholder="City, ST"
+                    placeholder="City, ST or ZIP"
+                    resolvedHint={isUsZipCode(pickup.trim()) ? pickupResolved?.label : null}
                 />
-                <Field label="Drop-off" value={dropoff} highlighted={highlighted.includes('dropoff')} onChange={setDropoff} placeholder="City, ST" />
+                <Field
+                    label="Drop-off"
+                    value={dropoff}
+                    highlighted={highlighted.includes('dropoff')}
+                    onChange={setDropoff}
+                    placeholder="City, ST or ZIP"
+                    resolvedHint={isUsZipCode(dropoff.trim()) ? dropoffResolved?.label : null}
+                />
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <Field label="Offer ($)" value={offer} highlighted={highlighted.includes('offer')} onChange={setOffer} inputMode="decimal" placeholder="$0" />

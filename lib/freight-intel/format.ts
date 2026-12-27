@@ -35,6 +35,12 @@ export function parseCityState(value: string): { city: string; state: string | n
     return { city: match[1]!.trim(), state: match[2]!.toUpperCase() };
 }
 
+/** Prefer a resolved ZIP/city lookup, then parse `City, ST` from the raw field. */
+export function stateFromLocationLabel(label: string, resolved: { state: string } | null | undefined): string | null {
+    if (resolved?.state) return resolved.state.toUpperCase();
+    return parseCityState(label).state;
+}
+
 export function cityStateLabel(city: string | null | undefined, state: string | null | undefined): string {
     const left = city?.trim();
     const right = state?.trim().toUpperCase();
