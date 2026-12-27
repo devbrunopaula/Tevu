@@ -2,6 +2,7 @@ import { applyLoadPay, loadFromWrite, mergeLoad } from '@/lib/api/v1/loads';
 import type { ControlStore, RateWindow } from '@/lib/api/v1/store';
 import { COST_PROFILE_DEFAULTS } from '@/lib/cost-profile/defaults';
 import type { CostProfileRecord } from '@/lib/cost-profile/types';
+import type { FreightIntelLoad } from '@/lib/freight-intel/types';
 import type { ProfitMapContact, ProfitMapLoad } from '@/lib/profit-map/types';
 import type {
     ApiKeyRecord,
@@ -43,6 +44,7 @@ export class MemoryApiStore implements ControlStore {
     pausedCompanies = new Set<string>();
     trafficPaused = false;
     profitMapLoads: ProfitMapLoad[] = [];
+    freightIntelLoads: FreightIntelLoad[] = [];
     profitMapContacts: Array<ProfitMapContact & { tenantId: string }> = [];
     costProfiles = new Map<string, CostProfileRecord>();
     equipmentHints = new Map<string, string>();
@@ -134,6 +136,37 @@ export class MemoryApiStore implements ControlStore {
 
     async signDocument(record: DocumentRecord, expiresAt: string): Promise<string> {
         return `https://tevu.app/api/v1/signed/${record.tenantId}/${record.id}?expires=${encodeURIComponent(expiresAt)}`;
+    }
+
+    async listFreightIntelLoads(tenantId: string): Promise<FreightIntelLoad[]> {
+        const extras = this.freightIntelLoads.filter((row) => row.tenantId === tenantId);
+        if (extras.length > 0) {
+            return extras;
+        }
+        const profit = await this.listProfitMapLoads(tenantId);
+        return profit.map((row) => ({
+            id: row.id,
+            tenantId: row.tenantId,
+            status: row.status,
+            originCity: row.originCity,
+            originState: row.originState,
+            destinationCity: row.destinationCity,
+            destinationState: row.destinationState,
+            pickupDate: row.pickupDate,
+            deliveryDate: row.deliveryDate,
+            loadedMiles: row.loadedMiles,
+            deadheadMiles: null,
+            linehaulCents: row.linehaulCents,
+            fscCents: row.fscCents,
+            accessorialsCents: row.accessorialsCents,
+            bcoGrossCents: row.bcoGrossCents,
+            rpm: row.rpm,
+            equipmentType: row.equipmentType,
+            brokerOrAgent: row.brokerOrAgent ?? null,
+            agentCode: row.agentCode ?? null,
+            driverName: null,
+            createdAt: row.createdAt,
+        }));
     }
 
     async listProfitMapLoads(tenantId: string): Promise<ProfitMapLoad[]> {

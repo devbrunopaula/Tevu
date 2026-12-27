@@ -198,10 +198,10 @@ test('profit map route, docs, and queries stay tenant scoped', () => {
     assert.match(store, /listProfitMapProfileEquipment/);
     assert.match(store, /eq\('tenant_id', tenantId\)/);
     const sidebar = readFileSync(path.join(process.cwd(), 'components/layouts/sidebar.tsx'), 'utf8');
-    assert.match(sidebar, /href="\/profit-map"/);
+    assert.match(sidebar, /freight-intel/);
     const page = readFileSync(path.join(process.cwd(), 'app/(defaults)/profit-map/page.tsx'), 'utf8');
     assert.doesNotMatch(page, /Landstar|BCODash/);
-    assert.match(page, /view=agents|query.view === 'agents'/);
+    assert.match(page, /view === 'agents'|searchParams\?\.view === 'agents'/);
     assert.match(queries, /broker_or_agent/);
     assert.match(queries, /from\('contacts'\)/);
     assert.match(queries, /from\('equipment_units'\)/);

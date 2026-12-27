@@ -38,6 +38,7 @@ type ProfitMapScreenProps = {
     loads: ProfitMapLoad[];
     costProfile: CostProfileRecord;
     costProfileSaved: boolean;
+    intelNav?: boolean;
 };
 
 const PROFIT_MAP_METRIC_ORDER: ProfitMapMetric[] = ['net_profit', 'rpm', 'load_count'];
@@ -49,7 +50,7 @@ const TONE_BADGE: Record<ProfitMapTone, string> = {
     empty: 'bg-[#94a3b8]',
 };
 
-export function ProfitMapScreen({ initialSnapshot, loads, costProfile, costProfileSaved }: ProfitMapScreenProps) {
+export function ProfitMapScreen({ initialSnapshot, loads, costProfile, costProfileSaved, intelNav = false }: ProfitMapScreenProps) {
     const [query, setQuery] = useState<ProfitMapQuery>(initialSnapshot.query);
     const [hover, setHover] = useState<{ code: string; x: number; y: number } | null>(null);
     const [dark, setDark] = useState(false);
@@ -106,7 +107,7 @@ export function ProfitMapScreen({ initialSnapshot, loads, costProfile, costProfi
 
     return (
         <div data-testid="profit-map-screen">
-            <ProfitMapTabs view="loads" />
+            <ProfitMapTabs view="loads" intelNav={intelNav} />
             <div className="tevu-page-header !mb-2.5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div>
@@ -118,11 +119,11 @@ export function ProfitMapScreen({ initialSnapshot, loads, costProfile, costProfi
                                 </Link>
                             </li>
                             <li className="before:content-['/'] ltr:before:mr-2 rtl:before:ml-2">
-                                <span className="text-white-dark">Profit Map</span>
+                                <span className="text-white-dark">{intelNav ? 'Freight Intel' : 'Profit Map'}</span>
                             </li>
                         </ul>
                     </div>
-                    <h1 className="tevu-page-title">Profit Map</h1>
+                    <h1 className="tevu-page-title">{intelNav ? 'State Profit' : 'Profit Map'}</h1>
                     <p className="mt-0.5 text-[12px] text-[#888ea8] dark:text-[#a0a8c0] lg:text-[13px]">
                         <span className="lg:hidden">Tap any state to see lanes & 6-month trend</span>
                         <span className="hidden lg:inline">See which states and lanes actually make you money</span>

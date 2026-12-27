@@ -41,6 +41,7 @@ type AgentProfitMapScreenProps = {
     contacts: ProfitMapContact[];
     costProfile: CostProfileRecord;
     costProfileSaved: boolean;
+    intelNav?: boolean;
 };
 
 const PROFIT_MAP_METRIC_ORDER: ProfitMapMetric[] = ['net_profit', 'rpm', 'load_count'];
@@ -53,7 +54,7 @@ const TONE_BADGE: Record<ProfitMapTone, string> = {
     empty: 'bg-[#94a3b8]',
 };
 
-export function AgentProfitMapScreen({ initialSnapshot, loads, contacts, costProfile, costProfileSaved }: AgentProfitMapScreenProps) {
+export function AgentProfitMapScreen({ initialSnapshot, loads, contacts, costProfile, costProfileSaved, intelNav = false }: AgentProfitMapScreenProps) {
     const [query, setQuery] = useState<ProfitMapQuery>({ ...initialSnapshot.query, view: 'agents' });
     const [hover, setHover] = useState<{ code: string; x: number; y: number } | null>(null);
     const [dark, setDark] = useState(false);
@@ -129,7 +130,7 @@ export function AgentProfitMapScreen({ initialSnapshot, loads, contacts, costPro
 
     return (
         <div className="pb-16" data-testid="agent-profit-map-screen">
-            <ProfitMapTabs view="agents" />
+            <ProfitMapTabs view="agents" intelNav={intelNav} />
             <div className="tevu-page-header !mb-2.5">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
@@ -141,11 +142,11 @@ export function AgentProfitMapScreen({ initialSnapshot, loads, contacts, costPro
                                     </Link>
                                 </li>
                                 <li className="before:content-['/'] ltr:before:mr-2 rtl:before:ml-2">
-                                    <span className="text-white-dark">Profit Map</span>
+                                    <span className="text-white-dark">{intelNav ? 'Freight Intel' : 'Profit Map'}</span>
                                 </li>
                             </ul>
                         </div>
-                        <h1 className="tevu-page-title">Profit Map</h1>
+                        <h1 className="tevu-page-title">{intelNav ? 'Agent Profit' : 'Profit Map'}</h1>
                         <p className="mt-0.5 text-[12px] text-[#888ea8] dark:text-[#a0a8c0] lg:text-[13px]">
                             <span className="lg:hidden">Tap any state to see lanes & 6-month trend</span>
                             <span className="hidden lg:inline">See which states and lanes actually make you money</span>

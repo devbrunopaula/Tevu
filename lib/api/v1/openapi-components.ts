@@ -28,6 +28,8 @@ export const openApiComponents = {
                         'settlements:write': 'Create and update settlements',
                         'equipment:read': 'Read equipment and maintenance',
                         'equipment:write': 'Create and update equipment and maintenance',
+                        'freight_intel:read': 'Read Freight Intel in-and-out and market snapshots',
+                        'freight_intel:write': 'Calculate a Load Calculator verdict',
                         'webhooks:manage': 'Create and delete webhooks',
                     },
                 },
@@ -47,6 +49,8 @@ export const openApiComponents = {
                         'settlements:write': 'Create and update settlements',
                         'equipment:read': 'Read equipment and maintenance',
                         'equipment:write': 'Create and update equipment and maintenance',
+                        'freight_intel:read': 'Read Freight Intel snapshots',
+                        'freight_intel:write': 'Calculate Freight Intel verdicts',
                         'webhooks:manage': 'Manage webhooks',
                     },
                 },
@@ -676,6 +680,52 @@ export const openApiComponents = {
                 defects: { type: 'array', items: { type: 'object' } },
                 notes: { type: ['string', 'null'] },
             },
+        },
+        FreightIntelCalculateRequest: {
+            type: 'object',
+            required: ['pickup', 'dropoff', 'offer', 'loaded_miles'],
+            properties: {
+                pickup: { type: 'string', example: 'Pooler, GA' },
+                dropoff: { type: 'string', example: 'Topeka, KS' },
+                offer: { type: 'number', example: 2290 },
+                loaded_miles: { type: 'number', example: 1098 },
+                deadhead_miles: { type: 'number', example: 339 },
+                trip_days: { type: 'number', example: 3.5 },
+            },
+        },
+        FreightIntelCalculateEnvelope: {
+            type: 'object',
+            properties: {
+                data: {
+                    type: 'object',
+                    properties: {
+                        verdict: { type: 'string', enum: ['good', 'borderline', 'pass'] },
+                        netProfit: { type: 'number' },
+                        trueRpm: { type: 'number' },
+                        boardRpm: { type: 'number' },
+                        totalCost: { type: 'number' },
+                        hos: {
+                            type: 'object',
+                            properties: {
+                                milesPerShift: { type: 'number', example: 650 },
+                                shifts: { type: 'number', example: 2.2 },
+                                driveHours: { type: 'number', example: 24.3 },
+                                resets10h: { type: 'integer', example: 2 },
+                                minDaysSolo: { type: 'number', example: 2 },
+                                feasibleSolo: { type: 'boolean', example: true },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        FreightIntelInOutEnvelope: {
+            type: 'object',
+            properties: { data: { type: 'object' } },
+        },
+        FreightIntelMarketEnvelope: {
+            type: 'object',
+            properties: { data: { type: 'object' } },
         },
     },
     responses: {
