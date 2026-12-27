@@ -1,0 +1,54 @@
+import { PUBLIC_API_BASE_URL } from '@/lib/api/v1/types';
+import { openApiComponents } from '@/lib/api/v1/openapi-components';
+import { openApiPaths } from '@/lib/api/v1/openapi-paths';
+
+/** Spec server URL follows the caller so docs on each host test that host. */
+export function openApiServerUrl(request: Pick<Request, 'url'>): string {
+    try {
+        const origin = new URL(request.url).origin;
+        if (!origin || origin === 'null') {
+            return PUBLIC_API_BASE_URL;
+        }
+        return `${origin}/api/v1`;
+    } catch {
+        return PUBLIC_API_BASE_URL;
+    }
+}
+
+export const openApiDocument = {
+    openapi: '3.1.0',
+    info: {
+        title: 'Tevu Public API',
+        version: '1.0.0',
+        description:
+            'Tevu Inc. REST API for loads, Profit Map, Freight Intel, Cost Per Mile, fuel, ELD ingestion, IFTA, settlements, equipment and maintenance, and webhooks. Operations marked **Live** are available today; **Planned** operations are documented for roadmap visibility.',
+        contact: {
+            name: 'Tevu Inc.',
+            url: 'https://tevu.app',
+            email: 'api@tevu.app',
+        },
+        license: {
+            name: 'Proprietary',
+            url: 'https://tevu.app/terms',
+        },
+    },
+    servers: [{ url: PUBLIC_API_BASE_URL, description: 'Production' }],
+    security: [{ bearerAuth: [] }],
+    tags: [
+        { name: 'System', description: 'Discovery and specification. **Live**', 'x-status': 'live' },
+        { name: 'Loads', description: 'Freight loads for your company. **Live**', 'x-status': 'live' },
+        { name: 'Profit Map', description: 'State and lane profitability for your company. **Live**', 'x-status': 'live' },
+        { name: 'Freight Intel', description: 'Load Calculator, in-and-out state scores, and market heat. **Live**', 'x-status': 'live' },
+        { name: 'Documents', description: 'Rate confirmations, BOLs, and PODs on loads. **Live**', 'x-status': 'live' },
+        { name: 'Cost Per Mile', description: 'Company Cost Per Mile profile used by Profit Map. **Live**', 'x-status': 'live' },
+        { name: 'Fuel', description: 'Fuel entries, receipt OCR, and MPG summaries. **Planned**', 'x-status': 'planned' },
+        { name: 'ELD Ingestion', description: 'FMCSA CSV and ELD PDF imports. **Planned**', 'x-status': 'planned' },
+        { name: 'IFTA', description: 'Smart fuel optimization, quarterly reports, and filings. Smart optimize is **Live**.', 'x-status': 'live' },
+        { name: 'Telematics', description: 'GPS breadcrumbs from hardware trackers. **Live**', 'x-status': 'live' },
+        { name: 'Settlements', description: 'Driver settlements, pay plans, and deductions. **Live**', 'x-status': 'live' },
+        { name: 'Equipment', description: 'Trucks, trailers, maintenance logs, PM schedules, and DVIR inspections. **Live**', 'x-status': 'live' },
+        { name: 'Webhooks', description: 'Signed outbound event delivery. **Planned**', 'x-status': 'planned' },
+    ],
+    components: openApiComponents,
+    paths: openApiPaths,
+} as const;

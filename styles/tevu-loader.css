@@ -1,0 +1,106 @@
+@keyframes tevu-loader-top-draw {
+    0% {
+        transform: scaleX(0);
+    }
+    22% {
+        transform: scaleX(1);
+    }
+    100% {
+        transform: scaleX(1);
+    }
+}
+
+@keyframes tevu-loader-stem-draw {
+    0%,
+    20% {
+        transform: scaleY(0);
+    }
+    44% {
+        transform: scaleY(1);
+    }
+    100% {
+        transform: scaleY(1);
+    }
+}
+
+@keyframes tevu-loader-wing-draw {
+    0%,
+    20% {
+        transform: scaleX(0);
+    }
+    44% {
+        transform: scaleX(1);
+    }
+    100% {
+        transform: scaleX(1);
+    }
+}
+
+@keyframes tevu-loader-mark-pulse {
+    0%,
+    44% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    56% {
+        opacity: 0.92;
+        transform: scale(1.03);
+    }
+    68% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    84% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(0.98);
+    }
+}
+
+.tevu-loader-animated {
+    animation: tevu-loader-mark-pulse 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.tevu-loader-animated .tevu-loader-layer-top {
+    transform-box: fill-box;
+    transform-origin: 0 0;
+    animation: tevu-loader-top-draw 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.tevu-loader-animated .tevu-loader-layer-stem {
+    transform-box: fill-box;
+    transform-origin: 0 69.64px;
+    animation: tevu-loader-stem-draw 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.tevu-loader-animated .tevu-loader-layer-wing {
+    transform-box: fill-box;
+    transform-origin: 140.35px 69.64px;
+    animation: tevu-loader-wing-draw 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tevu-loader-animated {
+        animation: tevu-loader-reduced-pulse 2.4s ease-in-out infinite;
+    }
+
+    .tevu-loader-animated .tevu-loader-layer-top,
+    .tevu-loader-animated .tevu-loader-layer-stem,
+    .tevu-loader-animated .tevu-loader-layer-wing {
+        animation: none;
+        transform: none;
+    }
+}
+
+@keyframes tevu-loader-reduced-pulse {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.82;
+    }
+}
