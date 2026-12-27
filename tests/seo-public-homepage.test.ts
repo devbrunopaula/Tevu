@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { createElement } from 'react';
@@ -24,11 +24,13 @@ function read(relativePath: string) {
 }
 
 function readNextBuiltCss() {
-    const dir = path.join(root, '.next/static/css');
-    const { readdirSync } = require('node:fs') as typeof import('node:fs');
-    const files = readdirSync(dir).filter((name: string) => name.endsWith('.css'));
-    assert.ok(files.length > 0, 'run next build before playwright screenshots');
-    return readFileSync(path.join(dir, files[0]!), 'utf8');
+    const cssDir = path.join(root, '.next/static/css');
+    const chunks = readdirSync(cssDir)
+        .filter((name) => name.endsWith('.css'))
+        .sort()
+        .map((name) => readFileSync(path.join(cssDir, name), 'utf8'));
+    assert.ok(chunks.length > 0, 'run next build before playwright screenshots');
+    return chunks.join('\n');
 }
 
 test('public SEO routes bypass auth redirects', () => {
@@ -130,6 +132,36 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
             const context = await browser.newContext({ viewport: { width, height } });
             const page = await context.newPage();
             await page.goto(`file://${htmlPath}`);
+            const layout = await page.evaluate(`
+                (() => {
+                  const root = document.querySelector('div.min-h-dvh.flex-col');
+                  const signIn = document.querySelector('a[href="/auth/login"]');
+                  const trial = document.querySelector('a[href="/auth/signup"]');
+                  const lockup = document.querySelector('[data-tevu-lockup]');
+                  const panel = document.querySelector('.panel');
+                  const visible = (el) => {
+                    if (!el) return false;
+                    const rect = el.getBoundingClientRect();
+                    return rect.width > 2 && rect.height > 2;
+                  };
+                  const bg = root ? getComputedStyle(root).backgroundColor : '';
+                  return {
+                    hasNavyShell: Boolean(root),
+                    backgroundColor: bg,
+                    lockups: document.querySelectorAll('[data-tevu-lockup]').length,
+                    signInVisible: visible(signIn),
+                    trialVisible: visible(trial),
+                    lockupVisible: visible(lockup),
+                    featureCard: visible(panel),
+                  };
+                })()
+            `);
+            assert.ok(layout.hasNavyShell, `${name}: missing Deep Navy marketing shell`);
+            assert.ok(layout.backgroundColor === 'rgb(0, 28, 86)' || layout.backgroundColor === 'rgba(0, 28, 86, 1)', `${name}: bg ${layout.backgroundColor}`);
+            assert.equal(layout.lockups, 1, `${name}: single lockup`);
+            assert.ok(layout.signInVisible && layout.trialVisible, `${name}: CTAs visible`);
+            assert.ok(layout.lockupVisible, `${name}: lockup visible`);
+            assert.ok(layout.featureCard, `${name}: feature panel styled`);
             await page.screenshot({ path: path.join(artifactDir, `${name}.png`), fullPage: true });
             await context.close();
         }
