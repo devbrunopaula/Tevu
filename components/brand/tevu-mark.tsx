@@ -16,10 +16,10 @@ export function TevuWordmark({ className = '' }: MarkProps) {
 
 export function TevuHorizontalLockup({ className = '' }: MarkProps) {
     return (
-        <>
-            <TevuLockupSvg className={`block dark:hidden ${className}`} tone="light-bg" />
-            <TevuLockupSvg className={`hidden dark:block ${className}`} tone="dark-bg" />
-        </>
+        <span className="inline-flex shrink-0 items-center" data-tevu-lockup-wrap>
+            <TevuLockupSvg className={`dark:hidden ${className}`} tone="light-bg" />
+            <TevuLockupSvg className={`hidden dark:inline ${className}`} tone="dark-bg" />
+        </span>
     );
 }
 
