@@ -1,7 +1,7 @@
 'use client';
 import AccountAvatar from '@/components/account/account-avatar';
 import SignOutButton from '@/components/auth/sign-out-button';
-import { TevuIcon, TevuWordmark } from '@/components/brand/tevu-mark';
+import { TevuHorizontalLockup, TevuIcon } from '@/components/brand/tevu-mark';
 import Dropdown from '@/components/dropdown';
 import IconCalendar from '@/components/icon/icon-calendar';
 import IconChatNotification from '@/components/icon/icon-chat-notification';
@@ -100,11 +100,9 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
             <div className="shadow-sm">
                 <div className="relative flex w-full min-w-0 max-w-full items-center justify-between bg-white px-5 py-2.5 dark:bg-black">
                     <div className="horizontal-logo flex shrink-0 items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
-                        <Link href="/" className="main-logo flex shrink-0 items-center gap-2.5">
-                            <TevuIcon className="inline h-8 w-8 flex-none ltr:-ml-1 rtl:-mr-1" />
-                            <span className="align-middle hidden transition-all duration-300 md:inline">
-                                <TevuWordmark className="h-9" />
-                            </span>
+                        <Link href="/" className="main-logo flex shrink-0 items-center">
+                            <TevuIcon className="inline h-8 w-8 flex-none md:hidden ltr:-ml-1 rtl:-mr-1" />
+                            <TevuHorizontalLockup className="hidden h-9 w-auto flex-none transition-all duration-300 md:inline" />
                         </Link>
                         <button
                             type="button"

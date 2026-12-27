@@ -192,7 +192,7 @@ test('sidebar pins a compact logo header and version footer in a full-height col
     assert.match(source, /flex shrink-0 items-center justify-between px-4 py-3/);
     assert.match(source, /relative min-h-0 flex-1 overflow-y-auto/);
     assert.match(source, /AppVersionLabel className="shrink-0 px-3 py-2 font-medium/);
-    assert.match(source, /TevuIcon className="ml-\[5px\] h-8 w-8 flex-none"/);
+    assert.match(source, /TevuHorizontalLockup className="ml-\[5px\] h-9 w-auto flex-none"/);
     assert.doesNotMatch(source, /min-h-screen/);
 });
 
@@ -237,7 +237,7 @@ body { margin: 0; }
 </body></html>`;
 }
 
-test('playwright: built Next CSS keeps Tevu icon and Version 1.5.1 visible at 1180×820 dark mode', async () => {
+test('playwright: built Next CSS keeps Tevu lockup and Version 1.5.3 visible at 1180×820 dark mode', async () => {
     const { chromium } = await import('playwright');
     const artifactDir = '/opt/cursor/artifacts';
     mkdirSync(artifactDir, { recursive: true });
@@ -257,54 +257,105 @@ test('playwright: built Next CSS keeps Tevu icon and Version 1.5.1 visible at 11
             mkdirSync(path.dirname(htmlPath), { recursive: true });
             writeFileSync(htmlPath, sidebarShellHtml({ expanded: shot.expanded, dark: true }));
             await page.goto(`file://${htmlPath}`);
-            const box = await page.evaluate(() => {
-                const marks = document.querySelectorAll('.main-logo [data-tevu-t-mark="static"]');
-                for (const el of marks) {
-                    const rect = el.getBoundingClientRect();
-                    if (rect.width >= 24 && rect.height >= 24) {
-                        return { width: rect.width, height: rect.height };
-                    }
-                }
-                return null;
-            });
-            assert.ok(box, `${shot.name} missing visible Tevu T mark`);
-            assert.ok(box.width >= 24 && box.height >= 24, `${shot.name} icon ${box.width}×${box.height}`);
             if (shot.expanded) {
-                assert.ok(box.width >= 30 && box.height >= 30, `expanded icon should be ~32px, got ${box.width}×${box.height}`);
-                const logoGap = await page.evaluate(() => {
-                    const logo = document.querySelector('.main-logo');
-                    if (!logo) return null;
-                    let markRect: DOMRect | null = null;
-                    let wordmarkRect: DOMRect | null = null;
-                    for (const el of logo.querySelectorAll('[data-tevu-t-mark="static"]')) {
-                        const rect = el.getBoundingClientRect();
-                        if (rect.width >= 24 && rect.height >= 24) {
-                            markRect = rect;
-                            break;
-                        }
-                    }
-                    for (const el of logo.querySelectorAll('[data-tevu-wordmark]')) {
+                const lockupBox = await page.evaluate(() => {
+                    for (const el of document.querySelectorAll('.main-logo [data-tevu-lockup]')) {
                         const rect = el.getBoundingClientRect();
                         if (rect.width > 0 && rect.height > 0) {
-                            wordmarkRect = rect;
-                            break;
+                            return { width: rect.width, height: rect.height };
                         }
                     }
-                    if (!markRect || !wordmarkRect) return null;
-                    return wordmarkRect.left - markRect.right;
+                    return null;
                 });
-                assert.ok(logoGap !== null && logoGap >= 8, `expanded logo icon-to-wordmark gap ${logoGap}px`);
+                assert.ok(lockupBox, `${shot.name} missing Option B lockup`);
+                assert.ok(lockupBox.height >= 30 && lockupBox.height <= 42, `expanded lockup height ${lockupBox.height}px (expected ~36px / h-9)`);
+                assert.ok(lockupBox.width > lockupBox.height, `lockup should be horizontal, got ${lockupBox.width}×${lockupBox.height}`);
                 const headerBox = await page.locator('.flex.shrink-0.items-center.justify-between.px-4.py-3').first().boundingBox();
                 assert.ok(headerBox, 'expanded sidebar logo header');
                 assert.ok(headerBox.height <= 72, `expanded logo header too tall: ${headerBox.height}px`);
+            } else {
+                const box = await page.evaluate(() => {
+                    const marks = document.querySelectorAll('.main-logo [data-tevu-t-mark="static"]');
+                    for (const el of marks) {
+                        const rect = el.getBoundingClientRect();
+                        if (rect.width >= 24 && rect.height >= 24) {
+                            return { width: rect.width, height: rect.height };
+                        }
+                    }
+                    return null;
+                });
+                assert.ok(box, `${shot.name} missing visible Tevu T mark`);
+                assert.ok(box.width >= 24 && box.height >= 24, `${shot.name} icon ${box.width}×${box.height}`);
             }
             const version = page.locator('[data-app-version]');
             await version.waitFor({ state: 'visible' });
-            assert.match(await version.innerText(), /Version 1\.5\.1/);
+            assert.match(await version.innerText(), /Version 1\.5\.3/);
             await page.screenshot({ path: path.join(artifactDir, `${shot.name}.png`), fullPage: false });
         }
     } finally {
         await context.close();
+        await browser.close();
+    }
+});
+
+function chromeShell(body: string, { dark, width }: { dark: boolean; width: number }) {
+    const cssInline = readNextBuiltCss();
+    return `<!DOCTYPE html>
+<html lang="en"${dark ? ' class="dark"' : ''}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<style>${cssInline}</style></head>
+<body class="${dark ? 'dark bg-black' : 'bg-white'}" style="margin:0">
+${body}
+</body></html>`;
+}
+
+test('playwright: Option B logo verification screenshots', async () => {
+    const { chromium } = await import('playwright');
+    const artifactDir = '/opt/cursor/artifacts';
+    mkdirSync(artifactDir, { recursive: true });
+    const browser = await chromium.launch();
+    try {
+        for (const { name, dark } of [
+            { name: 'logo-desktop-sidebar-light-1440', dark: false },
+            { name: 'logo-desktop-sidebar-dark-1440', dark: true },
+        ] as const) {
+            const context = await browser.newContext({
+                viewport: { width: 1440, height: 900 },
+                colorScheme: dark ? 'dark' : 'light',
+            });
+            const page = await context.newPage();
+            const sidebarHtml = sidebarShellHtml({ expanded: true, dark });
+            const htmlPath = path.join(root, `.tmp/${name}.html`);
+            mkdirSync(path.dirname(htmlPath), { recursive: true });
+            writeFileSync(htmlPath, sidebarHtml);
+            await page.goto(`file://${htmlPath}`);
+            await page.screenshot({ path: path.join(artifactDir, `${name}.png`), fullPage: false });
+            await context.close();
+        }
+
+        setLocale('en');
+        const headerMarkup = renderAt('/', createElement(Header, { account: owner }));
+        const headerPath = path.join(root, '.tmp/logo-mobile-navbar-390.html');
+        writeFileSync(
+            headerPath,
+            chromeShell(`<div class="main-container w-full">${headerMarkup}</div>`, { dark: false, width: 390 }),
+        );
+        const mobileContext = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
+        const mobilePage = await mobileContext.newPage();
+        await mobilePage.goto(`file://${headerPath}`);
+        await mobilePage.screenshot({ path: path.join(artifactDir, 'logo-mobile-navbar-390.png'), fullPage: false });
+        await mobileContext.close();
+
+        for (const { name, width, height } of [
+            { name: 'logo-login-desktop-1440', width: 1440, height: 900 },
+            { name: 'logo-login-mobile-390', width: 390, height: 844 },
+        ] as const) {
+            const loginContext = await browser.newContext({ viewport: { width, height }, colorScheme: 'light' });
+            const loginPage = await loginContext.newPage();
+            await loginPage.goto('http://127.0.0.1:3000/auth/login', { waitUntil: 'networkidle', timeout: 120_000 });
+            await loginPage.screenshot({ path: path.join(artifactDir, `${name}.png`), fullPage: false });
+            await loginContext.close();
+        }
+    } finally {
         await browser.close();
     }
 });

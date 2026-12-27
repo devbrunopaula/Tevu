@@ -1,6 +1,6 @@
 'use client';
 import { AppVersionLabel } from '@/components/brand/app-version-label';
-import { TevuIcon, TevuWordmark } from '@/components/brand/tevu-mark';
+import { TevuHorizontalLockup, TevuIcon } from '@/components/brand/tevu-mark';
 import { useTranslation } from '@/components/i18n/use-translation';
 import IconCaretsDown from '@/components/icon/icon-carets-down';
 import IconCaretDown from '@/components/icon/icon-caret-down';
@@ -258,11 +258,8 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
                         </div>
                     ) : (
                         <div className="flex shrink-0 items-center justify-between px-4 py-3">
-                            <Link href="/" prefetch className="main-logo flex shrink-0 items-center gap-2.5">
-                                <TevuIcon className="ml-[5px] h-8 w-8 flex-none" />
-                                <span className="align-middle lg:inline">
-                                    <TevuWordmark className="h-9" />
-                                </span>
+                            <Link href="/" prefetch className="main-logo flex shrink-0 items-center">
+                                <TevuHorizontalLockup className="ml-[5px] h-9 w-auto flex-none" />
                             </Link>
 
                             <button

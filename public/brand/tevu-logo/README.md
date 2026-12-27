@@ -1,34 +1,34 @@
-# Tevu logo assets
+# Tevu logo assets (Option B `[T]evu®`)
 
-Approved Option 1 mark: `T` + bright blue right wing from Figma node `4724:8`.
-- `T` fill: deep navy `#001C56` on light surfaces, pure white `#FFFFFF` on deep navy / dark surfaces.
-- Wing fill: bright blue `#2889FE` on all surfaces.
-Wordmark: lowercase `tevu` in Nunito Bold (inline UI is a single clean text glyph; raster PNGs match).
-Palette: only `#001C56`, `#2889FE`, and `#FFFFFF` in logo and loader assets.
+Approved lockup: **Option B with the registered mark**. See `BRAND-KIT-README.md` for full handoff rules.
 
-Regenerate rasters: `npx tsx scripts/generate-option1-brand-assets.ts` then `npx tsx scripts/generate-ipad-splash.ts` (mark polygons via `scripts/option1_rasterize.py` / Pillow). Verify: `python3 scripts/option1_rasterize.py --verify`.
+- Geometric **T** + bright blue wing `#2889FE`, then outlined lowercase **evu®** (Nunito ExtraBold 800 geometry; no live text in SVGs).
+- **Deep Navy** `#001C56` on light surfaces; **Pure White** `#FFFFFF` on dark surfaces.
+- Do not render a separate T icon beside a `tevu` wordmark in the app — use one horizontal lockup SVG.
 
-All PNG and WebP logo files below have transparent backgrounds.
+## Primary lockups (transparent)
 
-## Wordmarks
-- tevu-wordmark-for-light-backgrounds-transparent.png: navy letters, for light backgrounds (T23)
-- tevu-wordmark-for-dark-backgrounds-transparent.png: white letters, for dark backgrounds (T25)
-- tevu-wordmark-all-navy-transparent.png: every part in deep navy
-- tevu-wordmark-monochrome-black-transparent.png
-- tevu-wordmark-monochrome-white-transparent.png
+| File | Use |
+| --- | --- |
+| `tevu-lockup-light-bg-transparent.svg` / `.png` | Light backgrounds |
+| `tevu-lockup-dark-bg-transparent.svg` / `.png` | Deep navy / dark backgrounds |
+| `tevu-lockup-mono-*-transparent.svg` | One-color reproduction only |
 
-## Horizontal lockups (icon to the left of the wordmark)
-- tevu-horizontal-lockup-for-light-backgrounds-transparent.png: dark icon with navy wordmark
-- tevu-horizontal-lockup-for-dark-backgrounds-transparent.png: light icon with white wordmark
-- tevu-horizontal-lockup-light-icon-transparent.png: light icon with navy wordmark
+## Standalone T-mark
 
-## App icons (transparent corners)
-- tevu-app-icon-dark-1024-transparent.png and tevu-app-icon-dark-512-transparent.png
-- tevu-app-icon-light-1024-transparent.png and tevu-app-icon-light-512-transparent.png
+| File | Use |
+| --- | --- |
+| `tevu-mark-light-bg-transparent.svg` | Navy T + wing on light |
+| `tevu-mark-dark-bg-transparent.svg` | White T + wing on dark |
 
-## Favicons and web icons
-- tevu-favicon.ico (16, 32, 48, 64)
-- tevu-favicon-dark-16.png, -32.png, -48.png, -64.png, -180.png, -192.png
-- tevu-apple-touch-icon-light-180.png
+## App / web icons
 
-WebP copies of the transparent PNG files are included with the same names.
+| File | Use |
+| --- | --- |
+| `tevu-ios-app-icon-1024.png` | iOS / App Store (square, navy field) |
+| `tevu-tab-icon-32.png`, `-180.png`, `-192.png` | Favicons / manifest |
+| `tevu-app-icon-dark-512-transparent.png` | PWA 512 |
+
+Legacy filenames `tevu-horizontal-lockup-for-*-backgrounds-transparent.png` alias the Option B lockup PNGs for older links.
+
+Regenerate favicons from the iOS master: `npx tsx scripts/generate-option1-brand-assets.ts` (marks) or resize `tevu-ios-app-icon-1024.png` for tab icons.

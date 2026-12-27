@@ -1,3 +1,7 @@
+/**
+ * Rasterizes standalone T-marks and favicons. Option B horizontal lockups (`tevu-lockup-*`)
+ * ship from the approved brand kit in `public/brand/tevu-logo/` — do not regenerate those here.
+ */
 import { execFile } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
