@@ -163,11 +163,12 @@ test('sign-in layout locks to the viewport on tablet and reserves space above th
     assert.match(cover, /isSignIn \? 'mt-4 mb-8 pt-4 pb-6 sm:mt-5 sm:mb-10 sm:pt-5 sm:pb-8 md:mt-\[55px\]'/);
     assert.match(cover, /isSignIn \? \([\s\S]*block w-max max-w-full shrink-0 self-center pt-2 pb-6/);
     assert.match(cover, /SIGN_IN_PANEL_LOGO_CLASS/);
-    assert.match(read('components/brand/tevu-mark.tsx'), /h-full w-auto max-h-full shrink-0/);
+    assert.match(read('components/brand/tevu-mark.tsx'), /TevuLockupSvg/);
     const wordmark = read('components/brand/tevu-wordmark-svg.tsx');
-    assert.match(wordmark, />\s*tevu\s*</);
-    assert.doesNotMatch(wordmark, /<rect/);
-    assert.doesNotMatch(wordmark, /TEVU_BRIGHT_BLUE/);
+    assert.match(wordmark, /TEVU_LOCKUP_E_PATH/);
+    assert.match(wordmark, /data-tevu-wordmark=""/);
+    assert.doesNotMatch(wordmark, /<text/);
+    assert.doesNotMatch(wordmark, />\s*tevu\s*</);
     assert.doesNotMatch(cover, /isSignIn[\s\S]*!h-\[8rem\]/);
 });
 
