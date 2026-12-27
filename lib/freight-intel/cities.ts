@@ -101,6 +101,10 @@ export function lookupCity(city: string, state: string | null): CityPoint | null
     return CITY_INDEX.get(key(city, state)) ?? null;
 }
 
+export function stateCentroid(state: string): { lat: number; lon: number } | null {
+    return STATE_CENTROIDS[state.trim().toUpperCase()] ?? null;
+}
+
 export function resolveCityPoint(label: string): CityPoint | null {
     const match = label.trim().match(/^(.*?)[,\s]+([A-Za-z]{2})$/);
     if (!match) return null;

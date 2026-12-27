@@ -121,10 +121,16 @@ function whyFor(result: Omit<CalculatorResult, 'whyTitle' | 'whyBody' | 'badge' 
     };
 }
 
+export type CalculateLoadLocationHints = {
+    pickupState?: string | null;
+    dropoffState?: string | null;
+};
+
 export function calculateLoad(
     input: CalculatorInput,
     rates: CostRates,
     exit?: { bailOut: number; exitDh: number },
+    locationHints?: CalculateLoadLocationHints,
 ): CalculatorResult {
     const loadedMiles = Math.max(0, input.loadedMiles);
     const deadheadMiles = Math.max(0, input.deadheadMiles);
@@ -142,7 +148,9 @@ export function calculateLoad(
     const marginPercent = offer > 0 ? (netProfit / offer) * 100 : 0;
     const drop = parseCityState(input.dropoff);
     const pickup = parseCityState(input.pickup);
-    const baseline = exit ?? exitBaseline(drop.state);
+    const dropoffState = locationHints?.dropoffState ?? drop.state;
+    const pickupState = locationHints?.pickupState ?? pickup.state;
+    const baseline = exit ?? exitBaseline(dropoffState);
     const destExitPercent = baseline.bailOut;
     const destExitDeadhead = baseline.exitDh;
     const destExitLabel = destExitPercent >= 30 ? 'Bail-Out' : destExitPercent >= 18 ? 'Watch' : 'Low Risk';
@@ -151,8 +159,8 @@ export function calculateLoad(
     const partial = {
         pickup: input.pickup,
         dropoff: input.dropoff,
-        pickupState: pickup.state,
-        dropoffState: drop.state,
+        pickupState,
+        dropoffState,
         offer,
         loadedMiles,
         deadheadMiles,

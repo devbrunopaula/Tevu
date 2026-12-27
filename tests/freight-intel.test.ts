@@ -15,6 +15,8 @@ import { buildApiStatusPayload } from '../lib/api/v1/status';
 import type { ApiKeyRecord, ApiScope } from '../lib/api/v1/types';
 import { canAccessPath } from '../lib/auth/access';
 import { CALCULATOR_SAMPLE_GOOD, CALCULATOR_SAMPLE_PASS, calculateLoad, ratesFromCostProfile } from '../lib/freight-intel/calculator';
+import { resolveUsZip } from '../lib/freight-intel/location-resolve';
+import { buildFreightRoute } from '../lib/freight-intel/routing';
 import { autoTripDays, calculateHos } from '../lib/freight-intel/hos';
 import { lastDeliveredDropoff } from '../lib/freight-intel/deadhead-from';
 import { filledScanFields, mergeScanResults, resolveScanTripDays } from '../lib/freight-intel/scan-merge';
@@ -215,6 +217,57 @@ test('Dillon SC to Defuniak Springs FL keeps HOS trip days and a good verdict', 
     const scanSource = readFileSync(path.join(process.cwd(), 'lib/freight-intel/scan.ts'), 'utf8');
     assert.match(scanSource, /tripDays must always be null/);
     assert.match(scanSource, /pickupLatest/);
+});
+
+test('US ZIP codes resolve to city, state, and coordinates', async () => {
+    const port = await resolveUsZip('34986');
+    assert.equal(port?.state, 'FL');
+    assert.match(port!.label, /Port Saint Lucie/i);
+    assert.ok(port!.lat > 27 && port!.lng < -80);
+
+    const dillon = await resolveUsZip('29536');
+    assert.equal(dillon?.state, 'SC');
+    assert.match(dillon!.city, /Dillon/i);
+
+    const defuniak = await resolveUsZip('32433');
+    assert.equal(defuniak?.state, 'FL');
+    assert.match(defuniak!.label, /DeFuniak/i);
+
+    const flDrop = calculateLoad(
+        { pickup: 'Dillon, SC', dropoff: '32433', offer: 500, loadedMiles: 200, deadheadMiles: 0, tripDays: 1 },
+        FIGMA_RATES,
+        undefined,
+        { dropoffState: 'FL' },
+    );
+    assert.equal(flDrop.dropoffState, 'FL');
+});
+
+test('ZIP deadhead origin to ZIP pickup auto-calculates deadhead miles', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async (input) => {
+        const url = String(input);
+        if (url.includes('router.project-osrm.org')) {
+            return new Response(
+                JSON.stringify({
+                    routes: [{ geometry: { coordinates: [[-80.3928, 27.2939], [-79.3712, 34.4165]] } }],
+                }),
+                { status: 200 },
+            );
+        }
+        if (typeof originalFetch === 'function') {
+            return originalFetch(input);
+        }
+        throw new Error(`unexpected fetch ${url}`);
+    };
+    try {
+        const route = await buildFreightRoute({ pickup: '29536', deadheadFrom: '34986' });
+        assert.ok(route);
+        assert.ok(route!.deadheadMiles > 400);
+        assert.equal(route!.pickup.state, 'SC');
+        assert.equal(route!.deadheadFrom?.state, 'FL');
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
 });
 
 test('last delivered drop-off becomes the calculator deadhead origin', () => {
@@ -424,7 +477,7 @@ test('freight intel screens render approved copy without banned branding or inli
     assert.match(calc, /Deadhead From/);
     assert.match(calc, /From last load/);
     assert.match(calc, /Savannah, GA/);
-    assert.match(calc, /Last drop-off or current city/);
+    assert.match(calc, /Last drop-off, city, or ZIP/);
     assert.doesNotMatch(calc, /Book This Load/);
     assert.match(calc, /Upload Load Screenshots \(1–5\)/);
     assert.match(calc, /Pick or drop load-board screenshots/);
@@ -435,7 +488,7 @@ test('freight intel screens render approved copy without banned branding or inli
     assert.match(calc, /Offer \(\$\)/);
     assert.match(calc, /Deadhead Mi/);
     assert.match(calc, /CPM/);
-    assert.match(calc, /placeholder="City, ST"/);
+    assert.match(calc, /placeholder="City, ST or ZIP"/);
     assert.match(calc, /placeholder="\$0"/);
     assert.doesNotMatch(calc, /READY TO CALCULATE/);
     assert.doesNotMatch(calc, /Enter pickup and drop-off to plot the route/);
@@ -532,12 +585,35 @@ test('GET and POST /api/v1/freight-intel stay inside the API key company', async
         now,
     );
     assert.equal(calc.status, 200);
-    const calcBody = (await calc.json()) as { data: { verdict: string; trueRpm: number; hos: { shifts: number; minDaysSolo: number; feasibleSolo: boolean; milesPerShift: number } } };
+    const calcBody = (await calc.json()) as {
+        data: { verdict: string; trueRpm: number; dropoffState: string | null; hos: { shifts: number; minDaysSolo: number; feasibleSolo: boolean; milesPerShift: number } };
+    };
     assert.equal(calcBody.data.trueRpm, 1.59);
     assert.equal(calcBody.data.hos.milesPerShift, 650);
     assert.equal(calcBody.data.hos.shifts, 2.2);
     assert.equal(calcBody.data.hos.minDaysSolo, 2);
     assert.equal(calcBody.data.hos.feasibleSolo, true);
+
+    const zipCalc = await handleCalculateFreightIntel(
+        new Request('https://tevu.app/api/v1/freight-intel/calculate', {
+            method: 'POST',
+            headers: { authorization: `Bearer ${writeA}`, 'content-type': 'application/json' },
+            body: JSON.stringify({
+                pickup: 'Dillon, SC',
+                dropoff: '32433',
+                offer: 500,
+                loaded_miles: 200,
+                deadhead_from: '34986',
+                trip_days: 1,
+            }),
+        }),
+        memory,
+        now,
+    );
+    assert.equal(zipCalc.status, 200);
+    const zipBody = (await zipCalc.json()) as { data: { dropoffState: string | null; deadheadMiles: number } };
+    assert.equal(zipBody.data.dropoffState, 'FL');
+    assert.ok(zipBody.data.deadheadMiles > 0);
 
     const inout = await handleGetFreightIntelInOut(
         new Request('https://tevu.app/api/v1/freight-intel/in-out?state=FL', { headers: { authorization: `Bearer ${readA}` } }),
@@ -585,6 +661,11 @@ test('freight intel routes, docs, and queries stay tenant scoped', () => {
     assert.equal(canAccessPath('driver', '/freight-intel/calculator'), true);
     assert.equal(canAccessPath('unassigned', '/freight-intel/market'), false);
     assert.ok(openApiDocument.paths['/freight-intel/calculate']);
+    const calculateSchema = openApiDocument.components.schemas.FreightIntelCalculateRequest as {
+        properties: Record<string, { description?: string }>;
+    };
+    assert.match(calculateSchema.properties.pickup.description ?? '', /ZIP/);
+    assert.match(calculateSchema.properties.deadhead_from.description ?? '', /ZIP/);
     assert.ok(openApiDocument.paths['/freight-intel/in-out']);
     assert.ok(openApiDocument.paths['/freight-intel/market']);
     assert.match(buildApiStatusPayload(new Request('https://tevu.app/api/v1')).live_endpoints.join(','), /\/freight-intel\/calculate/);

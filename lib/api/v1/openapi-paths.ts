@@ -187,7 +187,7 @@ export const openApiPaths = {
             operationId: 'calculateFreightIntel',
             summary: 'Calculate Load Calculator',
             description:
-                'Scores a candidate load with the company Cost Per Mile profile. Returns true RPM, cost split, net profit, destination exit risk, HOS trip duration at 650 miles per 11-hour shift, and a good / borderline / pass verdict. Requires `freight_intel:write`.',
+                'Scores a candidate load with the company Cost Per Mile profile. `pickup`, `dropoff`, and optional `deadhead_from` accept either `City, ST` or a 5-digit US ZIP code. Returns true RPM, cost split, net profit, destination exit risk, HOS trip duration at 650 miles per 11-hour shift, and a good / borderline / pass verdict. Requires `freight_intel:write`.',
             'x-status': 'live',
             requestBody: {
                 required: true,
