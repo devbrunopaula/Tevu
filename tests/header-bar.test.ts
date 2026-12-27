@@ -17,6 +17,12 @@ test('the top bar does not link to Vristo demo pages that Tevu does not have', (
     }
 });
 
+test('header navbar shows the T-mark below md and the horizontal lockup only from md up', () => {
+    assert.match(header, /<TevuIcon className="[^"]*\bmd:hidden\b/);
+    assert.doesNotMatch(header, /<TevuHorizontalLockup className="[^"]*\bmd:inline\b/);
+    assert.match(header, /<span className="hidden shrink-0 md:inline-flex">\s*\n\s*<TevuHorizontalLockup/);
+});
+
 test('mobile top nav keeps the logo and menu on the left and pins utility icons to the right', () => {
     const row = header.match(/className="(relative flex w-full min-w-0 max-w-full items-center justify-between bg-white[^"]*)"/);
     assert.ok(row, 'top row uses justify-between so the two clusters sit on opposite sides');
