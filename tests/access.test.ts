@@ -115,7 +115,7 @@ test('a forwarded session round-trips and rejects a forged role', () => {
 test('route access matrix for every role and the BCO/driver test page', () => {
     const expected: Record<AppRole | 'unauthenticated', Record<(typeof protectedPaths)[number], string | null>> = {
         unauthenticated: {
-            '/': '/auth/login?next=%2F',
+            '/': null,
             '/analytics': '/auth/login?next=%2Fanalytics',
             '/loads': '/auth/login?next=%2Floads',
             '/fuel': '/auth/login?next=%2Ffuel',
@@ -216,6 +216,9 @@ test('public auth routes stay reachable and signed-in users leave the login scre
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/auth/forgot-password' }).allow, true);
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/auth/reset-password' }).allow, true);
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/auth/callback' }).allow, true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/' }).allow, true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/robots.txt' }).allow, true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/sitemap.xml' }).allow, true);
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/setup' }).allow, true);
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/office' }).allow, true);
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/office?tv=1' }).allow, true);

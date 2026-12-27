@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import PublicMarketingHomePage from '../app/(public)/home/page';
+import { decideAccess, isPublicPath } from '../lib/auth/access';
+import { isProductionSeoHost, shouldNoIndexSeoHost } from '../lib/seo/hosts';
+import { withStagingSeoHeaders } from '../lib/seo/middleware-headers';
+import {
+    TEVU_FORBIDDEN_MARKETING_TERMS,
+    TEVU_HOME_CANONICAL,
+    TEVU_HOME_META_DESCRIPTION,
+    TEVU_HOME_TITLE,
+    TEVU_JSON_LD,
+    TEVU_ROBOTS_TXT,
+} from '../lib/seo/site';
+
+const root = process.cwd();
+
+function read(relativePath: string) {
+    return readFileSync(path.join(root, relativePath), 'utf8');
+}
+
+function readNextBuiltCss() {
+    const dir = path.join(root, '.next/static/css');
+    const { readdirSync } = require('node:fs') as typeof import('node:fs');
+    const files = readdirSync(dir).filter((name: string) => name.endsWith('.css'));
+    assert.ok(files.length > 0, 'run next build before playwright screenshots');
+    return readFileSync(path.join(dir, files[0]!), 'utf8');
+}
+
+test('public SEO routes bypass auth redirects', () => {
+    for (const pathname of ['/', '/robots.txt', '/sitemap.xml', '/home'] as const) {
+        const decision = decideAccess({ authenticated: false, role: null, pathname });
+        assert.equal(decision.allow, true, pathname);
+    }
+    assert.equal(isPublicPath('/'), false);
+    assert.equal(isPublicPath('/robots.txt'), true);
+});
+
+test('staging host guard attaches X-Robots-Tag and production omits it', () => {
+    assert.equal(isProductionSeoHost('tevu.app'), true);
+    assert.equal(isProductionSeoHost('www.tevu.app'), true);
+    assert.equal(shouldNoIndexSeoHost('tevu.app'), false);
+    assert.equal(shouldNoIndexSeoHost('www.tevu.app'), false);
+    assert.equal(shouldNoIndexSeoHost('dev.tevu.app'), true);
+    assert.equal(shouldNoIndexSeoHost('tevu-git-dev.vercel.app'), true);
+    assert.equal(shouldNoIndexSeoHost('localhost'), true);
+
+    const { NextRequest, NextResponse } = require('next/server') as typeof import('next/server');
+    const preview = new NextRequest('https://dev.tevu.app/', { headers: { host: 'dev.tevu.app' } });
+    const tagged = withStagingSeoHeaders(preview, NextResponse.next());
+    assert.equal(tagged.headers.get('X-Robots-Tag'), 'noindex, nofollow');
+
+    const prod = new NextRequest('https://tevu.app/', { headers: { host: 'tevu.app' } });
+    const clean = withStagingSeoHeaders(prod, NextResponse.next());
+    assert.equal(clean.headers.get('X-Robots-Tag'), null);
+});
+
+test('robots.txt and sitemap.xml route handlers return HTTP 200 bodies', async () => {
+    const { GET: robots } = await import('../app/robots.txt/route');
+    const { GET: sitemap } = await import('../app/sitemap.xml/route');
+    const robotsRes = robots();
+    const sitemapRes = sitemap();
+    assert.equal(robotsRes.status, 200);
+    assert.equal(sitemapRes.status, 200);
+    const robotsBody = await robotsRes.text();
+    const sitemapBody = await sitemapRes.text();
+    assert.equal(robotsBody.trim(), TEVU_ROBOTS_TXT.trim());
+    assert.match(robotsBody, /Sitemap: https:\/\/tevu\.app\/sitemap\.xml/);
+    assert.match(sitemapBody, /<loc>https:\/\/tevu\.app\/<\/loc>/);
+    assert.match(sitemapBody, /<loc>https:\/\/tevu\.app\/docs<\/loc>/);
+});
+
+test('marketing homepage HTML includes metadata constants, JSON-LD, and no forbidden terms', () => {
+    const pageHtml = renderToStaticMarkup(createElement(PublicMarketingHomePage));
+    const combined = pageHtml;
+    const middleware = read('middleware.ts');
+    assert.match(middleware, /!user && pathname === '\/'/);
+    assert.match(middleware, /url\.pathname = '\/home'/);
+
+    assert.match(combined, /Tevu \(tevu\.app\) is a U\.S\.-based multi-tenant trucking/);
+    assert.match(combined, /Sign In/);
+    assert.match(combined, /Start Free Trial/);
+    const lockupCount = (combined.match(/data-tevu-lockup/g) ?? []).length;
+    assert.equal(lockupCount, 1, 'single Option B lockup in header');
+
+    assert.match(pageHtml, /application\/ld\+json/);
+    assert.match(pageHtml, /"Organization"/);
+    assert.match(pageHtml, /"SoftwareApplication"/);
+    assert.match(pageHtml, /https:\/\/tevu\.app\/brand\/tevu-logo\/tevu-lockup-dark-bg-transparent\.png/);
+
+    const org = TEVU_JSON_LD['@graph'][0];
+    const app = TEVU_JSON_LD['@graph'][1];
+    assert.equal(org['@type'], 'Organization');
+    assert.equal(app['@type'], 'SoftwareApplication');
+    assert.equal(org.name, 'Tevu Inc.');
+    assert.equal(app.name, 'Tevu TMS');
+
+    for (const term of TEVU_FORBIDDEN_MARKETING_TERMS) {
+        assert.equal(combined.includes(term), false, `forbidden term: ${term}`);
+    }
+
+    assert.equal(TEVU_HOME_TITLE, 'Tevu — Trucking TMS Software for Carriers, Fleets & BCOs | Manage Every Mile');
+    assert.equal(TEVU_HOME_META_DESCRIPTION.includes('Tevu (tevu.app)'), true);
+    assert.equal(TEVU_HOME_CANONICAL, 'https://tevu.app/');
+});
+
+test('playwright: public marketing homepage desktop and mobile screenshots', async () => {
+    const { chromium } = await import('playwright');
+    const artifactDir = '/opt/cursor/artifacts';
+    mkdirSync(artifactDir, { recursive: true });
+    const css = readNextBuiltCss();
+    const pageMarkup = renderToStaticMarkup(createElement(PublicMarketingHomePage));
+    const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>${TEVU_HOME_TITLE}</title><link rel="canonical" href="${TEVU_HOME_CANONICAL}" />
+<style>${css}</style></head><body>${pageMarkup}</body></html>`;
+    const htmlPath = path.join(root, '.tmp/seo-marketing-home.html');
+    mkdirSync(path.dirname(htmlPath), { recursive: true });
+    writeFileSync(htmlPath, html);
+
+    const browser = await chromium.launch();
+    try {
+        for (const { name, width, height } of [
+            { name: 'seo-home-desktop-1440', width: 1440, height: 900 },
+            { name: 'seo-home-mobile-390', width: 390, height: 844 },
+        ] as const) {
+            const context = await browser.newContext({ viewport: { width, height } });
+            const page = await context.newPage();
+            await page.goto(`file://${htmlPath}`);
+            await page.screenshot({ path: path.join(artifactDir, `${name}.png`), fullPage: true });
+            await context.close();
+        }
+    } finally {
+        await browser.close();
+    }
+});

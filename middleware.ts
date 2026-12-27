@@ -25,7 +25,12 @@ import { resolveVerifiedAccount } from '@/lib/auth/verified-account';
 import { getSupabaseEnv } from '@/lib/supabase/env';
 import { createMiddlewareClient } from '@/lib/supabase/middleware';
 import type { User } from '@supabase/supabase-js';
+import { withStagingSeoHeaders } from '@/lib/seo/middleware-headers';
 import { NextResponse, type NextRequest } from 'next/server';
+
+function finalizeMiddlewareResponse(request: NextRequest, response: NextResponse) {
+    return withStagingSeoHeaders(request, response);
+}
 
 function publicOrigin(request: NextRequest) {
     const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0]?.trim();
@@ -79,16 +84,20 @@ function respondToSessionDecision(request: NextRequest, requestHeaders: Headers,
 export async function middleware(request: NextRequest) {
     const { pathname, search } = request.nextUrl;
     if (isUngatedAssetPath(pathname)) {
-        return NextResponse.next();
+        return finalizeMiddlewareResponse(request, NextResponse.next());
+    }
+
+    if (pathname === '/robots.txt' || pathname === '/sitemap.xml') {
+        return finalizeMiddlewareResponse(request, NextResponse.next());
     }
     const pathWithSearch = `${pathname}${search}`;
 
     const env = getSupabaseEnv();
     if (!env) {
         if (pathname === '/setup') {
-            return NextResponse.next();
+            return finalizeMiddlewareResponse(request, NextResponse.next());
         }
-        return rewriteSetup(request);
+        return finalizeMiddlewareResponse(request, rewriteSetup(request));
     }
 
     const requestHeaders = new Headers(request.headers);
@@ -97,7 +106,7 @@ export async function middleware(request: NextRequest) {
     requestHeaders.set('x-dashve-pathname', pathWithSearch);
     const client = createMiddlewareClient(request, requestHeaders);
     if (!client) {
-        return rewriteSetup(request);
+        return finalizeMiddlewareResponse(request, rewriteSetup(request));
     }
 
     const hinted = hintedUserFromAuthCookies(request.cookies.getAll(), env.url);
@@ -167,7 +176,7 @@ export async function middleware(request: NextRequest) {
         });
         const sessionResponse = respondToSessionDecision(request, requestHeaders, sessionDecision);
         if (sessionResponse) {
-            return sessionResponse;
+            return finalizeMiddlewareResponse(request, sessionResponse);
         }
         if (sessionDecision.type === 'continue-signed-out') {
             user = null;
@@ -185,7 +194,7 @@ export async function middleware(request: NextRequest) {
         });
         const displacedResponse = respondToSessionDecision(request, requestHeaders, displacedDecision);
         if (displacedResponse) {
-            return displacedResponse;
+            return finalizeMiddlewareResponse(request, displacedResponse);
         }
         if (hintedNonce) {
             void hintedNonce.then(
@@ -246,20 +255,32 @@ export async function middleware(request: NextRequest) {
                   : pathname.startsWith('/api/admin/api')
                     ? 'You do not have access to API controls.'
                     : 'You do not have access to this admin page.';
-            return withSessionCookies(
-                client.getResponse(),
-                NextResponse.json({ error: { code: status === 401 ? 'unauthorized' : 'forbidden', message } }, { status, headers: { 'cache-control': 'no-store' } }),
+            return finalizeMiddlewareResponse(
+                request,
+                withSessionCookies(
+                    client.getResponse(),
+                    NextResponse.json({ error: { code: status === 401 ? 'unauthorized' : 'forbidden', message } }, { status, headers: { 'cache-control': 'no-store' } }),
+                ),
             );
         }
         const redirectUrl = new URL(decision.redirectTo, publicOrigin(request));
-        return withSessionCookies(client.getResponse(), NextResponse.redirect(redirectUrl));
+        return finalizeMiddlewareResponse(request, withSessionCookies(client.getResponse(), NextResponse.redirect(redirectUrl)));
+    }
+
+    if (!user && pathname === '/') {
+        const url = request.nextUrl.clone();
+        url.pathname = '/home';
+        return finalizeMiddlewareResponse(
+            request,
+            withSessionCookies(client.getResponse(), NextResponse.rewrite(url, { request: { headers: requestHeaders } })),
+        );
     }
 
     if (sessionDowngraded) {
-        return clearReplacedSession(request, NextResponse.next({ request: { headers: requestHeaders } }));
+        return finalizeMiddlewareResponse(request, clearReplacedSession(request, NextResponse.next({ request: { headers: requestHeaders } })));
     }
 
-    return withSessionCookies(client.getResponse(), NextResponse.next({ request: { headers: requestHeaders } }));
+    return finalizeMiddlewareResponse(request, withSessionCookies(client.getResponse(), NextResponse.next({ request: { headers: requestHeaders } })));
 }
 
 export const config = {

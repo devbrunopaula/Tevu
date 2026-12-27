@@ -34,6 +34,9 @@ export type AccessDecision = { allow: true } | { allow: false; redirectTo: strin
 // The service worker and web manifest must load before sign-in so a home-screen
 // install can register them.
 const PUBLIC_PATHS = [
+    '/home',
+    '/robots.txt',
+    '/sitemap.xml',
     '/auth/login',
     '/auth/boxed-signin',
     '/auth/signup',
@@ -302,7 +305,7 @@ export function decideAccess(input: {
     const emailVerified = input.emailVerified !== false;
 
     if (!input.authenticated) {
-        if (isPublicPath(pathname)) {
+        if (pathname === '/' || isPublicPath(pathname)) {
             return { allow: true };
         }
         return { allow: false, redirectTo: loginRedirect(input.pathname) };
