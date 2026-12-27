@@ -80,16 +80,26 @@ export function unavoidableTransitDays(pickupLatest: string | null | undefined, 
     return Math.max(0.5, roundUpToHalfDay(hours / 24));
 }
 
-/** Keep scanned trip days only when the unavoidable hold is longer than solo HOS. */
+/** True when a Schedule block gave a real pickup window (latest after earliest), not a single summary timestamp. */
+export function hasConfirmedPickupWindow(fields: Partial<ScanFields>): boolean {
+    const earliest = parseAppointment(fields.pickupEarliest, 'earliest');
+    const latest = parseAppointment(fields.pickupLatest, 'latest');
+    if (earliest == null || latest == null) return false;
+    return latest > earliest;
+}
+
+/**
+ * Trip days after all screenshots are merged: default to Auto HOS (null here → UI uses minDaysSolo).
+ * Appointment hold applies only when a confirmed pickup window and dropoffEarliest exceed solo HOS.
+ */
 export function resolveScanTripDays(fields: Partial<ScanFields>): number | null {
     const totalMiles = Math.max(0, fields.loadedMiles ?? 0) + Math.max(0, fields.deadheadMiles ?? 0);
     const hosMinDays = totalMiles > 0 ? calculateHos(totalMiles).minDaysSolo : 0;
+    if (totalMiles <= 0) return null;
+    if (!hasConfirmedPickupWindow(fields) || !fields.dropoffEarliest?.trim()) return null;
     const unavoidable = unavoidableTransitDays(fields.pickupLatest, fields.dropoffEarliest);
-    if (unavoidable != null) {
-        if (totalMiles <= 0) return null;
-        return unavoidable > hosMinDays ? Math.max(unavoidable, hosMinDays) : null;
-    }
-    return fields.tripDays != null && fields.tripDays > 0 ? fields.tripDays : null;
+    if (unavoidable == null) return null;
+    return unavoidable > hosMinDays ? Math.max(unavoidable, hosMinDays) : null;
 }
 
 function present(value: unknown): boolean {
@@ -98,21 +108,33 @@ function present(value: unknown): boolean {
     return false;
 }
 
-/** Keep the first valid value for each field so later screenshots only fill gaps. */
+const MERGE_FIRST_KEYS: ScanFieldKey[] = ['pickup', 'dropoff', 'offer', 'loadedMiles', 'deadheadMiles', 'agency', 'weightLbs'];
+
+function mergeWindowValue(current: string | null, incoming: string | null, mode: 'earliest' | 'latest'): string | null {
+    if (!incoming?.trim()) return current;
+    if (!current?.trim()) return incoming.trim();
+    const a = parseAppointment(current, mode === 'earliest' ? 'earliest' : 'latest');
+    const b = parseAppointment(incoming, mode === 'earliest' ? 'earliest' : 'latest');
+    if (a == null) return incoming.trim();
+    if (b == null) return current;
+    if (mode === 'earliest') return b < a ? incoming.trim() : current;
+    return b > a ? incoming.trim() : current;
+}
+
+/** First screenshot fills core fields; schedule windows merge across all shots; tripDays only after merge. */
 export function mergeScanResults(results: Array<Partial<ScanFields> | null | undefined>): ScanFields {
     const merged = emptyScanFields();
     for (const result of results) {
         if (!result) continue;
-        for (const key of SCAN_FIELD_KEYS) {
+        for (const key of MERGE_FIRST_KEYS) {
             if (!present(merged[key]) && present(result[key])) {
                 (merged[key] as string | number | null) = typeof result[key] === 'string' ? String(result[key]).trim() : (result[key] as number);
             }
         }
-        for (const key of SCAN_WINDOW_KEYS) {
-            if (!present(merged[key]) && present(result[key])) {
-                merged[key as ScanWindowKey] = String(result[key]).trim();
-            }
-        }
+        merged.pickupEarliest = mergeWindowValue(merged.pickupEarliest, result.pickupEarliest ?? null, 'earliest');
+        merged.pickupLatest = mergeWindowValue(merged.pickupLatest, result.pickupLatest ?? null, 'latest');
+        merged.dropoffEarliest = mergeWindowValue(merged.dropoffEarliest, result.dropoffEarliest ?? null, 'earliest');
+        merged.dropoffLatest = mergeWindowValue(merged.dropoffLatest, result.dropoffLatest ?? null, 'latest');
         if (result.confidence && CONFIDENCE_RANK[result.confidence] > CONFIDENCE_RANK[merged.confidence]) {
             merged.confidence = result.confidence;
         }

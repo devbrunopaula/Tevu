@@ -180,7 +180,6 @@ test('Dillon SC to Defuniak Springs FL keeps HOS trip days and a good verdict', 
 
     const held = resolveScanTripDays({
         ...windows,
-        pickupLatest: '1/8/27 9:00 AM',
         dropoffEarliest: '1/14/27 8:00 AM',
     });
     assert.ok((held ?? 0) > 1.5);
@@ -214,7 +213,7 @@ test('Dillon SC to Defuniak Springs FL keeps HOS trip days and a good verdict', 
     assert.equal(exitEaten.verdict, 'borderline');
 
     const scanSource = readFileSync(path.join(process.cwd(), 'lib/freight-intel/scan.ts'), 'utf8');
-    assert.match(scanSource, /latest pickup to earliest delivery/);
+    assert.match(scanSource, /tripDays must always be null/);
     assert.match(scanSource, /pickupLatest/);
 });
 
@@ -252,6 +251,37 @@ test('last delivered drop-off becomes the calculator deadhead origin', () => {
     assert.doesNotMatch(routeSource, /Jacksonville, FL/);
 });
 
+test('Load 13627277 two-screenshot merge keeps Auto HOS trip days instead of summary guess', () => {
+    const summaryShot = {
+        pickup: 'Dillon, SC',
+        dropoff: 'Defuniak Sprs, FL',
+        offer: 3285,
+        loadedMiles: 549,
+        deadheadMiles: 497,
+        tripDays: 3.5,
+        pickupEarliest: '1/8/27 9:00 AM',
+        pickupLatest: '1/8/27 9:00 AM',
+        dropoffEarliest: '1/11/27 1:00 PM',
+        dropoffLatest: '1/11/27 1:00 PM',
+        confidence: 'medium' as const,
+    };
+    const scheduleShot = {
+        pickupEarliest: '1/8/27 9:00 AM',
+        pickupLatest: '1/10/27 2:00 PM',
+        dropoffEarliest: '1/11/27 8:00 AM',
+        dropoffLatest: '1/11/27 1:00 PM',
+        confidence: 'high' as const,
+    };
+    const merged = mergeScanResults([summaryShot, scheduleShot]);
+    assert.equal(merged.pickupLatest, '1/10/27 2:00 PM');
+    assert.equal(merged.dropoffEarliest, '1/11/27 8:00 AM');
+    assert.equal(merged.tripDays, null);
+    const totalMiles = (merged.loadedMiles ?? 0) + (merged.deadheadMiles ?? 0);
+    assert.equal(autoTripDays(totalMiles, { manual: false, scanned: false }), 1.5);
+    assert.equal(calculateHos(totalMiles).minDaysSolo, 1.5);
+    assert.deepEqual(filledScanFields(merged), ['pickup', 'dropoff', 'offer', 'loadedMiles', 'deadheadMiles']);
+});
+
 test('multi-screenshot scan merges fields without overwriting earlier values', async () => {
     const first = parseLoadBoardText('Pickup: Pooler, GA\nDrop-off: Topeka, KS\nOffer: $2290\nLoaded miles: 1098');
     const second = parseLoadBoardText('Pickup: Savannah, GA\nTrip days: 3.5\nDeadhead: 35');
@@ -262,10 +292,10 @@ test('multi-screenshot scan merges fields without overwriting earlier values', a
     assert.equal(merged.offer, 2290);
     assert.equal(merged.loadedMiles, 1098);
     assert.equal(merged.deadheadMiles, 35);
-    assert.equal(merged.tripDays, 3.5);
+    assert.equal(merged.tripDays, null);
     assert.equal(merged.agency, 'UNR');
     assert.equal(merged.weightLbs, 42000);
-    assert.deepEqual(filledScanFields(merged), ['pickup', 'dropoff', 'offer', 'loadedMiles', 'deadheadMiles', 'tripDays', 'agency', 'weightLbs']);
+    assert.deepEqual(filledScanFields(merged), ['pickup', 'dropoff', 'offer', 'loadedMiles', 'deadheadMiles', 'agency', 'weightLbs']);
 
     const laterOffer = mergeScanResults([
         { pickup: 'Pooler, GA', offer: 2290, confidence: 'high' },
@@ -273,7 +303,7 @@ test('multi-screenshot scan merges fields without overwriting earlier values', a
     ]);
     assert.equal(laterOffer.pickup, 'Pooler, GA');
     assert.equal(laterOffer.offer, 2290);
-    assert.equal(laterOffer.tripDays, 2);
+    assert.equal(laterOffer.tripDays, null);
 
     const tooMany = await scanLoadScreenshots({
         images: Array.from({ length: 6 }, () => ({ imageBase64: 'aaaa', mimeType: 'image/png' })),
@@ -302,7 +332,7 @@ test('multi-screenshot scan merges fields without overwriting earlier values', a
         if (scanned.ok) {
             assert.equal(scanned.result.pickup, 'Pooler, GA');
             assert.equal(scanned.result.offer, 2290);
-            assert.equal(scanned.result.tripDays, 3.5);
+            assert.equal(scanned.result.tripDays, null);
             assert.equal(scanned.result.agency, 'UNR');
             assert.equal(scanned.result.weightLbs, 42000);
             assert.equal(scanned.screenshots.length, 3);
