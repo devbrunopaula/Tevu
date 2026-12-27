@@ -1,4 +1,5 @@
 import { TevuLockupOnLight } from '@/components/brand/tevu-mark';
+import { MarketingBrunoSpotlightVisual } from '@/components/marketing/marketing-bento-previews';
 import { MarketingFeatureBento } from '@/components/marketing/marketing-feature-bento';
 import { MarketingProductShowcase } from '@/components/marketing/marketing-product-showcase';
 import { TEVU_ENTITY_DESCRIPTION } from '@/lib/seo/site';
@@ -22,24 +23,27 @@ function SignInLink({ className = '' }: { className?: string }) {
     );
 }
 
+const HEADER_SIGN_IN_CLASS =
+    'inline-flex shrink-0 items-center justify-center rounded-full bg-[#001C56] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#002875]';
+
 export function MarketingHomepage() {
     return (
-        <div className="flex min-h-dvh flex-col overflow-x-hidden bg-white text-[#001C56]">
-            <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-                <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-                    <Link href="/" className="inline-flex shrink-0 items-center" aria-label="Tevu home">
-                        <TevuLockupOnLight className="h-9 w-auto max-w-[min(100%,200px)]" />
+        <div className="flex min-h-dvh flex-col overflow-x-clip bg-white text-[#001C56]">
+            <header className="sticky top-0 z-50 border-b border-slate-200/70 bg-white/90 backdrop-blur-md" data-marketing-header>
+                <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6 lg:px-8">
+                    <Link href="/" className="relative z-10 inline-flex shrink-0 items-center" aria-label="Tevu home">
+                        <TevuLockupOnLight className="h-8 w-auto max-w-[min(100%,180px)] sm:h-9 sm:max-w-[min(100%,200px)]" />
                     </Link>
-                    <nav className="hidden items-center md:flex" aria-label="Sections">
-                        <div className="flex items-center rounded-full bg-slate-100/90 p-1">
+                    <nav className="pointer-events-none absolute inset-x-0 hidden justify-center md:flex" aria-label="Sections">
+                        <div className="pointer-events-auto flex items-center rounded-full bg-slate-100/90 p-1">
                             {HEADER_NAV.map((item) => (
                                 <a
                                     key={item.label}
                                     href={item.href}
                                     className={
                                         item.active
-                                            ? 'rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#001C56] shadow-sm shadow-slate-200/80'
-                                            : 'rounded-full px-4 py-2 text-sm font-medium text-slate-600 transition hover:text-[#001C56]'
+                                            ? 'rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#001C56] shadow-sm shadow-slate-200/80 sm:px-4 sm:py-2 sm:text-sm'
+                                            : 'rounded-full px-3.5 py-1.5 text-xs font-medium text-slate-600 transition hover:text-[#001C56] sm:px-4 sm:py-2 sm:text-sm'
                                     }
                                 >
                                     {item.label}
@@ -47,14 +51,15 @@ export function MarketingHomepage() {
                             ))}
                         </div>
                     </nav>
-                    <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                    <div className="relative z-10 flex shrink-0 items-center gap-2">
                         <Link
                             href="/auth/signup"
-                            className="rounded-full border border-[#2889FE]/50 bg-white px-4 py-2 text-sm font-semibold text-[#001C56] shadow-sm ring-1 ring-[#2889FE]/25 transition hover:border-[#2889FE] hover:bg-[#2889FE]/5"
+                            data-header-cta="trial"
+                            className="hidden items-center rounded-full border border-[#2889FE]/40 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#001C56] shadow-sm ring-1 ring-[#2889FE]/20 transition hover:border-[#2889FE] hover:bg-[#2889FE]/5 sm:inline-flex"
                         >
                             Start Free Trial
                         </Link>
-                        <Link href="/auth/login" className="rounded-full bg-[#001C56] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#002875]">
+                        <Link href="/auth/login" data-header-cta="sign-in" className={HEADER_SIGN_IN_CLASS}>
                             Sign In
                         </Link>
                     </div>
@@ -116,13 +121,8 @@ export function MarketingHomepage() {
                         </div>
                         <div className="rounded-2xl border border-white/10 bg-[#0B2C78]/40 p-5">
                             <p className="text-xs font-semibold uppercase tracking-wide text-[#A5D0FF]">In-app preview · sample</p>
-                            <div className="mt-4 rounded-2xl bg-white/95 p-4 text-[#001C56] shadow-lg">
-                                <p className="text-[11px] font-semibold text-slate-500">You asked</p>
-                                <p className="mt-1 text-sm font-medium">How do I send this load to billing?</p>
-                                <div className="mt-4 rounded-2xl bg-[#F8FAFC] p-3 text-sm leading-relaxed text-slate-700">
-                                    <p className="font-semibold text-[#2889FE]">Bruno</p>
-                                    <p className="mt-1">Open Loads → select the load → Billing tab → Mark ready once documents are attached.</p>
-                                </div>
+                            <div className="mt-4">
+                                <MarketingBrunoSpotlightVisual />
                             </div>
                         </div>
                     </div>
