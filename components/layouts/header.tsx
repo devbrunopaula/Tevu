@@ -101,8 +101,10 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                 <div className="relative flex w-full min-w-0 max-w-full items-center justify-between bg-white px-5 py-2.5 dark:bg-black">
                     <div className="horizontal-logo flex shrink-0 items-center justify-between ltr:mr-2 rtl:ml-2 lg:hidden">
                         <Link href="/" className="main-logo flex shrink-0 items-center">
-                            <TevuIcon className="inline h-8 w-8 flex-none md:hidden ltr:-ml-1 rtl:-mr-1" />
-                            <TevuHorizontalLockup className="hidden h-9 w-auto flex-none transition-all duration-300 md:inline" />
+                            <TevuIcon className="h-8 w-8 flex-none md:hidden ltr:-ml-1 rtl:-mr-1" />
+                            <span className="hidden shrink-0 md:inline-flex">
+                                <TevuHorizontalLockup className="h-9 w-auto flex-none transition-all duration-300" />
+                            </span>
                         </Link>
                         <button
                             type="button"
