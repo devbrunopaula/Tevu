@@ -181,25 +181,25 @@ const FEATURES = [
     {
         title: 'Billing, reports & history',
         body: 'Invoice-ready billing views, operational reports, and searchable load history.',
-        className: 'md:col-span-2 lg:col-span-2 min-h-[180px]',
+        className: 'md:col-span-3 lg:col-span-3 min-h-[180px]',
         art: <BillingArt />,
     },
     {
         title: 'Mailbox',
         body: 'Carrier mailbox for operational email without leaving the TMS.',
-        className: 'md:col-span-2 lg:col-span-2 min-h-[180px]',
+        className: 'md:col-span-3 lg:col-span-3 min-h-[180px]',
         art: <MailboxArt />,
     },
     {
         title: 'Multi-tenant isolation',
         body: 'PostgreSQL row-level security keeps each carrier’s data isolated in the cloud.',
-        className: 'md:col-span-3 lg:col-span-3 min-h-[200px]',
+        className: 'md:col-span-2 lg:col-span-2 min-h-[200px]',
         art: <RlsArt />,
     },
     {
         title: 'Bruno AI',
         body: 'Screen-aware in-app workflow guidance that helps your team complete tasks in Tevu.',
-        className: 'md:col-span-3 lg:col-span-3 min-h-[200px]',
+        className: 'md:col-span-4 lg:col-span-4 min-h-[200px]',
         art: <BrunoArt />,
     },
 ] as const;

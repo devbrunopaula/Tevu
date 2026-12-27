@@ -68,7 +68,7 @@ export function MarketingHomepage() {
                     </p>
                     <h1 className="mx-auto mt-6 max-w-4xl text-4xl font-semibold leading-[1.08] tracking-[-0.03em] text-[#001C56] sm:text-5xl lg:text-6xl">
                         Trucking TMS Built For{' '}
-                        <span className="bg-gradient-to-r from-[#2889FE] to-[#0EA5E9] bg-clip-text text-transparent">Profit</span> On Every Mile
+                        <span className="text-[#2889FE]">Profit</span> On Every Mile
                     </h1>
                     <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">{TEVU_ENTITY_DESCRIPTION}</p>
                     <div className="mt-8 flex flex-wrap items-center justify-center gap-5">
@@ -99,11 +99,11 @@ export function MarketingHomepage() {
                 </section>
 
                 <section id="bruno-ai" className="scroll-mt-24 px-4 py-14 sm:px-6 lg:px-8">
-                    <div className="mx-auto grid max-w-6xl gap-8 rounded-3xl bg-gradient-to-br from-[#001C56] via-[#062870] to-[#0E3EA1] p-8 text-white shadow-xl lg:grid-cols-2 lg:items-center lg:p-12">
+                    <div className="mx-auto grid max-w-6xl gap-8 rounded-3xl bg-[#001C56] p-8 text-white shadow-xl lg:grid-cols-2 lg:items-center lg:p-12">
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#7CB8FF]">Bruno AI</p>
-                            <h2 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">Screen-aware workflow guidance inside Tevu</h2>
-                            <p className="mt-4 text-sm leading-relaxed text-blue-100/90 sm:text-base">
+                            <h2 className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-3xl">Screen-aware workflow guidance inside Tevu</h2>
+                            <p className="mt-4 text-sm leading-relaxed text-slate-100 sm:text-base">
                                 Bruno AI guides owners and dispatchers step by step inside every Tevu screen—helping your team move faster without
                                 leaving the workflow.
                             </p>
@@ -114,7 +114,7 @@ export function MarketingHomepage() {
                                 Start Free Trial
                             </Link>
                         </div>
-                        <div className="rounded-2xl border border-white/15 bg-white/10 p-5 backdrop-blur-md">
+                        <div className="rounded-2xl border border-white/10 bg-[#0B2C78]/40 p-5">
                             <p className="text-xs font-semibold uppercase tracking-wide text-[#A5D0FF]">In-app preview · sample</p>
                             <div className="mt-4 rounded-2xl bg-white/95 p-4 text-[#001C56] shadow-lg">
                                 <p className="text-[11px] font-semibold text-slate-500">You asked</p>
