@@ -31,3 +31,8 @@ export function TevuLockup({ className = '' }: MarkProps) {
 export function TevuLockupOnDark({ className = '' }: MarkProps) {
     return <TevuLockupSvg className={className} tone="dark-bg" />;
 }
+
+/** Lockup for white / light marketing surfaces — always Deep Navy T + blue wing (not theme-adaptive). */
+export function TevuLockupOnLight({ className = '' }: MarkProps) {
+    return <TevuLockupSvg className={className} tone="light-bg" />;
+}

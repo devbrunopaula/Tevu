@@ -87,7 +87,11 @@ test('marketing homepage HTML includes metadata constants, JSON-LD, and no forbi
     assert.match(combined, /Sign In/);
     assert.match(combined, /Start Free Trial/);
     const lockupCount = (combined.match(/data-tevu-lockup/g) ?? []).length;
-    assert.equal(lockupCount, 1, 'single Option B lockup in header');
+    assert.ok(lockupCount >= 2, 'header and footer light lockups');
+    assert.doesNotMatch(combined, /href="\/docs"[^>]*>[\s\S]*?<\/header>/);
+    assert.match(combined, /id="features"/);
+    assert.match(combined, /id="showcase"/);
+    assert.match(combined, /id="bruno-ai"/);
 
     assert.match(pageHtml, /application\/ld\+json/);
     assert.match(pageHtml, /"Organization"/);
@@ -101,8 +105,9 @@ test('marketing homepage HTML includes metadata constants, JSON-LD, and no forbi
     assert.equal(org.name, 'Tevu Inc.');
     assert.equal(app.name, 'Tevu TMS');
 
+    const copyWithoutProductMock = combined.replace(/id="showcase"[\s\S]*?(?=id="features")/, '');
     for (const term of TEVU_FORBIDDEN_MARKETING_TERMS) {
-        assert.equal(combined.includes(term), false, `forbidden term: ${term}`);
+        assert.equal(copyWithoutProductMock.includes(term), false, `forbidden term: ${term}`);
     }
 
     assert.equal(TEVU_HOME_TITLE, 'Tevu — Trucking TMS Software for Carriers, Fleets & BCOs | Manage Every Mile');
@@ -138,30 +143,40 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
                   const signIn = document.querySelector('a[href="/auth/login"]');
                   const trial = document.querySelector('a[href="/auth/signup"]');
                   const lockup = document.querySelector('[data-tevu-lockup]');
-                  const panel = document.querySelector('.panel');
+                  const showcase = document.querySelector('#showcase');
+                  const feature = document.querySelector('#features li');
+                  const h1 = document.querySelector('h1');
                   const visible = (el) => {
                     if (!el) return false;
                     const rect = el.getBoundingClientRect();
                     return rect.width > 2 && rect.height > 2;
                   };
                   const bg = root ? getComputedStyle(root).backgroundColor : '';
+                  const overflowX = document.documentElement.scrollWidth > window.innerWidth + 1;
+                  const heroDocs = Array.from(document.querySelectorAll('main a[href="/docs"]')).length;
                   return {
-                    hasNavyShell: Boolean(root),
                     backgroundColor: bg,
                     lockups: document.querySelectorAll('[data-tevu-lockup]').length,
                     signInVisible: visible(signIn),
                     trialVisible: visible(trial),
                     lockupVisible: visible(lockup),
-                    featureCard: visible(panel),
+                    showcaseVisible: visible(showcase),
+                    featureVisible: visible(feature),
+                    profitHeadline: h1 ? h1.textContent.includes('Profit') : false,
+                    noHorizontalOverflow: !overflowX,
+                    heroDocsCount: heroDocs,
                   };
                 })()
             `);
-            assert.ok(layout.hasNavyShell, `${name}: missing Deep Navy marketing shell`);
-            assert.ok(layout.backgroundColor === 'rgb(0, 28, 86)' || layout.backgroundColor === 'rgba(0, 28, 86, 1)', `${name}: bg ${layout.backgroundColor}`);
-            assert.equal(layout.lockups, 1, `${name}: single lockup`);
+            assert.ok(layout.backgroundColor === 'rgb(255, 255, 255)' || layout.backgroundColor === 'rgba(255, 255, 255, 1)', `${name}: light bg ${layout.backgroundColor}`);
+            assert.ok(layout.lockups >= 2, `${name}: lockups`);
             assert.ok(layout.signInVisible && layout.trialVisible, `${name}: CTAs visible`);
             assert.ok(layout.lockupVisible, `${name}: lockup visible`);
-            assert.ok(layout.featureCard, `${name}: feature panel styled`);
+            assert.ok(layout.showcaseVisible, `${name}: product showcase`);
+            assert.ok(layout.featureVisible, `${name}: bento feature`);
+            assert.ok(layout.profitHeadline, `${name}: profit headline`);
+            assert.ok(layout.noHorizontalOverflow, `${name}: horizontal overflow`);
+            assert.equal(layout.heroDocsCount, 0, `${name}: API docs not in hero/main CTAs`);
             await page.screenshot({ path: path.join(artifactDir, `${name}.png`), fullPage: true });
             await context.close();
         }

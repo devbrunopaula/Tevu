@@ -54,6 +54,7 @@ Sitemap: ${TEVU_CANONICAL_ORIGIN}/sitemap.xml
 
 /** Marketing copy must not mention these terms (SEC / product guardrails). */
 export const TEVU_FORBIDDEN_MARKETING_TERMS = [
+    'Dashve',
     'Landstar',
     'BCODash',
     'Varius Express',
