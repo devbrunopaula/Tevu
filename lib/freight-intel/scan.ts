@@ -35,7 +35,7 @@ function normalizeScanResult(value: z.infer<typeof scanResultSchema>): ScanResul
         offer: value.offer ?? null,
         loadedMiles: value.loadedMiles ?? null,
         deadheadMiles: value.deadheadMiles ?? null,
-        tripDays: value.tripDays ?? null,
+        tripDays: null,
         pickupEarliest: value.pickupEarliest?.trim() || null,
         pickupLatest: value.pickupLatest?.trim() || null,
         dropoffEarliest: value.dropoffEarliest?.trim() || null,
@@ -52,7 +52,6 @@ export function parseLoadBoardText(text: string): ScanResult {
     const offerMatch = text.match(/(?:offer|rate|pay|total)[:\s$]*([0-9][0-9,]*(?:\.\d{2})?)/i) ?? text.match(/\$([0-9][0-9,]*(?:\.\d{2})?)/);
     const loadedMatch = text.match(/(?:loaded|miles|mi)[:\s]*([0-9][0-9,]*(?:\.\d+)?)/i);
     const dhMatch = text.match(/(?:deadhead|dh|empty)[:\s]*([0-9][0-9,]*(?:\.\d+)?)/i);
-    const daysMatch = text.match(/(?:days|trip)[:\s]*([0-9]+(?:\.\d+)?)/i);
     const agencyMatch = text.match(/(?:agency|broker)[:\s]+([A-Za-z0-9][A-Za-z0-9 .&'-]{1,40})/i);
     const weightMatch = text.match(/(?:weight|lbs)[:\s]*([0-9][0-9,]*)/i);
     const pickupWindow = text.match(/(?:pickup|pick(?:\s|-)?up)[^\n]{0,48}?(\d{1,2}\/\d{1,2}\/\d{2,4}(?:\s+\d{1,2}:\d{2}\s*[AaPp][Mm])?)(?:\s*(?:-|–|—|to)\s*(\d{1,2}\/\d{1,2}\/\d{2,4}(?:\s+\d{1,2}:\d{2}\s*[AaPp][Mm])?))?/i);
@@ -64,7 +63,7 @@ export function parseLoadBoardText(text: string): ScanResult {
         offer: offerMatch ? parseCalculatorNumber(offerMatch[1]!) : null,
         loadedMiles: loadedMatch ? parseCalculatorNumber(loadedMatch[1]!) : null,
         deadheadMiles: dhMatch ? parseCalculatorNumber(dhMatch[1]!) : null,
-        tripDays: daysMatch ? parseCalculatorNumber(daysMatch[1]!) : null,
+        tripDays: null,
         pickupEarliest: pickupWindow?.[1] ?? null,
         pickupLatest: pickupWindow?.[2] ?? pickupWindow?.[1] ?? null,
         dropoffEarliest: dropoffWindow?.[1] ?? null,
@@ -93,7 +92,7 @@ async function geminiScan(base64: string, mimeType: string, fetchFn: typeof fetc
     const apiKey = readGeminiApiKey();
     if (!apiKey) return null;
     const prompt =
-        'Read this freight load-board screenshot. Return one JSON object only with keys pickup, dropoff, offer, loadedMiles, deadheadMiles, tripDays, pickupEarliest, pickupLatest, dropoffEarliest, dropoffLatest, agency, weightLbs, confidence. pickup and dropoff must be "City, ST". offer is dollars as a number. loadedMiles, deadheadMiles, tripDays, and weightLbs are numbers. pickupEarliest, pickupLatest, dropoffEarliest, and dropoffLatest are appointment window bounds as "M/D/YY h:mm AM/PM" or ISO strings. agency is the broker or agency name. confidence is high, medium, or low. Use null when a field is missing. When a pickup window is present, compute tripDays from latest pickup to earliest delivery, never from earliest pickup to latest delivery. Hours of Service running time is (loadedMiles + deadheadMiles) / 650 shifts, 11 drive hours per shift, plus a 10-hour reset between shifts, converted to days and rounded up to the nearest 0.5 day. Return tripDays only when that unavoidable latest-pickup to earliest-delivery window is longer than the HOS running time; otherwise return tripDays as null so the calculator can use HOS.';
+        'Read this freight load-board screenshot. Return one JSON object only with keys pickup, dropoff, offer, loadedMiles, deadheadMiles, tripDays, pickupEarliest, pickupLatest, dropoffEarliest, dropoffLatest, agency, weightLbs, confidence. pickup and dropoff must be "City, ST". offer is dollars as a number. loadedMiles, deadheadMiles, and weightLbs are numbers. tripDays must always be null; never guess trip length from a partial screenshot. pickupEarliest, pickupLatest, dropoffEarliest, and dropoffLatest are appointment window bounds as "M/D/YY h:mm AM/PM" or ISO strings: use both ends when a Schedule section shows a range; for a summary row with only one pickup or delivery time, set earliest and latest to that same time only if no other bound is visible. agency is the broker or agency name. confidence is high, medium, or low. Use null when a field is missing.';
     const models = [primaryGeminiOcrModel(), GEMINI_OCR_FALLBACK_MODEL];
     for (const model of models) {
         const response = await fetchFn(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`, {
