@@ -44,7 +44,17 @@ async function withMarketingStaticServer<T>(handler: (baseUrl: string) => Promis
             }
             const ext = path.extname(filePath).toLowerCase();
             const type =
-                ext === '.png' ? 'image/png' : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.svg' ? 'image/svg+xml' : ext === '.css' ? 'text/css' : 'text/html';
+                ext === '.png'
+                    ? 'image/png'
+                    : ext === '.jpg' || ext === '.jpeg'
+                      ? 'image/jpeg'
+                      : ext === '.webp'
+                        ? 'image/webp'
+                        : ext === '.svg'
+                          ? 'image/svg+xml'
+                          : ext === '.css'
+                            ? 'text/css'
+                            : 'text/html';
             res.setHeader('Content-Type', type);
             createReadStream(filePath).pipe(res);
         } catch {
@@ -134,10 +144,12 @@ test('marketing homepage HTML includes metadata constants, JSON-LD, and no forbi
     assert.doesNotMatch(combined, /href="\/docs"[^>]*>[\s\S]*?<\/header>/);
     assert.match(combined, /id="features"/);
     assert.match(combined, /id="showcase"/);
-    assert.match(combined, /hero-dashboard-light\.png/);
-    assert.match(combined, /hero-mobile-light\.png/);
-    assert.ok(existsSync(path.join(root, 'public/assets/images/marketing/hero-dashboard-light.png')));
-    assert.ok(existsSync(path.join(root, 'public/assets/images/marketing/hero-mobile-light.png')));
+    assert.match(combined, /hero-dashboard-light\.jpg/);
+    assert.match(combined, /hero-mobile-signin-light\.jpg/);
+    assert.match(combined, /bruno-stage1\.png/);
+    assert.ok(existsSync(path.join(root, 'public/assets/images/marketing/hero-dashboard-light.jpg')));
+    assert.ok(existsSync(path.join(root, 'public/assets/images/marketing/hero-mobile-signin-light.jpg')));
+    assert.ok(existsSync(path.join(root, 'public/assets/images/bruno/bruno-stage1.png')));
     assert.match(combined, /id="bruno-ai"/);
 
     assert.match(pageHtml, /application\/ld\+json/);
@@ -193,7 +205,8 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
                   const lockup = document.querySelector('[data-tevu-lockup]');
                     const showcase = document.querySelector('#showcase');
                     const dashboardHero = document.querySelector('#showcase img[alt*="fleet profit dashboard"]');
-                    const mobileHero = document.querySelector('#showcase img[alt*="load profitability calculator"]');
+                    const mobileHero = document.querySelector('#showcase img[alt*="mobile app sign-in"]');
+                    const brunoMascot = document.querySelector('#bruno-ai img[alt*="Bruno"]');
                     const feature = document.querySelector('#features li');
                   const h1 = document.querySelector('h1');
                   const visible = (el) => {
@@ -217,6 +230,7 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
                         showcaseVisible: visible(showcase),
                         dashboardHeroLoaded: heroLoaded(dashboardHero),
                         mobileHeroLoaded: heroLoaded(mobileHero),
+                        brunoMascotLoaded: heroLoaded(brunoMascot),
                         featureVisible: visible(feature),
                     profitHeadline: h1 ? h1.textContent.includes('Profit') : false,
                     noHorizontalOverflow: !overflowX,
@@ -231,6 +245,7 @@ test('playwright: public marketing homepage desktop and mobile screenshots', asy
             assert.ok(layout.showcaseVisible, `${name}: product showcase`);
             assert.ok(layout.dashboardHeroLoaded, `${name}: dashboard hero image loaded`);
             assert.ok(layout.mobileHeroLoaded, `${name}: mobile hero image loaded`);
+            assert.ok(layout.brunoMascotLoaded, `${name}: Bruno mascot in spotlight`);
             assert.ok(layout.featureVisible, `${name}: bento feature`);
             assert.ok(layout.profitHeadline, `${name}: profit headline`);
             assert.ok(layout.noHorizontalOverflow, `${name}: horizontal overflow`);

@@ -34,11 +34,11 @@ function DashboardScreenshot() {
     return (
         <BrowserChrome>
             <img
-                src="/assets/images/marketing/hero-dashboard-light.png"
+                src="/assets/images/marketing/hero-dashboard-light.jpg"
                 alt="Tevu light-mode fleet profit dashboard"
                 width={1440}
                 height={900}
-                className="block w-full max-w-full h-auto bg-[#fafafa]"
+                className="block h-auto w-full max-w-full bg-[#fafafa]"
                 decoding="async"
             />
         </BrowserChrome>
@@ -52,11 +52,11 @@ function PhoneScreenshot() {
                 <div className="absolute left-1/2 top-2.5 z-10 h-[18px] w-[72px] -translate-x-1/2 rounded-full bg-slate-950" aria-hidden />
                 <div className="overflow-hidden rounded-[1.65rem] bg-white">
                     <img
-                        src="/assets/images/marketing/hero-mobile-light.png"
-                        alt="Tevu mobile load profitability calculator"
+                        src="/assets/images/marketing/hero-mobile-signin-light.jpg"
+                        alt="Tevu mobile app sign-in screen"
                         width={390}
                         height={844}
-                        className="block w-full max-w-full h-auto"
+                        className="block h-auto w-full max-w-full"
                         decoding="async"
                     />
                 </div>

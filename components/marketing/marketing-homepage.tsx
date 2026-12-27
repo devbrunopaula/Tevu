@@ -1,4 +1,5 @@
 import { TevuLockupOnLight } from '@/components/brand/tevu-mark';
+import { MarketingBrunoSpotlightVisual } from '@/components/marketing/marketing-bento-previews';
 import { MarketingFeatureBento } from '@/components/marketing/marketing-feature-bento';
 import { MarketingProductShowcase } from '@/components/marketing/marketing-product-showcase';
 import { TEVU_ENTITY_DESCRIPTION } from '@/lib/seo/site';
@@ -116,13 +117,8 @@ export function MarketingHomepage() {
                         </div>
                         <div className="rounded-2xl border border-white/10 bg-[#0B2C78]/40 p-5">
                             <p className="text-xs font-semibold uppercase tracking-wide text-[#A5D0FF]">In-app preview · sample</p>
-                            <div className="mt-4 rounded-2xl bg-white/95 p-4 text-[#001C56] shadow-lg">
-                                <p className="text-[11px] font-semibold text-slate-500">You asked</p>
-                                <p className="mt-1 text-sm font-medium">How do I send this load to billing?</p>
-                                <div className="mt-4 rounded-2xl bg-[#F8FAFC] p-3 text-sm leading-relaxed text-slate-700">
-                                    <p className="font-semibold text-[#2889FE]">Bruno</p>
-                                    <p className="mt-1">Open Loads → select the load → Billing tab → Mark ready once documents are attached.</p>
-                                </div>
+                            <div className="mt-4">
+                                <MarketingBrunoSpotlightVisual />
                             </div>
                         </div>
                     </div>
