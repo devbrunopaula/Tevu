@@ -14,6 +14,7 @@ import {
 import type { AppRole } from '@/lib/auth/access';
 import { canManageEquipmentFleet, canModifyPmSchedules, canResolveDvir } from '@/lib/equipment/access';
 import { FaultAlertList } from '@/components/integrations/motive-live-panels';
+import { MotiveLockedInput, MotiveLockedSelect } from '@/components/integrations/motive-locked-field';
 import { MotiveSyncBadge, MotiveSyncNote } from '@/components/integrations/motive-sync-badge';
 import { emptyDvirChecklist } from '@/lib/equipment/dvir';
 import type { FaultAlert } from '@/lib/integrations/motive/live';
@@ -741,7 +742,7 @@ export function EquipmentBoard({
     );
 }
 
-function UnitModal({
+export function UnitModal({
     open,
     unit,
     pending,
@@ -784,6 +785,7 @@ function UnitModal({
         <ModalShell open={open} title={unit ? 'Edit Unit' : '+ Add Unit'} onClose={onClose}>
             <form
                 className="grid gap-3"
+                data-equipment-unit-form
                 onSubmit={(event) => {
                     event.preventDefault();
                     void onSave({
@@ -802,23 +804,23 @@ function UnitModal({
             >
                 <MotiveSyncBadge source={unit?.source} />
                 <MotiveSyncNote locked={motiveLocked} />
-                <input className="form-input" placeholder="Unit #" value={unitNumber} onChange={(event) => setUnitNumber(event.target.value)} required readOnly={motiveLocked} />
-                <select className="form-select" value={unitType} onChange={(event) => setUnitType(event.target.value as UnitType)}>
+                <MotiveLockedInput locked={motiveLocked} placeholder="Unit #" value={unitNumber} onChange={(event) => setUnitNumber(event.target.value)} required />
+                <MotiveLockedSelect locked={motiveLocked} value={unitType} onChange={(event) => setUnitType(event.target.value as UnitType)}>
                     {UNIT_TYPES.map((type) => (
                         <option key={type} value={type}>
                             {UNIT_TYPE_LABELS[type]}
                         </option>
                     ))}
-                </select>
+                </MotiveLockedSelect>
                 <div className="grid grid-cols-2 gap-2">
-                    <input className="form-input" placeholder="Make" value={make} onChange={(event) => setMake(event.target.value)} readOnly={motiveLocked} />
-                    <input className="form-input" placeholder="Model" value={model} onChange={(event) => setModel(event.target.value)} readOnly={motiveLocked} />
+                    <MotiveLockedInput locked={motiveLocked} placeholder="Make" value={make} onChange={(event) => setMake(event.target.value)} />
+                    <MotiveLockedInput locked={motiveLocked} placeholder="Model" value={model} onChange={(event) => setModel(event.target.value)} />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                    <input className="form-input" placeholder="Year" value={modelYear} onChange={(event) => setModelYear(event.target.value)} readOnly={motiveLocked} />
-                    <input className="form-input" placeholder="Odometer" value={odometer} onChange={(event) => setOdometer(event.target.value)} readOnly={motiveLocked} />
+                    <MotiveLockedInput locked={motiveLocked} placeholder="Year" value={modelYear} onChange={(event) => setModelYear(event.target.value)} />
+                    <MotiveLockedInput locked={motiveLocked} placeholder="Odometer" value={odometer} onChange={(event) => setOdometer(event.target.value)} />
                 </div>
-                <input className="form-input" placeholder="VIN" value={vin} onChange={(event) => setVin(event.target.value)} readOnly={motiveLocked} />
+                <MotiveLockedInput locked={motiveLocked} placeholder="VIN" value={vin} onChange={(event) => setVin(event.target.value)} />
                 <input className="form-input" placeholder="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
                 <select className="form-select" value={status} onChange={(event) => setStatus(event.target.value as UnitStatus)}>
                     {Object.entries(UNIT_STATUS_LABELS).map(([value, label]) => (

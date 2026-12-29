@@ -6,13 +6,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from '@/lib/ui/toast';
 import type { TenantIntegrationPublic } from '@/lib/integrations/store';
 import { DEFAULT_MOTIVE_SYNC_SETTINGS, type MotiveSyncSettings } from '@/lib/integrations/sync-settings';
+import { MotiveDataPermissionsCard } from '@/components/settings/marketplace/motive-data-permissions';
 import { MotiveNeedsReview, type MotiveReviewRow } from '@/components/settings/marketplace/motive-needs-review';
+import type { IntegrationSyncLogSnapshot } from '@/lib/integrations/store';
+import { drivingPeriodsScopeGranted, syncToggleFeedMessage } from '@/lib/integrations/motive/permissions';
 
 type MotiveDetailProps = {
     connection: TenantIntegrationPublic | null;
     canManage: boolean;
     motiveConfigured: boolean;
     reviews?: MotiveReviewRow[];
+    syncLogsByFeed?: Record<string, IntegrationSyncLogSnapshot>;
 };
 
 function formatSyncedAt(value: string | null): string {
@@ -26,7 +30,7 @@ function formatSyncedAt(value: string | null): string {
     return date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-export function MotiveDetail({ connection, canManage, motiveConfigured, reviews = [] }: MotiveDetailProps) {
+export function MotiveDetail({ connection, canManage, motiveConfigured, reviews = [], syncLogsByFeed = {} }: MotiveDetailProps) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const tab = searchParams.get('tab') === 'configuration' ? 'configuration' : 'overview';
@@ -190,6 +194,7 @@ export function MotiveDetail({ connection, canManage, motiveConfigured, reviews 
                     onDisconnect={() => void disconnect()}
                     onSave={() => void save()}
                     reviews={reviews}
+                    syncLogsByFeed={syncLogsByFeed}
                 />
             ) : null}
         </div>
@@ -263,6 +268,7 @@ function ConfigurationTab({
     onDisconnect,
     onSave,
     reviews,
+    syncLogsByFeed,
 }: {
     connected: boolean;
     connection: TenantIntegrationPublic | null;
@@ -275,30 +281,35 @@ function ConfigurationTab({
     onDisconnect: () => void;
     onSave: () => void;
     reviews: MotiveReviewRow[];
+    syncLogsByFeed: Record<string, IntegrationSyncLogSnapshot>;
 }) {
     const feedStatus = connection?.feedStatus ?? {};
+    const drivingPeriodsAvailable = drivingPeriodsScopeGranted(scopes);
+    const logsByFeed = Object.fromEntries(
+        Object.entries(syncLogsByFeed).map(([feed, row]) => [
+            feed,
+            {
+                status: row.status,
+                recordsUpserted: row.recordsUpserted,
+                finishedAt: row.finishedAt,
+            },
+        ]),
+    );
     return (
         <div className="mt-4 flex flex-col gap-4">
             <section className="rounded-[14px] border border-[#e6eaf2] bg-white px-5 py-[18px] shadow-[0px_6px_16px_0px_rgba(13,26,51,0.05)] dark:border-[#253b5c] dark:bg-[#0e1726]">
-                <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-[16px] font-bold text-[#0e1726] dark:text-white-light">OAuth Connection</h2>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p className="text-[12px] font-semibold text-[#888ea8]">Motive connection</p>
+                        <p className="text-[15px] font-bold text-[#0e1726] dark:text-white-light">{connection?.externalCompanyName ?? '—'}</p>
+                    </div>
                     <span
-                        className={`rounded-full px-[10px] py-1 text-[11px] font-bold ${
+                        className={`w-fit rounded-full px-[10px] py-1 text-[11px] font-bold ${
                             connection?.status === 'needs_reauth' ? 'bg-[#fff1f1] text-[#e7515a]' : connected ? 'bg-[#e3f8ee] text-[#0e9f6e]' : 'bg-[#eef1f6] text-[#6b7289]'
                         }`}
                     >
                         {connection?.status === 'needs_reauth' ? 'Needs attention' : connected ? 'Connected' : 'Not connected'}
                     </span>
-                </div>
-                <p className="mt-3 text-[12px] font-semibold text-[#888ea8]">Motive Company Name</p>
-                <p className="text-[15px] font-bold text-[#0e1726] dark:text-white-light">{connection?.externalCompanyName ?? '—'}</p>
-                <p className="mt-3 text-[12px] font-semibold text-[#888ea8]">Authorized Scopes</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                    {(scopes.length > 0 ? scopes : ['companies.read', 'vehicles.read', 'ifta_reports.trips', 'ifta_reports.summary', 'fuel_purchases.read']).map((scope) => (
-                        <span key={scope} className="rounded-full bg-[#f1f5fb] px-[10px] py-1 text-[11px] font-bold text-[#001c56] dark:bg-primary/10">
-                            {scope}
-                        </span>
-                    ))}
                 </div>
                 <div className="mt-4 flex flex-wrap gap-[10px]">
                     <button type="button" className="rounded-[8px] border border-[#d5dce8] px-4 py-[10px] text-[13px] font-bold text-[#001c56] dark:text-white-light" disabled={busy || !canManage} onClick={onConnect}>
@@ -311,6 +322,14 @@ function ConfigurationTab({
                     ) : null}
                 </div>
             </section>
+
+            <MotiveDataPermissionsCard
+                scopes={scopes}
+                connectionStatus={connection?.status ?? 'disconnected'}
+                feedStatus={feedStatus}
+                logsByFeed={logsByFeed}
+                lastCheckedAt={connection?.lastSyncedAt ?? null}
+            />
 
             <section className="rounded-[14px] border border-[#e6eaf2] bg-white px-5 py-[18px] shadow-[0px_6px_16px_0px_rgba(13,26,51,0.05)] dark:border-[#253b5c] dark:bg-[#0e1726]">
                 <h2 className="text-[16px] font-bold text-[#0e1726] dark:text-white-light">Data Sync Settings</h2>
@@ -361,7 +380,8 @@ function ConfigurationTab({
                     title="HOS Driving Periods"
                     body="Driving periods and remaining drive, shift, and cycle hours"
                     checked={settings.hos}
-                    disabled={!canManage}
+                    disabled={!canManage || !drivingPeriodsAvailable}
+                    unavailableNote={drivingPeriodsAvailable ? undefined : 'Not available from Motive yet'}
                     status={feedStatus.hos}
                     onChange={(hos) => onSettings({ ...settings, hos })}
                 />
@@ -415,6 +435,7 @@ function ToggleRow({
     body,
     checked,
     disabled,
+    unavailableNote,
     status,
     onChange,
 }: {
@@ -422,17 +443,28 @@ function ToggleRow({
     body: string;
     checked: boolean;
     disabled?: boolean;
-    status?: 'ok' | 'not_authorized' | 'error';
+    unavailableNote?: string;
+    status?: 'ok' | 'not_authorized' | 'not_in_plan' | 'error';
     onChange: (next: boolean) => void;
 }) {
+    const feedMessage = syncToggleFeedMessage(status);
     return (
         <div className="flex items-center gap-3 border-b border-[#eef1f6] py-[10px] last:border-b-0 dark:border-[#253b5c]">
             <div className="min-w-0 flex-1">
                 <p className="text-[14px] font-bold text-[#0e1726] dark:text-white-light">
                     {title}
-                    {status === 'not_authorized' ? <span className="ml-2 rounded-full bg-[#fff1f1] px-2 py-[2px] text-[10px] font-bold text-[#e7515a]">Not authorized</span> : null}
+                    {feedMessage ? (
+                        <span
+                            className={`ml-2 rounded-full px-2 py-[2px] text-[10px] font-bold ${
+                                feedMessage.tone === 'amber' ? 'bg-[#fff7e8] text-[#e2a03f]' : 'bg-[#fff1f1] text-[#e7515a]'
+                            }`}
+                        >
+                            {feedMessage.label}
+                        </span>
+                    ) : null}
                 </p>
                 <p className="text-[12px] text-[#888ea8]">{body}</p>
+                {unavailableNote ? <p className="mt-1 text-[11px] font-semibold text-[#888ea8]">{unavailableNote}</p> : null}
             </div>
             <button
                 type="button"

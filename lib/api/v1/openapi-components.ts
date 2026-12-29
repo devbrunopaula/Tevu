@@ -231,6 +231,26 @@ export const openApiComponents = {
                 company_name: { type: ['string', 'null'] },
                 scopes: { type: 'array', items: { type: 'string' } },
                 last_synced_at: { type: ['string', 'null'], format: 'date-time' },
+                feed_status: {
+                    type: 'object',
+                    description: 'Motive only. Raw per-feed sync result (ok, not_in_plan, not_authorized, error).',
+                    additionalProperties: { type: 'string' },
+                },
+                motive_data_feeds: {
+                    type: 'object',
+                    description: 'Motive only. Plain-English permission row status for trucks, locations, ifta, fuel, drivers_hos, and inspections.',
+                    additionalProperties: {
+                        type: 'object',
+                        properties: {
+                            display_status: {
+                                type: 'string',
+                                enum: ['syncing', 'waiting_for_data', 'not_in_plan', 'needs_reconnect'],
+                            },
+                            last_synced_at: { type: ['string', 'null'], format: 'date-time' },
+                            records_upserted: { type: ['integer', 'null'] },
+                        },
+                    },
+                },
             },
         },
         IntegrationList: {
