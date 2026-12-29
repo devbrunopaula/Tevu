@@ -5,7 +5,9 @@ import { parseOperatingMode } from '@/lib/integrations/operating-mode';
 import { visibleIntegrations } from '@/lib/integrations/registry';
 import { listDriverHos, listTruckPositions } from '@/lib/integrations/motive/live';
 import { buildMotiveFeedStatusPayload } from '@/lib/integrations/motive/permissions';
-import { listLatestIntegrationSyncLogs, listPublicIntegrations } from '@/lib/integrations/store';
+import { buildQuickBooksFeedStatusPayload } from '@/lib/integrations/quickbooks/permissions';
+import { parseQuickBooksSyncSettings } from '@/lib/integrations/quickbooks/settings';
+import { listLatestIntegrationSyncLogs, listPublicIntegrations, readQuickBooksSyncSettingsRaw } from '@/lib/integrations/store';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 
 export async function handleListIntegrations(request: Request, store: ApiV1Store, now = new Date()) {
@@ -56,6 +58,46 @@ export async function handleGetIntegration(request: Request, store: ApiV1Store, 
     const match = body.data?.find((row) => row.slug === slug);
     if (!match) {
         return Response.json({ error: { code: 'not_found', message: 'Integration not found.' } }, { status: 404 });
+    }
+    if (slug === 'quickbooks') {
+        let connections: Awaited<ReturnType<typeof listPublicIntegrations>> = [];
+        try {
+            connections = await listPublicIntegrations(auth.tenantId);
+        } catch {
+            return completeGuarded(request, store, auth, apiError(503, 'unavailable', 'Integrations are temporarily unavailable.'), now);
+        }
+        const connection = connections.find((row) => row.provider === 'quickbooks');
+        const settings = parseQuickBooksSyncSettings(await readQuickBooksSyncSettingsRaw(auth.tenantId).catch(() => null));
+        if (!connection) {
+            return completeGuarded(
+                request,
+                store,
+                auth,
+                Response.json({ data: { ...match, mappings: settings.mappings, webhook_url: '/api/integrations/quickbooks/webhook' } }),
+                now,
+            );
+        }
+        let logsByFeed: Awaited<ReturnType<typeof listLatestIntegrationSyncLogs>> = {};
+        try {
+            logsByFeed = await listLatestIntegrationSyncLogs(auth.tenantId, connection.id);
+        } catch {
+            logsByFeed = {};
+        }
+        const logSnapshots = Object.fromEntries(
+            Object.entries(logsByFeed).map(([feed, row]) => [feed, { status: row.status, recordsUpserted: row.recordsUpserted, finishedAt: row.finishedAt }]),
+        );
+        const data = {
+            ...match,
+            feed_status: connection.feedStatus,
+            mappings: settings.mappings,
+            webhook_url: '/api/integrations/quickbooks/webhook',
+            quickbooks_data_feeds: buildQuickBooksFeedStatusPayload({
+                connectionStatus: connection.status,
+                feedStatus: connection.feedStatus,
+                logsByFeed: logSnapshots,
+            }),
+        };
+        return completeGuarded(request, store, auth, Response.json({ data }), now);
     }
     if (slug !== 'motive') {
         return completeGuarded(request, store, auth, Response.json({ data: match }), now);

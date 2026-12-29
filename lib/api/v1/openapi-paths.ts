@@ -1133,7 +1133,8 @@ export const openApiPaths = {
             tags: ['Integrations'],
             operationId: 'getIntegration',
             summary: 'Get integration',
-            description: 'One marketplace app and its connection status. Requires `integrations:read`.',
+            description:
+                'One marketplace app and its connection status. For QuickBooks, also returns feed_status, account mappings, webhook_url, and quickbooks_data_feeds. Requires `integrations:read`.',
             'x-status': 'live',
             parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
             responses: {

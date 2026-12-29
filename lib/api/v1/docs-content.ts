@@ -615,11 +615,23 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
                 path: '/integrations/{slug}',
                 title: 'Get integration',
                 description:
-                    'One marketplace app and its connection status. For Motive, also returns feed_status and motive_data_feeds with plain-English permission row status.',
+                    'One marketplace app and its connection status. For Motive, also returns feed_status and motive_data_feeds. For QuickBooks, also returns feed_status, mappings, webhook_url, and quickbooks_data_feeds.',
                 status: 'live',
                 scope: 'integrations:read',
                 responseSchema: 'Integration',
-                examples: ex('GET', '/integrations/motive'),
+                examples: ex('GET', '/integrations/quickbooks'),
+            },
+            {
+                id: 'integrations-quickbooks',
+                method: 'GET',
+                path: '/integrations/quickbooks',
+                title: 'Get QuickBooks integration',
+                description:
+                    'QuickBooks connection status, feed_status, account mappings, and webhook_url. Intuit posts Invoice and Payment changes to /api/integrations/quickbooks/webhook. When a verifier token is set, Tevu checks the intuit-signature HMAC-SHA256 header. Requires `integrations:read`.',
+                status: 'live',
+                scope: 'integrations:read',
+                responseSchema: 'Integration',
+                examples: ex('GET', '/integrations/quickbooks'),
             },
             {
                 id: 'integrations-motive-locations',
