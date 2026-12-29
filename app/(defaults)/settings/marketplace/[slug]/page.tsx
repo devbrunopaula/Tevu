@@ -3,7 +3,7 @@ import { requireAccess } from '@/lib/auth/session';
 import { loadOperatingMode } from '@/lib/integrations/access';
 import { motiveIsConfigured } from '@/lib/integrations/motive/config';
 import { canManageIntegrations, canOpenIntegration, integrationBySlug } from '@/lib/integrations/registry';
-import { getPublicIntegration } from '@/lib/integrations/store';
+import { getPublicIntegration, listLatestIntegrationSyncLogs } from '@/lib/integrations/store';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 import type { MotiveReviewRow } from '@/components/settings/marketplace/motive-needs-review';
 import type { Metadata } from 'next';
@@ -33,7 +33,15 @@ export default async function SettingsMarketplaceDetailPage({ params }: { params
     } catch {
         connection = null;
     }
+    let syncLogsByFeed: Awaited<ReturnType<typeof listLatestIntegrationSyncLogs>> = {};
     let reviews: MotiveReviewRow[] = [];
+    if (params.slug === 'motive' && connection?.id) {
+        try {
+            syncLogsByFeed = await listLatestIntegrationSyncLogs(access.tenant.id, connection.id);
+        } catch {
+            syncLogsByFeed = {};
+        }
+    }
     try {
         const admin = createServiceRoleClient();
         const { data } = await admin
@@ -56,7 +64,13 @@ export default async function SettingsMarketplaceDetailPage({ params }: { params
     return (
         <div className="min-w-0 max-w-full">
             <Suspense fallback={null}>
-                <MotiveDetail connection={connection} canManage={canManageIntegrations(access.role)} motiveConfigured={motiveIsConfigured()} reviews={reviews} />
+                <MotiveDetail
+                    connection={connection}
+                    canManage={canManageIntegrations(access.role)}
+                    motiveConfigured={motiveIsConfigured()}
+                    reviews={reviews}
+                    syncLogsByFeed={syncLogsByFeed}
+                />
             </Suspense>
         </div>
     );

@@ -253,12 +253,49 @@ export async function releaseMotiveSyncLock(tenantId: string): Promise<void> {
     await admin.from('tenant_integrations').update({ sync_lock_until: null }).eq('tenant_id', tenantId).eq('provider', 'motive');
 }
 
+export type IntegrationSyncLogSnapshot = {
+    feed: string;
+    status: string;
+    recordsUpserted: number;
+    finishedAt: string | null;
+    error: string | null;
+};
+
+export async function listLatestIntegrationSyncLogs(tenantId: string, integrationId: string): Promise<Record<string, IntegrationSyncLogSnapshot>> {
+    const admin = createServiceRoleClient();
+    const { data, error } = await admin
+        .from('integration_sync_logs')
+        .select('feed, status, records_upserted, finished_at, error, started_at')
+        .eq('tenant_id', tenantId)
+        .eq('integration_id', integrationId)
+        .order('started_at', { ascending: false })
+        .limit(48);
+    if (error) {
+        throw error;
+    }
+    const out: Record<string, IntegrationSyncLogSnapshot> = {};
+    for (const row of data ?? []) {
+        const feed = String((row as { feed: string }).feed);
+        if (out[feed]) {
+            continue;
+        }
+        out[feed] = {
+            feed,
+            status: String((row as { status: string }).status),
+            recordsUpserted: Number((row as { records_upserted?: number }).records_upserted ?? 0),
+            finishedAt: typeof (row as { finished_at?: unknown }).finished_at === 'string' ? (row as { finished_at: string }).finished_at : null,
+            error: typeof (row as { error?: unknown }).error === 'string' ? (row as { error: string }).error : null,
+        };
+    }
+    return out;
+}
+
 export async function writeSyncLog(input: {
     tenantId: string;
     integrationId: string;
     provider: string;
     feed: string;
-    status: 'running' | 'success' | 'error' | 'unauthorized';
+    status: 'running' | 'success' | 'error' | 'unauthorized' | 'not_in_plan';
     recordsUpserted?: number;
     error?: string | null;
     startedAt: string;

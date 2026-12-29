@@ -4,7 +4,8 @@ import type { ApiV1Store } from '@/lib/api/v1/store';
 import { parseOperatingMode } from '@/lib/integrations/operating-mode';
 import { visibleIntegrations } from '@/lib/integrations/registry';
 import { listDriverHos, listTruckPositions } from '@/lib/integrations/motive/live';
-import { listPublicIntegrations } from '@/lib/integrations/store';
+import { buildMotiveFeedStatusPayload } from '@/lib/integrations/motive/permissions';
+import { listLatestIntegrationSyncLogs, listPublicIntegrations } from '@/lib/integrations/store';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 
 export async function handleListIntegrations(request: Request, store: ApiV1Store, now = new Date()) {
@@ -43,16 +44,55 @@ export async function handleListIntegrations(request: Request, store: ApiV1Store
 }
 
 export async function handleGetIntegration(request: Request, store: ApiV1Store, slug: string, now = new Date()) {
+    const auth = await guardApiRequest(request, store, 'integrations:read', now);
+    if (!auth.ok) {
+        return auth.response;
+    }
     const listed = await handleListIntegrations(request, store, now);
     if (!listed.ok) {
         return listed;
     }
-    const body = (await listed.clone().json()) as { data?: Array<{ slug: string }> };
+    const body = (await listed.clone().json()) as { data?: Array<Record<string, unknown>> };
     const match = body.data?.find((row) => row.slug === slug);
     if (!match) {
         return Response.json({ error: { code: 'not_found', message: 'Integration not found.' } }, { status: 404 });
     }
-    return Response.json({ data: match });
+    if (slug !== 'motive') {
+        return completeGuarded(request, store, auth, Response.json({ data: match }), now);
+    }
+    let connections: Awaited<ReturnType<typeof listPublicIntegrations>> = [];
+    try {
+        connections = await listPublicIntegrations(auth.tenantId);
+    } catch {
+        return completeGuarded(request, store, auth, apiError(503, 'unavailable', 'Integrations are temporarily unavailable.'), now);
+    }
+    const connection = connections.find((row) => row.provider === 'motive');
+    if (!connection) {
+        return completeGuarded(request, store, auth, Response.json({ data: match }), now);
+    }
+    let logsByFeed: Awaited<ReturnType<typeof listLatestIntegrationSyncLogs>> = {};
+    try {
+        logsByFeed = await listLatestIntegrationSyncLogs(auth.tenantId, connection.id);
+    } catch {
+        logsByFeed = {};
+    }
+    const logSnapshots = Object.fromEntries(
+        Object.entries(logsByFeed).map(([feed, row]) => [
+            feed,
+            { status: row.status, recordsUpserted: row.recordsUpserted, finishedAt: row.finishedAt },
+        ]),
+    );
+    const data = {
+        ...match,
+        feed_status: connection.feedStatus,
+        motive_data_feeds: buildMotiveFeedStatusPayload({
+            scopes: connection.scopes,
+            connectionStatus: connection.status,
+            feedStatus: connection.feedStatus,
+            logsByFeed: logSnapshots,
+        }),
+    };
+    return completeGuarded(request, store, auth, Response.json({ data }), now);
 }
 
 async function requireOwnAuthority(request: Request, store: ApiV1Store, now: Date) {

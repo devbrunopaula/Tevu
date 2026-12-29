@@ -3,7 +3,7 @@ import { matchMotiveDriver, matchMotiveTruck } from '@/lib/integrations/motive/m
 import { loadReadyForEldMiles, milesFromEldPoints } from '@/lib/integrations/motive/load-miles';
 import { allocateIftaTrips } from '@/lib/ifta/allocate';
 import { motiveWebhookRegistrationUrl } from '@/lib/integrations/motive/webhooks';
-import { markMotiveNeedsReauth } from '@/lib/integrations/store';
+import { classifyMotiveFeedFailure } from '@/lib/integrations/motive/permissions';
 import { fuelPurchaseMatches } from '@/lib/integrations/motive/fuel-dedupe';
 import { iftaConflictKey, logMotiveMerge, sameCalendarDay } from '@/lib/integrations/motive/merge';
 import { iftaBackfillWindow } from '@/lib/ifta/quarters';
@@ -1053,14 +1053,6 @@ async function syncFaults(tenantId: string, accessToken: string, updatedAfter: s
     return upserted;
 }
 
-function isUnauthorized(error: unknown): boolean {
-    return error instanceof MotiveApiError && (error.code === 'not_authorized' || error.status === 403);
-}
-
-function isTokenRejected(error: unknown): boolean {
-    return error instanceof MotiveApiError && (error.code === 'unauthorized' || error.status === 401);
-}
-
 export async function runMotiveSync(
     tenantId: string,
     options: { scope?: MotiveSyncScope; scheduled?: boolean } = {},
@@ -1119,25 +1111,21 @@ export async function runMotiveSync(
                     finishedAt: new Date().toISOString(),
                 });
             } catch (error) {
-                const unauthorized = isUnauthorized(error);
-                const message = unauthorized ? 'Not authorized' : error instanceof Error ? error.message : 'Sync failed.';
-                feedStatus[feed] = unauthorized ? 'not_authorized' : 'error';
+                const failure = classifyMotiveFeedFailure(error, integration.scopes, feed);
+                feedStatus[feed] = failure.feedStatus;
                 await writeSyncLog({
                     id: logId,
                     tenantId,
                     integrationId: integration.id,
                     provider: 'motive',
                     feed,
-                    status: unauthorized ? 'unauthorized' : 'error',
-                    error: message.slice(0, 2000),
+                    status: failure.logStatus,
+                    error: failure.message.slice(0, 2000),
                     startedAt,
                     finishedAt: new Date().toISOString(),
                 });
-                if (isTokenRejected(error)) {
-                    await markMotiveNeedsReauth(tenantId);
-                    throw new MotiveReauthError();
-                }
-                if (!unauthorized) {
+                const planOrScope = failure.feedStatus === 'not_in_plan' || failure.feedStatus === 'not_authorized';
+                if (!planOrScope) {
                     throw error;
                 }
             }

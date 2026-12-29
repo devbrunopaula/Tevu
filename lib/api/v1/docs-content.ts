@@ -614,7 +614,8 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
                 method: 'GET',
                 path: '/integrations/{slug}',
                 title: 'Get integration',
-                description: 'One marketplace app and its connection status.',
+                description:
+                    'One marketplace app and its connection status. For Motive, also returns feed_status and motive_data_feeds with plain-English permission row status.',
                 status: 'live',
                 scope: 'integrations:read',
                 responseSchema: 'Integration',

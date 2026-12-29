@@ -195,12 +195,28 @@ test('playwright: marketplace catalog and Motive pages at desktop and mobile', a
         status: 'connected',
         externalCompanyId: '42',
         externalCompanyName: 'Demo Fleet',
-        scopes: ['companies.read', 'vehicles.read', 'ifta_reports.trips', 'ifta_reports.summary', 'fuel_purchases.read'],
+        scopes: [
+            'companies.read',
+            'vehicles.read',
+            'locations.vehicle_locations_list',
+            'ifta_reports.trips',
+            'ifta_reports.summary',
+            'fuel_purchases.read',
+            'users.read',
+            'hos_logs.available_time',
+            'inspection_reports.read',
+            'fault_codes.read',
+        ],
         tokenExpiresAt: null,
         syncSettings: DEFAULT_MOTIVE_SYNC_SETTINGS,
-        lastSyncedAt: '2026-12-28T18:04:00.000Z',
+        lastSyncedAt: '2026-12-29T14:04:00.000Z',
         connectedBy: '00000000-0000-4000-8000-0000000000a1',
-        feedStatus: { hos: 'not_authorized' },
+        feedStatus: { vehicles: 'ok', ifta: 'not_in_plan' },
+    };
+    const syncLogsByFeed = {
+        vehicles: { feed: 'vehicles', status: 'success', recordsUpserted: 1, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
+        locations: { feed: 'locations', status: 'success', recordsUpserted: 0, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
+        ifta: { feed: 'ifta', status: 'not_in_plan', recordsUpserted: 0, finishedAt: '2026-12-29T14:04:00.000Z', error: 'Not included in your Motive plan' },
     };
 
     const pages = [
@@ -236,7 +252,27 @@ test('playwright: marketplace catalog and Motive pages at desktop and mobile', a
             width: 1440,
             height: 1600,
             html: renderMarketplace(
-                createElement(MotiveDetail, { connection: connected, canManage: true, motiveConfigured: true }),
+                createElement(MotiveDetail, {
+                    connection: connected,
+                    canManage: true,
+                    motiveConfigured: true,
+                    syncLogsByFeed,
+                }),
+                '/settings/marketplace/motive',
+                'tab=configuration',
+            ),
+        },
+        {
+            name: 'motive-configuration-connected-390',
+            width: 390,
+            height: 1200,
+            html: renderMarketplace(
+                createElement(MotiveDetail, {
+                    connection: connected,
+                    canManage: true,
+                    motiveConfigured: true,
+                    syncLogsByFeed,
+                }),
                 '/settings/marketplace/motive',
                 'tab=configuration',
             ),
@@ -260,11 +296,13 @@ test('playwright: marketplace catalog and Motive pages at desktop and mobile', a
             } else {
                 assert.match(await page.locator('[data-motive-detail]').innerText(), /Motive/);
             }
-            if (shot.name === 'motive-configuration-connected-1440') {
-                const text = await page.locator('[data-motive-detail]').innerText();
-                assert.match(text, /Live Vehicle Locations/);
-                assert.match(text, /Not authorized/);
-                assert.match(text, /Scheduled/);
+            if (shot.name.startsWith('motive-configuration-connected')) {
+                const text = await page.locator('[data-motive-data-permissions]').innerText();
+                assert.match(text, /What Tevu receives from Motive/);
+                assert.match(text, /Read-only access/);
+                assert.match(text, /Not included in your Motive plan/);
+                assert.match(text, /Waiting for data/);
+                assert.doesNotMatch(text, /Not authorized/i);
             }
             await page.screenshot({ path: path.join(artifactDir, `${shot.name}.png`), fullPage: true });
             await page.close();

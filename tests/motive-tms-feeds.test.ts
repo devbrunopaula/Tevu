@@ -139,6 +139,7 @@ test('Motive TMS feed migration isolates tenants and hides leased-on rows', asyn
         await db.exec(read('supabase/migrations/20271229160000_motive_match_and_load_miles.sql'));
         await db.exec(read('supabase/migrations/20271229160000_motive_match_and_load_miles.sql'));
         await db.exec(read('supabase/tests/rls_motive_match.sql'));
+        await db.exec(read('supabase/migrations/20271229170000_motive_sync_not_in_plan.sql'));
     } finally {
         await db.close();
     }
@@ -318,7 +319,7 @@ test('playwright: IFTA and Fuel pages show the Motive badge and locked state', a
             marker: '[data-ifta-workspace="report"]',
         },
         {
-            name: 'fuel-log-motive-locked-1440',
+            name: 'fuel-list-motive-badge-1440',
             html: renderPage(
                 createElement(FuelScreen, {
                     snapshot,
@@ -343,6 +344,33 @@ test('playwright: IFTA and Fuel pages show the Motive badge and locked state', a
             ),
             marker: '[data-fuel-log]',
         },
+        {
+            name: 'fuel-list-motive-badge-390',
+            html: renderPage(
+                createElement(FuelScreen, {
+                    snapshot,
+                    fuelLocked: false,
+                    iftaLocked: false,
+                    fuelRows: [
+                        {
+                            id: 'fuel-1',
+                            purchasedAt: '2026-12-20T15:00:00.000Z',
+                            gallons: 80,
+                            totalCents: 32000,
+                            jurisdiction: 'TX',
+                            vendor: 'Pilot',
+                            stationCity: 'Dallas',
+                            odometer: 412880,
+                            source: 'motive',
+                            notes: null,
+                        },
+                    ],
+                }),
+                '/fuel',
+            ),
+            marker: '[data-fuel-log]',
+            width: 390,
+        },
     ] as const;
 
     const browser = await chromium.launch();
@@ -354,12 +382,15 @@ test('playwright: IFTA and Fuel pages show the Motive badge and locked state', a
                 htmlPath,
                 `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><style>${css}</style></head><body class="bg-[#fafafa] p-6">${shot.html}</body></html>`,
             );
-            const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+            const page = await browser.newPage({ viewport: { width: shot.width ?? 1440, height: 900 } });
             await page.goto(`file://${htmlPath}`);
             const text = await page.locator(shot.marker).innerText();
             assert.match(text, /Synced from Motive/);
-            assert.match(text, /Synced automatically from Motive/);
-            if (shot.name.startsWith('fuel')) {
+            if (shot.name === 'ifta-report-motive-locked-1440') {
+                assert.match(text, /Synced automatically from Motive/);
+            }
+            if (shot.name === 'fuel-list-motive-badge-1440') {
+                assert.match(text, /Synced automatically from Motive/);
                 assert.equal(await page.locator('button:has-text("Add fuel")').isDisabled(), true);
             }
             await page.screenshot({ path: path.join(artifactDir, `${shot.name}.png`), fullPage: true });

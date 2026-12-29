@@ -40,7 +40,9 @@ export function parseMotiveSyncSettings(value: unknown): MotiveSyncSettings {
     };
 }
 
-export type MotiveFeedStatus = Record<string, 'ok' | 'not_authorized' | 'error'>;
+export type MotiveFeedStatusValue = 'ok' | 'not_authorized' | 'not_in_plan' | 'error';
+
+export type MotiveFeedStatus = Record<string, MotiveFeedStatusValue>;
 
 export function parseMotiveFeedStatus(value: unknown): MotiveFeedStatus {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -48,7 +50,7 @@ export function parseMotiveFeedStatus(value: unknown): MotiveFeedStatus {
     }
     const out: MotiveFeedStatus = {};
     for (const [key, status] of Object.entries(value as Record<string, unknown>)) {
-        if (status === 'ok' || status === 'not_authorized' || status === 'error') {
+        if (status === 'ok' || status === 'not_authorized' || status === 'not_in_plan' || status === 'error') {
             out[key] = status;
         }
     }
