@@ -2,7 +2,7 @@ import type { MotiveFeedStatus } from '@/lib/integrations/sync-settings';
 
 export type QuickBooksFeedId = 'customers_invoices' | 'payments' | 'fuel_expenses' | 'settlements' | 'accounts' | 'documents' | 'classes';
 
-export type QuickBooksDisplayStatus = 'syncing' | 'waiting_for_data' | 'needs_attention' | 'not_in_plan';
+export type QuickBooksDisplayStatus = 'syncing' | 'synced' | 'waiting_for_data' | 'needs_attention' | 'not_in_plan';
 
 export type QuickBooksFeedRow = {
     id: QuickBooksFeedId;
@@ -62,18 +62,22 @@ export function displayStatusForFeed(input: {
     feedStatus?: string;
     logStatus?: string;
     recordsUpserted?: number;
+    syncRunning?: boolean;
 }): { displayStatus: QuickBooksDisplayStatus; statusLabel: string } {
+    if (input.syncRunning || input.logStatus === 'running') {
+        return { displayStatus: 'syncing', statusLabel: 'Syncing' };
+    }
     if (input.connectionStatus === 'needs_reauth' || input.feedStatus === 'error' || input.logStatus === 'error') {
         return { displayStatus: 'needs_attention', statusLabel: 'Needs attention' };
     }
     if (input.feedStatus === 'not_in_plan' || input.logStatus === 'not_in_plan') {
         return { displayStatus: 'not_in_plan', statusLabel: 'Not included in your QuickBooks plan' };
     }
-    if (input.feedStatus === 'ok' && (input.recordsUpserted ?? 0) > 0) {
-        return { displayStatus: 'syncing', statusLabel: 'Syncing' };
-    }
-    if (input.feedStatus === 'ok') {
-        return { displayStatus: 'syncing', statusLabel: 'Syncing' };
+    if (input.feedStatus === 'ok' || input.logStatus === 'success') {
+        if ((input.recordsUpserted ?? 0) > 0) {
+            return { displayStatus: 'synced', statusLabel: 'Synced' };
+        }
+        return { displayStatus: 'waiting_for_data', statusLabel: 'Waiting for data' };
     }
     return { displayStatus: 'waiting_for_data', statusLabel: 'Waiting for data' };
 }
@@ -82,6 +86,8 @@ export function buildQuickBooksFeedRows(input: {
     connectionStatus: string;
     feedStatus: MotiveFeedStatus;
     logsByFeed: Record<string, { status: string; recordsUpserted: number; finishedAt: string | null } | undefined>;
+    lastSyncedAt?: string | null;
+    syncRunning?: boolean;
 }): QuickBooksFeedRow[] {
     return FEEDS.map((feed) => {
         const log = input.logsByFeed[feed.id];
@@ -90,11 +96,12 @@ export function buildQuickBooksFeedRows(input: {
             feedStatus: input.feedStatus[feed.id],
             logStatus: log?.status,
             recordsUpserted: log?.recordsUpserted,
+            syncRunning: input.syncRunning,
         });
         return {
             ...feed,
             ...status,
-            lastSyncedLabel: lastSyncedLabel(log?.finishedAt ?? null),
+            lastSyncedLabel: lastSyncedLabel(log?.finishedAt ?? input.lastSyncedAt ?? null),
         };
     });
 }
@@ -103,6 +110,8 @@ export function buildQuickBooksFeedStatusPayload(input: {
     connectionStatus: string;
     feedStatus: MotiveFeedStatus;
     logsByFeed: Record<string, { status: string; recordsUpserted: number; finishedAt: string | null } | undefined>;
+    lastSyncedAt?: string | null;
+    syncRunning?: boolean;
 }): Record<string, { display_status: QuickBooksDisplayStatus; last_synced_at: string | null; records_upserted: number | null }> {
     const rows = buildQuickBooksFeedRows(input);
     const out: Record<string, { display_status: QuickBooksDisplayStatus; last_synced_at: string | null; records_upserted: number | null }> = {};
@@ -110,7 +119,7 @@ export function buildQuickBooksFeedStatusPayload(input: {
         const log = input.logsByFeed[row.id];
         out[row.id] = {
             display_status: row.displayStatus,
-            last_synced_at: log?.finishedAt ?? null,
+            last_synced_at: log?.finishedAt ?? input.lastSyncedAt ?? null,
             records_upserted: log?.recordsUpserted ?? null,
         };
     }

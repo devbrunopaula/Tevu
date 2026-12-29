@@ -2,18 +2,21 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from '@/lib/ui/toast';
 import type { TenantIntegrationPublic } from '@/lib/integrations/store';
 import type { IntegrationSyncLogSnapshot } from '@/lib/integrations/store';
 import {
+    accountOptionLabel,
+    applySuggestedMappings,
     DEFAULT_QUICKBOOKS_SYNC_SETTINGS,
+    uniqueQuickBooksAccounts,
     type QuickBooksAccountMappings,
     type QuickBooksSyncSettings,
 } from '@/lib/integrations/quickbooks/settings';
 import { QuickBooksFeedCard } from '@/components/settings/marketplace/quickbooks-feed-card';
 
-export type QuickBooksAccountOption = { qboId: string; name: string };
+export type QuickBooksAccountOption = { qboId: string; name: string; accountType?: string | null; accountSubType?: string | null };
 export type QuickBooksReviewRow = {
     id: string;
     label: string;
@@ -30,6 +33,11 @@ export type QuickBooksHistoryRow = {
     amountCents: number | null;
 };
 
+const EMPTY_ACCOUNTS: QuickBooksAccountOption[] = [];
+const EMPTY_REVIEWS: QuickBooksReviewRow[] = [];
+const EMPTY_HISTORY: QuickBooksHistoryRow[] = [];
+const EMPTY_LOGS: Record<string, IntegrationSyncLogSnapshot> = {};
+
 type QuickBooksDetailProps = {
     connection: TenantIntegrationPublic | null;
     canManage: boolean;
@@ -39,6 +47,7 @@ type QuickBooksDetailProps = {
     reviews?: QuickBooksReviewRow[];
     history?: QuickBooksHistoryRow[];
     syncLogsByFeed?: Record<string, IntegrationSyncLogSnapshot>;
+    syncRunning?: boolean;
 };
 
 function formatSyncedAt(value: string | null): string {
@@ -72,17 +81,128 @@ export function QuickBooksDetail({
     canManage,
     quickbooksConfigured,
     settings: initialSettings,
-    accounts = [],
-    reviews = [],
-    history = [],
-    syncLogsByFeed = {},
+    accounts = EMPTY_ACCOUNTS,
+    reviews = EMPTY_REVIEWS,
+    history = EMPTY_HISTORY,
+    syncLogsByFeed = EMPTY_LOGS,
+    syncRunning: initialSyncRunning = false,
 }: QuickBooksDetailProps) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const tab = searchParams.get('tab') === 'configuration' ? 'configuration' : 'overview';
-    const connected = connection?.status === 'connected' || connection?.status === 'needs_reauth';
-    const [settings, setSettings] = useState<QuickBooksSyncSettings>(initialSettings ?? DEFAULT_QUICKBOOKS_SYNC_SETTINGS);
+    const uniqueAccounts = uniqueQuickBooksAccounts(accounts);
+    const suggestedSettings = initialSettings
+        ? { ...initialSettings, mappings: applySuggestedMappings(initialSettings.mappings, uniqueAccounts) }
+        : DEFAULT_QUICKBOOKS_SYNC_SETTINGS;
+    const [settings, setSettings] = useState<QuickBooksSyncSettings>(suggestedSettings);
     const [busy, setBusy] = useState(false);
+    const [syncing, setSyncing] = useState(initialSyncRunning);
+    const [liveConnection, setLiveConnection] = useState(connection);
+    const [liveReviews, setLiveReviews] = useState(reviews);
+    const [liveHistory, setLiveHistory] = useState(history);
+    const [liveLogs, setLiveLogs] = useState(syncLogsByFeed);
+    const [liveAccounts, setLiveAccounts] = useState(uniqueAccounts);
+    const pollRef = useRef<number | null>(null);
+    const viewConnection = liveConnection ?? connection;
+    const connected = viewConnection?.status === 'connected' || viewConnection?.status === 'needs_reauth';
+
+    useEffect(() => {
+        setLiveConnection(connection);
+        setLiveReviews(reviews);
+        setLiveHistory(history);
+        setLiveLogs(syncLogsByFeed);
+        setLiveAccounts(uniqueQuickBooksAccounts(accounts));
+        if (initialSettings) {
+            setSettings({ ...initialSettings, mappings: applySuggestedMappings(initialSettings.mappings, uniqueQuickBooksAccounts(accounts)) });
+        }
+    }, [connection, reviews, history, syncLogsByFeed, accounts, initialSettings]);
+
+    const applySnapshot = (payload: {
+        running?: boolean;
+        connection?: TenantIntegrationPublic | null;
+        settings?: QuickBooksSyncSettings;
+        accounts?: QuickBooksAccountOption[];
+        reviews?: QuickBooksReviewRow[];
+        history?: QuickBooksHistoryRow[];
+        logsByFeed?: Record<string, IntegrationSyncLogSnapshot>;
+    }) => {
+        if (payload.connection !== undefined) {
+            setLiveConnection(payload.connection);
+        }
+        if (payload.reviews) {
+            setLiveReviews(payload.reviews);
+        }
+        if (payload.history) {
+            setLiveHistory(payload.history);
+        }
+        if (payload.logsByFeed) {
+            setLiveLogs(payload.logsByFeed);
+        }
+        if (payload.accounts) {
+            setLiveAccounts(uniqueQuickBooksAccounts(payload.accounts));
+        }
+        if (payload.settings) {
+            setSettings({
+                ...payload.settings,
+                mappings: applySuggestedMappings(payload.settings.mappings, uniqueQuickBooksAccounts(payload.accounts ?? liveAccounts)),
+            });
+        }
+        setSyncing(Boolean(payload.running));
+    };
+
+    const pollStatus = async () => {
+        const response = await fetch('/api/integrations/quickbooks/sync', { method: 'GET' });
+        if (!response.ok) {
+            return null;
+        }
+        const payload = (await response.json()) as {
+            running?: boolean;
+            connection?: TenantIntegrationPublic | null;
+            settings?: QuickBooksSyncSettings;
+            accounts?: QuickBooksAccountOption[];
+            reviews?: QuickBooksReviewRow[];
+            history?: QuickBooksHistoryRow[];
+            logsByFeed?: Record<string, IntegrationSyncLogSnapshot>;
+        };
+        applySnapshot(payload);
+        return payload;
+    };
+
+    const stopPolling = () => {
+        if (pollRef.current != null) {
+            window.clearInterval(pollRef.current);
+            pollRef.current = null;
+        }
+    };
+
+    const startPolling = () => {
+        stopPolling();
+        pollRef.current = window.setInterval(() => {
+            void pollStatus();
+        }, 2000);
+    };
+
+    useEffect(() => {
+        if (!connected) {
+            return;
+        }
+        void pollStatus();
+        if (initialSyncRunning) {
+            startPolling();
+        }
+        return () => stopPolling();
+        // Poll helpers close over current state setters; mount/connection is enough.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [connected, initialSyncRunning]);
+
+    useEffect(() => {
+        if (syncing) {
+            startPolling();
+            return;
+        }
+        stopPolling();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [syncing]);
 
     useEffect(() => {
         const connectedFlag = searchParams.get('connected');
@@ -158,9 +278,21 @@ export function QuickBooksDetail({
             toast.error('Only the company owner can sync QuickBooks.');
             return;
         }
+        if (syncing) {
+            return;
+        }
         setBusy(true);
+        setSyncing(true);
+        startPolling();
         const response = await fetch('/api/integrations/quickbooks/sync', { method: 'POST' });
+        let snapshot = await pollStatus();
+        const started = Date.now();
+        while (snapshot?.running && Date.now() - started < 10 * 60 * 1000) {
+            await new Promise((resolve) => window.setTimeout(resolve, 2000));
+            snapshot = await pollStatus();
+        }
         setBusy(false);
+        setSyncing(Boolean(snapshot?.running));
         if (response.status === 409) {
             toast.error('QuickBooks needs to be reconnected.');
             router.refresh();
@@ -168,6 +300,7 @@ export function QuickBooksDetail({
         }
         if (!response.ok) {
             toast.error('Could not sync QuickBooks.');
+            router.refresh();
             return;
         }
         toast.success('QuickBooks sync finished');
@@ -195,14 +328,13 @@ export function QuickBooksDetail({
     };
 
     const logsByFeed = Object.fromEntries(
-        Object.entries(syncLogsByFeed).map(([feed, row]) => [
+        Object.entries(liveLogs).map(([feed, row]) => [
             feed,
             { status: row.status, recordsUpserted: row.recordsUpserted, finishedAt: row.finishedAt },
         ]),
     );
-
     return (
-        <div className="-mt-5 pt-[10px] sm:-mt-6 xl:-mt-6" data-quickbooks-detail>
+        <div className="-mt-5 pb-28 pr-4 pt-[10px] sm:-mt-6 sm:pr-20 xl:-mt-6" data-quickbooks-detail>
             <Link href="/settings/marketplace" className="tevu-page-back !mb-[10px]">
                 ← Back to Marketplace
             </Link>
@@ -213,7 +345,7 @@ export function QuickBooksDetail({
                     <h1 className="text-[24px] font-bold text-[#0e1726] dark:text-white-light">QuickBooks Online</h1>
                     <div className="mt-2 flex flex-wrap gap-2">
                         <span className="rounded-full bg-[#eaf3ff] px-[10px] py-1 text-[11px] font-bold text-[#2889fe]">Accounting</span>
-                        {connection?.status === 'needs_reauth' ? (
+                        {viewConnection?.status === 'needs_reauth' ? (
                             <span className="rounded-full bg-[#fff1f1] px-[10px] py-1 text-[11px] font-bold text-[#e7515a]">Needs attention</span>
                         ) : connected ? (
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e3f8ee] px-[10px] py-1 text-[11px] font-bold text-[#0e9f6e]">
@@ -224,8 +356,8 @@ export function QuickBooksDetail({
                     </div>
                 </div>
                 {connected ? (
-                    <button type="button" className="btn btn-primary" disabled={busy || !canManage} onClick={() => void syncNow()}>
-                        Sync Now
+                    <button type="button" className="btn btn-primary" disabled={busy || syncing || !canManage} onClick={() => void syncNow()}>
+                        {syncing ? 'Syncing…' : 'Sync Now'}
                     </button>
                 ) : (
                     <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void connect()}>
@@ -254,13 +386,14 @@ export function QuickBooksDetail({
             {tab === 'configuration' ? (
                 <ConfigurationTab
                     connected={connected}
-                    connection={connection}
+                    connection={viewConnection}
                     settings={settings}
-                    accounts={accounts}
+                    accounts={liveAccounts}
                     canManage={canManage}
-                    busy={busy}
-                    reviews={reviews}
-                    history={history}
+                    busy={busy || syncing}
+                    syncing={syncing}
+                    reviews={liveReviews}
+                    history={liveHistory}
                     logsByFeed={logsByFeed}
                     onSettings={setSettings}
                     onConnect={() => void connect()}
@@ -401,6 +534,7 @@ function ConfigurationTab({
     accounts,
     canManage,
     busy,
+    syncing,
     reviews,
     history,
     logsByFeed,
@@ -416,6 +550,7 @@ function ConfigurationTab({
     accounts: QuickBooksAccountOption[];
     canManage: boolean;
     busy: boolean;
+    syncing: boolean;
     reviews: QuickBooksReviewRow[];
     history: QuickBooksHistoryRow[];
     logsByFeed: Record<string, { status: string; recordsUpserted: number; finishedAt: string | null }>;
@@ -463,6 +598,7 @@ function ConfigurationTab({
                     logsByFeed={logsByFeed}
                     lastCheckedAt={connection?.lastSyncedAt ?? null}
                     scopes={connection?.scopes ?? []}
+                    syncRunning={syncing}
                 />
             ) : null}
 
@@ -533,9 +669,9 @@ function ConfigurationTab({
                             }
                         >
                             <option value="">Select an account</option>
-                            {accounts.map((account) => (
+                            {uniqueQuickBooksAccounts(accounts).map((account) => (
                                 <option key={account.qboId} value={account.qboId}>
-                                    {account.name}
+                                    {accountOptionLabel(account)}
                                 </option>
                             ))}
                         </select>

@@ -627,7 +627,7 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
                 path: '/integrations/quickbooks',
                 title: 'Get QuickBooks integration',
                 description:
-                    'QuickBooks connection status, feed_status, account mappings, and webhook_url. Intuit posts Invoice and Payment changes to /api/integrations/quickbooks/webhook. When a verifier token is set, Tevu checks the intuit-signature HMAC-SHA256 header. Requires `integrations:read`.',
+                    'QuickBooks connection status, feed_status, account mappings, webhook_url, and quickbooks_data_feeds. Each feed display_status is syncing, synced, waiting_for_data, needs_attention, or not_in_plan, with last_synced_at after a finished run. Intuit posts Invoice and Payment changes to /api/integrations/quickbooks/webhook. When a verifier token is set, Tevu checks the intuit-signature HMAC-SHA256 header. Requires `integrations:read`.',
                 status: 'live',
                 scope: 'integrations:read',
                 responseSchema: 'Integration',

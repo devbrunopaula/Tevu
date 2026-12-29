@@ -253,7 +253,7 @@ export const openApiComponents = {
                         properties: {
                             display_status: {
                                 type: 'string',
-                                enum: ['syncing', 'waiting_for_data', 'needs_attention', 'not_in_plan'],
+                                enum: ['syncing', 'synced', 'waiting_for_data', 'needs_attention', 'not_in_plan'],
                             },
                             last_synced_at: { type: ['string', 'null'], format: 'date-time' },
                             records_upserted: { type: ['integer', 'null'] },

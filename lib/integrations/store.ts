@@ -426,6 +426,18 @@ export async function releaseQuickBooksSyncLock(tenantId: string): Promise<void>
     await admin.from('tenant_integrations').update({ sync_lock_until: null }).eq('tenant_id', tenantId).eq('provider', 'quickbooks');
 }
 
+export async function isQuickBooksSyncRunning(tenantId: string): Promise<boolean> {
+    const admin = createServiceRoleClient();
+    const { data } = await admin
+        .from('tenant_integrations')
+        .select('sync_lock_until')
+        .eq('tenant_id', tenantId)
+        .eq('provider', 'quickbooks')
+        .maybeSingle();
+    const lockedUntil = data && typeof (data as { sync_lock_until?: unknown }).sync_lock_until === 'string' ? Date.parse((data as { sync_lock_until: string }).sync_lock_until) : 0;
+    return lockedUntil > Date.now();
+}
+
 export type IntegrationSyncLogSnapshot = {
     feed: string;
     status: string;

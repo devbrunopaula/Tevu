@@ -14,6 +14,13 @@ function StatusPill({ row }: { row: QuickBooksFeedRow }) {
                     {row.statusLabel}
                 </span>
             );
+        case 'synced':
+            return (
+                <span className={`${base} bg-[#e3f8ee] text-[#0e9f6e]`}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#0e9f6e]" />
+                    {row.statusLabel}
+                </span>
+            );
         case 'waiting_for_data':
             return (
                 <span className={`${base} bg-[#eef1f6] text-[#6b7289]`}>
@@ -63,17 +70,19 @@ export function QuickBooksFeedCard({
     logsByFeed,
     lastCheckedAt,
     scopes,
+    syncRunning = false,
 }: {
     connectionStatus: string;
     feedStatus: MotiveFeedStatus;
     logsByFeed: Record<string, { status: string; recordsUpserted: number; finishedAt: string | null } | undefined>;
     lastCheckedAt: string | null;
     scopes: string[];
+    syncRunning?: boolean;
 }) {
     const [technicalOpen, setTechnicalOpen] = useState(false);
     const rows = useMemo(
-        () => buildQuickBooksFeedRows({ connectionStatus, feedStatus, logsByFeed }),
-        [connectionStatus, feedStatus, logsByFeed],
+        () => buildQuickBooksFeedRows({ connectionStatus, feedStatus, logsByFeed, lastSyncedAt: lastCheckedAt, syncRunning }),
+        [connectionStatus, feedStatus, logsByFeed, lastCheckedAt, syncRunning],
     );
     const checkedLabel = lastCheckedAt
         ? new Date(lastCheckedAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
