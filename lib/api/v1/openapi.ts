@@ -47,6 +47,7 @@ export const openApiDocument = {
         { name: 'Telematics', description: 'GPS breadcrumbs from hardware trackers. **Live**', 'x-status': 'live' },
         { name: 'Settlements', description: 'Driver settlements, pay plans, and deductions. **Live**', 'x-status': 'live' },
         { name: 'Equipment', description: 'Trucks, trailers, maintenance logs, PM schedules, and DVIR inspections. **Live**', 'x-status': 'live' },
+        { name: 'Integrations', description: 'Marketplace connection status for the company. Tokens are never returned. **Live**', 'x-status': 'live' },
         { name: 'Webhooks', description: 'Signed outbound event delivery. **Planned**', 'x-status': 'planned' },
     ],
     components: openApiComponents,

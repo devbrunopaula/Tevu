@@ -545,8 +545,8 @@ export const openApiPaths = {
             tags: ['IFTA'],
             operationId: 'listIftaReports',
             summary: 'List IFTA reports',
-            description: 'Quarterly IFTA report summaries. Requires `ifta:read`.',
-            'x-status': 'planned',
+            description: 'Quarterly IFTA report summaries from synced trips and fuel. Requires `ifta:read` and own-authority operating mode.',
+            'x-status': 'live',
             responses: {
                 '200': {
                     description: 'Reports.',
@@ -567,8 +567,8 @@ export const openApiPaths = {
             tags: ['IFTA'],
             operationId: 'getIftaReport',
             summary: 'Get IFTA report',
-            description: 'Detailed quarterly IFTA report. Requires `ifta:read`.',
-            'x-status': 'planned',
+            description: 'Detailed quarterly IFTA report with state miles, truck miles, and fuel by state. Requires `ifta:read` and own-authority operating mode.',
+            'x-status': 'live',
             parameters: [{ name: 'quarter', in: 'path', required: true, schema: { type: 'string', pattern: '^\\d{4}-Q[1-4]$' } }],
             responses: {
                 '200': {
@@ -576,6 +576,16 @@ export const openApiPaths = {
                     content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/IftaReport' } } } } },
                 },
             },
+        },
+    },
+    '/fuel/purchases': {
+        get: {
+            tags: ['IFTA'],
+            operationId: 'listFuelPurchases',
+            summary: 'List fuel purchases',
+            description: 'Fuel log rows with gallons, price, state, location, and odometer. Requires `ifta:read` and own-authority operating mode.',
+            'x-status': 'live',
+            responses: { '200': { description: 'Fuel purchases.' } },
         },
     },
     '/ifta/tax-rates': {
@@ -1069,6 +1079,66 @@ export const openApiPaths = {
             parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
             responses: {
                 '200': { description: 'DVIR resolved.' },
+            },
+        },
+    },
+    '/integrations': {
+        get: {
+            tags: ['Integrations'],
+            operationId: 'listIntegrations',
+            summary: 'List integrations',
+            description:
+                'Marketplace apps and connection status for the company that owns the API key. OAuth tokens are never returned. ELD apps are omitted unless the company operating mode is own authority. Requires `integrations:read`.',
+            'x-status': 'live',
+            responses: {
+                '200': {
+                    description: 'Integrations for this company.',
+                    content: { [json]: { schema: { $ref: '#/components/schemas/IntegrationList' } } },
+                },
+            },
+        },
+    },
+    '/integrations/motive/locations': {
+        get: {
+            tags: ['Integrations'],
+            operationId: 'listMotiveLocations',
+            summary: 'List Motive truck positions',
+            description: 'Latest GPS, speed, heading, and current driver. Requires `integrations:read` and own-authority operating mode.',
+            'x-status': 'live',
+            responses: { '200': { description: 'Truck positions.' } },
+        },
+    },
+    '/integrations/motive/hos': {
+        get: {
+            tags: ['Integrations'],
+            operationId: 'listMotiveHos',
+            summary: 'List Motive HOS clocks',
+            description: 'Remaining drive, shift, and cycle hours. Requires `integrations:read` and own-authority operating mode.',
+            'x-status': 'live',
+            responses: { '200': { description: 'Driver HOS clocks.' } },
+        },
+    },
+    '/integrations/motive/drivers': {
+        get: {
+            tags: ['Integrations'],
+            operationId: 'listMotiveDrivers',
+            summary: 'List Motive driver links',
+            description: 'Motive drivers matched by email, then username or phone. Requires `integrations:read` and own-authority operating mode.',
+            'x-status': 'live',
+            responses: { '200': { description: 'Driver links.' } },
+        },
+    },
+    '/integrations/{slug}': {
+        get: {
+            tags: ['Integrations'],
+            operationId: 'getIntegration',
+            summary: 'Get integration',
+            description: 'One marketplace app and its connection status. Requires `integrations:read`.',
+            'x-status': 'live',
+            parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
+            responses: {
+                '200': { description: 'Integration status.', content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/Integration' } } } } } },
+                '404': { $ref: '#/components/responses/NotFound' },
             },
         },
     },

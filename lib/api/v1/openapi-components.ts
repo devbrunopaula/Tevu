@@ -30,6 +30,7 @@ export const openApiComponents = {
                         'equipment:write': 'Create and update equipment and maintenance',
                         'freight_intel:read': 'Read Freight Intel in-and-out and market snapshots',
                         'freight_intel:write': 'Calculate a Load Calculator verdict',
+                        'integrations:read': 'Read marketplace integration status',
                         'webhooks:manage': 'Create and delete webhooks',
                     },
                 },
@@ -51,6 +52,7 @@ export const openApiComponents = {
                         'equipment:write': 'Create and update equipment and maintenance',
                         'freight_intel:read': 'Read Freight Intel snapshots',
                         'freight_intel:write': 'Calculate Freight Intel verdicts',
+                        'integrations:read': 'Read marketplace integration status',
                         'webhooks:manage': 'Manage webhooks',
                     },
                 },
@@ -216,6 +218,26 @@ export const openApiComponents = {
             required: ['data'],
             properties: {
                 data: { type: 'array', items: { $ref: '#/components/schemas/Document' } },
+            },
+        },
+        Integration: {
+            type: 'object',
+            properties: {
+                slug: { type: 'string' },
+                name: { type: 'string' },
+                category: { type: 'string' },
+                availability: { type: 'string', enum: ['available', 'coming_soon'] },
+                status: { type: 'string' },
+                company_name: { type: ['string', 'null'] },
+                scopes: { type: 'array', items: { type: 'string' } },
+                last_synced_at: { type: ['string', 'null'], format: 'date-time' },
+            },
+        },
+        IntegrationList: {
+            type: 'object',
+            required: ['data'],
+            properties: {
+                data: { type: 'array', items: { $ref: '#/components/schemas/Integration' } },
             },
         },
         CostProfile: {

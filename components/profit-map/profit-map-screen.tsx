@@ -1,5 +1,6 @@
 'use client';
 
+import { TruckPositionList } from '@/components/integrations/motive-live-panels';
 import { ProfitMapTabs } from '@/components/profit-map/profit-map-tabs';
 import { ProfitTrendChart } from '@/components/profit-map/profit-trend-chart';
 import IconCalendar from '@/components/icon/icon-calendar';
@@ -39,6 +40,7 @@ type ProfitMapScreenProps = {
     costProfile: CostProfileRecord;
     costProfileSaved: boolean;
     intelNav?: boolean;
+    truckPositions?: import('@/lib/integrations/motive/live').TruckPosition[];
 };
 
 const PROFIT_MAP_METRIC_ORDER: ProfitMapMetric[] = ['net_profit', 'rpm', 'load_count'];
@@ -50,7 +52,7 @@ const TONE_BADGE: Record<ProfitMapTone, string> = {
     empty: 'bg-[#94a3b8]',
 };
 
-export function ProfitMapScreen({ initialSnapshot, loads, costProfile, costProfileSaved, intelNav = false }: ProfitMapScreenProps) {
+export function ProfitMapScreen({ initialSnapshot, loads, costProfile, costProfileSaved, intelNav = false, truckPositions = [] }: ProfitMapScreenProps) {
     const [query, setQuery] = useState<ProfitMapQuery>(initialSnapshot.query);
     const [hover, setHover] = useState<{ code: string; x: number; y: number } | null>(null);
     const [dark, setDark] = useState(false);
@@ -300,6 +302,7 @@ export function ProfitMapScreen({ initialSnapshot, loads, costProfile, costProfi
                         <LegendPill className="bg-[#f1f5f9] text-[#64748b] dark:bg-[#1b2e4b] dark:text-[#94a3b8]" dot="bg-[#cbd5e1]" label="No Loads" />
                     </div>
 
+                    <TruckPositionList positions={truckPositions} title="Truck positions" />
                     <div
                         className="relative overflow-hidden rounded-md border border-[#eef2f6] bg-[#f8fafc] dark:border-[#1b2e4b] dark:bg-[#060818]"
                         onMouseLeave={() => setHover(null)}

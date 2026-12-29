@@ -1,5 +1,6 @@
 import { SmartIftaMapHelper } from '@/components/ifta/smart-ifta-map-helper';
 import { listSavedTrips } from '@/lib/ifta/handlers';
+import { motiveFeedLocks } from '@/lib/integrations/motive/locks';
 import { requireAccess } from '@/lib/auth/session';
 import { Metadata } from 'next';
 import Link from 'next/link';
@@ -36,7 +37,7 @@ const SmartIftaMapHelperPage = async () => {
                     </p>
                 </div>
             </div>
-            <SmartIftaMapHelper trips={trips} orsConfigured={orsConfigured} />
+            <SmartIftaMapHelper trips={trips} orsConfigured={orsConfigured} iftaLocked={(await motiveFeedLocks(access.tenant.id)).ifta} />
         </div>
     );
 };

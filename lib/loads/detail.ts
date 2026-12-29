@@ -106,6 +106,10 @@ export type LoadDetailView = {
         deadheadMiles: string;
     } | null;
     hazmat: boolean;
+    truckPosition?: string | null;
+    driverHos?: string | null;
+    loadStateMiles?: string | null;
+    eldMiles?: string | null;
 };
 
 export function canViewLoadFinancials(role: AppRole | string | null | undefined): boolean {
@@ -346,6 +350,10 @@ export function presentLoadDetail(input: LoadDetailInput, role: AppRole | string
         showStatusSelect: showFinancials && canUpdateLoadStatus(role),
         showSettledPill: settled && showFinancials,
         hazmat: input.hazmat === true,
+        truckPosition: null,
+        driverHos: null,
+        loadStateMiles: null,
+        eldMiles: null,
         statusPill: statusPillFor(input.status),
         steps: stepperForStatus(input.status),
         agent: displayName(input.agentCode, displayName(input.brokerOrAgent, '—')),

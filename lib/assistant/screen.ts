@@ -52,6 +52,9 @@ export function brunoScreenLabel(pathname: string): string {
     if (path.startsWith('/settings/integrations')) {
         return 'Integrations';
     }
+    if (path.startsWith('/settings/marketplace')) {
+        return 'Marketplace';
+    }
     if (path.startsWith('/settings/security')) {
         return 'Security';
     }

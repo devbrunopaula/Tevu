@@ -46,15 +46,17 @@ export class SupabaseEquipmentStore implements EquipmentApiStore {
     }
     async updateUnit(tenantId: string, id: string, input: Partial<UnitWrite>) {
         const patch: Record<string, unknown> = {};
-        if (input.unitNumber !== undefined) patch.unit_number = input.unitNumber;
-        if (input.unitType !== undefined) patch.unit_type = input.unitType;
-        if (input.make !== undefined) patch.make = input.make;
-        if (input.model !== undefined) patch.model = input.model;
-        if (input.modelYear !== undefined) patch.model_year = input.modelYear;
-        if (input.vin !== undefined) patch.vin = input.vin;
+        const current = await this.getUnit(tenantId, id);
+        const motiveLocked = current?.source === 'motive';
+        if (!motiveLocked && input.unitNumber !== undefined) patch.unit_number = input.unitNumber;
+        if (!motiveLocked && input.unitType !== undefined) patch.unit_type = input.unitType;
+        if (!motiveLocked && input.make !== undefined) patch.make = input.make;
+        if (!motiveLocked && input.model !== undefined) patch.model = input.model;
+        if (!motiveLocked && input.modelYear !== undefined) patch.model_year = input.modelYear;
+        if (!motiveLocked && input.vin !== undefined) patch.vin = input.vin;
         if (input.licensePlate !== undefined) patch.license_plate = input.licensePlate;
         if (input.plateState !== undefined) patch.plate_state = input.plateState;
-        if (input.currentOdometer !== undefined) patch.current_odometer = input.currentOdometer;
+        if (!motiveLocked && input.currentOdometer !== undefined) patch.current_odometer = input.currentOdometer;
         if (input.status !== undefined) patch.status = input.status;
         if (input.assignedDriverId !== undefined) patch.assigned_driver_id = input.assignedDriverId;
         if (input.dotInspectionExpiresOn !== undefined) patch.dot_inspection_expires_on = input.dotInspectionExpiresOn;

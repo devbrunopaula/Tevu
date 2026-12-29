@@ -148,6 +148,9 @@ test('marketing homepage HTML includes metadata constants, JSON-LD, and no forbi
     assert.match(combined, /sticky\s+top-0/);
     assert.match(combined, /id="showcase"/);
     assert.match(combined, /hero-dashboard-light\.jpg/);
+    assert.match(combined, /tevu\.app\/dashboard/);
+    assert.doesNotMatch(read('components/marketing/marketing-product-showcase.tsx'), />dev</);
+    assert.doesNotMatch(combined, /bg-emerald-100[^>]*>dev</);
     assert.match(combined, /hero-mobile-signin-light\.jpg/);
     assert.match(combined, /bruno-stage1\.png/);
     assert.ok(existsSync(path.join(root, 'public/assets/images/marketing/hero-dashboard-light.jpg')));

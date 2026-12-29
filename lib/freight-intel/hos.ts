@@ -14,7 +14,7 @@ function roundUpToHalfDay(value: number): number {
     return Math.ceil(value * 2) / 2;
 }
 
-export function calculateHos(totalMiles: number, tripDays?: number): HosPlan {
+export function calculateHos(totalMiles: number, tripDays?: number, remainingDriveHours?: number | null): HosPlan {
     const miles = Math.max(0, totalMiles);
     if (miles <= 0) {
         return {
@@ -32,13 +32,16 @@ export function calculateHos(totalMiles: number, tripDays?: number): HosPlan {
     const resets10h = Math.max(0, Math.ceil(rawShifts) - 1);
     const minDaysSolo = Math.max(0.5, roundUpToHalfDay((driveHours + resets10h * HOS_RESET_HOURS) / 24));
     const enteredDays = tripDays != null && tripDays > 0 ? tripDays : minDaysSolo;
+    const remaining = remainingDriveHours != null && Number.isFinite(remainingDriveHours) ? remainingDriveHours : null;
+    const firstShiftHours = Math.min(HOS_DRIVE_HOURS_PER_SHIFT, driveHours);
+    const fitsRemaining = remaining == null || remaining + 1e-9 >= firstShiftHours || enteredDays > 1;
     return {
         milesPerShift: HOS_MILES_PER_SHIFT,
         shifts,
         driveHours,
         resets10h,
         minDaysSolo,
-        feasibleSolo: enteredDays + 1e-9 >= minDaysSolo,
+        feasibleSolo: enteredDays + 1e-9 >= minDaysSolo && fitsRemaining,
     };
 }
 

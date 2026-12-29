@@ -5,6 +5,7 @@ import { TevuLoader } from '@/components/elements/tevu-loader';
 import { DEFAULT_RESERVE_PERCENT, DEFAULT_TANK_CAPACITY_GAL, DEFAULT_TRUCK_MPG } from '@/lib/ifta/smart-ifta-defaults';
 import type { SmartOptimizeResult } from '@/lib/ifta/smart-optimize';
 import type { SavedTripSummary } from '@/lib/ifta/types';
+import { MotiveSyncNote } from '@/components/integrations/motive-sync-badge';
 import { toast } from '@/lib/ui/toast';
 import { useMemo, useState } from 'react';
 
@@ -38,9 +39,10 @@ type Preview = {
 type Props = {
     trips: SavedTripSummary[];
     orsConfigured: boolean;
+    iftaLocked?: boolean;
 };
 
-export function SmartIftaMapHelper({ trips, orsConfigured }: Props) {
+export function SmartIftaMapHelper({ trips, orsConfigured, iftaLocked = false }: Props) {
     const [tab, setTab] = useState<'optimizer' | 'eld'>('optimizer');
     const [loadId, setLoadId] = useState(trips[0]?.loadId ?? '');
     const [origin, setOrigin] = useState('Dallas, TX');
@@ -383,15 +385,24 @@ export function SmartIftaMapHelper({ trips, orsConfigured }: Props) {
                     <div className="panel space-y-3">
                         <h2 className="text-lg font-semibold text-black dark:text-white-light">Motive ELD PDF import</h2>
                         <p className="text-sm text-white-dark">Upload a multi-day Driver App PDF. Tevu reads daily odometers, hourly locations, fuel stops, and shipping docs.</p>
-                        <input
-                            type="file"
-                            accept="application/pdf"
-                            className="form-input w-full"
-                            onChange={(event) => void importPdf(event.target.files?.[0] ?? null)}
-                        />
-                        <button type="button" className="btn btn-outline-primary" disabled={busy} onClick={() => void importPdf(null, true)}>
-                            Load sample ELD preview
-                        </button>
+                        {iftaLocked ? (
+                            <button type="button" className="btn btn-outline-primary" disabled>
+                                Import ELD file
+                            </button>
+                        ) : (
+                            <input
+                                type="file"
+                                accept="application/pdf"
+                                className="form-input w-full"
+                                onChange={(event) => void importPdf(event.target.files?.[0] ?? null)}
+                            />
+                        )}
+                        <MotiveSyncNote locked={iftaLocked} />
+                        {iftaLocked ? null : (
+                            <button type="button" className="btn btn-outline-primary" disabled={busy} onClick={() => void importPdf(null, true)}>
+                                Load sample ELD preview
+                            </button>
+                        )}
                     </div>
                     {busy ? <TevuLoader label="Reading ELD PDF" /> : null}
                     {preview ? (

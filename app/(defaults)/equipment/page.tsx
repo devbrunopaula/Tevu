@@ -1,6 +1,8 @@
 import { EquipmentBoard } from '@/components/equipment/equipment-board';
 import { requireAccess } from '@/lib/auth/session';
 import { listEquipmentBoard } from '@/lib/equipment/queries';
+import { motiveFeedLocks } from '@/lib/integrations/motive/locks';
+import { listFaultAlerts } from '@/lib/integrations/motive/live';
 import { Metadata } from 'next';
 import React from 'react';
 
@@ -26,6 +28,8 @@ const EquipmentPage = async () => {
             companyName={access.tenant?.name ?? 'Your company'}
             role={access.role}
             today={new Date().toISOString().slice(0, 10)}
+            faultAlerts={access.tenant ? await listFaultAlerts(access.tenant.id) : []}
+            vehiclesLocked={access.tenant ? (await motiveFeedLocks(access.tenant.id)).vehicles : false}
         />
     );
 };

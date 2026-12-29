@@ -48,6 +48,8 @@ const PUBLIC_PATHS = [
     '/setup',
     '/office',
     '/api/stripe/webhook',
+    // Motive signs webhook bodies; the route verifies X-KT-Webhook-Signature.
+    '/api/integrations/motive/webhook',
     '/api/mailgun/inbound',
     // POST /api/fuel/ocr authenticates Bearer JWT and cookies in the route handler.
     '/api/fuel/ocr',
@@ -99,6 +101,8 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/settlements', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/settings/security', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/settings/account', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
+    { path: '/settings/marketplace', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher'] },
+    { path: '/api/integrations', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher'] },
     { path: '/settings', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher'] },
     { path: '/equipment', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },
     { path: '/maintenance', roles: ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver'] },

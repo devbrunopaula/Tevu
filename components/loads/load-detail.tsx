@@ -428,6 +428,10 @@ function RouteLine({ view, office }: { view: LoadDetailView; office: boolean }) 
                 <span className="whitespace-nowrap">Driver {view.driver}</span>
                 <span aria-hidden="true">·</span>
                 <span className="whitespace-nowrap">Truck {view.truck}</span>
+                {view.truckPosition ? <span className="whitespace-nowrap">· {view.truckPosition}</span> : null}
+                {view.driverHos ? <span className="whitespace-nowrap">· {view.driverHos}</span> : null}
+                {view.loadStateMiles ? <span className="whitespace-nowrap">· {view.loadStateMiles}</span> : null}
+                {view.eldMiles ? <span className="whitespace-nowrap">· {view.eldMiles}</span> : null}
             </p>
         );
     }
@@ -448,6 +452,10 @@ function RouteLine({ view, office }: { view: LoadDetailView; office: boolean }) 
                 <span className="whitespace-nowrap">Driver {view.driver}</span>
                 <span aria-hidden="true">·</span>
                 <span className="whitespace-nowrap">Truck {view.truck}</span>
+                {view.truckPosition ? <span className="whitespace-nowrap">· {view.truckPosition}</span> : null}
+                {view.driverHos ? <span className="whitespace-nowrap">· {view.driverHos}</span> : null}
+                {view.loadStateMiles ? <span className="whitespace-nowrap">· {view.loadStateMiles}</span> : null}
+                {view.eldMiles ? <span className="whitespace-nowrap">· {view.eldMiles}</span> : null}
             </p>
         </>
     );

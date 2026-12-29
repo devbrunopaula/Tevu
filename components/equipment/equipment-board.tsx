@@ -13,7 +13,10 @@ import {
 } from '@/app/(defaults)/equipment/actions';
 import type { AppRole } from '@/lib/auth/access';
 import { canManageEquipmentFleet, canModifyPmSchedules, canResolveDvir } from '@/lib/equipment/access';
+import { FaultAlertList } from '@/components/integrations/motive-live-panels';
+import { MotiveSyncBadge, MotiveSyncNote } from '@/components/integrations/motive-sync-badge';
 import { emptyDvirChecklist } from '@/lib/equipment/dvir';
+import type { FaultAlert } from '@/lib/integrations/motive/live';
 import { defectSummary } from '@/lib/equipment/dvir';
 import { equipmentKpis, formatCostPerMile, formatUsdFromCents } from '@/lib/equipment/kpis';
 import { formatPmInterval, formatPmNextDue, nextPmDueLabel, pmReadiness, unitPmReadiness } from '@/lib/equipment/pm';
@@ -120,6 +123,8 @@ export function EquipmentBoard({
     role,
     today,
     preview = false,
+    faultAlerts = [],
+    vehiclesLocked = false,
 }: {
     units: EquipmentUnitRecord[];
     logs: MaintenanceLogRecord[];
@@ -130,6 +135,8 @@ export function EquipmentBoard({
     role: AppRole | null;
     today: string;
     preview?: boolean;
+    faultAlerts?: FaultAlert[];
+    vehiclesLocked?: boolean;
 }) {
     const router = useRouter();
     const office = canManageEquipmentFleet(role);
@@ -207,6 +214,7 @@ export function EquipmentBoard({
                             + Add Unit
                         </button>
                     ) : null}
+                    <MotiveSyncNote locked={vehiclesLocked} />
                 </div>
             </div>
 
@@ -319,7 +327,14 @@ export function EquipmentBoard({
                                                 const displayStatus = unit.status === 'active' && readiness !== 'on_track' ? 'pm_due_soon' : unit.status;
                                                 return (
                                                     <tr key={unit.id} className="border-t border-[#e0e6ed] dark:border-[#1b2e4b]">
-                                                        {visibleColumns['UNIT #'] !== false ? <td className="px-3 py-3 font-semibold text-[#0e1726] dark:text-white-light">{unit.unitNumber}</td> : null}
+                                                        {visibleColumns['UNIT #'] !== false ? (
+                                                            <td className="px-3 py-3 font-semibold text-[#0e1726] dark:text-white-light">
+                                                                <span className="inline-flex flex-wrap items-center gap-2">
+                                                                    {unit.unitNumber}
+                                                                    <MotiveSyncBadge source={unit.source} />
+                                                                </span>
+                                                            </td>
+                                                        ) : null}
                                                         {visibleColumns.TYPE !== false ? <td className="px-3 py-3">{UNIT_TYPE_LABELS[unit.unitType]}</td> : null}
                                                         {visibleColumns['MAKE / MODEL / YEAR'] !== false ? <td className="px-3 py-3">{makeModelYear(unit)}</td> : null}
                                                         {visibleColumns.ODOMETER !== false ? <td className="px-3 py-3 tabular-nums">{unit.currentOdometer.toLocaleString('en-US')}</td> : null}
@@ -397,6 +412,8 @@ export function EquipmentBoard({
                 ) : null}
 
                 {tab === 'maint' ? (
+                    <>
+                    <FaultAlertList alerts={faultAlerts} />
                     <div className="panel">
                         <div className="mb-4 flex items-center justify-between gap-2">
                             <h2 className="text-lg font-semibold text-[#0e1726] dark:text-white-light">Maintenance Log</h2>
@@ -460,6 +477,7 @@ export function EquipmentBoard({
                             ))}
                         </div>
                     </div>
+                    </>
                 ) : null}
 
                 {tab === 'pm' ? (
@@ -759,6 +777,8 @@ function UnitModal({
     const [vin, setVin] = useState(unit?.vin ?? '');
     const [odometer, setOdometer] = useState(unit ? String(unit.currentOdometer) : '0');
     const [status, setStatus] = useState<UnitStatus>(unit?.status ?? 'active');
+    const [notes, setNotes] = useState(unit?.notes ?? '');
+    const motiveLocked = unit?.source === 'motive';
 
     return (
         <ModalShell open={open} title={unit ? 'Edit Unit' : '+ Add Unit'} onClose={onClose}>
@@ -776,10 +796,13 @@ function UnitModal({
                         vin,
                         currentOdometer: Number(odometer) || 0,
                         status,
+                        notes,
                     });
                 }}
             >
-                <input className="form-input" placeholder="Unit #" value={unitNumber} onChange={(event) => setUnitNumber(event.target.value)} required />
+                <MotiveSyncBadge source={unit?.source} />
+                <MotiveSyncNote locked={motiveLocked} />
+                <input className="form-input" placeholder="Unit #" value={unitNumber} onChange={(event) => setUnitNumber(event.target.value)} required readOnly={motiveLocked} />
                 <select className="form-select" value={unitType} onChange={(event) => setUnitType(event.target.value as UnitType)}>
                     {UNIT_TYPES.map((type) => (
                         <option key={type} value={type}>
@@ -788,14 +811,15 @@ function UnitModal({
                     ))}
                 </select>
                 <div className="grid grid-cols-2 gap-2">
-                    <input className="form-input" placeholder="Make" value={make} onChange={(event) => setMake(event.target.value)} />
-                    <input className="form-input" placeholder="Model" value={model} onChange={(event) => setModel(event.target.value)} />
+                    <input className="form-input" placeholder="Make" value={make} onChange={(event) => setMake(event.target.value)} readOnly={motiveLocked} />
+                    <input className="form-input" placeholder="Model" value={model} onChange={(event) => setModel(event.target.value)} readOnly={motiveLocked} />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
-                    <input className="form-input" placeholder="Year" value={modelYear} onChange={(event) => setModelYear(event.target.value)} />
-                    <input className="form-input" placeholder="Odometer" value={odometer} onChange={(event) => setOdometer(event.target.value)} />
+                    <input className="form-input" placeholder="Year" value={modelYear} onChange={(event) => setModelYear(event.target.value)} readOnly={motiveLocked} />
+                    <input className="form-input" placeholder="Odometer" value={odometer} onChange={(event) => setOdometer(event.target.value)} readOnly={motiveLocked} />
                 </div>
-                <input className="form-input" placeholder="VIN" value={vin} onChange={(event) => setVin(event.target.value)} />
+                <input className="form-input" placeholder="VIN" value={vin} onChange={(event) => setVin(event.target.value)} readOnly={motiveLocked} />
+                <input className="form-input" placeholder="Notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
                 <select className="form-select" value={status} onChange={(event) => setStatus(event.target.value as UnitStatus)}>
                     {Object.entries(UNIT_STATUS_LABELS).map(([value, label]) => (
                         <option key={value} value={value}>

@@ -13,6 +13,7 @@ import {
     mimeFromFileName,
 } from '@/lib/equipment/storage';
 import type { DvirType, MaintenanceCategory, MaintenanceStatus, UnitStatus, UnitType } from '@/lib/equipment/types';
+import { motiveFeedLocks } from '@/lib/integrations/motive/locks';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
@@ -66,10 +67,19 @@ export async function saveEquipmentUnit(input: {
         created_by: gate.access.user.id,
     };
     if (input.id) {
-        const { error } = await supabase.from('equipment_units').update(row).eq('tenant_id', gate.access.tenant.id).eq('id', input.id);
+        const existing = await supabase.from('equipment_units').select('source').eq('tenant_id', gate.access.tenant.id).eq('id', input.id).maybeSingle();
+        const motiveLocked = (existing.data as { source?: string } | null)?.source === 'motive';
+        const patch = motiveLocked
+            ? { notes: row.notes, status: row.status, license_plate: row.license_plate, plate_state: row.plate_state }
+            : row;
+        const { error } = await supabase.from('equipment_units').update(patch).eq('tenant_id', gate.access.tenant.id).eq('id', input.id);
         if (error) return { ok: false, error: error.message };
         revalidateEquipment();
         return { ok: true, id: input.id };
+    }
+    const locks = await motiveFeedLocks(gate.access.tenant.id);
+    if (locks.vehicles && input.unitType === 'tractor') {
+        return { ok: false, error: 'Synced automatically from Motive.' };
     }
     const { data, error } = await supabase.from('equipment_units').insert(row).select('id').single();
     if (error) return { ok: false, error: error.message };

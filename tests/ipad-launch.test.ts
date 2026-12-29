@@ -184,7 +184,7 @@ test('splash images, the service worker, and the manifest stay public', () => {
     }
     assert.equal(isUngatedAssetPath('/brand/tevu-logo/tevu-tab-icon-180.png'), false);
     assert.equal(isPublicPath('/splash-not-really'), false);
-    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/' }).allow, false);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/' }).allow, true);
 
     const middleware = read('middleware.ts');
     const allow = middleware.indexOf('isUngatedAssetPath');

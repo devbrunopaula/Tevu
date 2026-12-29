@@ -79,7 +79,7 @@ test('settings routes keep drivers on account and security only', () => {
         assert.equal(canAccessPath('driver', path), true, path);
         assert.equal(canAccessPath('tenant_owner', path), true, path);
     }
-    for (const path of ['/settings/costs', '/settings/import', '/settings/integrations', '/settings/api']) {
+    for (const path of ['/settings/costs', '/settings/import', '/settings/integrations', '/settings/marketplace', '/settings/api']) {
         assert.equal(canAccessPath('driver', path), false, path);
         assert.equal(canAccessPath('dispatcher', path), true, path);
         assert.equal(canAccessPath('tenant_owner', path), true, path);
@@ -96,13 +96,14 @@ test('the user section lists profile, settings pages, and API docs', () => {
     const costsAt = html.indexOf('>Costs<');
     const importAt = html.indexOf('>Import<');
     const integrationsAt = html.indexOf('>Integrations<');
+    const marketplaceAt = html.indexOf('>Marketplace<');
     const apiAt = html.indexOf('>API<');
     const securityAt = html.indexOf('>Security<');
     const contactsAt = html.indexOf('>Contacts<');
     const docsAt = html.indexOf('>API Docs<');
     assert.ok(userAt > -1 && profileAt > userAt && settingsAt > profileAt, 'Profile sits above Settings');
     assert.ok(accountAt > settingsAt && costsAt > accountAt && importAt > costsAt, 'settings pages stay in order');
-    assert.ok(integrationsAt > importAt && apiAt > integrationsAt && securityAt > apiAt && contactsAt > securityAt && docsAt > contactsAt, 'Contacts sits under User after Settings and before API Docs');
+    assert.ok(integrationsAt > importAt && marketplaceAt > integrationsAt && apiAt > marketplaceAt && securityAt > apiAt && contactsAt > securityAt && docsAt > contactsAt, 'Contacts sits under User after Settings and before API Docs');
     assert.match(html, /href="\/docs"/);
     assert.match(html, /href="\/contacts"/);
     const importAnchor = html.match(/<a[^>]*href="\/settings\/import"[^>]*>/)?.[0] ?? '';

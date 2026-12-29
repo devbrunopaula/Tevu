@@ -9,14 +9,18 @@ import FleetProfitability from '@/components/dashboard/fleet-overview/fleet-prof
 import FleetRecentDocumentsCard from '@/components/dashboard/fleet-overview/fleet-recent-documents-card';
 import FleetRevenueProfit from '@/components/dashboard/fleet-overview/fleet-revenue-profit';
 import FleetStatistics from '@/components/dashboard/fleet-overview/fleet-statistics';
+import { DriverHosCards, TruckPositionList } from '@/components/integrations/motive-live-panels';
 import type { FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
+import type { DriverHosClock, TruckPosition } from '@/lib/integrations/motive/live';
 
 type ComponentsDashboardFleetOverviewProps = {
     metrics: FleetOverviewMetrics;
     showBreadcrumb?: boolean;
+    truckPositions?: TruckPosition[];
+    driverHos?: DriverHosClock[];
 };
 
-const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: ComponentsDashboardFleetOverviewProps) => {
+const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true, truckPositions = [], driverHos = [] }: ComponentsDashboardFleetOverviewProps) => {
     return (
         <div>
             <div className="fleet-overview">
@@ -27,6 +31,7 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
                             <div className="fleet-split">
                                 <div className="fleet-span-map">
                                     <FleetMiniProfitMap states={metrics.stateProfits} />
+                                    <TruckPositionList positions={truckPositions} />
                                 </div>
                                 <div className="fleet-span-revenue">
                                     <FleetRevenueProfit metrics={metrics} />
@@ -48,6 +53,7 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true }: Co
                     </div>
 
                     <div className="fleet-span-full w-full min-w-0 max-w-full overflow-hidden">
+                        <DriverHosCards clocks={driverHos} />
                         <FleetLatestLoads metrics={metrics} />
                     </div>
                 </div>
