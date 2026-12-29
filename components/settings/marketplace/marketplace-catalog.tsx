@@ -24,7 +24,11 @@ export function MarketplaceCatalog({
     const [query, setQuery] = useState('');
     const [tab, setTab] = useState<MarketplaceTabId>('all');
     const connectedSlugs = useMemo(
-        () => new Set(connections.filter((row) => row.status === 'connected').map((row) => row.provider)),
+        () => new Set(connections.filter((row) => row.status === 'connected' || row.status === 'needs_reauth').map((row) => row.provider)),
+        [connections],
+    );
+    const attentionSlugs = useMemo(
+        () => new Set(connections.filter((row) => row.status === 'needs_reauth').map((row) => row.provider)),
         [connections],
     );
     const visible = filterMarketplaceCards({ items, query, tab, connectedSlugs });
@@ -105,7 +109,7 @@ export function MarketplaceCatalog({
                                 <span className={`flex h-12 w-12 items-center justify-center rounded-[12px] text-[22px] font-extrabold text-white ${item.badgeClass}`}>
                                     {item.letter}
                                 </span>
-                                <StatusPill connected={connected} available={item.availability === 'available'} />
+                                <StatusPill connected={connected} attention={attentionSlugs.has(item.slug)} available={item.availability === 'available'} />
                             </div>
                             <h2 className="text-[16px] font-bold text-[#0e1726] dark:text-white-light">{item.name}</h2>
                             <span className="w-fit rounded-[6px] bg-[#f1f5fb] px-2 py-[3px] text-[11px] font-semibold text-[#4361ee] dark:bg-primary/10">
@@ -141,7 +145,7 @@ export function MarketplaceCatalog({
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-2">
                                     <h2 className="text-[15px] font-bold text-[#0e1726] dark:text-white-light">{item.name}</h2>
-                                    <StatusPill connected={connected} available={item.availability === 'available'} compact />
+                                    <StatusPill connected={connected} attention={attentionSlugs.has(item.slug)} available={item.availability === 'available'} compact />
                                 </div>
                                 <p className="text-[11px] font-semibold text-[#4361ee]">{item.categoryLabel}</p>
                                 <p className="text-[12px] text-[#515365] dark:text-white-dark">{item.description}</p>
@@ -170,7 +174,14 @@ export function MarketplaceCatalog({
     );
 }
 
-function StatusPill({ connected, available, compact }: { connected: boolean; available: boolean; compact?: boolean }) {
+function StatusPill({ connected, attention, available, compact }: { connected: boolean; attention?: boolean; available: boolean; compact?: boolean }) {
+    if (attention) {
+        return (
+            <span className={`rounded-full bg-[#fff1f1] font-bold text-[#e7515a] ${compact ? 'px-2 py-[3px] text-[10px]' : 'px-[10px] py-1 text-[11px]'}`}>
+                Needs attention
+            </span>
+        );
+    }
     if (connected) {
         return (
             <span className={`rounded-full bg-[#e3f8ee] font-bold text-[#0e9f6e] ${compact ? 'px-2 py-[3px] text-[10px]' : 'px-[10px] py-1 text-[11px]'}`}>

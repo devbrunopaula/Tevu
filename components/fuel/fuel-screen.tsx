@@ -3,7 +3,11 @@
 import { DieselPriceMapTab } from '@/components/fuel/diesel-price-map-tab';
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import { formatLastSynced } from '@/lib/fuel/diesel-price-view';
+import { StateMileageTable } from '@/components/integrations/motive-live-panels';
+import { FuelLogPanel, type FuelLogRow } from '@/components/fuel/fuel-log-panel';
+import { MotiveSyncNote } from '@/components/integrations/motive-sync-badge';
 import type { DieselPriceSnapshot } from '@/lib/fuel/state-diesel-types';
+import type { StateMileageRow } from '@/lib/integrations/motive/live';
 import Link from 'next/link';
 import { toast } from '@/lib/ui/toast';
 import { useMemo, useState } from 'react';
@@ -18,7 +22,19 @@ const TABS: { id: FuelTabId; desktop: string; mobile: string }[] = [
     { id: 'map-helper', desktop: 'Smart IFTA Map', mobile: 'IFTA Map' },
 ];
 
-export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPriceSnapshot }) {
+export function FuelScreen({
+    snapshot: initialSnapshot,
+    stateMileage = [],
+    fuelRows = [],
+    fuelLocked = false,
+    iftaLocked = false,
+}: {
+    snapshot: DieselPriceSnapshot;
+    stateMileage?: StateMileageRow[];
+    fuelRows?: FuelLogRow[];
+    fuelLocked?: boolean;
+    iftaLocked?: boolean;
+}) {
     const [tab, setTab] = useState<FuelTabId>('fuel');
     const [snapshot, setSnapshot] = useState(initialSnapshot);
     const [refreshing, setRefreshing] = useState(false);
@@ -141,9 +157,37 @@ export function FuelScreen({ snapshot: initialSnapshot }: { snapshot: DieselPric
             {refreshNote && dieselTab ? <p className="mt-1 text-[11px] text-[#888ea8] lg:text-right">{refreshNote}</p> : null}
 
             <div key={active.id}>
-                {tab === 'fuel' ? <FuelLogPanel /> : null}
-                {tab === 'mileage' ? <EmptyFuelPanel title="Mileage Report" body="State mileage for quarterly fuel tax reporting will appear here." href="/ifta/map-helper" action="Open Smart IFTA Map Helper" /> : null}
-                {tab === 'imports' ? <EmptyFuelPanel title="Fuel Card Imports" body="Imported fuel card lines will appear here once a file is connected." /> : null}
+                {tab === 'fuel' ? <FuelLogPanel rows={fuelRows} fuelLocked={fuelLocked} /> : null}
+                {tab === 'mileage' ? (
+                    <div>
+                        <StateMileageTable rows={stateMileage} />
+                        <MotiveSyncNote locked={iftaLocked} />
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            <Link href="/ifta/state-mileage" className="btn btn-outline-primary btn-sm">
+                                State Mileage Report
+                            </Link>
+                            <Link href="/ifta" className="btn btn-outline-primary btn-sm">
+                                IFTA Report
+                            </Link>
+                            <Link href="/ifta/filing" className="btn btn-outline-primary btn-sm">
+                                Quarterly Filing
+                            </Link>
+                        </div>
+                    </div>
+                ) : null}
+                {tab === 'imports' ? (
+                    <div className="panel">
+                        <h2 className="text-lg font-semibold text-black dark:text-white-light">Fuel Card Imports</h2>
+                        {fuelLocked ? (
+                            <button type="button" className="btn btn-outline-primary btn-sm mt-4" disabled>
+                                Import fuel card file
+                            </button>
+                        ) : (
+                            <p className="mt-2 text-white-dark">Imported fuel card lines will appear here once a file is connected.</p>
+                        )}
+                        <MotiveSyncNote locked={fuelLocked} />
+                    </div>
+                ) : null}
                 {tab === 'diesel-map' ? <DieselPriceMapTab snapshot={snapshot} /> : null}
             </div>
         </div>
@@ -158,39 +202,3 @@ function RefreshButton({ refreshing, onClick }: { refreshing: boolean; onClick: 
     );
 }
 
-function FuelLogPanel() {
-    return (
-        <div className="panel space-y-4">
-            <div className="rounded-md border border-primary/25 bg-primary/5 px-4 py-3">
-                <h2 className="text-base font-semibold text-black dark:text-white-light">Compare direct vs multi-stop mileage</h2>
-                <p className="mt-1 text-sm text-white-dark">Run heavy-truck routes on a saved trip and see state-by-state mileage for quarterly fuel tax reporting.</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                    <Link href="/fuel/route-compare" className="btn btn-primary btn-sm inline-flex text-white">
-                        Open route comparison
-                    </Link>
-                    <Link href="/ifta/map-helper" className="btn btn-outline-primary btn-sm inline-flex">
-                        Open Smart IFTA Map Helper
-                    </Link>
-                </div>
-            </div>
-            <div>
-                <h2 className="text-lg font-semibold">No fuel entries yet</h2>
-                <p className="mt-2 text-white-dark">Gallons, jurisdiction miles, and quarterly summaries will be listed here. No quantities are shown yet.</p>
-            </div>
-        </div>
-    );
-}
-
-function EmptyFuelPanel({ title, body, href, action }: { title: string; body: string; href?: string; action?: string }) {
-    return (
-        <div className="panel">
-            <h2 className="text-lg font-semibold text-black dark:text-white-light">{title}</h2>
-            <p className="mt-2 text-white-dark">{body}</p>
-            {href && action ? (
-                <Link href={href} className="btn btn-outline-primary btn-sm mt-4 inline-flex">
-                    {action}
-                </Link>
-            ) : null}
-        </div>
-    );
-}

@@ -3,6 +3,7 @@ import { DashboardFirstVisitSetup } from '@/components/dashboard/dashboard-first
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import { getShellAccess, requireAccess, type ResolvedAccess } from '@/lib/auth/session';
 import { loadFleetOverview } from '@/lib/fleet-overview/queries';
+import { listDriverHos, listTruckPositions } from '@/lib/integrations/motive/live';
 import { getTranslation } from '@/i18n';
 import { Metadata } from 'next';
 import Link from 'next/link';
@@ -53,7 +54,12 @@ async function FleetOverviewDashboard() {
                         <FleetOverviewMessagePanel message={overview.error} />
                     </FleetOverviewShell>
                 ) : (
-                    <ComponentsDashboardFleetOverview metrics={overview!.metrics} showBreadcrumb={false} />
+                    <ComponentsDashboardFleetOverview
+                        metrics={overview!.metrics}
+                        showBreadcrumb={false}
+                        truckPositions={access.tenant ? await listTruckPositions(access.tenant.id) : []}
+                        driverHos={access.tenant ? await listDriverHos(access.tenant.id) : []}
+                    />
                 )
             ) : (
                 <FleetOverviewShell>

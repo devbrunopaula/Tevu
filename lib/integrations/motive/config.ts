@@ -1,7 +1,21 @@
 export const MOTIVE_AUTHORIZE_URL = 'https://gomotive.com/oauth/authorize';
 export const MOTIVE_TOKEN_URL = 'https://keeptruckin.com/oauth/token';
 export const MOTIVE_API_BASE = 'https://api.gomotive.com';
-export const MOTIVE_DEFAULT_SCOPES = 'companies.read vehicles.read ifta_reports.trips ifta_reports.summary fuel_purchases.read';
+export const MOTIVE_DEFAULT_SCOPES = [
+    'companies.read',
+    'vehicles.read',
+    'users.read',
+    'locations.vehicle_locations_list',
+    'locations.vehicle_locations_single',
+    'ifta_reports.trips',
+    'ifta_reports.summary',
+    'fuel_purchases.read',
+    'driving_periods.read',
+    'hos_logs.available_time',
+    'inspection_reports.read',
+    'fault_codes.read',
+    'hos_logs.hos_violation',
+].join(' ');
 
 /** Motive docs are unclear on the multi-scope separator. Space is tried first. */
 export const MOTIVE_SCOPE_SEPARATOR = ' ';

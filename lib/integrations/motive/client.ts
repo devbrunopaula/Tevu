@@ -87,6 +87,12 @@ export async function motiveGetJson(
             continue;
         }
         const payload = await readJson(response);
+        if (response.status === 401) {
+            throw new MotiveApiError(`Motive rejected the token for ${path}.`, 401, 'unauthorized');
+        }
+        if (response.status === 403) {
+            throw new MotiveApiError(`Motive did not authorize ${path}.`, 403, 'not_authorized');
+        }
         if (!response.ok) {
             throw new MotiveApiError(`Motive request failed for ${path}.`, response.status, `http_${response.status}`);
         }
@@ -116,7 +122,16 @@ function collectionFrom(payload: unknown, keys: string[]): Record<string, unknow
                     if (!record) {
                         return null;
                     }
-                    const nested = asRecord(record[key.replace(/s$/, '')]) ?? asRecord(record.vehicle) ?? asRecord(record.fuel_purchase) ?? asRecord(record.company);
+                    const nested =
+                        asRecord(record[key.replace(/s$/, '')]) ??
+                        asRecord(record.vehicle) ??
+                        asRecord(record.fuel_purchase) ??
+                        asRecord(record.company) ??
+                        asRecord(record.user) ??
+                        asRecord(record.driving_period) ??
+                        asRecord(record.fault_code) ??
+                        asRecord(record.inspection_report) ??
+                        asRecord(record.ifta_trip);
                     return nested ?? record;
                 })
                 .filter((row): row is Record<string, unknown> => Boolean(row));
@@ -153,6 +168,14 @@ export async function motivePaginate(
         page += 1;
     }
     return rows;
+}
+
+export async function motivePostQuery(accessToken: string, url: string, fetchImpl: typeof fetch = fetch): Promise<{ ok: boolean; status: number }> {
+    const response = await fetchImpl(url, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${accessToken}`, accept: 'application/json' },
+    });
+    return { ok: response.ok, status: response.status };
 }
 
 export function firstCompany(payload: unknown): { id: string | null; name: string | null } {

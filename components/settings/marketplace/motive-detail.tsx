@@ -6,11 +6,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from '@/lib/ui/toast';
 import type { TenantIntegrationPublic } from '@/lib/integrations/store';
 import { DEFAULT_MOTIVE_SYNC_SETTINGS, type MotiveSyncSettings } from '@/lib/integrations/sync-settings';
+import { MotiveNeedsReview, type MotiveReviewRow } from '@/components/settings/marketplace/motive-needs-review';
 
 type MotiveDetailProps = {
     connection: TenantIntegrationPublic | null;
     canManage: boolean;
     motiveConfigured: boolean;
+    reviews?: MotiveReviewRow[];
 };
 
 function formatSyncedAt(value: string | null): string {
@@ -24,11 +26,11 @@ function formatSyncedAt(value: string | null): string {
     return date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-export function MotiveDetail({ connection, canManage, motiveConfigured }: MotiveDetailProps) {
+export function MotiveDetail({ connection, canManage, motiveConfigured, reviews = [] }: MotiveDetailProps) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const tab = searchParams.get('tab') === 'configuration' ? 'configuration' : 'overview';
-    const connected = connection?.status === 'connected';
+    const connected = connection?.status === 'connected' || connection?.status === 'needs_reauth';
     const [settings, setSettings] = useState<MotiveSyncSettings>(connection?.syncSettings ?? DEFAULT_MOTIVE_SYNC_SETTINGS);
     const [busy, setBusy] = useState(false);
 
@@ -45,6 +47,12 @@ export function MotiveDetail({ connection, canManage, motiveConfigured }: Motive
             toast.error('Could not connect Motive.');
         }
     }, [searchParams]);
+
+    useEffect(() => {
+        if (connection?.status === 'needs_reauth') {
+            toast.error('Motive needs to be reconnected.');
+        }
+    }, [connection?.status]);
 
     const scopes = useMemo(() => connection?.scopes ?? [], [connection]);
 
@@ -107,6 +115,11 @@ export function MotiveDetail({ connection, canManage, motiveConfigured }: Motive
         setBusy(true);
         const response = await fetch('/api/integrations/motive/sync', { method: 'POST' });
         setBusy(false);
+        if (response.status === 409) {
+            toast.error('Motive needs to be reconnected.');
+            router.refresh();
+            return;
+        }
         if (!response.ok) {
             toast.error('Could not sync Motive.');
             return;
@@ -127,7 +140,9 @@ export function MotiveDetail({ connection, canManage, motiveConfigured }: Motive
                     <h1 className="text-[24px] font-bold text-[#0e1726] dark:text-white-light">Motive</h1>
                     <div className="mt-2 flex flex-wrap gap-2">
                         <span className="rounded-full bg-[#eaf3ff] px-[10px] py-1 text-[11px] font-bold text-[#2889fe]">ELD & Telematics</span>
-                        {connected ? (
+                        {connection?.status === 'needs_reauth' ? (
+                            <span className="rounded-full bg-[#fff1f1] px-[10px] py-1 text-[11px] font-bold text-[#e7515a]">Needs attention</span>
+                        ) : connected ? (
                             <span className="rounded-full bg-[#e3f8ee] px-[10px] py-1 text-[11px] font-bold text-[#0e9f6e]">Connected</span>
                         ) : (
                             <span className="rounded-full bg-[#f1f5fb] px-[10px] py-1 text-[11px] font-bold text-[#001c56]">OAuth 2.0 · Read-Only</span>
@@ -174,6 +189,7 @@ export function MotiveDetail({ connection, canManage, motiveConfigured }: Motive
                     onConnect={() => void connect()}
                     onDisconnect={() => void disconnect()}
                     onSave={() => void save()}
+                    reviews={reviews}
                 />
             ) : null}
         </div>
@@ -198,7 +214,8 @@ function OverviewTab() {
                         <SyncFeature n="1" title="Vehicles & Odometers" body="Truck profiles, unit numbers, and odometer readings" />
                         <SyncFeature n="2" title="IFTA State Mileage & Trips" body="State mileage and trip summaries for IFTA" />
                         <SyncFeature n="3" title="Fuel Purchases" body="Diesel and DEF purchases with gallons and price" />
-                        <SyncFeature n="4" title="HOS Driving Periods" body="Driving periods used for duty and mileage context" comingSoon />
+                        <SyncFeature n="4" title="Drivers, Locations, and HOS" body="Driver matching, live truck positions, and remaining hours" />
+                        <SyncFeature n="5" title="DVIR and Fault Codes" body="Inspection reports and engine fault alerts" />
                     </div>
                 </section>
             </div>
@@ -245,6 +262,7 @@ function ConfigurationTab({
     onConnect,
     onDisconnect,
     onSave,
+    reviews,
 }: {
     connected: boolean;
     connection: TenantIntegrationPublic | null;
@@ -256,14 +274,20 @@ function ConfigurationTab({
     onConnect: () => void;
     onDisconnect: () => void;
     onSave: () => void;
+    reviews: MotiveReviewRow[];
 }) {
+    const feedStatus = connection?.feedStatus ?? {};
     return (
         <div className="mt-4 flex flex-col gap-4">
             <section className="rounded-[14px] border border-[#e6eaf2] bg-white px-5 py-[18px] shadow-[0px_6px_16px_0px_rgba(13,26,51,0.05)] dark:border-[#253b5c] dark:bg-[#0e1726]">
                 <div className="flex items-center justify-between gap-3">
                     <h2 className="text-[16px] font-bold text-[#0e1726] dark:text-white-light">OAuth Connection</h2>
-                    <span className={`rounded-full px-[10px] py-1 text-[11px] font-bold ${connected ? 'bg-[#e3f8ee] text-[#0e9f6e]' : 'bg-[#eef1f6] text-[#6b7289]'}`}>
-                        {connected ? 'Connected' : 'Not connected'}
+                    <span
+                        className={`rounded-full px-[10px] py-1 text-[11px] font-bold ${
+                            connection?.status === 'needs_reauth' ? 'bg-[#fff1f1] text-[#e7515a]' : connected ? 'bg-[#e3f8ee] text-[#0e9f6e]' : 'bg-[#eef1f6] text-[#6b7289]'
+                        }`}
+                    >
+                        {connection?.status === 'needs_reauth' ? 'Needs attention' : connected ? 'Connected' : 'Not connected'}
                     </span>
                 </div>
                 <p className="mt-3 text-[12px] font-semibold text-[#888ea8]">Motive Company Name</p>
@@ -290,18 +314,39 @@ function ConfigurationTab({
 
             <section className="rounded-[14px] border border-[#e6eaf2] bg-white px-5 py-[18px] shadow-[0px_6px_16px_0px_rgba(13,26,51,0.05)] dark:border-[#253b5c] dark:bg-[#0e1726]">
                 <h2 className="text-[16px] font-bold text-[#0e1726] dark:text-white-light">Data Sync Settings</h2>
+                {connection?.status === 'needs_reauth' ? (
+                    <p className="mt-3 text-[13px] font-semibold text-[#e7515a]">Motive needs to be reconnected before the next sync.</p>
+                ) : null}
                 <ToggleRow
                     title="Vehicles & Equipment"
                     body="Import trucks, unit numbers, and odometers"
                     checked={settings.vehicles}
                     disabled={!canManage}
+                    status={feedStatus.vehicles}
                     onChange={(vehicles) => onSettings({ ...settings, vehicles })}
                 />
                 <ToggleRow
+                    title="Drivers"
+                    body="Match Motive drivers to Tevu by email, then username or phone"
+                    checked={settings.drivers}
+                    disabled={!canManage}
+                    status={feedStatus.drivers}
+                    onChange={(drivers) => onSettings({ ...settings, drivers })}
+                />
+                <ToggleRow
+                    title="Live Vehicle Locations"
+                    body="Last GPS, speed, heading, and current driver"
+                    checked={settings.locations}
+                    disabled={!canManage}
+                    status={feedStatus.locations}
+                    onChange={(locations) => onSettings({ ...settings, locations })}
+                />
+                <ToggleRow
                     title="IFTA State Mileage & Trips"
-                    body="Import state mileage and trip summaries"
+                    body="Import state mileage, trips, and location history"
                     checked={settings.ifta}
                     disabled={!canManage}
+                    status={feedStatus.ifta}
                     onChange={(ifta) => onSettings({ ...settings, ifta })}
                 />
                 <ToggleRow
@@ -309,17 +354,44 @@ function ConfigurationTab({
                     body="Import diesel and DEF purchases"
                     checked={settings.fuel}
                     disabled={!canManage}
+                    status={feedStatus.fuel}
                     onChange={(fuel) => onSettings({ ...settings, fuel })}
                 />
-                <ToggleRow title="HOS Driving Periods" body="Import driving periods for duty context" checked={false} disabled comingSoon onChange={() => undefined} />
+                <ToggleRow
+                    title="HOS Driving Periods"
+                    body="Driving periods and remaining drive, shift, and cycle hours"
+                    checked={settings.hos}
+                    disabled={!canManage}
+                    status={feedStatus.hos}
+                    onChange={(hos) => onSettings({ ...settings, hos })}
+                />
+                <ToggleRow
+                    title="DVIR Inspection Reports"
+                    body="Import inspections and flag defects"
+                    checked={settings.dvir}
+                    disabled={!canManage}
+                    status={feedStatus.dvir}
+                    onChange={(dvir) => onSettings({ ...settings, dvir })}
+                />
+                <ToggleRow
+                    title="Engine Fault Codes"
+                    body="Import open fault codes as maintenance alerts"
+                    checked={settings.faults}
+                    disabled={!canManage}
+                    status={feedStatus.faults}
+                    onChange={(faults) => onSettings({ ...settings, faults })}
+                />
                 <div className="mt-3 flex flex-wrap gap-6">
                     <label className="flex flex-col gap-1.5">
                         <span className="text-[12px] font-semibold text-[#888ea8]">Sync Frequency</span>
-                        <select className="form-select min-w-[160px]" value="manual" disabled>
+                        <select
+                            className="form-select min-w-[220px]"
+                            value={settings.frequency}
+                            disabled={!canManage}
+                            onChange={(event) => onSettings({ ...settings, frequency: event.target.value === 'manual' ? 'manual' : 'scheduled' })}
+                        >
+                            <option value="scheduled">Scheduled</option>
                             <option value="manual">Manual</option>
-                            <option value="scheduled" disabled>
-                                Scheduled (coming soon)
-                            </option>
                         </select>
                     </label>
                     <div>
@@ -333,6 +405,7 @@ function ConfigurationTab({
                     </button>
                 </div>
             </section>
+            <MotiveNeedsReview rows={reviews} canManage={canManage} />
         </div>
     );
 }
@@ -342,14 +415,14 @@ function ToggleRow({
     body,
     checked,
     disabled,
-    comingSoon,
+    status,
     onChange,
 }: {
     title: string;
     body: string;
     checked: boolean;
     disabled?: boolean;
-    comingSoon?: boolean;
+    status?: 'ok' | 'not_authorized' | 'error';
     onChange: (next: boolean) => void;
 }) {
     return (
@@ -357,7 +430,7 @@ function ToggleRow({
             <div className="min-w-0 flex-1">
                 <p className="text-[14px] font-bold text-[#0e1726] dark:text-white-light">
                     {title}
-                    {comingSoon ? <span className="ml-2 rounded-full bg-[#eef1f6] px-2 py-[2px] text-[10px] font-bold text-[#6b7289]">Coming Soon</span> : null}
+                    {status === 'not_authorized' ? <span className="ml-2 rounded-full bg-[#fff1f1] px-2 py-[2px] text-[10px] font-bold text-[#e7515a]">Not authorized</span> : null}
                 </p>
                 <p className="text-[12px] text-[#888ea8]">{body}</p>
             </div>

@@ -1,6 +1,9 @@
 import { FuelScreen } from '@/components/fuel/fuel-screen';
 import { requireAccess } from '@/lib/auth/session';
 import { loadDieselPriceSnapshot } from '@/lib/fuel/sync-state-diesel';
+import { listFuelLog } from '@/lib/fuel/log';
+import { motiveFeedLocks } from '@/lib/integrations/motive/locks';
+import { listStateMileage } from '@/lib/integrations/motive/live';
 import { createClient } from '@/lib/supabase/server';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 import { BillingConfigError } from '@/lib/stripe/errors';
@@ -13,7 +16,7 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 const FuelPage = async () => {
-    await requireAccess('/fuel');
+    const access = await requireAccess('/fuel');
 
     let reader = null;
     let admin = null;
@@ -41,7 +44,11 @@ const FuelPage = async () => {
         );
     }
 
-    return <FuelScreen snapshot={loaded.snapshot} />;
+    const tenantId = access.tenant?.id;
+    const [stateMileage, fuelRows, locks] = tenantId
+        ? await Promise.all([listStateMileage(tenantId), listFuelLog(tenantId), motiveFeedLocks(tenantId)])
+        : [[], [], { fuel: false, ifta: false }];
+    return <FuelScreen snapshot={loaded.snapshot} stateMileage={stateMileage} fuelRows={fuelRows} fuelLocked={locks.fuel} iftaLocked={locks.ifta} />;
 };
 
 export default FuelPage;

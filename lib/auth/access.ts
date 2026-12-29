@@ -48,6 +48,8 @@ const PUBLIC_PATHS = [
     '/setup',
     '/office',
     '/api/stripe/webhook',
+    // Motive signs webhook bodies; the route verifies X-KT-Webhook-Signature.
+    '/api/integrations/motive/webhook',
     '/api/mailgun/inbound',
     // POST /api/fuel/ocr authenticates Bearer JWT and cookies in the route handler.
     '/api/fuel/ocr',

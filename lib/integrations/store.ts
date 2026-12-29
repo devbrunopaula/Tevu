@@ -1,9 +1,9 @@
 import { decryptSecret, encryptSecret } from '@/lib/integrations/crypto';
-import { parseMotiveSyncSettings, type MotiveSyncSettings } from '@/lib/integrations/sync-settings';
+import { parseMotiveFeedStatus, parseMotiveSyncSettings, type MotiveFeedStatus, type MotiveSyncSettings } from '@/lib/integrations/sync-settings';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 
 export const INTEGRATION_PUBLIC_COLUMNS =
-    'id, tenant_id, provider, status, external_company_id, external_company_name, scopes, token_expires_at, sync_settings, last_synced_at, connected_by, created_at, updated_at';
+    'id, tenant_id, provider, status, external_company_id, external_company_name, scopes, token_expires_at, sync_settings, feed_status, last_synced_at, connected_by, created_at, updated_at';
 
 export type TenantIntegrationPublic = {
     id: string;
@@ -15,6 +15,7 @@ export type TenantIntegrationPublic = {
     scopes: string[];
     tokenExpiresAt: string | null;
     syncSettings: MotiveSyncSettings;
+    feedStatus: MotiveFeedStatus;
     lastSyncedAt: string | null;
     connectedBy: string | null;
 };
@@ -39,6 +40,7 @@ function mapPublic(row: Record<string, unknown>): TenantIntegrationPublic {
         scopes: asStringArray(row.scopes),
         tokenExpiresAt: typeof row.token_expires_at === 'string' ? row.token_expires_at : null,
         syncSettings: parseMotiveSyncSettings(row.sync_settings),
+        feedStatus: parseMotiveFeedStatus(row.feed_status),
         lastSyncedAt: typeof row.last_synced_at === 'string' ? row.last_synced_at : null,
         connectedBy: typeof row.connected_by === 'string' ? row.connected_by : null,
     };
@@ -183,12 +185,80 @@ export async function markMotiveSynced(tenantId: string, at: string): Promise<vo
     await admin.from('tenant_integrations').update({ last_synced_at: at }).eq('tenant_id', tenantId).eq('provider', 'motive');
 }
 
+export async function markMotiveNeedsReauth(tenantId: string): Promise<void> {
+    const admin = createServiceRoleClient();
+    await admin.from('tenant_integrations').update({ status: 'needs_reauth' }).eq('tenant_id', tenantId).eq('provider', 'motive');
+    const { data: owners } = await admin.from('tenant_memberships').select('user_id').eq('tenant_id', tenantId).eq('role', 'tenant_owner').eq('status', 'active');
+    const ownerId = Array.isArray(owners) && owners[0] && typeof owners[0].user_id === 'string' ? owners[0].user_id : null;
+    await admin.from('notifications').insert({
+        tenant_id: tenantId,
+        user_id: ownerId,
+        type: 'system',
+        title: 'Reconnect Motive',
+        body: 'Motive rejected the connection. Reconnect Motive to keep telematics syncing.',
+        href: '/settings/marketplace/motive?tab=configuration',
+        dedupe_key: `motive-needs-reauth:${tenantId}`,
+    });
+}
+
+export async function saveMotiveFeedStatus(tenantId: string, feedStatus: MotiveFeedStatus): Promise<void> {
+    const admin = createServiceRoleClient();
+    await admin.from('tenant_integrations').update({ feed_status: feedStatus }).eq('tenant_id', tenantId).eq('provider', 'motive');
+}
+
+export async function readMotiveSyncCursors(tenantId: string): Promise<Record<string, string>> {
+    const admin = createServiceRoleClient();
+    const { data } = await admin.from('tenant_integrations').select('sync_cursors').eq('tenant_id', tenantId).eq('provider', 'motive').maybeSingle();
+    const raw = data && typeof data === 'object' ? (data as { sync_cursors?: unknown }).sync_cursors : null;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return {};
+    }
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+        if (typeof value === 'string' && value) {
+            out[key] = value;
+        }
+    }
+    return out;
+}
+
+export async function saveMotiveSyncCursors(tenantId: string, cursors: Record<string, string>): Promise<void> {
+    const admin = createServiceRoleClient();
+    await admin.from('tenant_integrations').update({ sync_cursors: cursors }).eq('tenant_id', tenantId).eq('provider', 'motive');
+}
+
+/** Returns false when another run already holds the tenant lock. */
+export async function acquireMotiveSyncLock(tenantId: string, holdMs: number): Promise<boolean> {
+    const admin = createServiceRoleClient();
+    const now = new Date();
+    const until = new Date(now.getTime() + holdMs).toISOString();
+    const { data } = await admin
+        .from('tenant_integrations')
+        .select('sync_lock_until')
+        .eq('tenant_id', tenantId)
+        .eq('provider', 'motive')
+        .maybeSingle();
+    const lockedUntil = data && typeof (data as { sync_lock_until?: unknown }).sync_lock_until === 'string' ? Date.parse((data as { sync_lock_until: string }).sync_lock_until) : 0;
+    if (lockedUntil > now.getTime()) {
+        return false;
+    }
+    let query = admin.from('tenant_integrations').update({ sync_lock_until: until }).eq('tenant_id', tenantId).eq('provider', 'motive');
+    query = lockedUntil ? query.eq('sync_lock_until', (data as { sync_lock_until: string }).sync_lock_until) : query.is('sync_lock_until', null);
+    const { data: updated, error } = await query.select('id').maybeSingle();
+    return !error && Boolean(updated);
+}
+
+export async function releaseMotiveSyncLock(tenantId: string): Promise<void> {
+    const admin = createServiceRoleClient();
+    await admin.from('tenant_integrations').update({ sync_lock_until: null }).eq('tenant_id', tenantId).eq('provider', 'motive');
+}
+
 export async function writeSyncLog(input: {
     tenantId: string;
     integrationId: string;
     provider: string;
     feed: string;
-    status: 'running' | 'success' | 'error';
+    status: 'running' | 'success' | 'error' | 'unauthorized';
     recordsUpserted?: number;
     error?: string | null;
     startedAt: string;

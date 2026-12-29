@@ -11,9 +11,15 @@ export const LIVE_API_SUFFIXES = [
     '/freight-intel/market',
     '/cost-profile',
     '/ifta/smart-optimize',
+    '/ifta/reports',
+    '/ifta/reports/{quarter}',
+    '/fuel/purchases',
     '/telematics/gps',
     '/integrations',
     '/integrations/{slug}',
+    '/integrations/motive/locations',
+    '/integrations/motive/hos',
+    '/integrations/motive/drivers',
 ] as const;
 
 export type ApiStatusPayload = {

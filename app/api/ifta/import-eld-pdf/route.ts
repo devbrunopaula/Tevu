@@ -1,6 +1,7 @@
 import { requireIftaRouteCompareApi } from '@/lib/ifta/access';
 import { applyMotiveEldImport, previewMotiveEldPdf, previewSampleMotiveEld } from '@/lib/ifta/eld-import';
 import { routeCompareFailureResponse } from '@/lib/ifta/handlers';
+import { motiveFeedLocks } from '@/lib/integrations/motive/locks';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,6 +9,10 @@ export async function POST(request: Request) {
     const gate = await requireIftaRouteCompareApi();
     if (gate.response) {
         return gate.response;
+    }
+    const locks = await motiveFeedLocks(gate.actor.tenantId);
+    if (locks.ifta) {
+        return Response.json({ error: 'Synced automatically from Motive.' }, { status: 409 });
     }
     const contentType = request.headers.get('content-type') ?? '';
     try {

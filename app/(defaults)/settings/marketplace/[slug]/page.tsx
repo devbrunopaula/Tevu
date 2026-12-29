@@ -4,6 +4,8 @@ import { loadOperatingMode } from '@/lib/integrations/access';
 import { motiveIsConfigured } from '@/lib/integrations/motive/config';
 import { canManageIntegrations, canOpenIntegration, integrationBySlug } from '@/lib/integrations/registry';
 import { getPublicIntegration } from '@/lib/integrations/store';
+import { createServiceRoleClient } from '@/lib/supabase/service-role';
+import type { MotiveReviewRow } from '@/components/settings/marketplace/motive-needs-review';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
@@ -31,11 +33,30 @@ export default async function SettingsMarketplaceDetailPage({ params }: { params
     } catch {
         connection = null;
     }
+    let reviews: MotiveReviewRow[] = [];
+    try {
+        const admin = createServiceRoleClient();
+        const { data } = await admin
+            .from('motive_match_reviews')
+            .select('id, kind, label, reason, candidates')
+            .eq('tenant_id', access.tenant.id)
+            .eq('status', 'open')
+            .order('created_at');
+        reviews = (data ?? []).map((row) => ({
+            id: String(row.id),
+            kind: String(row.kind),
+            label: String(row.label),
+            reason: String(row.reason),
+            candidates: Array.isArray(row.candidates) ? (row.candidates as MotiveReviewRow['candidates']) : [],
+        }));
+    } catch {
+        reviews = [];
+    }
 
     return (
         <div className="min-w-0 max-w-full">
             <Suspense fallback={null}>
-                <MotiveDetail connection={connection} canManage={canManageIntegrations(access.role)} motiveConfigured={motiveIsConfigured()} />
+                <MotiveDetail connection={connection} canManage={canManageIntegrations(access.role)} motiveConfigured={motiveIsConfigured()} reviews={reviews} />
             </Suspense>
         </div>
     );

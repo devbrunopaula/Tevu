@@ -2,6 +2,7 @@ import { ProfitMapScreen } from '@/components/profit-map/profit-map-screen';
 import { requireAccess } from '@/lib/auth/session';
 import { collectEquipmentTypes, buildProfitMapSnapshot } from '@/lib/profit-map/aggregate';
 import { parseProfitMapQuery } from '@/lib/profit-map/query';
+import { listTruckPositions } from '@/lib/integrations/motive/live';
 import { loadProfitMapSource } from '@/lib/profit-map/queries';
 import { tiersFromCostProfile } from '@/lib/profit-map/tiers';
 import { Metadata } from 'next';
@@ -44,7 +45,8 @@ const StateProfitPage = async ({
         equipmentTypes: collectEquipmentTypes(source.loads, [source.equipmentHint]),
         contacts: source.contacts,
     });
-    return <ProfitMapScreen initialSnapshot={snapshot} loads={source.loads} costProfileSaved={source.costProfileSaved} costProfile={source.costProfile} intelNav />;
+    const truckPositions = await listTruckPositions(access.tenant.id);
+    return <ProfitMapScreen initialSnapshot={snapshot} loads={source.loads} costProfileSaved={source.costProfileSaved} costProfile={source.costProfile} intelNav truckPositions={truckPositions} />;
 };
 
 export default StateProfitPage;

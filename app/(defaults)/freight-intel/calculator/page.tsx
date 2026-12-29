@@ -3,6 +3,7 @@ import { requireAccess } from '@/lib/auth/session';
 import { lastDeliveredDropoff } from '@/lib/freight-intel/deadhead-from';
 import { buildInOutSnapshot } from '@/lib/freight-intel/in-out';
 import { loadFreightIntelSource } from '@/lib/freight-intel/queries';
+import { listDriverHos } from '@/lib/integrations/motive/live';
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
@@ -42,6 +43,7 @@ const CalculatorPage = async () => {
             loads={source.loads}
             inOutStates={snapshot.states}
             initialDeadheadFrom={lastDeliveredDropoff(source.loads)}
+            remainingDriveHours={(await listDriverHos(access.tenant.id))[0]?.driveHours ?? null}
         />
     );
 };

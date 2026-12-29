@@ -21,6 +21,7 @@ type CalculatorScreenProps = {
     loads: FreightIntelLoad[];
     inOutStates: InOutStateRow[];
     initialDeadheadFrom?: string | null;
+    remainingDriveHours?: number | null;
     /** Pre-filled result step for marketing screenshots (SSR-friendly). */
     marketingPreview?: {
         pickup: string;
@@ -225,7 +226,7 @@ function agencyHistory(loads: FreightIntelLoad[]) {
     return { name: top[0], loads: top[1].loads, rpm: top[1].miles > 0 ? top[1].revenue / top[1].miles : null };
 }
 
-export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFrom = null, marketingPreview }: CalculatorScreenProps) {
+export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFrom = null, remainingDriveHours = null, marketingPreview }: CalculatorScreenProps) {
     const autoDeadheadFrom = initialDeadheadFrom?.trim() || '';
     const [deadheadFrom, setDeadheadFrom] = useState(autoDeadheadFrom);
     const [pickup, setPickup] = useState(marketingPreview?.pickup ?? '');
@@ -280,6 +281,7 @@ export function CalculatorScreen({ rates, loads, inOutStates, initialDeadheadFro
                           pickupState: stateFromLocationLabel(pickup, pickupResolved),
                           dropoffState: dropState,
                       },
+                      remainingDriveHours,
                   )
                 : null,
         [baseline.bailOut, baseline.exitDh, dropState, input, liveExit, pickup, pickupResolved, rates, ready],

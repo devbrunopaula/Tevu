@@ -200,6 +200,7 @@ test('playwright: marketplace catalog and Motive pages at desktop and mobile', a
         syncSettings: DEFAULT_MOTIVE_SYNC_SETTINGS,
         lastSyncedAt: '2026-12-28T18:04:00.000Z',
         connectedBy: '00000000-0000-4000-8000-0000000000a1',
+        feedStatus: { hos: 'not_authorized' },
     };
 
     const pages = [
@@ -233,7 +234,7 @@ test('playwright: marketplace catalog and Motive pages at desktop and mobile', a
         {
             name: 'motive-configuration-connected-1440',
             width: 1440,
-            height: 1100,
+            height: 1600,
             html: renderMarketplace(
                 createElement(MotiveDetail, { connection: connected, canManage: true, motiveConfigured: true }),
                 '/settings/marketplace/motive',
@@ -258,6 +259,12 @@ test('playwright: marketplace catalog and Motive pages at desktop and mobile', a
                 assert.match(await page.locator('[data-marketplace-catalog]').innerText(), /Coming Soon/);
             } else {
                 assert.match(await page.locator('[data-motive-detail]').innerText(), /Motive/);
+            }
+            if (shot.name === 'motive-configuration-connected-1440') {
+                const text = await page.locator('[data-motive-detail]').innerText();
+                assert.match(text, /Live Vehicle Locations/);
+                assert.match(text, /Not authorized/);
+                assert.match(text, /Scheduled/);
             }
             await page.screenshot({ path: path.join(artifactDir, `${shot.name}.png`), fullPage: true });
             await page.close();

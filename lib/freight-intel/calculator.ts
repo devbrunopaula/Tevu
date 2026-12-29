@@ -131,6 +131,7 @@ export function calculateLoad(
     rates: CostRates,
     exit?: { bailOut: number; exitDh: number },
     locationHints?: CalculateLoadLocationHints,
+    remainingDriveHours?: number | null,
 ): CalculatorResult {
     const loadedMiles = Math.max(0, input.loadedMiles);
     const deadheadMiles = Math.max(0, input.deadheadMiles);
@@ -154,7 +155,7 @@ export function calculateLoad(
     const destExitPercent = baseline.bailOut;
     const destExitDeadhead = baseline.exitDh;
     const destExitLabel = destExitPercent >= 30 ? 'Bail-Out' : destExitPercent >= 18 ? 'Watch' : 'Low Risk';
-    const hos = calculateHos(totalMiles, tripDays);
+    const hos = calculateHos(totalMiles, tripDays, remainingDriveHours);
 
     const partial = {
         pickup: input.pickup,

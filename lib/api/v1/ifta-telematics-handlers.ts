@@ -5,6 +5,9 @@ import type { ApiScope } from '@/lib/api/v1/types';
 import { stateMileageFromBreadcrumbs } from '@/lib/ifta/gps-mileage';
 import { parseSmartOptimizeRequest, runSmartOptimize } from '@/lib/ifta/smart-optimize';
 import { RouteCompareError } from '@/lib/ifta/errors';
+import { loadIftaQuarterReport } from '@/lib/ifta/reports';
+import { quarterForDate } from '@/lib/ifta/quarters';
+import { parseOperatingMode } from '@/lib/integrations/operating-mode';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 import { z } from 'zod';
 
@@ -148,5 +151,77 @@ export async function handleGpsWebhook(request: Request, store: ApiV1Store, now 
         } catch {
             return apiError(503, 'unavailable', 'Could not store the GPS breadcrumb.');
         }
+    });
+}
+
+async function requireOwnAuthorityIfta(tenantId: string): Promise<Response | null> {
+    const admin = createServiceRoleClient();
+    const tenant = await admin.from('tenants').select('operating_mode').eq('id', tenantId).maybeSingle();
+    if (parseOperatingMode(tenant.data?.operating_mode) !== 'own_authority') {
+        return apiError(404, 'not_found', 'IFTA report not found.');
+    }
+    return null;
+}
+
+export async function handleIftaReports(request: Request, store: ApiV1Store, now = new Date()) {
+    return guarded(request, store, 'ifta:read', now, async (tenantId) => {
+        const denied = await requireOwnAuthorityIfta(tenantId);
+        if (denied) {
+            return denied;
+        }
+        const current = quarterForDate(new Date());
+        const previousMonth = current.quarter === 1 ? `${current.year - 1}-10-01` : `${current.year}-${String((current.quarter - 2) * 3 + 1).padStart(2, '0')}-01`;
+        const previous = quarterForDate(previousMonth);
+        const [currentReport, previousReport] = await Promise.all([loadIftaQuarterReport(tenantId, current.key), loadIftaQuarterReport(tenantId, previous.key)]);
+        return Response.json({
+            data: [currentReport, previousReport].map((report) => ({
+                quarter: report.quarter.key,
+                miles: report.trips.reduce((sum, trip) => sum + trip.miles, 0),
+                states: report.milesByState.length,
+            })),
+        });
+    });
+}
+
+export async function handleIftaReport(request: Request, store: ApiV1Store, quarter: string, now = new Date()) {
+    return guarded(request, store, 'ifta:read', now, async (tenantId) => {
+        const denied = await requireOwnAuthorityIfta(tenantId);
+        if (denied) {
+            return denied;
+        }
+        if (!/^\d{4}-Q[1-4]$/.test(quarter)) {
+            return apiError(400, 'invalid_request', 'Use a quarter like 2026-Q4.');
+        }
+        const report = await loadIftaQuarterReport(tenantId, quarter);
+        return Response.json({
+            data: {
+                quarter: report.quarter.key,
+                miles_by_state: report.milesByState,
+                miles_by_truck: report.milesByTruck,
+                fuel_by_state: report.fuelByState,
+                filing: report.filing,
+                trips: report.trips,
+            },
+        });
+    });
+}
+
+export async function handleFuelPurchases(request: Request, store: ApiV1Store, now = new Date()) {
+    return guarded(request, store, 'ifta:read', now, async (tenantId) => {
+        const denied = await requireOwnAuthorityIfta(tenantId);
+        if (denied) {
+            return denied;
+        }
+        const admin = createServiceRoleClient();
+        const { data, error } = await admin
+            .from('fuel_purchases')
+            .select('id, purchased_at, gallons, total_cents, jurisdiction, vendor, station_city, odometer, source, external_id, notes')
+            .eq('tenant_id', tenantId)
+            .order('purchased_at', { ascending: false })
+            .limit(200);
+        if (error) {
+            return apiError(503, 'unavailable', 'Fuel purchases are temporarily unavailable.');
+        }
+        return Response.json({ data: data ?? [] });
     });
 }

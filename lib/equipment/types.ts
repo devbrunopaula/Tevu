@@ -10,7 +10,7 @@ export type MaintenanceCategory = (typeof MAINTENANCE_CATEGORIES)[number];
 export const MAINTENANCE_STATUSES = ['open', 'in_shop', 'completed'] as const;
 export type MaintenanceStatus = (typeof MAINTENANCE_STATUSES)[number];
 
-export const DVIR_TYPES = ['pre_trip', 'post_trip'] as const;
+export const DVIR_TYPES = ['pre_trip', 'post_trip', 'spot'] as const;
 export type DvirType = (typeof DVIR_TYPES)[number];
 
 export const DVIR_STATUSES = ['pass', 'defects_found', 'resolved'] as const;
@@ -56,6 +56,8 @@ export type EquipmentUnitRecord = {
     dotInspectionExpiresOn: string | null;
     registrationExpiresOn: string | null;
     notes: string | null;
+    source: string;
+    externalId: string | null;
     isDemo: boolean;
     createdBy: string | null;
     createdAt: string;
@@ -113,6 +115,8 @@ export type DvirRecord = {
     status: DvirStatus;
     defects: DvirDefect[];
     notes: string | null;
+    source: string;
+    externalId: string | null;
     resolvedAt: string | null;
     resolvedBy: string | null;
     isDemo: boolean;
@@ -158,6 +162,7 @@ export const MAINTENANCE_STATUS_LABELS: Record<MaintenanceStatus, string> = {
 export const DVIR_TYPE_LABELS: Record<DvirType, string> = {
     pre_trip: 'Pre-Trip',
     post_trip: 'Post-Trip',
+    spot: 'Spot',
 };
 
 export const DVIR_STATUS_LABELS: Record<DvirStatus, string> = {
