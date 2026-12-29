@@ -244,20 +244,39 @@ test('$0 settlements are skipped instead of posting a bill', () => {
     assert.match(read('lib/integrations/quickbooks/sync.ts'), /This settlement is \$0\.00/);
 });
 
+const SANDBOX_CHART_OF_ACCOUNTS = [
+    { qboId: '35', name: 'Checking', accountType: 'Bank' },
+    { qboId: '36', name: 'Savings', accountType: 'Bank' },
+    { qboId: '84', name: 'Accounts Receivable (A/R)', accountType: 'Accounts Receivable' },
+    { qboId: '81', name: 'Inventory Asset', accountType: 'Other Current Asset' },
+    { qboId: '3', name: 'Undeposited Funds', accountType: 'Other Current Asset', accountSubType: 'UndepositedFunds' },
+    { qboId: '1', name: 'Services', accountType: 'Income' },
+    { qboId: '45', name: 'Design income', accountType: 'Income' },
+    { qboId: '48', name: 'Landscaping Services', accountType: 'Income' },
+    { qboId: '49', name: 'Landscaping Services:Job Materials', accountType: 'Income' },
+    { qboId: '50', name: 'Landscaping Services:Labor:Maintenance and Repair', accountType: 'Income' },
+    { qboId: '51', name: 'Pest Control Services', accountType: 'Income' },
+    { qboId: '52', name: 'Sales of Product Income', accountType: 'Income' },
+    { qboId: '53', name: 'Billable Expense Income', accountType: 'Income' },
+    { qboId: '54', name: 'Other Income', accountType: 'Other Income' },
+    { qboId: '80', name: 'Cost of Goods Sold', accountType: 'Cost of Goods Sold' },
+    { qboId: '55', name: 'Advertising', accountType: 'Expense' },
+    { qboId: '56', name: 'Automobile', accountType: 'Expense' },
+    { qboId: '57', name: 'Automobile:Fuel', accountType: 'Expense' },
+    { qboId: '58', name: 'Fuel', accountType: 'Expense' },
+    { qboId: '59', name: 'Bank Charges', accountType: 'Expense' },
+    { qboId: '60', name: 'Job Expenses:Maintenance and Repair', accountType: 'Expense' },
+    { qboId: '61', name: 'Maintenance and Repair', accountType: 'Expense' },
+    { qboId: '62', name: 'Maintenance and Repair', accountType: 'Expense' },
+    { qboId: '63', name: 'Depreciation', accountType: 'Other Expense' },
+    { qboId: '64', name: 'Landscaping:Depreciation', accountType: 'Other Expense' },
+    { qboId: '65', name: 'Commissions & fees', accountType: 'Expense' },
+];
+
 test('account mapping suggests sandbox defaults and keeps dropdown labels distinct', () => {
-    const accounts = uniqueQuickBooksAccounts([
-        { qboId: '1', name: 'Design income', accountType: 'Income' },
-        { qboId: '2', name: 'Fuel', accountType: 'Expense' },
-        { qboId: '3', name: 'Maintenance and Repair', accountType: 'Expense' },
-        { qboId: '4', name: 'Maintenance and Repair', accountType: 'Expense' },
-        { qboId: '3', name: 'Job Expenses:Maintenance and Repair', accountType: 'Expense' },
-        { qboId: '5', name: 'Bank Charges', accountType: 'Expense' },
-        { qboId: '6', name: 'Undeposited Funds', accountType: 'Other Current Asset', accountSubType: 'UndepositedFunds' },
-        { qboId: '7', name: 'Depreciation', accountType: 'Expense' },
-        { qboId: '8', name: 'Landscaping:Depreciation', accountType: 'Other Expense' },
-    ]);
-    assert.equal(accounts.length, 8);
-    assert.equal(accountOptionLabel(accounts[0]!), 'Design income · Income');
+    const accounts = uniqueQuickBooksAccounts(SANDBOX_CHART_OF_ACCOUNTS);
+    assert.equal(accounts.length, SANDBOX_CHART_OF_ACCOUNTS.length);
+    assert.equal(accountOptionLabel(accounts.find((account) => account.qboId === '45')!), 'Design income · Income');
     const mapped = applySuggestedMappings(
         {
             linehaulIncome: null,
@@ -270,13 +289,23 @@ test('account mapping suggests sandbox defaults and keeps dropdown labels distin
         },
         accounts,
     );
-    assert.equal(mapped.linehaulIncome, '1');
-    assert.equal(mapped.fuelSurchargeIncome, '1');
-    assert.equal(mapped.accessorialIncome, '1');
-    assert.equal(mapped.fuelExpense, '2');
-    assert.equal(mapped.repairsExpense, '3');
-    assert.ok(mapped.factoringFees);
-    assert.equal(mapped.undepositedFunds, '6');
+    const byId = new Map(accounts.map((account) => [account.qboId, account]));
+    const fuel = byId.get(mapped.fuelExpense ?? '');
+    assert.ok(fuel);
+    assert.equal(fuel?.accountType, 'Expense');
+    assert.ok(fuel?.name === 'Automobile:Fuel' || fuel?.name === 'Fuel');
+    assert.equal(byId.get(mapped.undepositedFunds ?? '')?.name, 'Undeposited Funds');
+    assert.equal(byId.get(mapped.undepositedFunds ?? '')?.accountType, 'Other Current Asset');
+    for (const key of ['linehaulIncome', 'fuelSurchargeIncome', 'accessorialIncome'] as const) {
+        const account = byId.get(mapped[key] ?? '');
+        assert.ok(account, `${key} should be suggested`);
+        assert.notEqual(account?.accountType, 'Expense');
+        assert.ok(account?.accountType === 'Income' || account?.accountType === 'Other Income');
+    }
+    assert.equal(byId.get(mapped.repairsExpense ?? '')?.accountType, 'Expense');
+    assert.match(byId.get(mapped.repairsExpense ?? '')?.name ?? '', /repair|maintenance/i);
+    assert.equal(byId.get(mapped.factoringFees ?? '')?.name, 'Bank Charges');
+    assert.equal(mapped.fuelSurchargeIncome, mapped.linehaulIncome);
     assert.equal(parseAttachableUpload({ AttachableResponse: [{ Attachable: { Id: '91', SyncToken: '0' } }] })?.Id, '91');
     assert.match(read('components/settings/marketplace/quickbooks-detail.tsx'), /accountOptionLabel/);
     assert.match(read('components/settings/marketplace/quickbooks-detail.tsx'), /pb-28/);
@@ -362,30 +391,21 @@ test('playwright: QuickBooks Overview and Configuration at desktop and mobile', 
         companyPlan: 'QuickBooks Online Plus',
         classTracking: true,
         mappings: {
-            linehaulIncome: '1',
-            fuelSurchargeIncome: '2',
-            accessorialIncome: '3',
-            fuelExpense: '4',
-            repairsExpense: '5',
-            factoringFees: '6',
-            undepositedFunds: '7',
+            linehaulIncome: null,
+            fuelSurchargeIncome: null,
+            accessorialIncome: null,
+            fuelExpense: null,
+            repairsExpense: null,
+            factoringFees: null,
+            undepositedFunds: null,
         },
     });
-    const accounts = [
-        { qboId: '1', name: 'Design income', accountType: 'Income' },
-        { qboId: '2', name: 'Fuel', accountType: 'Expense' },
-        { qboId: '3', name: 'Job Expenses:Maintenance and Repair', accountType: 'Expense' },
-        { qboId: '4', name: 'Landscaping:Maintenance and Repair', accountType: 'Expense' },
-        { qboId: '5', name: 'Bank Charges', accountType: 'Expense' },
-        { qboId: '6', name: 'Undeposited Funds', accountType: 'Other Current Asset' },
-        { qboId: '7', name: 'Depreciation', accountType: 'Expense' },
-        { qboId: '8', name: 'Landscaping:Depreciation', accountType: 'Other Expense' },
-    ];
+    const accounts = SANDBOX_CHART_OF_ACCOUNTS;
     const pages = [
         { name: 'quickbooks-overview-1440', width: 1440, height: 900, search: '', connected: false },
         { name: 'quickbooks-overview-390', width: 390, height: 844, search: '', connected: false },
-        { name: 'quickbooks-configuration-synced-1440', width: 1440, height: 1600, search: 'tab=configuration', connected: true },
-        { name: 'quickbooks-configuration-synced-390', width: 390, height: 1400, search: 'tab=configuration', connected: true },
+        { name: 'quickbooks-configuration-mapping-1440', width: 1440, height: 1600, search: 'tab=configuration', connected: true },
+        { name: 'quickbooks-configuration-mapping-390', width: 390, height: 1400, search: 'tab=configuration', connected: true },
     ] as const;
 
     const browser = await chromium.launch();
@@ -442,7 +462,7 @@ test('playwright: QuickBooks Overview and Configuration at desktop and mobile', 
                         payments: { feed: 'payments', status: 'success', recordsUpserted: 1, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
                         fuel_expenses: { feed: 'fuel_expenses', status: 'success', recordsUpserted: 10, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
                         settlements: { feed: 'settlements', status: 'success', recordsUpserted: 2, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
-                        accounts: { feed: 'accounts', status: 'success', recordsUpserted: 8, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
+                        accounts: { feed: 'accounts', status: 'success', recordsUpserted: 26, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
                         documents: { feed: 'documents', status: 'success', recordsUpserted: 2, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
                     },
                     syncRunning: false,
@@ -467,9 +487,23 @@ test('playwright: QuickBooks Overview and Configuration at desktop and mobile', 
                 assert.doesNotMatch(text, /Syncing/);
                 assert.doesNotMatch(text, /Last synced: Never/);
                 assert.match(text, /Design income · Income/);
-                assert.match(text, /Job Expenses:Maintenance and Repair · Expense/);
-                assert.match(text, /Landscaping:Depreciation · Other Expense/);
+                assert.match(text, /Automobile:Fuel · Expense/);
+                assert.match(text, /Undeposited Funds · Other Current Asset/);
+                assert.match(text, /Maintenance and Repair · Expense/);
+                assert.match(text, /Bank Charges · Expense/);
                 assert.match(text, /POD · pod-10490.pdf/);
+                const mapping = await page.locator('select.form-select').evaluateAll((nodes) =>
+                    nodes.map((node) => {
+                        const select = node as HTMLSelectElement;
+                        return select.options[select.selectedIndex]?.text ?? '';
+                    }),
+                );
+                const accountPicks = mapping.filter((label) => label.includes(' · '));
+                assert.equal(accountPicks.length, 7);
+                assert.ok(accountPicks.some((label) => label === 'Automobile:Fuel · Expense' || label === 'Fuel · Expense'));
+                assert.ok(accountPicks.some((label) => label.startsWith('Undeposited Funds · Other Current Asset')));
+                assert.equal(accountPicks.filter((label) => label.endsWith(' · Expense') && /income/i.test(label)).length, 0);
+                assert.equal(accountPicks.slice(0, 3).every((label) => label.endsWith(' · Income') || label.endsWith(' · Other Income')), true);
             } else {
                 assert.match(text, /What syncs/);
                 assert.match(text, /Connect with QuickBooks/);
