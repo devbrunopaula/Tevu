@@ -253,6 +253,179 @@ export async function releaseMotiveSyncLock(tenantId: string): Promise<void> {
     await admin.from('tenant_integrations').update({ sync_lock_until: null }).eq('tenant_id', tenantId).eq('provider', 'motive');
 }
 
+export async function upsertQuickBooksConnection(input: {
+    tenantId: string;
+    userId: string;
+    accessToken: string;
+    refreshToken: string | null;
+    expiresAt: string;
+    scopes: string[];
+    companyId: string | null;
+    companyName: string | null;
+    syncSettings?: unknown;
+}): Promise<TenantIntegrationPublic> {
+    const admin = createServiceRoleClient();
+    const payload: Record<string, unknown> = {
+        tenant_id: input.tenantId,
+        provider: 'quickbooks',
+        status: 'connected',
+        external_company_id: input.companyId,
+        external_company_name: input.companyName,
+        scopes: input.scopes,
+        access_token_encrypted: encryptSecret(input.accessToken),
+        refresh_token_encrypted: input.refreshToken ? encryptSecret(input.refreshToken) : null,
+        token_expires_at: input.expiresAt,
+        connected_by: input.userId,
+    };
+    if (input.syncSettings) {
+        payload.sync_settings = input.syncSettings;
+    }
+    const { data, error } = await admin
+        .from('tenant_integrations')
+        .upsert(payload, { onConflict: 'tenant_id,provider' })
+        .select(INTEGRATION_PUBLIC_COLUMNS)
+        .single();
+    if (error || !data) {
+        throw error ?? new Error('Could not save QuickBooks connection.');
+    }
+    return mapPublic(data as Record<string, unknown>);
+}
+
+export async function updateQuickBooksTokens(input: {
+    tenantId: string;
+    accessToken: string;
+    refreshToken: string | null;
+    expiresAt: string;
+}): Promise<void> {
+    const admin = createServiceRoleClient();
+    const { error } = await admin
+        .from('tenant_integrations')
+        .update({
+            access_token_encrypted: encryptSecret(input.accessToken),
+            refresh_token_encrypted: input.refreshToken ? encryptSecret(input.refreshToken) : null,
+            token_expires_at: input.expiresAt,
+            status: 'connected',
+        })
+        .eq('tenant_id', input.tenantId)
+        .eq('provider', 'quickbooks');
+    if (error) {
+        throw error;
+    }
+}
+
+export async function disconnectQuickBooks(tenantId: string): Promise<void> {
+    const admin = createServiceRoleClient();
+    const { error } = await admin
+        .from('tenant_integrations')
+        .update({
+            status: 'disconnected',
+            access_token_encrypted: null,
+            refresh_token_encrypted: null,
+            token_expires_at: null,
+            external_company_id: null,
+            external_company_name: null,
+            scopes: [],
+        })
+        .eq('tenant_id', tenantId)
+        .eq('provider', 'quickbooks');
+    if (error) {
+        throw error;
+    }
+}
+
+export async function readQuickBooksSyncSettingsRaw(tenantId: string): Promise<unknown> {
+    const admin = createServiceRoleClient();
+    const { data } = await admin.from('tenant_integrations').select('sync_settings').eq('tenant_id', tenantId).eq('provider', 'quickbooks').maybeSingle();
+    return data && typeof data === 'object' ? (data as { sync_settings?: unknown }).sync_settings : null;
+}
+
+export async function saveQuickBooksSyncSettings(tenantId: string, settings: unknown): Promise<TenantIntegrationPublic | null> {
+    const admin = createServiceRoleClient();
+    const { data, error } = await admin
+        .from('tenant_integrations')
+        .update({ sync_settings: settings })
+        .eq('tenant_id', tenantId)
+        .eq('provider', 'quickbooks')
+        .select(INTEGRATION_PUBLIC_COLUMNS)
+        .maybeSingle();
+    if (error) {
+        throw error;
+    }
+    return data ? mapPublic(data as Record<string, unknown>) : null;
+}
+
+export async function markQuickBooksSynced(tenantId: string, at: string): Promise<void> {
+    const admin = createServiceRoleClient();
+    await admin.from('tenant_integrations').update({ last_synced_at: at }).eq('tenant_id', tenantId).eq('provider', 'quickbooks');
+}
+
+export async function markQuickBooksNeedsReauth(tenantId: string): Promise<void> {
+    const admin = createServiceRoleClient();
+    await admin.from('tenant_integrations').update({ status: 'needs_reauth' }).eq('tenant_id', tenantId).eq('provider', 'quickbooks');
+    const { data: owners } = await admin.from('tenant_memberships').select('user_id').eq('tenant_id', tenantId).eq('role', 'tenant_owner').eq('status', 'active');
+    const ownerId = Array.isArray(owners) && owners[0] && typeof owners[0].user_id === 'string' ? owners[0].user_id : null;
+    await admin.from('notifications').insert({
+        tenant_id: tenantId,
+        user_id: ownerId,
+        type: 'system',
+        title: 'Reconnect QuickBooks',
+        body: 'QuickBooks rejected the connection. Reconnect QuickBooks to keep accounting in sync.',
+        href: '/settings/marketplace/quickbooks?tab=configuration',
+        dedupe_key: `quickbooks-needs-reauth:${tenantId}`,
+    });
+}
+
+export async function saveQuickBooksFeedStatus(tenantId: string, feedStatus: Record<string, string>): Promise<void> {
+    const admin = createServiceRoleClient();
+    await admin.from('tenant_integrations').update({ feed_status: feedStatus }).eq('tenant_id', tenantId).eq('provider', 'quickbooks');
+}
+
+export async function readQuickBooksSyncCursors(tenantId: string): Promise<Record<string, string>> {
+    const admin = createServiceRoleClient();
+    const { data } = await admin.from('tenant_integrations').select('sync_cursors').eq('tenant_id', tenantId).eq('provider', 'quickbooks').maybeSingle();
+    const raw = data && typeof data === 'object' ? (data as { sync_cursors?: unknown }).sync_cursors : null;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return {};
+    }
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+        if (typeof value === 'string' && value) {
+            out[key] = value;
+        }
+    }
+    return out;
+}
+
+export async function saveQuickBooksSyncCursors(tenantId: string, cursors: Record<string, string>): Promise<void> {
+    const admin = createServiceRoleClient();
+    await admin.from('tenant_integrations').update({ sync_cursors: cursors }).eq('tenant_id', tenantId).eq('provider', 'quickbooks');
+}
+
+export async function acquireQuickBooksSyncLock(tenantId: string, holdMs: number): Promise<boolean> {
+    const admin = createServiceRoleClient();
+    const now = new Date();
+    const until = new Date(now.getTime() + holdMs).toISOString();
+    const { data } = await admin
+        .from('tenant_integrations')
+        .select('sync_lock_until')
+        .eq('tenant_id', tenantId)
+        .eq('provider', 'quickbooks')
+        .maybeSingle();
+    const lockedUntil = data && typeof (data as { sync_lock_until?: unknown }).sync_lock_until === 'string' ? Date.parse((data as { sync_lock_until: string }).sync_lock_until) : 0;
+    if (lockedUntil > now.getTime()) {
+        return false;
+    }
+    let query = admin.from('tenant_integrations').update({ sync_lock_until: until }).eq('tenant_id', tenantId).eq('provider', 'quickbooks');
+    query = lockedUntil ? query.eq('sync_lock_until', (data as { sync_lock_until: string }).sync_lock_until) : query.is('sync_lock_until', null);
+    const { data: updated, error } = await query.select('id').maybeSingle();
+    return !error && Boolean(updated);
+}
+
+export async function releaseQuickBooksSyncLock(tenantId: string): Promise<void> {
+    const admin = createServiceRoleClient();
+    await admin.from('tenant_integrations').update({ sync_lock_until: null }).eq('tenant_id', tenantId).eq('provider', 'quickbooks');
+}
+
 export type IntegrationSyncLogSnapshot = {
     feed: string;
     status: string;

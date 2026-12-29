@@ -50,6 +50,8 @@ const PUBLIC_PATHS = [
     '/api/stripe/webhook',
     // Motive signs webhook bodies; the route verifies X-KT-Webhook-Signature.
     '/api/integrations/motive/webhook',
+    // Intuit signs webhook bodies; the route verifies intuit-signature when a verifier token is set.
+    '/api/integrations/quickbooks/webhook',
     '/api/mailgun/inbound',
     // POST /api/fuel/ocr authenticates Bearer JWT and cookies in the route handler.
     '/api/fuel/ocr',

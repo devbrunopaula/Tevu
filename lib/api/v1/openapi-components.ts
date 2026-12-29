@@ -233,8 +233,32 @@ export const openApiComponents = {
                 last_synced_at: { type: ['string', 'null'], format: 'date-time' },
                 feed_status: {
                     type: 'object',
-                    description: 'Motive only. Raw per-feed sync result (ok, not_in_plan, not_authorized, error).',
+                    description: 'Raw per-feed sync result (ok, not_in_plan, not_authorized, error).',
                     additionalProperties: { type: 'string' },
+                },
+                mappings: {
+                    type: 'object',
+                    description: 'QuickBooks only. Chart-of-accounts mapping ids for linehaul, fuel surcharge, accessorials, fuel, repairs, factoring fees, and undeposited funds.',
+                    additionalProperties: { type: ['string', 'null'] },
+                },
+                webhook_url: {
+                    type: 'string',
+                    description: 'QuickBooks only. Path Intuit should call for Invoice and Payment change notifications.',
+                },
+                quickbooks_data_feeds: {
+                    type: 'object',
+                    description: 'QuickBooks only. Plain-English feed status for customers and invoices, payments, fuel, settlements, accounts, and documents.',
+                    additionalProperties: {
+                        type: 'object',
+                        properties: {
+                            display_status: {
+                                type: 'string',
+                                enum: ['syncing', 'waiting_for_data', 'needs_attention', 'not_in_plan'],
+                            },
+                            last_synced_at: { type: ['string', 'null'], format: 'date-time' },
+                            records_upserted: { type: ['integer', 'null'] },
+                        },
+                    },
                 },
                 motive_data_feeds: {
                     type: 'object',

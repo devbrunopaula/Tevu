@@ -50,7 +50,7 @@ export const INTEGRATION_REGISTRY: readonly IntegrationDefinition[] = [
         description: 'Sync invoices, expenses, and settlements to accounting',
         letter: 'Q',
         badgeClass: 'bg-[#2ca01c]',
-        availability: 'coming_soon',
+        availability: 'available',
         eldGated: false,
     },
     {

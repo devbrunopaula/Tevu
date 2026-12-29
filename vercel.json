@@ -20,6 +20,10 @@
         {
             "path": "/api/cron/motive-sync",
             "schedule": "0 */6 * * *"
+        },
+        {
+            "path": "/api/cron/quickbooks-sync",
+            "schedule": "0 * * * *"
         }
     ]
 }
