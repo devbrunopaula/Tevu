@@ -51,6 +51,8 @@ test('protected pages enforce access on the server with a literal path', () => {
         ['app/(defaults)/settings/costs/page.tsx', "requireAccess('/settings/costs')"],
         ['app/(defaults)/settings/import/page.tsx', "requireAccess('/settings/import')"],
         ['app/(defaults)/settings/integrations/page.tsx', "requireAccess('/settings/integrations')"],
+        ['app/(defaults)/settings/marketplace/page.tsx', "requireAccess('/settings/marketplace')"],
+        ['app/(defaults)/settings/marketplace/[slug]/page.tsx', "requireAccess(`/settings/marketplace/${params.slug}`)"],
         ['app/(defaults)/settings/security/page.tsx', "requireAccess('/settings/security')"],
         ['app/(defaults)/admin/page.tsx', "requireAccess('/admin')"],
         ['app/(defaults)/admin/bruno-ai/page.tsx', "requireAccess('/admin/bruno-ai')"],
@@ -136,7 +138,7 @@ test('sign-in shows the button spinner only after credentials are accepted', () 
 test('post-login navigation uses a full page load so "/" does not reuse the signed-out redirect cache', () => {
     const access = read('lib/auth/access.ts');
     assert.match(access, /\/auth\/login\?next=\$\{encodeURIComponent\(next\)\}/);
-    assert.match(read('tests/access.test.ts'), /'\/': '\/auth\/login\?next=%2F'/);
+    assert.match(read('tests/access.test.ts'), /'\/': null/);
 
     const login = read('components/auth/login-form.tsx');
     assert.match(login, /function navigateAfterSignIn\(destination: string\)/);

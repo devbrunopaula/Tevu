@@ -4,6 +4,7 @@ export type CompanyTruckSetupPayload = {
     setup: TruckShareSetup;
     companyName: string | null;
     logoUrl: string | null;
+    operatingMode?: 'own_authority' | 'leased_on';
 };
 
 export type CompanySettingsPreloadState =

@@ -41,6 +41,7 @@ export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
     const [zipCode, setZipCode] = useState('');
     const [companyPhone, setCompanyPhone] = useState('');
     const [companyEmail, setCompanyEmail] = useState('');
+    const [operatingMode, setOperatingMode] = useState<'own_authority' | 'leased_on'>('leased_on');
     const [mcNumber, setMcNumber] = useState('');
     const [usdotNumber, setUsdotNumber] = useState('');
 
@@ -56,7 +57,7 @@ export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
 
     const [initialSnapshot, setInitialSnapshot] = useState('');
 
-    const applySetup = (setup: TruckShareSetup, name: string | null, signedLogo: string | null) => {
+    const applySetup = (setup: TruckShareSetup, name: string | null, signedLogo: string | null, mode: 'own_authority' | 'leased_on' = 'leased_on') => {
         const equipmentInit = equipmentChipFromStored(setup.equipmentType);
         const next = {
             companyName: name ?? '',
@@ -66,6 +67,7 @@ export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
             zipCode: setup.zipCode ?? '',
             companyPhone: setup.companyPhone ?? '',
             companyEmail: setup.companyEmail ?? '',
+            operatingMode: mode,
             mcNumber: setup.mcNumber ?? '',
             usdotNumber: setup.usdotNumber ?? '',
             truckUnitNumber: setup.truckUnitNumber ?? '',
@@ -83,6 +85,7 @@ export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
         setZipCode(next.zipCode);
         setCompanyPhone(next.companyPhone);
         setCompanyEmail(next.companyEmail);
+        setOperatingMode(next.operatingMode);
         setMcNumber(next.mcNumber);
         setUsdotNumber(next.usdotNumber);
         setTruckUnitNumber(next.truckUnitNumber);
@@ -101,7 +104,7 @@ export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
             setHydrated(false);
             return;
         }
-        applySetup(preload.data.setup, preload.data.companyName, preload.data.logoUrl);
+        applySetup(preload.data.setup, preload.data.companyName, preload.data.logoUrl, preload.data.operatingMode === 'own_authority' ? 'own_authority' : 'leased_on');
         setHydrated(true);
     }, [preload, tenantId]);
 
@@ -149,6 +152,7 @@ export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
                 zipCode: string;
                 companyPhone: string;
                 companyEmail: string;
+                operatingMode: 'own_authority' | 'leased_on';
                 mcNumber: string;
                 usdotNumber: string;
                 truckUnitNumber: string;
@@ -165,6 +169,7 @@ export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
             setZipCode(parsed.zipCode);
             setCompanyPhone(parsed.companyPhone);
             setCompanyEmail(parsed.companyEmail);
+            setOperatingMode(parsed.operatingMode === 'own_authority' ? 'own_authority' : 'leased_on');
             setMcNumber(parsed.mcNumber);
             setUsdotNumber(parsed.usdotNumber);
             setTruckUnitNumber(parsed.truckUnitNumber);
@@ -198,6 +203,7 @@ export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
                 zipCode,
                 companyPhone,
                 companyEmail,
+                operatingMode,
                 mcNumber,
                 usdotNumber,
                 truckUnitNumber,
@@ -223,6 +229,7 @@ export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
                 zipCode,
                 companyPhone,
                 companyEmail,
+                operatingMode,
                 mcNumber,
                 usdotNumber,
                 truckUnitNumber,
@@ -313,6 +320,13 @@ export function CompanyTabPanel({ tenantId, preload }: CompanyTabPanelProps) {
                             <input id="company-email" type="email" className="form-input" value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} autoComplete="email" />
                         </AccountFormField>
                     </div>
+                    <AccountFormField id="operating-mode" label="Operating Mode" value={operatingMode} touched={false}>
+                        <select id="operating-mode" className="form-select" value={operatingMode} onChange={(e) => setOperatingMode(e.target.value === 'own_authority' ? 'own_authority' : 'leased_on')}>
+                            <option value="own_authority">Own authority</option>
+                            <option value="leased_on">Leased-on</option>
+                        </select>
+                    </AccountFormField>
+                    <p className="text-xs text-white-dark">ELD & Telematics marketplace apps are available only for full independent owner-operators with own authority.</p>
                     <div className="grid gap-5 sm:grid-cols-2">
                         <AccountFormField id="mc-number" label="MC Number" optional value={mcNumber} touched={Boolean(mcNumber.trim())}>
                             <input id="mc-number" className="form-input" value={mcNumber} onChange={(e) => setMcNumber(e.target.value)} />

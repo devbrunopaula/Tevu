@@ -12,6 +12,8 @@ export const LIVE_API_SUFFIXES = [
     '/cost-profile',
     '/ifta/smart-optimize',
     '/telematics/gps',
+    '/integrations',
+    '/integrations/{slug}',
 ] as const;
 
 export type ApiStatusPayload = {

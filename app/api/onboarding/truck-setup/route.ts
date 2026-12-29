@@ -8,7 +8,7 @@ import { NextResponse } from 'next/server';
 const SELECT_COLUMNS =
     'company_address, city, base_state, zip_code, company_phone, company_email, logo_path, mc_number, usdot_number, truck_unit_number, trailer_mode, trailer_number, equipment_type, revenue_share_percent, setup_completed_at, dismissed_nudge_at, week_start_day';
 
-type PatchBody = TruckSetupPatchBody & { tenantId?: string };
+type PatchBody = TruckSetupPatchBody & { tenantId?: string; operatingMode?: string };
 
 function blankToNull(value: string | undefined | null): string | null {
     const trimmed = (value ?? '').trim();
@@ -66,7 +66,7 @@ export async function GET(request: Request) {
     }
     const [{ data, error }, tenantRow] = await Promise.all([
         supabase.from('tenant_truck_setup').select(SELECT_COLUMNS).eq('tenant_id', tenantId).maybeSingle(),
-        supabase.from('tenants').select('name').eq('id', tenantId).maybeSingle(),
+        supabase.from('tenants').select('name, operating_mode').eq('id', tenantId).maybeSingle(),
     ]);
     if (error) {
         return NextResponse.json({ error: 'Could not load setup.' }, { status: 500 });
@@ -77,8 +77,9 @@ export async function GET(request: Request) {
         setup = mergeSetupWithProfile(setup, profile);
     }
     const companyName = blankToNull(typeof tenantRow.data?.name === 'string' ? tenantRow.data.name : null);
+    const operatingMode = tenantRow.data?.operating_mode === 'own_authority' ? 'own_authority' : 'leased_on';
     const logoUrl = await signedCompanyLogoUrl(tenantId, setup.logoPath);
-    return NextResponse.json({ setup, companyName, logoUrl, complete: truckShareSetupComplete(setup) }, { headers: { 'cache-control': 'no-store' } });
+    return NextResponse.json({ setup, companyName, logoUrl, operatingMode, complete: truckShareSetupComplete(setup) }, { headers: { 'cache-control': 'no-store' } });
 }
 
 export async function PATCH(request: Request) {
@@ -125,7 +126,17 @@ export async function PATCH(request: Request) {
         }
     }
 
-    if (Object.keys(patch).length === 0 && body.companyName === undefined) {
+    if (body.operatingMode !== undefined) {
+        if (body.operatingMode !== 'own_authority' && body.operatingMode !== 'leased_on') {
+            return NextResponse.json({ error: 'Choose own authority or leased-on.' }, { status: 400 });
+        }
+        const modeSaved = await supabase.rpc('update_workspace_operating_mode', { p_tenant_id: tenantId, p_mode: body.operatingMode });
+        if (modeSaved.error) {
+            return NextResponse.json({ error: 'Could not update operating mode.' }, { status: 500 });
+        }
+    }
+
+    if (Object.keys(patch).length === 0 && body.companyName === undefined && body.operatingMode === undefined) {
         return NextResponse.json({ error: 'Nothing to update.' }, { status: 400 });
     }
 

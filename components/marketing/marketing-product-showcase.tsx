@@ -21,7 +21,6 @@ function BrowserChrome({ children }: { children: ReactNode }) {
                     <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />
                 </div>
                 <div className="mx-auto flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-medium text-slate-500 shadow-sm sm:text-xs">
-                    <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-700">dev</span>
                     tevu.app/dashboard
                 </div>
             </div>

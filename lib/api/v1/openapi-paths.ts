@@ -1072,6 +1072,36 @@ export const openApiPaths = {
             },
         },
     },
+    '/integrations': {
+        get: {
+            tags: ['Integrations'],
+            operationId: 'listIntegrations',
+            summary: 'List integrations',
+            description:
+                'Marketplace apps and connection status for the company that owns the API key. OAuth tokens are never returned. ELD apps are omitted unless the company operating mode is own authority. Requires `integrations:read`.',
+            'x-status': 'live',
+            responses: {
+                '200': {
+                    description: 'Integrations for this company.',
+                    content: { [json]: { schema: { $ref: '#/components/schemas/IntegrationList' } } },
+                },
+            },
+        },
+    },
+    '/integrations/{slug}': {
+        get: {
+            tags: ['Integrations'],
+            operationId: 'getIntegration',
+            summary: 'Get integration',
+            description: 'One marketplace app and its connection status. Requires `integrations:read`.',
+            'x-status': 'live',
+            parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
+            responses: {
+                '200': { description: 'Integration status.', content: { [json]: { schema: { type: 'object', properties: { data: { $ref: '#/components/schemas/Integration' } } } } } },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+    },
     '/webhooks/{id}': {
         delete: {
             tags: ['Webhooks'],
