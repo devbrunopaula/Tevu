@@ -11,18 +11,26 @@ import { PathnameContext, SearchParamsContext } from 'next/dist/shared/lib/hooks
 import { QuickBooksDetail } from '../components/settings/marketplace/quickbooks-detail';
 import { canAccessPath, isPublicPath } from '../lib/auth/access';
 import { denyHiddenIntegration, type MarketplaceActor } from '../lib/integrations/access';
-import { exchangeQuickBooksToken } from '../lib/integrations/quickbooks/client';
+import { exchangeQuickBooksToken, parseAttachableUpload } from '../lib/integrations/quickbooks/client';
 import { QUICKBOOKS_AUTHORIZE_URL, quickBooksApiBase, quickBooksAuthorizeUrl, readQuickBooksConfig } from '../lib/integrations/quickbooks/config';
 import {
     buildInvoicePayload,
     classTrackingEnabled,
     classifyQboError,
+    invoiceIdsFromPayment,
     invoicePaymentStatus,
     matchCustomer,
     parseCdcEntities,
+    settlementHasBillableAmount,
+    shouldRecordPaymentHistory,
 } from '../lib/integrations/quickbooks/invoice';
-import { displayStatusForFeed } from '../lib/integrations/quickbooks/permissions';
-import { parseQuickBooksSyncSettings } from '../lib/integrations/quickbooks/settings';
+import { buildQuickBooksFeedRows, displayStatusForFeed } from '../lib/integrations/quickbooks/permissions';
+import {
+    accountOptionLabel,
+    applySuggestedMappings,
+    parseQuickBooksSyncSettings,
+    uniqueQuickBooksAccounts,
+} from '../lib/integrations/quickbooks/settings';
 import { quickBooksWebhookSignature, quickBooksWebhookSignatureMatches } from '../lib/integrations/quickbooks/webhook-signature';
 import { canOpenIntegration, visibleIntegrations } from '../lib/integrations/registry';
 import { DEFAULT_MOTIVE_SYNC_SETTINGS } from '../lib/integrations/sync-settings';
@@ -184,6 +192,97 @@ test('QuickBooks sync settings default to hourly automatic sync', () => {
     assert.equal(parseQuickBooksSyncSettings({ frequency: 'manual' }).frequency, 'manual');
 });
 
+test('finished QuickBooks feeds leave Syncing and keep Last synced', () => {
+    const running = displayStatusForFeed({ connectionStatus: 'connected', feedStatus: 'ok', logStatus: 'running', syncRunning: true });
+    assert.equal(running.displayStatus, 'syncing');
+    const synced = displayStatusForFeed({ connectionStatus: 'connected', feedStatus: 'ok', logStatus: 'success', recordsUpserted: 10 });
+    assert.equal(synced.displayStatus, 'synced');
+    assert.equal(synced.statusLabel, 'Synced');
+    const empty = displayStatusForFeed({ connectionStatus: 'connected', feedStatus: 'ok', logStatus: 'success', recordsUpserted: 0 });
+    assert.equal(empty.displayStatus, 'waiting_for_data');
+    const attention = displayStatusForFeed({ connectionStatus: 'connected', feedStatus: 'error', logStatus: 'error' });
+    assert.equal(attention.displayStatus, 'needs_attention');
+    const rows = buildQuickBooksFeedRows({
+        connectionStatus: 'connected',
+        feedStatus: { payments: 'ok', fuel_expenses: 'ok', settlements: 'ok', documents: 'ok', accounts: 'ok', customers_invoices: 'ok' },
+        logsByFeed: {
+            payments: { status: 'success', recordsUpserted: 0, finishedAt: '2026-12-29T14:04:00.000Z' },
+            fuel_expenses: { status: 'success', recordsUpserted: 10, finishedAt: '2026-12-29T14:04:00.000Z' },
+            settlements: { status: 'success', recordsUpserted: 2, finishedAt: '2026-12-29T14:04:00.000Z' },
+            documents: { status: 'success', recordsUpserted: 0, finishedAt: '2026-12-29T14:04:00.000Z' },
+        },
+        lastSyncedAt: '2026-12-29T14:04:00.000Z',
+    });
+    assert.equal(rows.every((row) => row.displayStatus !== 'syncing'), true);
+    assert.equal(rows.find((row) => row.id === 'fuel_expenses')?.displayStatus, 'synced');
+    assert.match(rows.find((row) => row.id === 'payments')?.lastSyncedLabel ?? '', /Last synced:/);
+    assert.doesNotMatch(rows.find((row) => row.id === 'payments')?.lastSyncedLabel ?? '', /Never/);
+    assert.match(read('lib/integrations/quickbooks/sync.ts'), /finishFeed\('payments'/);
+    assert.match(read('lib/integrations/quickbooks/sync.ts'), /finishFeed\('fuel_expenses'/);
+    assert.match(read('lib/integrations/quickbooks/sync.ts'), /finishFeed\('settlements'/);
+    assert.match(read('lib/integrations/quickbooks/sync.ts'), /finishFeed\('documents'/);
+});
+
+test('payment pull records real amounts and skips empty unpaid history', () => {
+    assert.equal(shouldRecordPaymentHistory('unpaid', 0), false);
+    assert.equal(shouldRecordPaymentHistory('paid', 198000), true);
+    assert.equal(shouldRecordPaymentHistory('partially_paid', 50000), true);
+    const parsed = parseCdcEntities({
+        CDCResponse: [{ QueryResponse: { Invoice: { Id: '55', TotalAmt: 1980, Balance: 0 }, Payment: { Id: '77', Line: [{ LinkedTxn: [{ TxnId: '55', TxnType: 'Invoice' }] }] } } }],
+    });
+    assert.equal(parsed.invoices[0]?.Id, '55');
+    assert.deepEqual(invoiceIdsFromPayment(parsed.payments[0] ?? {}), ['55']);
+    assert.match(read('lib/integrations/quickbooks/sync.ts'), /shouldRecordPaymentHistory/);
+    assert.match(read('lib/integrations/quickbooks/sync.ts'), /\/invoice\/\$\{encodeURIComponent\(qboId\)\}/);
+});
+
+test('$0 settlements are skipped instead of posting a bill', () => {
+    assert.equal(settlementHasBillableAmount(0, [0, 0]), false);
+    assert.equal(settlementHasBillableAmount(0, [12500]), true);
+    assert.equal(settlementHasBillableAmount(84000, []), true);
+    assert.match(read('lib/integrations/quickbooks/sync.ts'), /settlementHasBillableAmount/);
+    assert.match(read('lib/integrations/quickbooks/sync.ts'), /This settlement is \$0\.00/);
+});
+
+test('account mapping suggests sandbox defaults and keeps dropdown labels distinct', () => {
+    const accounts = uniqueQuickBooksAccounts([
+        { qboId: '1', name: 'Design income', accountType: 'Income' },
+        { qboId: '2', name: 'Fuel', accountType: 'Expense' },
+        { qboId: '3', name: 'Maintenance and Repair', accountType: 'Expense' },
+        { qboId: '4', name: 'Maintenance and Repair', accountType: 'Expense' },
+        { qboId: '3', name: 'Job Expenses:Maintenance and Repair', accountType: 'Expense' },
+        { qboId: '5', name: 'Bank Charges', accountType: 'Expense' },
+        { qboId: '6', name: 'Undeposited Funds', accountType: 'Other Current Asset', accountSubType: 'UndepositedFunds' },
+        { qboId: '7', name: 'Depreciation', accountType: 'Expense' },
+        { qboId: '8', name: 'Landscaping:Depreciation', accountType: 'Other Expense' },
+    ]);
+    assert.equal(accounts.length, 8);
+    assert.equal(accountOptionLabel(accounts[0]!), 'Design income · Income');
+    const mapped = applySuggestedMappings(
+        {
+            linehaulIncome: null,
+            fuelSurchargeIncome: null,
+            accessorialIncome: null,
+            fuelExpense: null,
+            repairsExpense: null,
+            factoringFees: null,
+            undepositedFunds: null,
+        },
+        accounts,
+    );
+    assert.equal(mapped.linehaulIncome, '1');
+    assert.equal(mapped.fuelSurchargeIncome, '1');
+    assert.equal(mapped.accessorialIncome, '1');
+    assert.equal(mapped.fuelExpense, '2');
+    assert.equal(mapped.repairsExpense, '3');
+    assert.ok(mapped.factoringFees);
+    assert.equal(mapped.undepositedFunds, '6');
+    assert.equal(parseAttachableUpload({ AttachableResponse: [{ Attachable: { Id: '91', SyncToken: '0' } }] })?.Id, '91');
+    assert.match(read('components/settings/marketplace/quickbooks-detail.tsx'), /accountOptionLabel/);
+    assert.match(read('components/settings/marketplace/quickbooks-detail.tsx'), /pb-28/);
+    assert.match(read('app/api/integrations/quickbooks/sync/route.ts'), /export async function GET/);
+});
+
 test('QuickBooks migration is idempotent and isolates tenants', async () => {
     const db = new PGlite({ extensions: { pgcrypto } });
     try {
@@ -257,7 +356,7 @@ test('playwright: QuickBooks Overview and Configuration at desktop and mobile', 
         syncSettings: DEFAULT_MOTIVE_SYNC_SETTINGS,
         lastSyncedAt: '2026-12-29T14:04:00.000Z',
         connectedBy: '00000000-0000-4000-8000-0000000000a1',
-        feedStatus: { customers_invoices: 'ok', payments: 'ok', fuel_expenses: 'error', settlements: 'ok', accounts: 'ok', documents: 'error' },
+        feedStatus: { customers_invoices: 'ok', payments: 'ok', fuel_expenses: 'ok', settlements: 'ok', accounts: 'ok', documents: 'ok' },
     };
     const settings = parseQuickBooksSyncSettings({
         companyPlan: 'QuickBooks Online Plus',
@@ -273,19 +372,20 @@ test('playwright: QuickBooks Overview and Configuration at desktop and mobile', 
         },
     });
     const accounts = [
-        { qboId: '1', name: 'Freight Income' },
-        { qboId: '2', name: 'Fuel Surcharge Income' },
-        { qboId: '3', name: 'Accessorial Income' },
-        { qboId: '4', name: 'Fuel' },
-        { qboId: '5', name: 'Repairs & Maintenance' },
-        { qboId: '6', name: 'Factoring Fees' },
-        { qboId: '7', name: 'Undeposited Funds' },
+        { qboId: '1', name: 'Design income', accountType: 'Income' },
+        { qboId: '2', name: 'Fuel', accountType: 'Expense' },
+        { qboId: '3', name: 'Job Expenses:Maintenance and Repair', accountType: 'Expense' },
+        { qboId: '4', name: 'Landscaping:Maintenance and Repair', accountType: 'Expense' },
+        { qboId: '5', name: 'Bank Charges', accountType: 'Expense' },
+        { qboId: '6', name: 'Undeposited Funds', accountType: 'Other Current Asset' },
+        { qboId: '7', name: 'Depreciation', accountType: 'Expense' },
+        { qboId: '8', name: 'Landscaping:Depreciation', accountType: 'Other Expense' },
     ];
     const pages = [
         { name: 'quickbooks-overview-1440', width: 1440, height: 900, search: '', connected: false },
         { name: 'quickbooks-overview-390', width: 390, height: 844, search: '', connected: false },
-        { name: 'quickbooks-configuration-connected-1440', width: 1440, height: 1600, search: 'tab=configuration', connected: true },
-        { name: 'quickbooks-configuration-connected-390', width: 390, height: 1400, search: 'tab=configuration', connected: true },
+        { name: 'quickbooks-configuration-synced-1440', width: 1440, height: 1600, search: 'tab=configuration', connected: true },
+        { name: 'quickbooks-configuration-synced-390', width: 390, height: 1400, search: 'tab=configuration', connected: true },
     ] as const;
 
     const browser = await chromium.launch();
@@ -300,24 +400,7 @@ test('playwright: QuickBooks Overview and Configuration at desktop and mobile', 
                     quickbooksConfigured: true,
                     settings,
                     accounts,
-                    reviews: shot.connected
-                        ? [
-                              {
-                                  id: 'r1',
-                                  label: 'Invoice 10482',
-                                  message: 'The POD is missing, so the invoice packet was not attached.',
-                                  hint: 'Add the POD on load 10482, then retry.',
-                                  createdAt: '2026-12-28T16:12:00.000Z',
-                              },
-                              {
-                                  id: 'r2',
-                                  label: 'Fuel purchase · Dec 27',
-                                  message: 'QuickBooks rejected this fuel purchase.',
-                                  hint: 'Pick a mapped fuel expense account, then retry.',
-                                  createdAt: '2026-12-27T14:22:00.000Z',
-                              },
-                          ]
-                        : [],
+                    reviews: [],
                     history: shot.connected
                         ? [
                               {
@@ -344,16 +427,25 @@ test('playwright: QuickBooks Overview and Configuration at desktop and mobile', 
                                   result: 'synced',
                                   amountCents: 61240,
                               },
+                              {
+                                  id: 'h4',
+                                  occurredAt: '2026-12-29T14:04:00.000Z',
+                                  itemLabel: 'POD · pod-10490.pdf',
+                                  direction: 'to_quickbooks',
+                                  result: 'synced',
+                                  amountCents: null,
+                              },
                           ]
                         : [],
                     syncLogsByFeed: {
-                        customers_invoices: { feed: 'customers_invoices', status: 'success', recordsUpserted: 2, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
-                        payments: { feed: 'payments', status: 'success', recordsUpserted: 0, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
-                        fuel_expenses: { feed: 'fuel_expenses', status: 'error', recordsUpserted: 0, finishedAt: '2026-12-29T14:04:00.000Z', error: 'Needs attention' },
-                        settlements: { feed: 'settlements', status: 'success', recordsUpserted: 1, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
-                        accounts: { feed: 'accounts', status: 'success', recordsUpserted: 7, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
-                        documents: { feed: 'documents', status: 'error', recordsUpserted: 0, finishedAt: '2026-12-29T14:04:00.000Z', error: 'POD missing' },
+                        customers_invoices: { feed: 'customers_invoices', status: 'success', recordsUpserted: 23, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
+                        payments: { feed: 'payments', status: 'success', recordsUpserted: 1, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
+                        fuel_expenses: { feed: 'fuel_expenses', status: 'success', recordsUpserted: 10, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
+                        settlements: { feed: 'settlements', status: 'success', recordsUpserted: 2, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
+                        accounts: { feed: 'accounts', status: 'success', recordsUpserted: 8, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
+                        documents: { feed: 'documents', status: 'success', recordsUpserted: 2, finishedAt: '2026-12-29T14:04:00.000Z', error: null },
                     },
+                    syncRunning: false,
                 }),
                 '/settings/marketplace/quickbooks',
                 shot.search,
@@ -371,9 +463,13 @@ test('playwright: QuickBooks Overview and Configuration at desktop and mobile', 
                 assert.match(text, /Account Mapping/);
                 assert.match(text, /Needs Review/);
                 assert.match(text, /Sync History/);
-                assert.match(text, /Retry/);
-                assert.match(text, /Mark as synced/);
-                assert.match(text, /2 need attention/);
+                assert.match(text, /Synced/);
+                assert.doesNotMatch(text, /Syncing/);
+                assert.doesNotMatch(text, /Last synced: Never/);
+                assert.match(text, /Design income · Income/);
+                assert.match(text, /Job Expenses:Maintenance and Repair · Expense/);
+                assert.match(text, /Landscaping:Depreciation · Other Expense/);
+                assert.match(text, /POD · pod-10490.pdf/);
             } else {
                 assert.match(text, /What syncs/);
                 assert.match(text, /Connect with QuickBooks/);

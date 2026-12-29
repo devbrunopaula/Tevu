@@ -4,9 +4,9 @@ import { requireAccess } from '@/lib/auth/session';
 import { loadOperatingMode } from '@/lib/integrations/access';
 import { motiveIsConfigured } from '@/lib/integrations/motive/config';
 import { quickBooksIsConfigured } from '@/lib/integrations/quickbooks/config';
-import { parseQuickBooksSyncSettings } from '@/lib/integrations/quickbooks/settings';
+import { applySuggestedMappings, parseQuickBooksSyncSettings, uniqueQuickBooksAccounts } from '@/lib/integrations/quickbooks/settings';
 import { canManageIntegrations, canOpenIntegration, integrationBySlug } from '@/lib/integrations/registry';
-import { getPublicIntegration, listLatestIntegrationSyncLogs, readQuickBooksSyncSettingsRaw } from '@/lib/integrations/store';
+import { getPublicIntegration, isQuickBooksSyncRunning, listLatestIntegrationSyncLogs, readQuickBooksSyncSettingsRaw } from '@/lib/integrations/store';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 import type { MotiveReviewRow } from '@/components/settings/marketplace/motive-needs-review';
 import type { Metadata } from 'next';
@@ -51,15 +51,34 @@ export default async function SettingsMarketplaceDetailPage({ params }: { params
         let accounts: QuickBooksAccountOption[] = [];
         let reviews: QuickBooksReviewRow[] = [];
         let history: QuickBooksHistoryRow[] = [];
+        let syncRunning = false;
         try {
             settings = parseQuickBooksSyncSettings(await readQuickBooksSyncSettingsRaw(access.tenant.id));
         } catch {
             settings = parseQuickBooksSyncSettings(null);
         }
         try {
+            syncRunning = await isQuickBooksSyncRunning(access.tenant.id);
+        } catch {
+            syncRunning = false;
+        }
+        try {
             const admin = createServiceRoleClient();
-            const accountRows = await admin.from('quickbooks_accounts').select('qbo_id, name').eq('tenant_id', access.tenant.id).eq('active', true).order('name');
-            accounts = (accountRows.data ?? []).map((row) => ({ qboId: String(row.qbo_id), name: String(row.name) }));
+            const accountRows = await admin
+                .from('quickbooks_accounts')
+                .select('qbo_id, name, account_type, account_sub_type')
+                .eq('tenant_id', access.tenant.id)
+                .eq('active', true)
+                .order('name');
+            accounts = uniqueQuickBooksAccounts(
+                (accountRows.data ?? []).map((row) => ({
+                    qboId: String(row.qbo_id),
+                    name: String(row.name),
+                    accountType: typeof row.account_type === 'string' ? row.account_type : null,
+                    accountSubType: typeof row.account_sub_type === 'string' ? row.account_sub_type : null,
+                })),
+            );
+            settings = { ...settings, mappings: applySuggestedMappings(settings.mappings, accounts) };
             const errorRows = await admin
                 .from('quickbooks_sync_errors')
                 .select('id, label, qbo_error, hint, created_at')
@@ -104,6 +123,7 @@ export default async function SettingsMarketplaceDetailPage({ params }: { params
                         reviews={reviews}
                         history={history}
                         syncLogsByFeed={syncLogsByFeed}
+                        syncRunning={syncRunning}
                     />
                 </Suspense>
             </div>

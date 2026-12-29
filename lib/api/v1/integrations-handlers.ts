@@ -7,7 +7,7 @@ import { listDriverHos, listTruckPositions } from '@/lib/integrations/motive/liv
 import { buildMotiveFeedStatusPayload } from '@/lib/integrations/motive/permissions';
 import { buildQuickBooksFeedStatusPayload } from '@/lib/integrations/quickbooks/permissions';
 import { parseQuickBooksSyncSettings } from '@/lib/integrations/quickbooks/settings';
-import { listLatestIntegrationSyncLogs, listPublicIntegrations, readQuickBooksSyncSettingsRaw } from '@/lib/integrations/store';
+import { isQuickBooksSyncRunning, listLatestIntegrationSyncLogs, listPublicIntegrations, readQuickBooksSyncSettingsRaw } from '@/lib/integrations/store';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 
 export async function handleListIntegrations(request: Request, store: ApiV1Store, now = new Date()) {
@@ -95,6 +95,8 @@ export async function handleGetIntegration(request: Request, store: ApiV1Store, 
                 connectionStatus: connection.status,
                 feedStatus: connection.feedStatus,
                 logsByFeed: logSnapshots,
+                lastSyncedAt: connection.lastSyncedAt,
+                syncRunning: await isQuickBooksSyncRunning(auth.tenantId).catch(() => false),
             }),
         };
         return completeGuarded(request, store, auth, Response.json({ data }), now);

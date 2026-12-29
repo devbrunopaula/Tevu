@@ -172,6 +172,24 @@ export async function qboQuery(
     return [];
 }
 
+export function parseAttachableUpload(payload: unknown): Record<string, unknown> | null {
+    const root = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+    if (root?.Attachable && typeof root.Attachable === 'object') {
+        return root.Attachable as Record<string, unknown>;
+    }
+    const responses = Array.isArray(root?.AttachableResponse) ? root.AttachableResponse : [];
+    for (const entry of responses) {
+        if (!entry || typeof entry !== 'object') {
+            continue;
+        }
+        const attachable = (entry as { Attachable?: unknown }).Attachable;
+        if (attachable && typeof attachable === 'object') {
+            return attachable as Record<string, unknown>;
+        }
+    }
+    return null;
+}
+
 export async function qboUploadAttachable(input: {
     config: QuickBooksConfig;
     accessToken: string;
@@ -218,9 +236,7 @@ export async function qboUploadAttachable(input: {
         const fault = qboFaultMessage(payload);
         throw new QuickBooksApiError(fault.message, response.status, fault.code);
     }
-    const root = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
-    const attachable = root?.Attachable && typeof root.Attachable === 'object' ? (root.Attachable as Record<string, unknown>) : null;
-    return attachable;
+    return parseAttachableUpload(payload);
     }
     throw new QuickBooksApiError('QuickBooks rate limit persisted.', 429, 'rate_limited');
 }

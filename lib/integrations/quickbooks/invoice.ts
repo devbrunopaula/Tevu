@@ -135,13 +135,52 @@ export function parseCdcEntities(payload: unknown): { invoices: Record<string, u
             const row = response as Record<string, unknown>;
             if (Array.isArray(row.Invoice)) {
                 invoices.push(...row.Invoice.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object'));
+            } else if (row.Invoice && typeof row.Invoice === 'object') {
+                invoices.push(row.Invoice as Record<string, unknown>);
             }
             if (Array.isArray(row.Payment)) {
                 payments.push(...row.Payment.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object'));
+            } else if (row.Payment && typeof row.Payment === 'object') {
+                payments.push(row.Payment as Record<string, unknown>);
             }
         }
     }
     return { invoices, payments };
+}
+
+export function invoiceIdsFromPayment(payment: Record<string, unknown>): string[] {
+    const lines = Array.isArray(payment.Line) ? payment.Line : [];
+    const ids: string[] = [];
+    for (const line of lines) {
+        if (!line || typeof line !== 'object') {
+            continue;
+        }
+        const linked = Array.isArray((line as { LinkedTxn?: unknown }).LinkedTxn) ? (line as { LinkedTxn: unknown[] }).LinkedTxn : [];
+        for (const txn of linked) {
+            if (!txn || typeof txn !== 'object') {
+                continue;
+            }
+            const row = txn as { TxnId?: unknown; TxnType?: unknown };
+            if (String(row.TxnType ?? '') === 'Invoice' && (typeof row.TxnId === 'string' || typeof row.TxnId === 'number')) {
+                ids.push(String(row.TxnId));
+            }
+        }
+    }
+    return ids;
+}
+
+export function shouldRecordPaymentHistory(status: 'paid' | 'partially_paid' | 'overdue' | 'unpaid', receivedCents: number): boolean {
+    if (status === 'unpaid' && receivedCents <= 0) {
+        return false;
+    }
+    return status === 'paid' || status === 'partially_paid' || status === 'overdue';
+}
+
+export function settlementHasBillableAmount(netPayCents: number, lineCents: readonly number[]): boolean {
+    if (netPayCents > 0) {
+        return true;
+    }
+    return lineCents.some((amount) => amount > 0);
 }
 
 export function companyPlanLabel(company: Record<string, unknown> | null): string {

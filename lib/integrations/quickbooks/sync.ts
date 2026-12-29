@@ -12,9 +12,12 @@ import {
     classifyQboError,
     companyPlanLabel,
     dollarsToCents,
+    invoiceIdsFromPayment,
     invoicePaymentStatus,
     matchCustomer,
     parseCdcEntities,
+    settlementHasBillableAmount,
+    shouldRecordPaymentHistory,
 } from '@/lib/integrations/quickbooks/invoice';
 import { getValidQuickBooksAccessToken, QuickBooksReauthError } from '@/lib/integrations/quickbooks/tokens';
 import {
@@ -265,7 +268,7 @@ async function syncAccounts(input: {
     const accounts = rows
         .map((row) => ({
             qboId: text(row.Id) ?? '',
-            name: text(row.Name) ?? '',
+            name: (text(row.FullyQualifiedName) ?? text(row.Name) ?? '').slice(0, 200),
             accountType: text(row.AccountType),
             accountSubType: text(row.AccountSubType),
             active: row.Active !== false,
@@ -332,10 +335,18 @@ async function attachLoadDocuments(input: {
             fetchImpl: input.fetchImpl,
         });
         const attachableId = text(uploaded?.Id);
-        if (attachableId) {
-            await writeLink(input.admin, input.tenantId, 'attachable', String(doc.id), attachableId, text(uploaded?.SyncToken));
-            attached += 1;
+        if (!attachableId) {
+            throw new QuickBooksApiError('QuickBooks did not return an attachment id.', 502, 'attachable_missing');
         }
+        await writeLink(input.admin, input.tenantId, 'attachable', String(doc.id), attachableId, text(uploaded?.SyncToken));
+        attached += 1;
+        const kind = doc.doc_type === 'rate_confirmation' ? 'Rate confirmation' : 'POD';
+        await recordHistory(input.admin, input.tenantId, {
+            itemLabel: `${kind} · ${typeof doc.file_name === 'string' ? doc.file_name : 'document'}`,
+            direction: 'to_quickbooks',
+            result: 'synced',
+            feed: 'documents',
+        });
     }
     return attached;
 }
@@ -350,7 +361,7 @@ async function syncInvoices(input: {
     settings: QuickBooksSyncSettings;
     classByTruck: Map<string, string>;
     fetchImpl: typeof fetch;
-}): Promise<{ invoices: number; documents: number; errors: number }> {
+}): Promise<{ invoices: number; documents: number; errors: number; documentErrors: number }> {
     const { data: loads } = await input.admin
         .from('loads')
         .select('id, load_number, status, broker_or_agent, linehaul_cents, fsc_cents, accessorials_cents, invoice_amount_cents, payment_due, parsed_payload')
@@ -359,6 +370,7 @@ async function syncInvoices(input: {
     let invoices = 0;
     let documents = 0;
     let errors = 0;
+    let documentErrors = 0;
     for (const load of loads ?? []) {
         const loadId = String(load.id);
         const label = `Invoice ${load.load_number ?? loadId} · Load ${load.load_number ?? loadId}`;
@@ -448,16 +460,29 @@ async function syncInvoices(input: {
                 feed: 'customers_invoices',
             });
             if (input.settings.attachPod) {
-                documents += await attachLoadDocuments({
-                    admin: input.admin,
-                    config: input.config,
-                    accessToken: input.accessToken,
-                    realmId: input.realmId,
-                    tenantId: input.tenantId,
-                    loadId,
-                    invoiceId,
-                    fetchImpl: input.fetchImpl,
-                });
+                try {
+                    documents += await attachLoadDocuments({
+                        admin: input.admin,
+                        config: input.config,
+                        accessToken: input.accessToken,
+                        realmId: input.realmId,
+                        tenantId: input.tenantId,
+                        loadId,
+                        invoiceId,
+                        fetchImpl: input.fetchImpl,
+                    });
+                } catch (attachError) {
+                    documentErrors += 1;
+                    await recordError(input.admin, {
+                        tenantId: input.tenantId,
+                        integrationId: input.integrationId,
+                        feed: 'documents',
+                        entityKind: 'attachable',
+                        tevuId: loadId,
+                        label: `Documents · Load ${load.load_number ?? loadId}`,
+                        message: attachError instanceof Error ? attachError.message : 'Could not attach the POD.',
+                    });
+                }
             }
         } catch (error) {
             errors += 1;
@@ -465,7 +490,7 @@ async function syncInvoices(input: {
             await recordError(input.admin, {
                 tenantId: input.tenantId,
                 integrationId: input.integrationId,
-                feed: message.toLowerCase().includes('pod') ? 'documents' : 'customers_invoices',
+                feed: 'customers_invoices',
                 entityKind: 'invoice',
                 tevuId: loadId,
                 label,
@@ -474,7 +499,7 @@ async function syncInvoices(input: {
             });
         }
     }
-    return { invoices, documents, errors };
+    return { invoices, documents, errors, documentErrors };
 }
 
 async function pullPayments(input: {
@@ -494,14 +519,25 @@ async function pullPayments(input: {
         query: { entities: 'Invoice,Payment', changedSince: input.changedSince },
         fetchImpl: input.fetchImpl,
     });
-    const { invoices } = parseCdcEntities(payload);
-    let updated = 0;
-    const today = todayIso();
+    const { invoices, payments } = parseCdcEntities(payload);
+    const byId = new Map<string, Record<string, unknown>>();
     for (const invoice of invoices) {
         const qboId = text(invoice.Id);
-        if (!qboId) {
-            continue;
+        if (qboId) {
+            byId.set(qboId, invoice);
         }
+    }
+    for (const payment of payments) {
+        for (const invoiceId of invoiceIdsFromPayment(payment)) {
+            if (!byId.has(invoiceId)) {
+                byId.set(invoiceId, { Id: invoiceId });
+            }
+        }
+    }
+    let updated = 0;
+    const today = todayIso();
+    for (const qboId of Array.from(byId.keys())) {
+        const partial = byId.get(qboId) ?? { Id: qboId };
         const { data: link } = await input.admin
             .from('quickbooks_entity_links')
             .select('tevu_id')
@@ -511,6 +547,21 @@ async function pullPayments(input: {
             .maybeSingle();
         if (!link?.tevu_id) {
             continue;
+        }
+        let invoice = partial;
+        try {
+            const fetched = await qboRequest({
+                config: input.config,
+                accessToken: input.accessToken,
+                realmId: input.realmId,
+                path: `/invoice/${encodeURIComponent(qboId)}`,
+                fetchImpl: input.fetchImpl,
+            });
+            invoice = asRecord(asRecord(fetched)?.Invoice) ?? invoice;
+        } catch {
+            if (invoice.TotalAmt == null || invoice.Balance == null) {
+                continue;
+            }
         }
         const totalCents = dollarsToCents(invoice.TotalAmt);
         const balanceCents = dollarsToCents(invoice.Balance);
@@ -528,10 +579,13 @@ async function pullPayments(input: {
             .eq('tenant_id', input.tenantId)
             .eq('id', link.tevu_id);
         await writeLink(input.admin, input.tenantId, 'invoice', String(link.tevu_id), qboId, text(invoice.SyncToken));
+        if (!shouldRecordPaymentHistory(status, received) || status === 'unpaid') {
+            continue;
+        }
         await recordHistory(input.admin, input.tenantId, {
             itemLabel: `Payment · Invoice ${text(invoice.DocNumber) ?? qboId}`,
             direction: 'from_quickbooks',
-            result: status === 'unpaid' ? 'waiting_for_data' : status,
+            result: status,
             amountCents: received,
             feed: 'payments',
         });
@@ -667,7 +721,27 @@ async function syncSettlements(input: {
             continue;
         }
         const label = `Settlement · ${statement.statement_number}`;
+        const netPayCents = Number(statement.net_pay_cents ?? 0);
         try {
+            const { data: previewItems } = await input.admin
+                .from('driver_settlement_items')
+                .select('amount_cents, included')
+                .eq('tenant_id', input.tenantId)
+                .eq('settlement_id', id);
+            const lineCents = (previewItems ?? []).filter((item) => item.included !== false).map((item) => Number(item.amount_cents ?? 0));
+            if (!settlementHasBillableAmount(netPayCents, lineCents)) {
+                await recordError(input.admin, {
+                    tenantId: input.tenantId,
+                    integrationId: input.integrationId,
+                    feed: 'settlements',
+                    entityKind: 'bill',
+                    tevuId: id,
+                    label,
+                    message: 'This settlement is $0.00, so Tevu did not post a QuickBooks bill.',
+                    amountCents: 0,
+                });
+                continue;
+            }
             const vendorName = String(statement.driver_name ?? 'Driver').slice(0, 100);
             let vendor = await readLink(input.admin, input.tenantId, 'vendor', vendorName.toLowerCase());
             if (!vendor) {
@@ -917,7 +991,7 @@ export async function runQuickBooksSync(
     if (options.scheduled && settings.frequency !== 'hourly') {
         return { records: 0, feeds: {}, skipped: true };
     }
-    const locked = await acquireQuickBooksSyncLock(tenantId, 4 * 60 * 1000);
+    const locked = await acquireQuickBooksSyncLock(tenantId, 10 * 60 * 1000);
     if (!locked) {
         return { records: 0, feeds: {}, skipped: true };
     }
@@ -925,7 +999,35 @@ export async function runQuickBooksSync(
     const admin = createServiceRoleClient();
     const feeds: Record<string, number> = {};
     const feedStatus: Record<string, string> = { ...integration.feedStatus };
+    const started = new Date().toISOString();
+    const feedLogs: Record<string, string> = {};
+    const finishedFeeds = new Set<string>();
+    const finishFeed = async (feed: string, status: 'success' | 'error' | 'not_in_plan', records: number, error?: string) => {
+        await writeSyncLog({
+            tenantId,
+            integrationId: integration.id,
+            provider: 'quickbooks',
+            feed,
+            status,
+            recordsUpserted: records,
+            error: error ?? null,
+            startedAt: started,
+            finishedAt: new Date().toISOString(),
+            id: feedLogs[feed],
+        });
+        finishedFeeds.add(feed);
+    };
     try {
+        for (const feed of ['accounts', 'customers_invoices', 'payments', 'fuel_expenses', 'settlements', 'documents'] as const) {
+            feedLogs[feed] = await writeSyncLog({
+                tenantId,
+                integrationId: integration.id,
+                provider: 'quickbooks',
+                feed,
+                status: 'running',
+                startedAt: started,
+            });
+        }
         const accessToken = await getValidQuickBooksAccessToken(tenantId, fetchImpl);
         const secret = await getSecretIntegration(tenantId, 'quickbooks');
         const realmId = secret?.externalCompanyId;
@@ -935,30 +1037,11 @@ export async function runQuickBooksSync(
         const company = await fetchQuickBooksCompany(config, accessToken, realmId, fetchImpl);
         settings = { ...settings, companyPlan: company.plan, classTracking: company.classTracking };
 
-        const started = new Date().toISOString();
-        const accountLog = await writeSyncLog({
-            tenantId,
-            integrationId: integration.id,
-            provider: 'quickbooks',
-            feed: 'accounts',
-            status: 'running',
-            startedAt: started,
-        });
         const accounts = await syncAccounts({ admin, config, accessToken, realmId, tenantId, settings, fetchImpl });
         settings = accounts.settings;
         feeds.accounts = accounts.count;
         feedStatus.accounts = 'ok';
-        await writeSyncLog({
-            tenantId,
-            integrationId: integration.id,
-            provider: 'quickbooks',
-            feed: 'accounts',
-            status: 'success',
-            recordsUpserted: accounts.count,
-            startedAt: started,
-            finishedAt: new Date().toISOString(),
-            id: accountLog,
-        });
+        await finishFeed('accounts', 'success', accounts.count);
 
         let classByTruck = new Map<string, string>();
         if (settings.tagTruckClass) {
@@ -989,15 +1072,6 @@ export async function runQuickBooksSync(
         }
 
         if (settings.createInvoiceOnDelivered) {
-            const invoiceStarted = new Date().toISOString();
-            const invoiceLog = await writeSyncLog({
-                tenantId,
-                integrationId: integration.id,
-                provider: 'quickbooks',
-                feed: 'customers_invoices',
-                status: 'running',
-                startedAt: invoiceStarted,
-            });
             const invoices = await syncInvoices({
                 admin,
                 config,
@@ -1012,18 +1086,24 @@ export async function runQuickBooksSync(
             feeds.customers_invoices = invoices.invoices;
             feeds.documents = invoices.documents;
             feedStatus.customers_invoices = invoices.errors > 0 ? 'error' : 'ok';
-            feedStatus.documents = invoices.errors > 0 && settings.attachPod ? 'error' : settings.attachPod ? 'ok' : feedStatus.documents ?? 'ok';
-            await writeSyncLog({
-                tenantId,
-                integrationId: integration.id,
-                provider: 'quickbooks',
-                feed: 'customers_invoices',
-                status: invoices.errors > 0 ? 'error' : 'success',
-                recordsUpserted: invoices.invoices,
-                startedAt: invoiceStarted,
-                finishedAt: new Date().toISOString(),
-                id: invoiceLog,
-            });
+            feedStatus.documents = invoices.documentErrors > 0 ? 'error' : 'ok';
+            await finishFeed('customers_invoices', invoices.errors > 0 ? 'error' : 'success', invoices.invoices);
+            await finishFeed('documents', invoices.documentErrors > 0 ? 'error' : 'success', invoices.documents);
+        } else {
+            feeds.customers_invoices = 0;
+            feedStatus.customers_invoices = 'ok';
+            await finishFeed('customers_invoices', 'success', 0);
+            if (!settings.attachPod) {
+                feeds.documents = 0;
+                feedStatus.documents = 'ok';
+                await finishFeed('documents', 'success', 0);
+            }
+        }
+
+        if (settings.attachPod && !settings.createInvoiceOnDelivered) {
+            feeds.documents = 0;
+            feedStatus.documents = 'ok';
+            await finishFeed('documents', 'success', 0);
         }
 
         if (settings.pullPaymentStatus) {
@@ -1034,6 +1114,11 @@ export async function runQuickBooksSync(
             feedStatus.payments = 'ok';
             cursors.cdc = new Date().toISOString();
             await saveQuickBooksSyncCursors(tenantId, cursors);
+            await finishFeed('payments', 'success', payments);
+        } else {
+            feeds.payments = 0;
+            feedStatus.payments = 'ok';
+            await finishFeed('payments', 'success', 0);
         }
 
         if (settings.postFuelExpenses) {
@@ -1049,6 +1134,11 @@ export async function runQuickBooksSync(
             });
             feeds.fuel_expenses = fuel.count;
             feedStatus.fuel_expenses = fuel.errors > 0 ? 'error' : settings.mappings.fuelExpense ? 'ok' : 'error';
+            await finishFeed('fuel_expenses', feedStatus.fuel_expenses === 'error' ? 'error' : 'success', fuel.count);
+        } else {
+            feeds.fuel_expenses = 0;
+            feedStatus.fuel_expenses = 'ok';
+            await finishFeed('fuel_expenses', 'success', 0);
         }
 
         if (settings.postSettlements) {
@@ -1064,6 +1154,11 @@ export async function runQuickBooksSync(
             });
             feeds.settlements = settlements.count;
             feedStatus.settlements = settlements.errors > 0 ? 'error' : 'ok';
+            await finishFeed('settlements', settlements.errors > 0 ? 'error' : 'success', settlements.count);
+        } else {
+            feeds.settlements = 0;
+            feedStatus.settlements = 'ok';
+            await finishFeed('settlements', 'success', 0);
         }
 
         if (settings.postFactoring) {
@@ -1076,6 +1171,16 @@ export async function runQuickBooksSync(
         await markQuickBooksSynced(tenantId, finished);
         const records = Object.values(feeds).reduce((sum, value) => sum + value, 0);
         return { records, feeds };
+    } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not sync QuickBooks.';
+        for (const feed of Object.keys(feedLogs)) {
+            if (!finishedFeeds.has(feed)) {
+                feedStatus[feed] = 'error';
+                await finishFeed(feed, 'error', feeds[feed] ?? 0, message).catch(() => undefined);
+            }
+        }
+        await saveQuickBooksFeedStatus(tenantId, feedStatus).catch(() => undefined);
+        throw error;
     } finally {
         await releaseQuickBooksSyncLock(tenantId);
     }
