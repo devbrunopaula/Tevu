@@ -131,9 +131,9 @@ export const ANNUAL_WEEK_WIDTHS: Record<AnnualWeekColumnId, number> = {
 export const ANNUAL_BILL_WIDTHS: Record<AnnualBillColumnId, number> = {
     freightBill: 96,
     date: 72,
-    lane: 236,
+    lane: 216,
     truck: 76,
-    gross: 92,
+    gross: 112,
 };
 
 export const LOADS_DETAIL_WIDTHS: Record<LoadsDetailColumnId, number> = {

@@ -9,7 +9,12 @@ const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false })
 
 const EXPENSE_COLORS = ['#2889FE', '#001C56', '#7CA5FF', '#F5B942', '#8B5CF6', '#94A3B8'];
 
+function chartValue(cents: number | null): number | null {
+    return cents;
+}
+
 export function RevenueYearChart({ points, year }: { points: MonthPoint[]; year: number }) {
+    const partial = points.some((point) => point.partial && point.currentCents != null);
     const options: ApexOptions = {
         chart: { type: 'area', toolbar: { show: false }, fontFamily: 'Nunito, sans-serif', zoom: { enabled: false } },
         stroke: { curve: 'smooth', width: [2.5, 2], dashArray: [0, 6] },
@@ -19,20 +24,28 @@ export function RevenueYearChart({ points, year }: { points: MonthPoint[]; year:
         markers: { size: [3, 0] },
         legend: { show: true, position: 'top', horizontalAlign: 'right' },
         grid: { borderColor: '#E0E6ED' },
-        xaxis: { categories: points.map((point) => point.label) },
+        xaxis: { categories: points.map((point) => (point.partial ? `${point.label}*` : point.label)) },
         yaxis: { labels: { formatter: (value) => formatUsd(Math.round(value)) } },
-        tooltip: { y: { formatter: (value) => formatUsd(Math.round(value)) } },
+        tooltip: {
+            y: {
+                formatter: (value) => (value == null ? '—' : formatUsd(Math.round(value))),
+            },
+        },
+        forecastDataPoints: partial ? { count: 1, fillOpacity: 0.25, strokeWidth: 2, dashArray: 5 } : undefined,
     };
     return (
-        <ReactApexChart
-            type="area"
-            height={250}
-            options={options}
-            series={[
-                { name: String(year), data: points.map((point) => point.currentCents) },
-                { name: String(year - 1), data: points.map((point) => point.previousCents) },
-            ]}
-        />
+        <div>
+            <ReactApexChart
+                type="area"
+                height={250}
+                options={options}
+                series={[
+                    { name: String(year), data: points.map((point) => chartValue(point.currentCents)) },
+                    { name: String(year - 1), data: points.map((point) => chartValue(point.previousCents)) },
+                ]}
+            />
+            {partial ? <p className="mt-1 text-[11px] text-white-dark">* Current month is partial and uses a dashed segment.</p> : null}
+        </div>
     );
 }
 
@@ -82,8 +95,8 @@ export function SettledMonthChart({ points, year }: { points: MonthPoint[]; year
             height={240}
             options={options}
             series={[
-                { name: String(year), data: points.map((point) => point.currentCents) },
-                { name: String(year - 1), data: points.map((point) => point.previousCents) },
+                { name: String(year), data: points.map((point) => chartValue(point.currentCents)) },
+                { name: String(year - 1), data: points.map((point) => chartValue(point.previousCents)) },
             ]}
         />
     );

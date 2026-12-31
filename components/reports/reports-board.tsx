@@ -317,29 +317,36 @@ export function ReportsBoard({
                 </div>
             </div>
 
-            <div className="mt-[10px] flex items-center gap-2 md:hidden">
-                <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+            <div className="mt-[10px] flex flex-col gap-2 md:hidden">
+                <div className="flex gap-1 overflow-x-auto pb-0.5">
                     {REPORT_PERIODS.filter((period) => period !== 'custom').map((period) => (
                         <button
                             key={period}
                             type="button"
-                            className={`h-8 shrink-0 rounded-md px-2 text-xs font-semibold ${filters.period === period ? 'bg-white font-bold text-primary shadow-sm' : 'bg-[#eef1f6] text-[#515365]'}`}
+                            className={`h-8 shrink-0 rounded-md px-2.5 text-xs font-semibold ${filters.period === period ? 'bg-white font-bold text-primary shadow-sm' : 'bg-[#eef1f6] text-[#515365]'}`}
                             onClick={() => go({ period })}
                         >
                             {REPORT_PERIOD_LABELS[period]}
                         </button>
                     ))}
                 </div>
-                <select className="form-select h-8 w-[96px] shrink-0 rounded-lg" value={filters.year} onChange={(event) => go({ year: Number(event.target.value) })}>
-                    {years.map((year) => (
-                        <option key={year} value={year}>
-                            {year}
-                        </option>
-                    ))}
-                </select>
-                <button type="button" className="btn btn-outline-primary h-8 px-2" onClick={() => setFilterSheet(true)} aria-label="Filters">
-                    <IconFilter className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                    <select
+                        className="form-select !h-8 !w-[112px] shrink-0 rounded-lg !px-2 !py-1 text-sm"
+                        value={filters.year}
+                        onChange={(event) => go({ year: Number(event.target.value) })}
+                        aria-label="Year"
+                    >
+                        {years.map((year) => (
+                            <option key={year} value={year}>
+                                {year}
+                            </option>
+                        ))}
+                    </select>
+                    <button type="button" className="btn btn-outline-primary h-8 px-2" onClick={() => setFilterSheet(true)} aria-label="Filters">
+                        <IconFilter className="h-4 w-4" />
+                    </button>
+                </div>
             </div>
 
             <div className="mt-[10px] flex gap-1.5 overflow-x-auto">
@@ -373,6 +380,7 @@ export function ReportsBoard({
                             <h2 className="text-base font-bold text-[#001C56] dark:text-white-light">Revenue vs previous year</h2>
                             <p className="text-xs text-white-dark">
                                 Monthly gross revenue, {filters.year} vs {filters.year - 1}
+                                {snapshot.partialMonthLabel ? ` · ${snapshot.partialMonthLabel}` : ''}
                             </p>
                             <RevenueYearChart points={snapshot.revenueByMonth} year={filters.year} />
                         </section>

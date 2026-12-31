@@ -1,5 +1,6 @@
 import { ReportsBoard } from '@/components/reports/reports-board';
 import { ReportsPrintView } from '@/components/reports/reports-print-view';
+import Header from '@/components/layouts/header';
 import Sidebar from '@/components/layouts/sidebar';
 import { REPORTS_VISUAL_TENANT_ID, REPORTS_VISUAL_USER_ID, reportsVisualSnapshot } from '@/lib/reports/visual-fixture';
 import type { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime.js';
@@ -55,7 +56,7 @@ createRoot(root).render(
                     <div className="main-container min-h-screen w-full min-w-0 max-w-full overflow-x-clip">
                         <Sidebar account={owner} />
                         <div className="main-content flex min-h-screen min-w-0 max-w-full flex-col">
-                            <header className="sticky top-0 z-40 h-16 shrink-0 border-b border-[#ebedf2] bg-white" />
+                            <Header account={owner} trial={null} userId={REPORTS_VISUAL_USER_ID} />
                             <div className="min-w-0 max-w-full px-3 pb-5 pt-5 sm:px-4 sm:pb-6 sm:pt-6 xl:p-6">
                                 {view === 'print' ? (
                                     <ReportsPrintView snapshot={snapshot} logoUrl={null} />

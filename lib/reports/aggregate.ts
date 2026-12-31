@@ -160,45 +160,87 @@ function refundsFrom(settlements: readonly ReportSourceSettlement[]): number {
     return settlements.reduce((sum, row) => sum + Math.max(0, row.additionsCents), 0);
 }
 
-function deductionsFrom(
-    settlements: readonly ReportSourceSettlement[],
-    fuel: readonly ReportSourceFuel[],
-    maintenance: readonly ReportSourceMaintenance[],
-): { total: number; fuel: number; insurance: number; equipment: number; other: number; driverPay: number; truckPayment: number } {
-    let fuelCents = fuel.reduce((sum, row) => sum + Math.max(0, row.totalCents), 0);
-    let insurance = 0;
-    let equipment = 0;
-    let other = maintenance.reduce((sum, row) => sum + Math.max(0, row.costCents), 0);
-    let driverPay = 0;
+function settlementDeductionItems(settlements: readonly ReportSourceSettlement[]) {
+    const items: Array<{ kind: string; description: string; amountCents: number }> = [];
     for (const settlement of settlements) {
-        driverPay += Math.max(0, settlement.grossPayCents);
         for (const item of settlement.items) {
-            if (!item.included) {
+            if (!item.included || item.kind === 'load' || item.kind === 'addition') {
                 continue;
             }
-            if (item.kind === 'fuel') {
-                fuelCents += Math.max(0, item.amountCents);
-            } else if (item.kind === 'recurring' || item.kind === 'escrow' || item.kind === 'one_time_deduction') {
-                const text = item.description.toLowerCase();
-                if (text.includes('insur')) {
-                    insurance += Math.max(0, item.amountCents);
-                } else if (text.includes('trailer') || text.includes('lease') || text.includes('equip')) {
-                    equipment += Math.max(0, item.amountCents);
-                } else {
-                    other += Math.max(0, item.amountCents);
-                }
-            }
+            items.push({ kind: item.kind, description: item.description, amountCents: Math.max(0, item.amountCents) });
         }
     }
-    const total = fuelCents + insurance + equipment + other + driverPay;
-    return { total, fuel: fuelCents, insurance, equipment, other, driverPay, truckPayment: 0 };
+    return items;
 }
 
-function netProfitCents(gross: number, miles: number, bundle: ReportSourceBundle, fuelCents: number, maintenanceCents: number): number {
-    const costFromMiles = Math.round(bundle.costPerMile * miles * 100);
-    const actual = fuelCents + maintenanceCents;
-    const costs = actual > 0 ? actual + Math.round(bundle.truckCostPerMile * miles * 100) : costFromMiles;
-    return gross - costs;
+function deductionCategory(kind: string, description: string): 'fuel' | 'insurance' | 'equipment' | 'other' {
+    if (kind === 'fuel') {
+        return 'fuel';
+    }
+    const text = description.toLowerCase();
+    if (kind === 'recurring' || text.includes('insur')) {
+        return 'insurance';
+    }
+    if (text.includes('trailer') || text.includes('lease') || text.includes('equip')) {
+        return 'equipment';
+    }
+    return 'other';
+}
+
+function deductionsFromRows(rows: readonly DeductionRow[]): { total: number; fuel: number; insurance: number; equipment: number; other: number } {
+    const parts = { total: 0, fuel: 0, insurance: 0, equipment: 0, other: 0 };
+    for (const row of rows) {
+        const amount = Math.max(0, row.amountCents);
+        parts.total += amount;
+        if (row.category === 'Fuel') {
+            parts.fuel += amount;
+        } else if (row.category === 'Insurance') {
+            parts.insurance += amount;
+        } else if (row.category === 'Equipment') {
+            parts.equipment += amount;
+        } else {
+            parts.other += amount;
+        }
+    }
+    return parts;
+}
+
+export function operatingCosts(
+    bundle: Pick<ReportSourceBundle, 'costPerMile' | 'driverPayPerMile' | 'truckCostPerMile'>,
+    miles: number,
+    fuel: readonly ReportSourceFuel[],
+    maintenance: readonly ReportSourceMaintenance[],
+    settlements: readonly ReportSourceSettlement[],
+): { fuel: number; driverPay: number; truckPayment: number; maintenance: number; insurance: number; other: number; total: number } {
+    const items = settlementDeductionItems(settlements);
+    const fuelPurchases = fuel.reduce((sum, row) => sum + Math.max(0, row.totalCents), 0);
+    const settlementFuel = items.filter((item) => item.kind === 'fuel').reduce((sum, item) => sum + item.amountCents, 0);
+    const fuelCents = fuelPurchases > 0 ? fuelPurchases : settlementFuel;
+    const maintenanceCents = maintenance.reduce((sum, row) => sum + Math.max(0, row.costCents), 0);
+    let insurance = 0;
+    let other = 0;
+    for (const item of items) {
+        if (item.kind === 'fuel') {
+            continue;
+        }
+        const category = deductionCategory(item.kind, item.description);
+        if (category === 'insurance') {
+            insurance += item.amountCents;
+        } else {
+            other += item.amountCents;
+        }
+    }
+    const driverPay = Math.round(Math.max(0, bundle.driverPayPerMile) * miles * 100);
+    const truckPayment = Math.round(Math.max(0, bundle.truckCostPerMile) * miles * 100);
+    let total = fuelCents + driverPay + truckPayment + maintenanceCents + insurance + other;
+    if (total === 0 && bundle.costPerMile > 0 && miles > 0) {
+        total = Math.round(bundle.costPerMile * miles * 100);
+    }
+    return { fuel: fuelCents, driverPay, truckPayment, maintenance: maintenanceCents, insurance, other, total };
+}
+
+function netProfitCents(gross: number, costs: number): number {
+    return gross - Math.max(0, costs);
 }
 
 function monthSeries(
@@ -206,13 +248,21 @@ function monthSeries(
     currentLoads: readonly ReportSourceLoad[],
     previousLoads: readonly ReportSourceLoad[],
     pick: (loads: readonly ReportSourceLoad[], month: number) => number,
+    now: Date,
 ): MonthPoint[] {
-    return Array.from({ length: 12 }, (_, month) => ({
-        month: month + 1,
-        label: monthLabel(month),
-        currentCents: pick(currentLoads, month),
-        previousCents: pick(previousLoads, month),
-    }));
+    const todayYear = now.getUTCFullYear();
+    const todayMonth = now.getUTCMonth();
+    return Array.from({ length: 12 }, (_, month) => {
+        const future = year > todayYear || (year === todayYear && month > todayMonth);
+        const partial = year === todayYear && month === todayMonth;
+        return {
+            month: month + 1,
+            label: monthLabel(month),
+            currentCents: future ? null : pick(currentLoads, month),
+            previousCents: pick(previousLoads, month),
+            partial,
+        };
+    });
 }
 
 function loadsInMonth(loads: readonly ReportSourceLoad[], year: number, month: number): ReportSourceLoad[] {
@@ -247,16 +297,27 @@ function expenseSlices(parts: { fuel: number; driverPay: number; truckPayment: n
     };
 }
 
-function waterfallSteps(equation: SettlementEquation, parts: ReturnType<typeof deductionsFrom>): WaterfallStep[] {
+function waterfallSteps(equation: SettlementEquation, parts: ReturnType<typeof deductionsFromRows>): WaterfallStep[] {
     return [
         { id: 'gross', label: 'Gross revenue', cents: equation.grossCents, kind: 'gross' },
         { id: 'refunds', label: 'Refunds', cents: equation.refundsCents, kind: 'add' },
         { id: 'fuel', label: 'Fuel & DEF', cents: parts.fuel, kind: 'deduct' },
         { id: 'ins', label: 'Insurance', cents: parts.insurance, kind: 'deduct' },
         { id: 'equip', label: 'Equipment', cents: parts.equipment, kind: 'deduct' },
-        { id: 'other', label: 'Other charges', cents: parts.other + parts.driverPay, kind: 'deduct' },
+        { id: 'other', label: 'Other charges', cents: parts.other, kind: 'deduct' },
         { id: 'settled', label: 'Settled amount', cents: equation.settledCents, kind: 'total' },
     ];
+}
+
+function sumDeductionRows(rows: readonly DeductionRow[]): number {
+    return rows.reduce((sum, row) => sum + Math.max(0, row.amountCents), 0);
+}
+
+function monthRange(year: number, month: number): DateRange {
+    const startIso = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+    const endDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const endIso = `${year}-${String(month + 1).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`;
+    return { startIso, endIso, label: startIso };
 }
 
 function metricValue(row: TopRow, metric: TopMetric): number {
@@ -361,7 +422,9 @@ function deductionRows(settlements: readonly ReportSourceSettlement[], fuel: rea
             });
         }
     }
-    if (rows.length === 0) {
+    const hasFuel = rows.some((row) => row.category === 'Fuel');
+    const hasMaintenance = rows.some((row) => row.category === 'Maintenance');
+    if (!hasFuel) {
         for (const purchase of fuel) {
             rows.push({
                 id: purchase.id,
@@ -372,6 +435,8 @@ function deductionRows(settlements: readonly ReportSourceSettlement[], fuel: rea
                 amountCents: purchase.totalCents,
             });
         }
+    }
+    if (!hasMaintenance) {
         for (const log of maintenance) {
             rows.push({
                 id: log.id,
@@ -452,16 +517,17 @@ export function buildReportSnapshot(bundle: ReportSourceBundle, filters: ReportF
     const previousMiles = sumMiles(previousLoads);
     const refunds = refundsFrom(settlements);
     const previousRefunds = refundsFrom(previousSettlements);
-    const deductionParts = deductionsFrom(settlements, fuel, maintenance);
-    const previousDeductionParts = deductionsFrom(previousSettlements, previousFuel, previousMaintenance);
+    const periodDeductionRows = deductionRows(settlements, fuel, maintenance);
+    const previousDeductionRows = deductionRows(previousSettlements, previousFuel, previousMaintenance);
+    const deductionParts = deductionsFromRows(periodDeductionRows);
+    const previousDeductionParts = deductionsFromRows(previousDeductionRows);
     const equation = settlementEquation(gross, refunds, deductionParts.total);
     const previousEquation = settlementEquation(previousGross, previousRefunds, previousDeductionParts.total);
     const fuelCents = fuel.reduce((sum, row) => sum + row.totalCents, 0);
-    const maintenanceCents = maintenance.reduce((sum, row) => sum + row.costCents, 0);
-    const previousFuelCents = previousFuel.reduce((sum, row) => sum + row.totalCents, 0);
-    const previousMaintenanceCents = previousMaintenance.reduce((sum, row) => sum + row.costCents, 0);
-    const profit = netProfitCents(gross, miles, bundle, fuelCents, maintenanceCents);
-    const previousProfit = netProfitCents(previousGross, previousMiles, bundle, previousFuelCents, previousMaintenanceCents);
+    const costs = operatingCosts(bundle, miles, fuel, maintenance, settlements);
+    const previousCosts = operatingCosts(bundle, previousMiles, previousFuel, previousMaintenance, previousSettlements);
+    const profit = netProfitCents(gross, costs.total);
+    const previousProfit = netProfitCents(previousGross, previousCosts.total);
 
     const kpis: ReportKpis = {
         grossRevenue: deltaFrom(gross, previousGross),
@@ -475,26 +541,44 @@ export function buildReportSnapshot(bundle: ReportSourceBundle, filters: ReportF
 
     const yearCurrent = yearLoads.filter((load) => (loadDate(load) ?? '').startsWith(String(filters.year)));
     const yearPrevious = yearLoads.filter((load) => (loadDate(load) ?? '').startsWith(String(filters.year - 1)));
-    const revenueByMonth = monthSeries(filters.year, yearCurrent, yearPrevious, (rows, month) =>
-        sumGross(loadsInMonth(rows, rows === yearCurrent ? filters.year : filters.year - 1, month)),
+    const revenueByMonth = monthSeries(
+        filters.year,
+        yearCurrent,
+        yearPrevious,
+        (rows, month) => sumGross(loadsInMonth(rows, rows === yearCurrent ? filters.year : filters.year - 1, month)),
+        now,
     );
+    const partialMonth = revenueByMonth.find((point) => point.partial) ?? null;
 
-    const truckPayment = Math.round(bundle.truckCostPerMile * miles * 100);
     const expenses = expenseSlices({
-        fuel: deductionParts.fuel || fuelCents,
-        driverPay: deductionParts.driverPay || Math.round(bundle.driverPayPerMile * miles * 100),
-        truckPayment,
-        maintenance: maintenanceCents,
-        insurance: deductionParts.insurance,
-        other: deductionParts.other,
+        fuel: costs.fuel,
+        driverPay: costs.driverPay,
+        truckPayment: costs.truckPayment,
+        maintenance: costs.maintenance,
+        insurance: costs.insurance,
+        other: costs.other,
     });
+    if (expenses.total === 0 && costs.total > 0) {
+        expenses.slices.push({ id: 'other', label: 'Other', cents: costs.total, percent: 100 });
+        expenses.total = costs.total;
+    }
 
-    const settledByMonth = monthSeries(filters.year, yearCurrent, yearPrevious, (rows, month) => {
-        const monthLoads = loadsInMonth(rows, rows === yearCurrent ? filters.year : filters.year - 1, month);
-        const monthGross = sumGross(monthLoads);
-        const monthShare = gross > 0 ? monthGross / gross : 0;
-        return settlementEquation(monthGross, Math.round(refunds * monthShare), Math.round(deductionParts.total * monthShare)).settledCents;
-    });
+    const settledByMonth = monthSeries(
+        filters.year,
+        yearCurrent,
+        yearPrevious,
+        (rows, month) => {
+            const year = rows === yearCurrent ? filters.year : filters.year - 1;
+            const range = monthRange(year, month);
+            const monthLoads = loadsInMonth(rows, year, month);
+            const monthSettlements = filterSettlements(bundle.settlements, filters, range);
+            const monthFuel = filterFuel(bundle.fuel, filters, range);
+            const monthMaint = filterMaintenance(bundle.maintenance, filters, range);
+            const monthRows = deductionRows(monthSettlements, monthFuel, monthMaint);
+            return settlementEquation(sumGross(monthLoads), refundsFrom(monthSettlements), sumDeductionRows(monthRows)).settledCents;
+        },
+        now,
+    );
 
     const latestLoadIso = loads
         .map((load) => loadDate(load))
@@ -507,15 +591,16 @@ export function buildReportSnapshot(bundle: ReportSourceBundle, filters: ReportF
     const weekSettlements = filterSettlements(bundle.settlements, filters, { startIso: week.startIso, endIso: week.endIso, label: week.startIso });
     const weekFuel = filterFuel(bundle.fuel, filters, { startIso: week.startIso, endIso: week.endIso, label: week.startIso });
     const weekMaint = filterMaintenance(bundle.maintenance, filters, { startIso: week.startIso, endIso: week.endIso, label: week.startIso });
-    const weekParts = deductionsFrom(weekSettlements, weekFuel, weekMaint);
-    const weekEquation = settlementEquation(sumGross(weekLoads), refundsFrom(weekSettlements), weekParts.total);
+    const weekDeductionRows = deductionRows(weekSettlements, weekFuel, weekMaint);
+    const weekFreight = weeklyFreight(weekLoads);
+    const weekEquation = settlementEquation(
+        weekFreight.reduce((sum, row) => sum + row.grossCents, 0),
+        refundsFrom(weekSettlements),
+        sumDeductionRows(weekDeductionRows),
+    );
 
     const annualWeeksMap = new Map<string, AnnualWeekRow>();
-    for (const load of loads) {
-        const iso = loadDate(load);
-        if (!iso) {
-            continue;
-        }
+    const ensureAnnualWeek = (iso: string) => {
         const start = weekBounds(iso).startIso;
         const current = annualWeeksMap.get(start) ?? {
             id: start,
@@ -524,15 +609,37 @@ export function buildReportSnapshot(bundle: ReportSourceBundle, filters: ReportF
             revenueCents: 0,
             settledCents: 0,
         };
+        annualWeeksMap.set(start, current);
+        return current;
+    };
+    for (const load of loads) {
+        const iso = loadDate(load);
+        if (!iso) {
+            continue;
+        }
+        const current = ensureAnnualWeek(iso);
         current.freightBills += 1;
         current.revenueCents += loadGrossCents(load);
-        annualWeeksMap.set(start, current);
+    }
+    for (const row of periodDeductionRows) {
+        ensureAnnualWeek(row.date.slice(0, 10));
+    }
+    for (const settlement of settlements) {
+        if (settlement.additionsCents > 0) {
+            ensureAnnualWeek(settlement.periodEnd);
+        }
     }
     const annualWeeks = Array.from(annualWeeksMap.values())
-        .map((row) => ({
-            ...row,
-            settledCents: settlementEquation(row.revenueCents, 0, Math.round((deductionParts.total * row.revenueCents) / Math.max(gross, 1))).settledCents,
-        }))
+        .map((row) => {
+            const weekRows = periodDeductionRows.filter((deduction) => weekBounds(deduction.date.slice(0, 10)).startIso === row.id);
+            const weekRefunds = settlements
+                .filter((settlement) => weekBounds(settlement.periodEnd).startIso === row.id)
+                .reduce((sum, settlement) => sum + Math.max(0, settlement.additionsCents), 0);
+            return {
+                ...row,
+                settledCents: settlementEquation(row.revenueCents, weekRefunds, sumDeductionRows(weekRows)).settledCents,
+            };
+        })
         .sort((left, right) => right.weekEnding.localeCompare(left.weekEnding));
 
     const annualBills: AnnualBillRow[] = loads
@@ -668,6 +775,7 @@ export function buildReportSnapshot(bundle: ReportSourceBundle, filters: ReportF
         lanes: uniqueSorted(bundle.loads.map((load) => laneLabel(load.originCity, load.originState, load.destinationCity, load.destinationState))),
         kpis,
         revenueByMonth,
+        partialMonthLabel: partialMonth ? `${partialMonth.label} is partial` : null,
         expenses: expenses.slices,
         expenseTotalCents: expenses.total,
         waterfall: waterfallSteps(equation, deductionParts),
@@ -701,13 +809,18 @@ export function buildReportSnapshot(bundle: ReportSourceBundle, filters: ReportF
             weekEndIso: week.endIso,
             weekLabel: `Settlement week of ${week.startIso} – ${week.endIso}`,
             equation: weekEquation,
-            freight: weeklyFreight(weekLoads),
-            deductions: deductionRows(weekSettlements, weekFuel, weekMaint),
+            freight: weekFreight,
+            deductions: weekDeductionRows,
         },
         annual: {
-            equation,
+            equation: settlementEquation(
+                annualBills.reduce((sum, row) => sum + row.grossCents, 0),
+                refunds,
+                deductionParts.total,
+            ),
             weeks: annualWeeks,
             bills: annualBills,
+            deductions: periodDeductionRows,
         },
         loadsDetail,
         expensesSheet,

@@ -6,7 +6,7 @@ import { generateApiKey, newId } from '../lib/api/v1/keys';
 import { MemoryApiStore } from '../lib/api/v1/memory-store';
 import type { ApiKeyRecord, ApiScope } from '../lib/api/v1/types';
 import { canSeeCompanyReports } from '../lib/reports/access';
-import { buildReportSnapshot, deltaFrom, settlementEquation, sheetRows, topN } from '../lib/reports/aggregate';
+import { buildReportSnapshot, deltaFrom, operatingCosts, settlementEquation, sheetRows, topN } from '../lib/reports/aggregate';
 import { snapshotToCsv } from '../lib/reports/csv';
 import { buildExportResponse } from '../lib/reports/export';
 import { handleReportsExport, handleReportsSheets, handleReportsSummary } from '../lib/reports/api-handlers';
@@ -78,6 +78,57 @@ test('settlement waterfall math is gross plus refunds minus deductions', () => {
     assert.equal(snapshot.weekly.equation.settledCents, snapshot.weekly.equation.grossCents + snapshot.weekly.equation.refundsCents - snapshot.weekly.equation.deductionsCents);
 });
 
+function assertReportInvariants(snapshot: ReturnType<typeof reportsVisualSnapshot>) {
+    const weeklyGross = snapshot.weekly.freight.reduce((sum, row) => sum + row.grossCents, 0);
+    const weeklyDeductions = snapshot.weekly.deductions.reduce((sum, row) => sum + row.amountCents, 0);
+    assert.equal(snapshot.weekly.equation.grossCents, weeklyGross);
+    assert.equal(snapshot.weekly.equation.deductionsCents, weeklyDeductions);
+    assert.equal(snapshot.weekly.equation.settledCents, snapshot.weekly.equation.grossCents + snapshot.weekly.equation.refundsCents - snapshot.weekly.equation.deductionsCents);
+
+    const annualGross = snapshot.annual.bills.reduce((sum, row) => sum + row.grossCents, 0);
+    const annualDeductions = snapshot.annual.deductions.reduce((sum, row) => sum + row.amountCents, 0);
+    assert.equal(snapshot.annual.equation.grossCents, annualGross);
+    assert.equal(snapshot.annual.equation.deductionsCents, annualDeductions);
+    assert.equal(snapshot.annual.equation.settledCents, snapshot.annual.equation.grossCents + snapshot.annual.equation.refundsCents - snapshot.annual.equation.deductionsCents);
+    assert.equal(
+        snapshot.annual.weeks.reduce((sum, row) => sum + row.revenueCents, 0),
+        annualGross,
+    );
+    assert.equal(
+        snapshot.annual.weeks.reduce((sum, row) => sum + row.settledCents, 0),
+        snapshot.annual.equation.settledCents,
+    );
+
+    assert.ok(snapshot.kpis.netProfit.current <= snapshot.kpis.grossRevenue.current);
+    assert.equal(snapshot.kpis.netProfit.current, snapshot.kpis.grossRevenue.current - snapshot.expenseTotalCents);
+    assert.equal(snapshot.kpis.settledAmount.current, snapshot.annual.equation.settledCents);
+    assert.equal(snapshot.settlementKpis.gross.current, snapshot.annual.equation.grossCents);
+    assert.equal(snapshot.settlementKpis.deductions.current, snapshot.annual.equation.deductionsCents);
+}
+
+test('weekly, annual, and overview totals stay internally consistent', () => {
+    const overview = reportsVisualSnapshot({ week: '2026-12-21', period: 'year', year: '2026' });
+    const weekly = reportsVisualSnapshot({ week: '2026-12-21', period: 'year', year: '2026', sheet: 'weekly' });
+    const annual = reportsVisualSnapshot({ week: '2026-12-21', period: 'year', year: '2026', tab: 'settlements', sheet: 'annual' });
+    assertReportInvariants(overview);
+    assertReportInvariants(weekly);
+    assertReportInvariants(annual);
+
+    const bundle = reportsVisualBundle();
+    const miles = overview.kpis.billedMiles.current;
+    const costs = operatingCosts(bundle, miles, bundle.fuel, bundle.maintenance, bundle.settlements);
+    assert.equal(overview.expenseTotalCents, costs.total);
+    assert.equal(overview.kpis.netProfit.current, overview.kpis.grossRevenue.current - costs.total);
+    assert.ok(overview.kpis.grossRevenue.current - overview.expenseTotalCents < overview.kpis.grossRevenue.current || overview.expenseTotalCents === 0);
+
+    const december = overview.revenueByMonth.find((point) => point.month === 12);
+    const november = overview.revenueByMonth.find((point) => point.month === 11);
+    assert.ok((december?.currentCents ?? 0) > (november?.currentCents ?? 0) * 0.5);
+    assert.ok((december?.previousCents ?? 0) > 1_000_000);
+    assert.equal(december?.partial, true);
+    assert.equal(overview.revenueByMonth.find((point) => point.month === 1)?.currentCents != null, true);
+});
+
 test('period-over-period deltas compare the same range last year', () => {
     assert.deepEqual(deltaFrom(110, 100), { current: 110, previous: 100, deltaPercent: 10, direction: 'up' });
     assert.deepEqual(deltaFrom(90, 100), { current: 90, previous: 100, deltaPercent: -10, direction: 'down' });
@@ -145,6 +196,16 @@ test('CSV, XLSX, and PDF exports contain the active sheet and branding footer', 
     const pdf = await buildReportPdfBytes({ snapshot, paper: 'letter' });
     assert.equal(Buffer.from(pdf.subarray(0, 4)).toString(), '%PDF');
     assert.match(read('lib/reports/pdf.ts'), /Generated by Tevu • Manage every mile • page/);
+    assert.match(read('lib/reports/pdf.ts'), /Deductions/);
+    assert.match(read('lib/reports/pdf.ts'), /Settled amount/);
+    assert.match(read('lib/reports/pdf.ts'), /continued/);
+    const { PDFDocument } = await import('pdf-lib');
+    const weeklyPdf = await buildReportPdfBytes({ snapshot: reportsVisualSnapshot({ sheet: 'weekly', week: '2026-12-21' }), paper: 'letter' });
+    const weeklyDoc = await PDFDocument.load(weeklyPdf);
+    assert.ok(weeklyDoc.getPageCount() >= 1);
+    const annualPdf = await buildReportPdfBytes({ snapshot: reportsVisualSnapshot({ sheet: 'annual', tab: 'settlements' }), paper: 'letter', includeAllTabs: true });
+    const annualDoc = await PDFDocument.load(annualPdf);
+    assert.ok(annualDoc.getPageCount() >= 2);
     const a4 = await buildReportPdfBytes({ snapshot, paper: 'a4' });
     assert.ok(a4.byteLength > 500);
 });

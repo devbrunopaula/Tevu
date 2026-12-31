@@ -48,6 +48,7 @@ function monthLoads(): ReportSourceLoad[] {
         ['09', 2490000, 2230000],
         ['10', 2430000, 2190000],
         ['11', 2380000, 2160000],
+        ['12', 1710000, 2200000],
     ] as const;
     const rows: ReportSourceLoad[] = [];
     for (const [month, current, previous] of months) {
@@ -94,7 +95,6 @@ export function reportsVisualBundle(): ReportSourceBundle {
         load({ id: 'w3', loadNumber: 'L-1044', referenceNumber: 'FB-20501', pickupDate: '2026-12-23', originCity: 'Jacksonville', originState: 'FL', destinationCity: 'Atlanta', destinationState: 'GA', loadedMiles: 346, deadheadMiles: 18, linehaulCents: 126000, fscCents: 15100, bcoGrossCents: 141100, truckNumber: 'TRK-208', customerName: 'Blue Ridge Building', shipperName: 'Palmetto Mills', driverName: 'Sam Cole' }),
         load({ id: 'w4', loadNumber: 'L-1045', referenceNumber: 'FB-20544', pickupDate: '2026-12-24', originCity: 'Atlanta', originState: 'GA', destinationCity: 'Columbia', destinationState: 'SC', loadedMiles: 215, deadheadMiles: 16, linehaulCents: 98000, fscCents: 11800, bcoGrossCents: 109800, truckNumber: 'TRK-208', customerName: 'Coastal Produce', shipperName: 'Sunbelt Packaging', driverName: 'Sam Cole' }),
         load({ id: 'w5', loadNumber: 'L-1046', referenceNumber: 'FB-20590', pickupDate: '2026-12-26', originCity: 'Columbia', originState: 'SC', destinationCity: 'Savannah', destinationState: 'GA', loadedMiles: 162, deadheadMiles: 14, linehaulCents: 189000, fscCents: 18681, bcoGrossCents: 207681, truckNumber: 'TRK-104', customerName: 'Summit Retail Group', shipperName: 'Portside Distribution', status: 'delivered' }),
-        load({ id: 'p1', loadNumber: 'L-0901', referenceNumber: 'FB-19001', pickupDate: '2025-12-18', deliveryDate: '2025-12-19', bcoGrossCents: 98000, loadedMiles: 280, truckNumber: 'TRK-104' }),
         load({ id: 'm1', loadNumber: 'L-0801', referenceNumber: 'FB-18011', pickupDate: '2026-03-12', deliveryDate: '2026-03-13', bcoGrossCents: 188000, loadedMiles: 410, truckNumber: 'TRK-208', customerName: 'Atlantic Paper Co.' }),
         load({ id: 'm2', loadNumber: 'L-0701', referenceNumber: 'FB-17021', pickupDate: '2026-07-08', deliveryDate: '2026-07-09', bcoGrossCents: 176000, loadedMiles: 390, truckNumber: 'TRK-312', customerName: 'Northline Foods', agentCode: 'ATL' }),
         load({ id: 'm3', loadNumber: 'L-0601', referenceNumber: 'FB-16031', pickupDate: '2026-11-19', deliveryDate: '2026-11-20', bcoGrossCents: 164000, loadedMiles: 355, truckNumber: 'TRK-104', customerName: 'Blue Ridge Building' }),

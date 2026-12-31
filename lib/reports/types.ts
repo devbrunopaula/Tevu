@@ -88,8 +88,9 @@ export type ReportKpis = {
 export type MonthPoint = {
     month: number;
     label: string;
-    currentCents: number;
-    previousCents: number;
+    currentCents: number | null;
+    previousCents: number | null;
+    partial: boolean;
 };
 
 export type ExpenseSlice = {
@@ -228,6 +229,7 @@ export type ReportSnapshot = {
     lanes: string[];
     kpis: ReportKpis;
     revenueByMonth: MonthPoint[];
+    partialMonthLabel: string | null;
     expenses: ExpenseSlice[];
     expenseTotalCents: number;
     waterfall: WaterfallStep[];
@@ -268,6 +270,7 @@ export type ReportSnapshot = {
         equation: SettlementEquation;
         weeks: AnnualWeekRow[];
         bills: AnnualBillRow[];
+        deductions: DeductionRow[];
     };
     loadsDetail: LoadsDetailRow[];
     expensesSheet: ExpenseRow[];
