@@ -38,7 +38,8 @@ export function isApiScope(value: string): value is ApiScope {
         value === 'telematics:write' ||
         value === 'freight_intel:read' ||
         value === 'freight_intel:write' ||
-        value === 'integrations:read'
+        value === 'integrations:read' ||
+        value === 'reports:read'
     );
 }
 

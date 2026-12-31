@@ -6,6 +6,7 @@ import IconCaretsDown from '@/components/icon/icon-carets-down';
 import IconCaretDown from '@/components/icon/icon-caret-down';
 import IconMinus from '@/components/icon/icon-minus';
 import IconTruck from '@/components/icon/icon-truck';
+import IconBarChart from '@/components/icon/icon-bar-chart';
 import IconCashBanknotes from '@/components/icon/icon-cash-banknotes';
 import IconDroplet from '@/components/icon/icon-droplet';
 import IconMapPin from '@/components/icon/icon-map-pin';
@@ -22,7 +23,7 @@ import IconMenuDashboard from '@/components/icon/menu/icon-menu-dashboard';
 import IconMenuMailbox from '@/components/icon/menu/icon-menu-mailbox';
 import { canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { shouldCloseMobileDrawer } from '@/lib/navigation/mobile-sidebar';
-import { LOADS_SECTION_PATHS, LOADS_SIDEBAR_ITEMS, canSeeLoadsBilling, canSeeLoadsReports, initialLoadsSidebarMenu, isLoadsAreaPath } from '@/lib/loads/navigation';
+import { LOADS_SECTION_PATHS, LOADS_SIDEBAR_ITEMS, canSeeLoadsBilling, initialLoadsSidebarMenu, isLoadsAreaPath } from '@/lib/loads/navigation';
 import { canUseDevToolsRole } from '@/lib/dev-tools/env';
 import { SETTINGS_NAV_ITEMS } from '@/lib/settings/navigation';
 import { FREIGHT_INTEL_SIDEBAR_ITEMS, isFreightIntelPath } from '@/lib/freight-intel/navigation';
@@ -62,6 +63,7 @@ type SidebarIcon = ComponentType<{ className?: string }>;
 const APP_LINKS: Array<{ href: string; labelKey: string; Icon: SidebarIcon }> = [
     { href: '/equipment', labelKey: 'equipment_maintenance', Icon: IconWheel },
     { href: '/settlements', labelKey: 'settlements', Icon: IconCashBanknotes },
+    { href: '/reports', labelKey: 'reports', Icon: IconBarChart },
 ];
 
 function isFuelAreaPath(pathname: string): boolean {
@@ -311,9 +313,6 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
                                             {LOADS_SIDEBAR_ITEMS.filter((item) => {
                                                 if (item.tab === 'billing') {
                                                     return canSeeLoadsBilling(account?.role);
-                                                }
-                                                if (item.tab === 'reports') {
-                                                    return canSeeLoadsReports(account?.role);
                                                 }
                                                 return true;
                                             }).map((item) => (

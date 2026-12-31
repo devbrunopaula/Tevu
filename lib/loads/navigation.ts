@@ -1,26 +1,23 @@
 import type { AppRole } from '@/lib/auth/access';
 
-export const LOADS_SECTION_TABS = ['loads', 'billing', 'reports', 'history'] as const;
+export const LOADS_SECTION_TABS = ['loads', 'billing', 'history'] as const;
 export type LoadsSectionTab = (typeof LOADS_SECTION_TABS)[number];
 
 export const LOADS_SECTION_PATHS: Record<LoadsSectionTab, string> = {
     loads: '/loads',
     billing: '/loads/billing',
-    reports: '/loads/reports',
     history: '/loads/history',
 };
 
 export const LOADS_SECTION_LABELS: Record<LoadsSectionTab, string> = {
     loads: 'Loads',
     billing: 'Billing',
-    reports: 'Reports',
     history: 'History',
 };
 
 export const LOADS_SIDEBAR_ITEMS: Array<{ tab: LoadsSectionTab; label: string }> = [
     { tab: 'loads', label: 'Loads' },
     { tab: 'billing', label: 'Billing' },
-    { tab: 'reports', label: 'Reports' },
     { tab: 'history', label: 'History' },
 ];
 
@@ -34,7 +31,7 @@ export function canSeeLoadsBilling(role: AppRole | null | undefined): boolean {
     return canSeeLoadsOfficeFinancials(role);
 }
 
-/** Reports tab, page, and CSV export stay hidden from drivers. */
+/** Company Reports stay hidden from drivers. */
 export function canSeeLoadsReports(role: AppRole | null | undefined): boolean {
     return canSeeLoadsOfficeFinancials(role);
 }
@@ -56,9 +53,6 @@ export function visibleLoadsSectionTabs(role: AppRole | null | undefined): Loads
         if (tab === 'billing') {
             return canSeeLoadsBilling(role);
         }
-        if (tab === 'reports') {
-            return canSeeLoadsReports(role);
-        }
         return true;
     });
 }
@@ -69,9 +63,6 @@ export function loadsSectionFromPath(pathname: string): LoadsSectionTab {
     }
     if (pathname.startsWith('/loads/billing')) {
         return 'billing';
-    }
-    if (pathname.startsWith('/loads/reports')) {
-        return 'reports';
     }
     if (pathname.startsWith('/loads/history')) {
         return 'history';

@@ -1,0 +1,256 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { generateApiKey, newId } from '../lib/api/v1/keys';
+import { MemoryApiStore } from '../lib/api/v1/memory-store';
+import type { ApiKeyRecord, ApiScope } from '../lib/api/v1/types';
+import { canSeeCompanyReports } from '../lib/reports/access';
+import { buildReportSnapshot, deltaFrom, settlementEquation, sheetRows, topN } from '../lib/reports/aggregate';
+import { snapshotToCsv } from '../lib/reports/csv';
+import { buildExportResponse } from '../lib/reports/export';
+import { handleReportsExport, handleReportsSheets, handleReportsSummary } from '../lib/reports/api-handlers';
+import { MemoryReportsStore } from '../lib/reports/api-store';
+import { buildReportPdfBytes } from '../lib/reports/pdf';
+import { parseReportFilters, reportsHref } from '../lib/reports/query';
+import { reportsVisualBundle, reportsVisualSnapshot } from '../lib/reports/visual-fixture';
+import { snapshotToXlsx } from '../lib/reports/xlsx';
+import type { ReportSourceBundle, ReportSourceLoad } from '../lib/reports/types';
+import { canAccessPath, visibleNavHrefs } from '../lib/auth/access';
+
+const root = process.cwd();
+const now = new Date('2026-12-31T12:00:00.000Z');
+const tenantA = '00000000-0000-4000-8000-0000000000b1';
+const tenantB = '00000000-0000-4000-8000-0000000000b2';
+
+function read(relativePath: string) {
+    return readFileSync(path.join(root, relativePath), 'utf8');
+}
+
+function sourceLoad(patch: Partial<ReportSourceLoad> & Pick<ReportSourceLoad, 'id' | 'tenantId'>): ReportSourceLoad {
+    return {
+        loadNumber: patch.id,
+        status: 'delivered',
+        agentCode: 'SAV',
+        driverName: 'Alex',
+        originCity: 'Savannah',
+        originState: 'GA',
+        destinationCity: 'Charlotte',
+        destinationState: 'NC',
+        pickupDate: '2026-06-10',
+        deliveryDate: '2026-06-11',
+        loadedMiles: 300,
+        deadheadMiles: 20,
+        linehaulCents: 100000,
+        fscCents: 10000,
+        accessorialsCents: 0,
+        bcoGrossCents: 110000,
+        rpm: 3.4,
+        brokerOrAgent: 'Northline Foods',
+        truckNumber: 'TRK-104',
+        trailerNumber: null,
+        referenceNumber: null,
+        customerName: 'Northline Foods',
+        shipperName: 'Portside Distribution',
+        ...patch,
+    };
+}
+
+function bundle(tenantId: string, loads: ReportSourceLoad[]): ReportSourceBundle {
+    return {
+        tenantId,
+        companyName: tenantId === tenantA ? 'North Freight' : 'South Freight',
+        loads,
+        settlements: [],
+        fuel: [],
+        maintenance: [],
+        costPerMile: 1.2,
+        driverPayPerMile: 0.5,
+        truckCostPerMile: 0.2,
+    };
+}
+
+test('settlement waterfall math is gross plus refunds minus deductions', () => {
+    const equation = settlementEquation(26852057, 274219, 9053364);
+    assert.equal(equation.settledCents, 26852057 + 274219 - 9053364);
+    const snapshot = reportsVisualSnapshot();
+    assert.equal(snapshot.annual.equation.settledCents, snapshot.annual.equation.grossCents + snapshot.annual.equation.refundsCents - snapshot.annual.equation.deductionsCents);
+    assert.equal(snapshot.weekly.equation.settledCents, snapshot.weekly.equation.grossCents + snapshot.weekly.equation.refundsCents - snapshot.weekly.equation.deductionsCents);
+});
+
+test('period-over-period deltas compare the same range last year', () => {
+    assert.deepEqual(deltaFrom(110, 100), { current: 110, previous: 100, deltaPercent: 10, direction: 'up' });
+    assert.deepEqual(deltaFrom(90, 100), { current: 90, previous: 100, deltaPercent: -10, direction: 'down' });
+    assert.equal(deltaFrom(50, 0).deltaPercent, null);
+    const snapshot = buildReportSnapshot(
+        bundle(tenantA, [
+            sourceLoad({ id: 'now', tenantId: tenantA, pickupDate: '2026-06-10', bcoGrossCents: 200000 }),
+            sourceLoad({ id: 'then', tenantId: tenantA, pickupDate: '2025-06-10', bcoGrossCents: 100000 }),
+        ]),
+        parseReportFilters({ period: 'year', year: '2026' }, now),
+        now,
+    );
+    assert.equal(snapshot.kpis.grossRevenue.current, 200000);
+    assert.equal(snapshot.kpis.grossRevenue.previous, 100000);
+    assert.equal(snapshot.kpis.grossRevenue.deltaPercent, 100);
+    assert.equal(snapshot.kpis.grossRevenue.direction, 'up');
+});
+
+test('top-N ranks customers, agencies, lanes, and shippers', () => {
+    const rows = topN(
+        [
+            { id: 'a', value: 10 },
+            { id: 'b', value: 40 },
+            { id: 'c', value: 25 },
+        ],
+        5,
+        (row) => row.value,
+    );
+    assert.deepEqual(
+        rows.map((row) => row.id),
+        ['b', 'c', 'a'],
+    );
+    const snapshot = reportsVisualSnapshot({ tab: 'revenue', top: '5' });
+    assert.ok(snapshot.topCustomers.length <= 5);
+    assert.ok(snapshot.topCustomers[0]!.revenueCents >= (snapshot.topCustomers[1]?.revenueCents ?? 0));
+    assert.ok(snapshot.topAgencies.length > 0);
+    assert.ok(snapshot.topLanes.length > 0);
+    assert.ok(snapshot.topShippers.length > 0);
+    const all = reportsVisualSnapshot({ tab: 'revenue', top: 'all' });
+    assert.ok(all.topCustomers.length >= snapshot.topCustomers.length);
+});
+
+test('URL filters persist tab, sheet, and period defaults', () => {
+    const overview = parseReportFilters({}, now);
+    assert.equal(overview.tab, 'overview');
+    assert.equal(overview.sheet, 'weekly');
+    const settlements = parseReportFilters({ tab: 'settlements' }, now);
+    assert.equal(settlements.sheet, 'annual');
+    const revenue = parseReportFilters({ tab: 'revenue' }, now);
+    assert.equal(revenue.sheet, 'loads');
+    const kept = parseReportFilters({ tab: 'overview', sheet: 'expenses', truck: 'TRK-104' }, now);
+    assert.equal(kept.sheet, 'expenses');
+    assert.match(reportsHref(kept), /sheet=expenses/);
+    assert.match(reportsHref(kept), /truck=TRK-104/);
+});
+
+test('CSV, XLSX, and PDF exports contain the active sheet and branding footer', async () => {
+    const snapshot = reportsVisualSnapshot({ sheet: 'loads' });
+    const csv = snapshotToCsv(snapshot, 'loads');
+    assert.match(csv, /Load #/);
+    assert.match(csv, /L-1042/);
+    const xlsx = snapshotToXlsx(snapshot);
+    assert.equal(xlsx.subarray(0, 2).toString(), 'PK');
+    assert.match(xlsx.toString('utf8'), /Weekly Settlements/);
+    const pdf = await buildReportPdfBytes({ snapshot, paper: 'letter' });
+    assert.equal(Buffer.from(pdf.subarray(0, 4)).toString(), '%PDF');
+    assert.match(read('lib/reports/pdf.ts'), /Generated by Tevu • Manage every mile • page/);
+    const a4 = await buildReportPdfBytes({ snapshot, paper: 'a4' });
+    assert.ok(a4.byteLength > 500);
+});
+
+test('export route denies drivers and unsigned sessions stay role-checked', async () => {
+    const snapshot = reportsVisualSnapshot();
+    const denied = await buildExportResponse({
+        role: 'driver',
+        snapshot,
+        format: 'csv',
+        includeAll: false,
+        paper: 'letter',
+        tenantId: snapshot.filters.year ? 'tenant' : null,
+    });
+    assert.equal(denied.status, 403);
+    const allowed = await buildExportResponse({
+        role: 'tenant_owner',
+        snapshot,
+        format: 'csv',
+        includeAll: false,
+        paper: 'letter',
+        tenantId: null,
+    });
+    assert.equal(allowed.status, 200);
+    assert.match(await allowed.text(), /Freight bill|Load #/);
+    assert.equal(canSeeCompanyReports('dispatcher'), true);
+    assert.equal(canSeeCompanyReports('driver'), false);
+    assert.equal(canAccessPath('driver', '/reports'), false);
+    assert.equal(visibleNavHrefs('tenant_owner').includes('/reports'), true);
+});
+
+async function addKey(memory: MemoryApiStore, tenantId: string, scopes: ApiScope[]) {
+    const generated = generateApiKey();
+    const record: ApiKeyRecord = {
+        id: newId(),
+        tenantId,
+        name: 'Reports',
+        keyPrefix: generated.keyPrefix,
+        keyHash: generated.keyHash,
+        scopes,
+        expiresAt: null,
+        rateLimitPerMinute: 60,
+        lastUsedAt: null,
+        revokedAt: null,
+        createdAt: now.toISOString(),
+    };
+    await memory.insertKey(record, '00000000-0000-4000-8000-0000000000a1');
+    return generated.plaintext;
+}
+
+function authed(url: string, token: string) {
+    return new Request(url, { headers: { authorization: `Bearer ${token}` } });
+}
+
+test('Tenant A cannot read Tenant B report summary, sheets, or export', async () => {
+    const memory = new MemoryApiStore();
+    memory.addCompany(tenantA, 'North Freight', 'fleet');
+    memory.addCompany(tenantB, 'South Freight', 'enterprise');
+    const secretA = await addKey(memory, tenantA, ['reports:read']);
+    const secretB = await addKey(memory, tenantB, ['loads:read']);
+    const reports = new MemoryReportsStore(
+        new Map([
+            [tenantA, bundle(tenantA, [sourceLoad({ id: 'A-1', tenantId: tenantA, loadNumber: 'A-100', bcoGrossCents: 111000 })])],
+            [tenantB, bundle(tenantB, [sourceLoad({ id: 'B-9', tenantId: tenantB, loadNumber: 'SECRET-B-99', bcoGrossCents: 999999 })])],
+        ]),
+    );
+
+    const summary = await handleReportsSummary(authed('https://tevu.app/api/v1/reports/summary?period=year&year=2026', secretA), memory, reports, now);
+    assert.equal(summary.status, 200);
+    const summaryText = await summary.text();
+    assert.match(summaryText, /111000/);
+    assert.equal(summaryText.includes('999999'), false);
+    assert.equal(summaryText.includes('SECRET-B-99'), false);
+
+    const sheets = await handleReportsSheets(authed('https://tevu.app/api/v1/reports/sheets?sheet=loads&period=year&year=2026', secretA), memory, reports, now);
+    const sheetsText = await sheets.text();
+    assert.match(sheetsText, /A-100/);
+    assert.equal(sheetsText.includes('SECRET-B-99'), false);
+
+    const exported = await handleReportsExport(authed('https://tevu.app/api/v1/reports/export?format=csv&sheet=loads&period=year&year=2026', secretA), memory, reports, now);
+    const exportText = await exported.text();
+    assert.match(exportText, /A-100/);
+    assert.equal(exportText.includes('SECRET-B-99'), false);
+
+    const missingScope = await handleReportsSummary(authed('https://tevu.app/api/v1/reports/summary', secretB), memory, reports, now);
+    assert.equal(missingScope.status, 403);
+});
+
+test('report queries stay tenant-scoped and the page matches the approved shell', () => {
+    assert.match(read('lib/reports/queries.ts'), /listTenantLoads\(input\.tenantId\)/);
+    assert.match(read('lib/reports/queries.ts'), /listSettlements\(input\.tenantId/);
+    assert.match(read('lib/reports/api-store.ts'), /eq\('tenant_id', tenantId\)/);
+    assert.match(read('lib/reports/queries.ts'), /signedCompanyLogoUrl/);
+    assert.match(read('app/(defaults)/reports/page.tsx'), /requireAccess\('\/reports'\)/);
+    assert.match(read('app/(defaults)/loads/reports/page.tsx'), /redirect\('\/reports\?tab=profitability'\)/);
+    assert.match(read('components/layouts/sidebar.tsx'), /href: '\/reports'/);
+    assert.match(read('components/layouts/nav-items.tsx'), /href: '\/reports'/);
+    assert.match(read('components/reports/reports-table.tsx'), /Reset Defaults/);
+    assert.match(read('components/reports/reports-board.tsx'), /usePersistentColumnWidths|ReportsDataTable/);
+    assert.match(read('components/reports/reports-table.tsx'), /usePersistentColumnWidths/);
+    assert.match(read('lib/api/v1/openapi.ts'), /Reports/);
+    assert.match(read('lib/api/v1/docs-content.ts'), /reports:read/);
+    assert.match(read('lib/app-version.ts'), /1\.8\.0/);
+    assert.doesNotMatch(read('components/reports/reports-board.tsx'), /Landstar|BCODash/);
+    assert.doesNotMatch(read('components/reports/reports-board.tsx'), /style=\{\{/);
+    const weekly = sheetRows(reportsVisualSnapshot({ week: '2026-12-21' }), 'weekly');
+    assert.ok(weekly.rows.length > 0);
+    void reportsVisualBundle;
+});

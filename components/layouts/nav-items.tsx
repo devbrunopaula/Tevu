@@ -1,4 +1,5 @@
 import IconTruck from '@/components/icon/icon-truck';
+import IconBarChart from '@/components/icon/icon-bar-chart';
 import IconCashBanknotes from '@/components/icon/icon-cash-banknotes';
 import IconDroplet from '@/components/icon/icon-droplet';
 import IconNotes from '@/components/icon/icon-notes';
@@ -21,6 +22,7 @@ export const navItems: NavItem[] = [
     { href: '/fuel', key: 'fuel_ifta', Icon: IconDroplet },
     { href: '/equipment', key: 'equipment_maintenance', Icon: IconWheel },
     { href: '/settlements', key: 'settlements', Icon: IconCashBanknotes },
+    { href: '/reports', key: 'reports', Icon: IconBarChart },
     { href: '/settings', key: 'settings', Icon: IconSettings },
     { href: '/bco-driver-test', key: 'role_test', Icon: IconNotes },
     { href: '/admin', key: 'admin', Icon: IconUsers },
