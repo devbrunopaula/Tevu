@@ -3217,6 +3217,28 @@ html[dir='rtl'] .bruno-panel {
 .dark .leaflet-container {
     background: #0e1726;
 }
+.reports-print-page {
+    width: 8.5in;
+    min-height: 11in;
+}
+.reports-print-a4 .reports-print-page {
+    width: 210mm;
+    min-height: 297mm;
+}
+@media print {
+    .sidebar,
+    header,
+    footer,
+    .print\\:hidden {
+        display: none !important;
+    }
+    .reports-print-page {
+        box-shadow: none;
+        margin: 0;
+        width: auto;
+        min-height: auto;
+    }
+}
 @keyframes tevu-toast-in {
     from {
         opacity: 0;

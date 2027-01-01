@@ -92,7 +92,7 @@ Billing does not calculate profit. Profit is the Dashboard profitability card, d
 
 ## Reports and history
 
-Loads → Reports is truck profitability for a chosen date range. Last 30 Days is the default. Other choices are Last 7 Days, Last 90 Days, Year to Date, Last 12 Months, and From / To calendar dates. Changing the dates updates the four cards and the truck list.
+Reports is the company performance page. Open Reports in the sidebar. Profitability by truck lives on the Profitability tab, including Gross, Miles, Net Earnings, RPM, CPM, profit per load, and profit per day from Settings → Costs. That tab is truck profitability for the selected period. The old Loads Reports tab now opens that Profitability view.
 
 The cards are Gross (revenue, how many loads, and the date range), Loaded Miles, Deadhead Miles, and Rate per Mile (gross divided by loaded miles).
 

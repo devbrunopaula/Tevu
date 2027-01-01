@@ -46,6 +46,8 @@ test('protected pages enforce access on the server with a literal path', () => {
         ['app/(defaults)/settlements/fuel-deductions/page.tsx', "requireAccess('/settlements')"],
         ['app/(defaults)/settlements/pay-plans/page.tsx', "requireAccess('/settlements')"],
         ['app/(defaults)/settlements/reports/page.tsx', "requireAccess('/settlements')"],
+        ['app/(defaults)/reports/page.tsx', "requireAccess('/reports')"],
+        ['app/(defaults)/reports/print/page.tsx', "requireAccess('/reports')"],
         ['app/(defaults)/settings/page.tsx', "requireAccess('/settings')"],
         ['app/(defaults)/settings/account/page.tsx', "requireAccess('/settings/account')"],
         ['app/(defaults)/settings/costs/page.tsx', "requireAccess('/settings/costs')"],

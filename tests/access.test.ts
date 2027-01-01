@@ -15,7 +15,7 @@ import {
 } from '../lib/auth/access';
 import { decodeForwardedSession, encodeForwardedSession } from '../lib/auth/forwarded-session';
 
-const protectedPaths = ['/', '/analytics', '/loads', '/fuel', '/equipment', '/maintenance', '/settlements', '/settings', '/admin', '/onboarding', '/bco-driver-test'] as const;
+const protectedPaths = ['/', '/analytics', '/loads', '/fuel', '/equipment', '/maintenance', '/settlements', '/reports', '/settings', '/admin', '/onboarding', '/bco-driver-test'] as const;
 
 const roles: AppRole[] = ['platform_super_admin', 'tenant_owner', 'dispatcher', 'driver', 'unassigned'];
 
@@ -122,6 +122,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
             '/equipment': '/auth/login?next=%2Fequipment',
             '/maintenance': '/auth/login?next=%2Fmaintenance',
             '/settlements': '/auth/login?next=%2Fsettlements',
+            '/reports': '/auth/login?next=%2Freports',
             '/settings': '/auth/login?next=%2Fsettings',
             '/admin': '/auth/login?next=%2Fadmin',
             '/onboarding': '/auth/login?next=%2Fonboarding',
@@ -135,6 +136,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
             '/equipment': null,
             '/maintenance': null,
             '/settlements': null,
+            '/reports': null,
             '/settings': null,
             '/admin': null,
             '/onboarding': '/admin',
@@ -148,6 +150,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
             '/equipment': null,
             '/maintenance': null,
             '/settlements': null,
+            '/reports': null,
             '/settings': null,
             '/admin': '/',
             '/onboarding': '/',
@@ -161,6 +164,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
             '/equipment': null,
             '/maintenance': null,
             '/settlements': null,
+            '/reports': null,
             '/settings': null,
             '/admin': '/',
             '/onboarding': '/',
@@ -174,6 +178,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
             '/equipment': null,
             '/maintenance': null,
             '/settlements': null,
+            '/reports': '/',
             '/settings': '/',
             '/admin': '/',
             '/onboarding': '/',
@@ -187,6 +192,7 @@ test('route access matrix for every role and the BCO/driver test page', () => {
             '/equipment': '/onboarding',
             '/maintenance': '/onboarding',
             '/settlements': '/onboarding',
+            '/reports': '/onboarding',
             '/settings': '/onboarding',
             '/admin': '/onboarding',
             '/onboarding': null,
@@ -250,7 +256,9 @@ test('nested routes follow the parent rule, including the BCO/driver page', () =
     assert.equal(canAccessPath('tenant_owner', '/admin/teams'), false);
     assert.equal(canAccessPath('platform_super_admin', '/admin/teams'), true);
     assert.equal(canAccessPath('unassigned', '/reports'), false);
-    assert.equal(canAccessPath('driver', '/reports'), true);
+    assert.equal(canAccessPath('driver', '/reports'), false);
+    assert.equal(canAccessPath('tenant_owner', '/reports'), true);
+    assert.equal(canAccessPath('dispatcher', '/reports/print'), true);
 
     const superAdminDetail = decideAccess({ authenticated: true, role: 'platform_super_admin', pathname: '/bco-driver-test/detail' });
     assert.equal(superAdminDetail.allow, false);
@@ -281,9 +289,9 @@ test('the analytics address highlights the dashboard and keeps the same role acc
 });
 
 test('sidebar hrefs match the role matrix and hide the role test from platform admins and dispatchers', () => {
-    assert.deepEqual(visibleNavHrefs('platform_super_admin'), ['/', '/loads', '/fuel', '/equipment', '/settlements', '/settings', '/admin']);
-    assert.deepEqual(visibleNavHrefs('tenant_owner'), ['/', '/loads', '/fuel', '/equipment', '/settlements', '/settings', '/bco-driver-test']);
-    assert.deepEqual(visibleNavHrefs('dispatcher'), ['/', '/loads', '/fuel', '/equipment', '/settlements', '/settings']);
+    assert.deepEqual(visibleNavHrefs('platform_super_admin'), ['/', '/loads', '/fuel', '/equipment', '/settlements', '/reports', '/settings', '/admin']);
+    assert.deepEqual(visibleNavHrefs('tenant_owner'), ['/', '/loads', '/fuel', '/equipment', '/settlements', '/reports', '/settings', '/bco-driver-test']);
+    assert.deepEqual(visibleNavHrefs('dispatcher'), ['/', '/loads', '/fuel', '/equipment', '/settlements', '/reports', '/settings']);
     assert.deepEqual(visibleNavHrefs('driver'), ['/', '/loads', '/fuel', '/equipment', '/settlements', '/bco-driver-test']);
     assert.deepEqual(visibleNavHrefs('unassigned'), ['/onboarding']);
     assert.equal(visibleNavHrefs('platform_super_admin').includes('/bco-driver-test'), false);

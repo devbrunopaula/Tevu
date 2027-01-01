@@ -7,7 +7,7 @@ export function brunoScreenLabel(pathname: string): string {
     if (path.startsWith('/loads/billing')) {
         return 'Billing';
     }
-    if (path.startsWith('/loads/reports')) {
+    if (path.startsWith('/reports') || path.startsWith('/loads/reports')) {
         return 'Reports';
     }
     if (path.startsWith('/loads/history')) {

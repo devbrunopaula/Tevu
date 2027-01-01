@@ -1143,6 +1143,47 @@ export const openApiPaths = {
             },
         },
     },
+    '/reports/summary': {
+        get: {
+            tags: ['Reports'],
+            operationId: 'getReportsSummary',
+            summary: 'Report summary',
+            description: 'KPI totals, period-over-period deltas, and the settlement equation for the caller company. Requires `reports:read`.',
+            'x-status': 'live',
+            parameters: [
+                { name: 'period', in: 'query', schema: { type: 'string', enum: ['week', 'month', 'quarter', 'year', 'custom'] } },
+                { name: 'year', in: 'query', schema: { type: 'integer' } },
+                { name: 'truck', in: 'query', schema: { type: 'string' } },
+                { name: 'driver', in: 'query', schema: { type: 'string' } },
+            ],
+            responses: { '200': { description: 'Report summary.' }, '403': { $ref: '#/components/responses/Forbidden' } },
+        },
+    },
+    '/reports/sheets': {
+        get: {
+            tags: ['Reports'],
+            operationId: 'getReportsSheet',
+            summary: 'Report sheet rows',
+            description: 'Rows for the active sheet (`weekly`, `annual`, `loads`, or `expenses`). Requires `reports:read`.',
+            'x-status': 'live',
+            parameters: [{ name: 'sheet', in: 'query', schema: { type: 'string', enum: ['weekly', 'annual', 'loads', 'expenses'] } }],
+            responses: { '200': { description: 'Sheet rows.' }, '403': { $ref: '#/components/responses/Forbidden' } },
+        },
+    },
+    '/reports/export': {
+        get: {
+            tags: ['Reports'],
+            operationId: 'exportReports',
+            summary: 'Export a report',
+            description: 'CSV of the active sheet, an XLSX workbook, or a PDF report. Requires `reports:read`.',
+            'x-status': 'live',
+            parameters: [
+                { name: 'format', in: 'query', schema: { type: 'string', enum: ['csv', 'xlsx', 'pdf'] } },
+                { name: 'paper', in: 'query', schema: { type: 'string', enum: ['letter', 'a4'] } },
+            ],
+            responses: { '200': { description: 'Exported file.' }, '403': { $ref: '#/components/responses/Forbidden' } },
+        },
+    },
     '/webhooks/{id}': {
         delete: {
             tags: ['Webhooks'],

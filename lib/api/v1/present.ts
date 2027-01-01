@@ -42,6 +42,7 @@ export function permissionBadges(scopes: readonly ApiScope[], muted: boolean): P
     const equipmentWrite = scopes.includes('equipment:write');
     const iftaRead = scopes.includes('ifta:read');
     const telematicsWrite = scopes.includes('telematics:write');
+    const reportsRead = scopes.includes('reports:read');
     if (loadsRead || loadsWrite) {
         badges.push({
             label: loadsRead && loadsWrite ? 'Loads: Read & Write' : loadsWrite ? 'Loads: Write' : 'Loads: Read',
@@ -77,6 +78,9 @@ export function permissionBadges(scopes: readonly ApiScope[], muted: boolean): P
     }
     if (telematicsWrite) {
         badges.push({ label: 'Telematics: Write', tone: tone('write') });
+    }
+    if (reportsRead) {
+        badges.push({ label: 'Reports: Read', tone: tone('read') });
     }
     return badges;
 }
