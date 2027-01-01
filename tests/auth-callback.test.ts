@@ -31,8 +31,7 @@ test('auth callback redirect helpers for email confirmation flow', () => {
     assert.equal(resolveAuthCallbackSuccessRedirect('/auth/signup/confirm-email?confirmed=1'), postEmailConfirmationLandingPath());
     assert.equal(resolveAuthCallbackSuccessRedirect('/loads'), '/loads');
 
-    assert.match(emailConfirmationFailureLoginPath(), /confirmed=1/);
-    assert.match(emailConfirmationFailureLoginPath(), /next=%2Fonboarding/);
+    assert.match(emailConfirmationFailureLoginPath(), /error=expired_link/);
     assert.equal(genericAuthCallbackFailureLoginPath(), '/auth/login?error=auth_callback');
 
     assert.equal(

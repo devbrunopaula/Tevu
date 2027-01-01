@@ -2,7 +2,7 @@
 
 import InviteTeamModal from '@/components/team/invite-team-modal';
 import { AuthSubmit } from '@/components/auth/auth-field';
-import OnboardingProgress from '@/components/onboarding/onboarding-progress';
+import SignupFlowProgress from '@/components/onboarding/signup-flow-progress';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -33,7 +33,7 @@ const LaunchOnboardingPanel = ({ workspaceSlug, tenantId }: LaunchOnboardingPane
 
     return (
         <>
-            <OnboardingProgress step={2} />
+            <SignupFlowProgress step={3} />
             <div className="text-center">
                 <h1 className="text-2xl font-extrabold text-black dark:text-white-light">You&apos;re ready to launch</h1>
                 <p className="mt-3 text-base font-semibold text-black dark:text-white-light">Your 14-day free trial is active</p>

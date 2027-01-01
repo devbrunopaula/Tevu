@@ -7,7 +7,7 @@ import IconLockDots from '@/components/icon/icon-lock-dots';
 import IconMail from '@/components/icon/icon-mail';
 import IconPhone from '@/components/icon/icon-phone';
 import IconUser from '@/components/icon/icon-user';
-import { ReactNode, useState } from 'react';
+import { ReactNode, RefObject, useState } from 'react';
 
 const icons = {
     mail: IconMail,
@@ -28,15 +28,17 @@ type AuthFieldProps = {
     disabled?: boolean;
     error?: string | null;
     onBlur?: () => void;
+    inputRef?: RefObject<HTMLInputElement | null>;
 };
 
-export function AuthField({ id, label, type, placeholder, autoComplete, icon, value, onChange, disabled, error, onBlur }: AuthFieldProps) {
+export function AuthField({ id, label, type, placeholder, autoComplete, icon, value, onChange, disabled, error, onBlur, inputRef }: AuthFieldProps) {
     const Icon = icons[icon];
     return (
         <div>
             <label htmlFor={id}>{label}</label>
             <div className="relative text-white-dark">
                 <input
+                    ref={inputRef}
                     id={id}
                     name={id}
                     type={type}
