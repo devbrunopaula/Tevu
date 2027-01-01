@@ -4,6 +4,7 @@
 
 import { type AppRole, canAccessPath, homeForRole, safeNextPath } from '@/lib/auth/access';
 import { confirmEmailRedirect } from '@/lib/auth/verified-email';
+import { firstIncompleteOnboardingPath, type OnboardingDraftAnswers } from '@/lib/onboarding/draft';
 
 export const EMAIL_CONFIRMED_QUERY = 'emailConfirmed';
 export const EMAIL_CONFIRMED_QUERY_VALUE = '1';
@@ -20,6 +21,8 @@ export type OnboardingResumeInput = {
     /** When false for tenant_owner, user still owes launch onboarding. */
     onboardingLaunchCompleted: boolean;
     userEmail?: string | null;
+    /** Pre-tenant draft from onboarding_drafts; used when role is unassigned. */
+    onboardingDraft?: { answers: OnboardingDraftAnswers; currentStep?: 'workspace' | 'setup' | 'launch' } | null;
 };
 
 export function isAllowlistedEmailConfirmNext(path: string): boolean {
@@ -35,6 +38,9 @@ export function resolveOnboardingResumePath(input: OnboardingResumeInput): strin
         return confirmEmailRedirect(input.userEmail);
     }
     if (input.role === 'unassigned') {
+        if (input.onboardingDraft?.answers) {
+            return firstIncompleteOnboardingPath(input.onboardingDraft.answers, input.onboardingDraft.currentStep);
+        }
         return '/onboarding';
     }
     if (input.role === 'tenant_owner' && !input.onboardingLaunchCompleted) {
@@ -69,6 +75,7 @@ export type AuthenticatedEntryInput = {
     emailVerified: boolean;
     onboardingLaunchCompleted: boolean;
     userEmail?: string | null;
+    onboardingDraft?: OnboardingResumeInput['onboardingDraft'];
 };
 
 /**
@@ -91,6 +98,7 @@ export function resolveAuthenticatedEntryPath(input: AuthenticatedEntryInput): s
         emailVerified: true,
         onboardingLaunchCompleted: input.onboardingLaunchCompleted,
         userEmail: input.userEmail,
+        onboardingDraft: input.onboardingDraft,
     });
 }
 

@@ -59,7 +59,7 @@ async function loadEmailRecipients(admin: SupabaseClient, day: Date): Promise<Re
         return [];
     }
 
-    const tenantIds = [...pendingByTenant.keys()];
+    const tenantIds = Array.from(pendingByTenant.keys());
     const { data: memberships, error: membershipError } = await admin
         .from('tenant_memberships')
         .select('tenant_id, user_id')
@@ -77,7 +77,7 @@ async function loadEmailRecipients(admin: SupabaseClient, day: Date): Promise<Re
     }
     const tenantCreated = new Map((tenants ?? []).map((t) => [t.id as string, t.created_at as string]));
 
-    const userIds = [...new Set((memberships ?? []).map((m) => m.user_id as string))];
+    const userIds = Array.from(new Set((memberships ?? []).map((m) => m.user_id as string)));
     const { data: profiles, error: profileError } = await admin
         .from('user_profiles')
         .select('id, email, setup_email_reminders')

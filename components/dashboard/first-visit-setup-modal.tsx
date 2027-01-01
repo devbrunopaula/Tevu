@@ -25,14 +25,17 @@ import {
     withSetupSaveMinimumDisplay,
     type SetupWizardStep,
 } from '@/lib/onboarding/setup-wizard-navigation';
+import { buildTruckDraftForSave } from '@/lib/onboarding/draft';
 import { toast } from '@/lib/ui/toast';
 import { Dialog, DialogPanel, DialogTitle, Transition, TransitionChild } from '@headlessui/react';
+import { useRouter } from 'next/navigation';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type FirstVisitSetupModalProps = {
-    tenantId: string;
+    tenantId?: string;
     initialSetup: TruckShareSetup;
     onClosed: () => void;
+    persistence?: 'tenant' | 'draft';
 };
 
 const STEPS = ['Company', 'Truck & Share', 'Device & Alerts'] as const;
@@ -112,7 +115,9 @@ function setupBody(tenantId: string, fields: Record<string, unknown>) {
     return JSON.stringify({ tenantId, ...fields });
 }
 
-export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed }: FirstVisitSetupModalProps) {
+export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed, persistence = 'tenant' }: FirstVisitSetupModalProps) {
+    const router = useRouter();
+    const draftMode = persistence === 'draft';
     const equipmentInit = useMemo(() => equipmentChipFromStored(initialSetup.equipmentType), [initialSetup.equipmentType]);
 
     const [step, setStep] = useState<SetupWizardStep>(1);
@@ -200,11 +205,42 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
         }
     }, [focusStepHeading, open, step, stepSaving]);
 
+    const saveDraftAnswers = async (setupWizardStep: SetupWizardStep, currentStep: 'setup' | 'launch' = 'setup') => {
+        const response = await fetch('/api/onboarding/draft', {
+            method: 'PATCH',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+                currentStep,
+                answers: {
+                    setupWizardStep,
+                    company: companyFields(),
+                    truck: buildTruckDraftForSave(truckFields()),
+                },
+            }),
+        });
+        if (response.ok) {
+            return { ok: true as const };
+        }
+        let message = 'Could not save your setup. Try again.';
+        try {
+            const payload = (await response.json()) as { error?: string };
+            if (payload.error) {
+                message = payload.error;
+            }
+        } catch {
+            // ignore
+        }
+        return { ok: false as const, error: message };
+    };
+
     const patchSetup = async (fields: Record<string, unknown>): Promise<{ ok: true } | { ok: false; error: string }> => {
+        if (draftMode) {
+            return saveDraftAnswers(step);
+        }
         const response = await fetch('/api/onboarding/truck-setup', {
             method: 'PATCH',
             headers: { 'content-type': 'application/json' },
-            body: setupBody(tenantId, fields),
+            body: setupBody(tenantId ?? '', fields),
         });
         if (response.ok) {
             return { ok: true };
@@ -241,6 +277,10 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
 
     const dismissModal = async () => {
         if (stepSaving) {
+            return;
+        }
+        if (draftMode) {
+            router.push('/onboarding/launch');
             return;
         }
         setStepSaving(true);
@@ -286,6 +326,11 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
             successToast: 'Company details saved.',
         });
         if (saved) {
+            const draftSaved = draftMode ? await saveDraftAnswers(2) : { ok: true as const };
+            if (!draftSaved.ok) {
+                toast.error(draftSaved.error);
+                return;
+            }
             bumpMaxReachable(2);
             navigateToStep(2);
         }
@@ -301,6 +346,11 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
             successToast: 'Truck and share details saved.',
         });
         if (saved) {
+            const draftSaved = draftMode ? await saveDraftAnswers(3) : { ok: true as const };
+            if (!draftSaved.ok) {
+                toast.error(draftSaved.error);
+                return;
+            }
             bumpMaxReachable(3);
             navigateToStep(3);
         }
@@ -309,6 +359,22 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
     const finish = async () => {
         setStep2Touched(true);
         if (Object.keys(step2Errors).length > 0) {
+            return;
+        }
+        if (draftMode) {
+            setStepSaving(true);
+            setSavingMessage('Finishing setup…');
+            const startedAt = Date.now();
+            const draftSaved = await saveDraftAnswers(3, 'launch');
+            await withSetupSaveMinimumDisplay(startedAt);
+            setStepSaving(false);
+            if (!draftSaved.ok) {
+                toast.error(draftSaved.error);
+                return;
+            }
+            toast.success('Quick setup saved.');
+            router.push('/onboarding/launch');
+            router.refresh();
             return;
         }
         const saved = await runStepSave({ ...companyFields(), ...truckFields(), complete: true }, {
@@ -412,7 +478,7 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed 
             });
     };
 
-    const footerPrimaryLabel = step === 3 ? 'Finish Setup' : 'Continue →';
+    const footerPrimaryLabel = step === 3 ? (draftMode ? 'Continue to Launch →' : 'Finish Setup') : 'Continue →';
     const onPrimary = () => {
         if (step === 1) {
             void goStep2();

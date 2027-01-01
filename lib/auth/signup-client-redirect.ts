@@ -2,6 +2,7 @@
 
 import { resolveRoleTier, type AppRole } from '@/lib/auth/access';
 import { resolveAuthenticatedEntryPath } from '@/lib/auth/onboarding-resume';
+import { loadOnboardingDraftForUser } from '@/lib/onboarding/draft-server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 async function readLaunchCompleted(supabase: SupabaseClient, userId: string, tenantId: string | null): Promise<boolean> {
@@ -50,6 +51,7 @@ export async function resolveClientSignInRedirect(
             : membershipRows[0]?.tenant_id ?? null;
 
     const onboardingLaunchCompleted = role === 'tenant_owner' ? await readLaunchCompleted(supabase, userId, tenantId) : true;
+    const draft = role === 'unassigned' ? await loadOnboardingDraftForUser(supabase, userId) : null;
 
     return resolveAuthenticatedEntryPath({
         nextPath: options.nextPath,
@@ -57,5 +59,6 @@ export async function resolveClientSignInRedirect(
         emailVerified: options.emailVerified,
         onboardingLaunchCompleted,
         userEmail: options.userEmail,
+        onboardingDraft: draft,
     });
 }

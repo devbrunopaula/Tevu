@@ -67,25 +67,24 @@ const WorkspaceOnboardingForm = () => {
             return;
         }
         setPending(true);
-        const response = await fetch('/api/onboarding/workspace', {
-            method: 'POST',
+        const response = await fetch('/api/onboarding/draft', {
+            method: 'PATCH',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ name: companyName.trim(), slug, planTier: plan }),
-            redirect: 'manual',
+            body: JSON.stringify({
+                currentStep: 'setup',
+                answers: {
+                    workspace: { name: companyName.trim(), slug, planTier: plan },
+                    setupWizardStep: 1,
+                },
+            }),
         });
-        const contentType = response.headers.get('content-type') ?? '';
-        if (response.redirected || response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400) || !contentType.includes('application/json')) {
-            setPending(false);
-            setError('Could not create your workspace. Try again.');
-            return;
-        }
-        const payload = (await response.json().catch(() => null)) as { error?: string; tenantId?: string } | null;
+        const payload = (await response.json().catch(() => null)) as { error?: string; resumePath?: string } | null;
         setPending(false);
-        if (!response.ok || !payload?.tenantId) {
-            setError(payload?.error ?? 'Could not create your workspace. Try again.');
+        if (!response.ok) {
+            setError(payload?.error ?? 'Could not save your workspace. Try again.');
             return;
         }
-        router.push('/onboarding/launch');
+        router.push(payload?.resumePath ?? '/onboarding/setup?step=1');
         router.refresh();
     };
 
