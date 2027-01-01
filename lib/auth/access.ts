@@ -42,6 +42,7 @@ const PUBLIC_PATHS = [
     '/auth/signup',
     '/auth/signup/confirm-email',
     '/api/onboarding/slug',
+    '/api/setup/reminders/unsubscribe',
     '/auth/forgot-password',
     '/auth/reset-password',
     '/auth/callback',
