@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslation } from '@/components/i18n/use-translation';
-import { currentPushSubscription, disablePushNotifications, enablePushNotifications, readPushConfigured } from '@/lib/push/browser';
+import { currentPushSubscription, disablePushNotifications, enablePushNotificationsFromUserGesture, readPushConfigured } from '@/lib/push/browser';
 import { useEffect, useState } from 'react';
 
 type PushStatus = 'checking' | 'unsupported' | 'unconfigured' | 'denied' | 'off' | 'on';
@@ -50,28 +50,29 @@ export function PushNotificationControl() {
         };
     }, []);
 
-    const enable = async () => {
+    const enable = () => {
         setBusy(true);
         setError('');
-        const result = await enablePushNotifications();
-        setBusy(false);
-        if (result.ok) {
-            setStatus('on');
-            return;
-        }
-        if (result.reason === 'denied') {
-            setStatus('denied');
-            return;
-        }
-        if (result.reason === 'unsupported') {
-            setStatus('unsupported');
-            return;
-        }
-        if (result.reason === 'unconfigured') {
-            setStatus('unconfigured');
-            return;
-        }
-        setError(t('push_error'));
+        enablePushNotificationsFromUserGesture((result) => {
+            setBusy(false);
+            if (result.ok) {
+                setStatus('on');
+                return;
+            }
+            if (result.reason === 'denied') {
+                setStatus('denied');
+                return;
+            }
+            if (result.reason === 'unsupported') {
+                setStatus('unsupported');
+                return;
+            }
+            if (result.reason === 'unconfigured') {
+                setStatus('unconfigured');
+                return;
+            }
+            setError(t('push_error'));
+        });
     };
 
     const disable = async () => {
@@ -117,7 +118,7 @@ export function PushNotificationControl() {
                     type="button"
                     className="btn btn-primary w-full sm:w-auto"
                     disabled={busy || status === 'checking' || status === 'unsupported' || status === 'unconfigured' || status === 'denied'}
-                    onClick={() => void enable()}
+                    onClick={enable}
                 >
                     {busy ? t('push_working') : t('push_enable')}
                 </button>
