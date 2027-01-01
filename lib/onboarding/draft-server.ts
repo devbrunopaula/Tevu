@@ -1,3 +1,4 @@
+import { DEFAULT_WEEK_DEFINITION } from '@/lib/account/week-definition';
 import { equipmentChipFromStored, type TruckShareSetup } from '@/lib/onboarding/truck-share';
 import type { OnboardingDraftAnswers, OnboardingDraftStep } from '@/lib/onboarding/draft';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -19,6 +20,7 @@ export function draftAnswersToTruckShareSetup(answers: OnboardingDraftAnswers): 
         trailerNumber: answers.truck?.trailerNumber ?? null,
         equipmentType: answers.truck?.equipmentType ?? (equipment.chip === 'Other' ? equipment.customOther : equipment.chip),
         revenueSharePercent: answers.truck?.revenueSharePercent ?? null,
+        weekStartDay: DEFAULT_WEEK_DEFINITION.weekStartDay,
         setupCompletedAt: null,
         dismissedNudgeAt: null,
     };
