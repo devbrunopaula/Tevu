@@ -81,13 +81,13 @@ export function ReportsPrintView({ snapshot, logoUrl }: { snapshot: ReportSnapsh
             </div>
 
             <article className="reports-print-page mx-auto mt-4 bg-white p-8 shadow-lg print:mt-0 print:shadow-none">
-                <header className="flex items-start justify-between border-b-2 border-[#001C56] pb-3">
+                <header className="flex items-center justify-between border-b-2 border-[#001C56] pb-3">
                     {logoUrl ? (
                         // Signed company logo URL from storage; next/image is not used for short-lived signed URLs.
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={logoUrl} alt="" className="h-8 w-auto" />
+                        <img src={logoUrl} alt="" className="h-auto max-h-14 w-auto max-w-[140px] object-contain" />
                     ) : (
-                        <TevuHorizontalLockup className="h-8 w-auto" />
+                        <TevuHorizontalLockup className="h-[54px] w-auto" />
                     )}
                     <div className="text-right">
                         <p className="text-sm font-bold text-[#001C56]">{snapshot.companyName}</p>

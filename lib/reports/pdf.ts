@@ -68,20 +68,29 @@ function drawFooter(ctx: Ctx, page: PDFPage, index: number, total: number): void
     page.drawText(company, { x: ctx.width - 36 - size, y: 24, size: 8, font: ctx.font, color: MUTED });
 }
 
+export const TEVU_REPORT_LOGO_BOX = { width: 132, height: 58 };
+export const COMPANY_REPORT_LOGO_BOX = { width: 140, height: 56 };
+export const TEVU_LOCKUP_PNG_PATH = 'public/brand/tevu-logo/tevu-lockup-light-bg-transparent.png';
+
+export function fitReportLogo(srcWidth: number, srcHeight: number, maxWidth: number, maxHeight: number): { width: number; height: number } {
+    const scale = Math.min(maxWidth / srcWidth, maxHeight / srcHeight);
+    return { width: srcWidth * scale, height: srcHeight * scale };
+}
+
 async function embedLogo(doc: PDFDocument, logoBytes: Uint8Array | null) {
     if (logoBytes && logoBytes.length > 8) {
         try {
             if (logoBytes[0] === 0x89 && logoBytes[1] === 0x50) {
-                return await doc.embedPng(logoBytes);
+                return { image: await doc.embedPng(logoBytes), company: true };
             }
-            return await doc.embedJpg(logoBytes);
+            return { image: await doc.embedJpg(logoBytes), company: true };
         } catch {
             // Fall through to the Tevu Option B lockup.
         }
     }
     try {
-        const fallback = readFileSync(path.join(process.cwd(), 'public/brand/tevu-logo/tevu-lockup-light-bg-transparent.png'));
-        return await doc.embedPng(fallback);
+        const fallback = readFileSync(path.join(process.cwd(), TEVU_LOCKUP_PNG_PATH));
+        return { image: await doc.embedPng(fallback), company: false };
     } catch {
         return null;
     }
@@ -216,16 +225,23 @@ export async function buildReportPdfBytes(input: {
     ctx.pages.push(ctx.page);
 
     const logo = await embedLogo(doc, input.logoBytes ?? null);
+    const company = input.snapshot.companyName;
+    const filters = `${input.snapshot.filters.truck === 'all' ? 'All trucks' : input.snapshot.filters.truck} · ${input.snapshot.filters.driver === 'all' ? 'All drivers' : input.snapshot.filters.driver}`;
+    const meta = `Performance Report · ${input.snapshot.range.label} · ${filters}`;
+    const textTop = ctx.y + 8;
+    const textBottom = ctx.y - 22;
+    const textCenter = (textTop + textBottom) / 2;
+    let logoBottom = textBottom;
     if (logo) {
-        const dims = logo.scale(0.18);
-        ctx.page.drawImage(logo, { x: 36, y: ctx.y - 18, width: Math.min(120, dims.width), height: 22 });
+        const box = logo.company ? COMPANY_REPORT_LOGO_BOX : TEVU_REPORT_LOGO_BOX;
+        const fitted = logo.image.scaleToFit(box.width, box.height);
+        const logoY = textCenter - fitted.height / 2;
+        ctx.page.drawImage(logo.image, { x: 36, y: logoY, width: fitted.width, height: fitted.height });
+        logoBottom = logoY;
     } else {
         ctx.page.drawText('Tevu', { x: 36, y: ctx.y - 8, size: 16, font: bold, color: NAVY });
     }
-    const company = input.snapshot.companyName;
     ctx.page.drawText(pdfText(company), { x: paper.width - 36 - bold.widthOfTextAtSize(pdfText(company), 10), y: ctx.y, size: 10, font: bold, color: NAVY });
-    const filters = `${input.snapshot.filters.truck === 'all' ? 'All trucks' : input.snapshot.filters.truck} · ${input.snapshot.filters.driver === 'all' ? 'All drivers' : input.snapshot.filters.driver}`;
-    const meta = `Performance Report · ${input.snapshot.range.label} · ${filters}`;
     ctx.page.drawText(meta, {
         x: paper.width - 36 - font.widthOfTextAtSize(meta, 8),
         y: ctx.y - 14,
@@ -233,7 +249,7 @@ export async function buildReportPdfBytes(input: {
         font,
         color: MUTED,
     });
-    ctx.y -= 36;
+    ctx.y = Math.min(logoBottom, textBottom) - 12;
     ctx.page.drawLine({ start: { x: 36, y: ctx.y }, end: { x: paper.width - 36, y: ctx.y }, thickness: 1.5, color: NAVY });
     ctx.y -= 22;
     ctx.page.drawText(input.includeAllTabs ? 'All tabs' : input.snapshot.filters.tab === 'overview' ? 'Overview' : input.snapshot.filters.tab, {

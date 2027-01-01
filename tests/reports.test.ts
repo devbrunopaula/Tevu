@@ -11,7 +11,8 @@ import { snapshotToCsv } from '../lib/reports/csv';
 import { buildExportResponse } from '../lib/reports/export';
 import { handleReportsExport, handleReportsSheets, handleReportsSummary } from '../lib/reports/api-handlers';
 import { MemoryReportsStore } from '../lib/reports/api-store';
-import { buildReportPdfBytes } from '../lib/reports/pdf';
+import { buildReportPdfBytes, fitReportLogo, TEVU_LOCKUP_PNG_PATH, TEVU_REPORT_LOGO_BOX } from '../lib/reports/pdf';
+import { inflateSync } from 'node:zlib';
 import { parseReportFilters, reportsHref } from '../lib/reports/query';
 import { reportsVisualBundle, reportsVisualSnapshot } from '../lib/reports/visual-fixture';
 import { snapshotToXlsx } from '../lib/reports/xlsx';
@@ -208,6 +209,71 @@ test('CSV, XLSX, and PDF exports contain the active sheet and branding footer', 
     assert.ok(annualDoc.getPageCount() >= 2);
     const a4 = await buildReportPdfBytes({ snapshot, paper: 'a4' });
     assert.ok(a4.byteLength > 500);
+});
+
+function pngSize(bytes: Buffer): { width: number; height: number } {
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+function drawnImageSizes(pdfBytes: Uint8Array): Array<{ width: number; height: number }> {
+    const raw = Buffer.from(pdfBytes).toString('latin1');
+    const sizes: Array<{ width: number; height: number }> = [];
+    const streamPattern = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    let match: RegExpExecArray | null;
+    while ((match = streamPattern.exec(raw))) {
+        let content = match[1] ?? '';
+        try {
+            content = inflateSync(Buffer.from(content, 'latin1')).toString('latin1');
+        } catch {
+            // Uncompressed content streams stay as latin1 text.
+        }
+        const blockPattern = /q([\s\S]*?)\/Image-\S+ Do/g;
+        let block: RegExpExecArray | null;
+        while ((block = blockPattern.exec(content))) {
+            const transforms = [...(block[1] ?? '').matchAll(/([\d.]+) 0 0 ([\d.]+) [\d.]+ [\d.]+ cm/g)];
+            const scaled = transforms
+                .map((item) => ({ width: Number(item[1]), height: Number(item[2]) }))
+                .sort((left, right) => right.width * right.height - left.width * left.height)[0];
+            if (scaled) {
+                sizes.push(scaled);
+            }
+        }
+    }
+    return sizes;
+}
+
+test('PDF report logo keeps the source lockup aspect ratio', async () => {
+    const source = readFileSync(path.join(root, TEVU_LOCKUP_PNG_PATH));
+    const intrinsic = pngSize(source);
+    assert.ok(intrinsic.width >= 600);
+    const fitted = fitReportLogo(intrinsic.width, intrinsic.height, TEVU_REPORT_LOGO_BOX.width, TEVU_REPORT_LOGO_BOX.height);
+    assert.ok(fitted.width >= 120 && fitted.width <= 140);
+    assert.ok(fitted.height >= 50 && fitted.height <= 58);
+    assert.doesNotMatch(read('lib/reports/pdf.ts'), /height: 22/);
+    assert.match(read('lib/reports/pdf.ts'), /scaleToFit/);
+    assert.match(read('components/reports/reports-print-view.tsx'), /h-\[54px\] w-auto/);
+    assert.match(read('components/reports/reports-print-view.tsx'), /object-contain/);
+
+    const pdf = await buildReportPdfBytes({ snapshot: reportsVisualSnapshot({ sheet: 'weekly', week: '2026-12-21' }), paper: 'letter' });
+    const drawn = drawnImageSizes(pdf);
+    assert.ok(drawn.length >= 1);
+    const logo = drawn[0]!;
+    const sourceRatio = intrinsic.width / intrinsic.height;
+    const drawnRatio = logo.width / logo.height;
+    assert.ok(Math.abs(drawnRatio - sourceRatio) / sourceRatio < 0.01);
+    assert.ok(logo.width >= 120 && logo.width <= 140);
+    assert.ok(logo.height >= 50 && logo.height <= 58);
+
+    const companyPdf = await buildReportPdfBytes({
+        snapshot: reportsVisualSnapshot({ sheet: 'weekly', week: '2026-12-21' }),
+        paper: 'letter',
+        logoBytes: source,
+    });
+    const companyLogo = drawnImageSizes(companyPdf)[0]!;
+    const companyRatio = companyLogo.width / companyLogo.height;
+    assert.ok(Math.abs(companyRatio - sourceRatio) / sourceRatio < 0.01);
+    assert.ok(companyLogo.width <= 140);
+    assert.ok(companyLogo.height <= 56);
 });
 
 test('export route denies drivers and unsigned sessions stay role-checked', async () => {
