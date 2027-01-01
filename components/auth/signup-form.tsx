@@ -21,6 +21,7 @@ import {
 } from '@/lib/auth/signup-progress';
 import { isValidEmailFormat } from '@/lib/auth/email-format';
 import { emailConfirmationCallbackUrl } from '@/lib/auth/confirm-email-auto-redirect';
+import { registerActiveSessionFromBrowser } from '@/lib/auth/register-active-session-client';
 import { SIGNUP_EMAIL_SESSION_KEY } from '@/lib/auth/verified-email';
 import { formatUsPhoneInput, isCompleteUsPhone, usPhoneDigitsForStorage } from '@/lib/auth/us-phone';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
@@ -138,7 +139,7 @@ const SignupForm = ({ initialFixEmail = false }: SignupFormProps) => {
             pendingEmailFocus.current = true;
         }
         setHydrated(true);
-    }, [initialFixEmail, t]);
+    }, [initialFixEmail]);
 
     useEffect(() => {
         if (!hydrated) {
@@ -260,11 +261,20 @@ const SignupForm = ({ initialFixEmail = false }: SignupFormProps) => {
         await new Promise((resolve) => window.setTimeout(resolve, SIGNUP_COMPLETE_REDIRECT_DELAY_MS));
 
         if (immediateSession) {
+            const stamped = await registerActiveSessionFromBrowser();
+            if (!stamped) {
+                finishSubmitFailure(t('session_start_failed'));
+                try {
+                    await supabase.auth.signOut({ scope: 'local' });
+                } catch {
+                    // best-effort
+                }
+                return;
+            }
             clearSignupDraft(sessionStorage);
             clearSubmitProgress();
             setPending(false);
-            router.push('/onboarding');
-            router.refresh();
+            window.location.replace('/onboarding');
             return;
         }
 

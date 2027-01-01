@@ -8,6 +8,7 @@ import { confirmEmailRedirect, isEmailVerified } from '@/lib/auth/verified-email
 import { devSignInAliasesEnabled, resolveDevSignInEmail, type DevSignInContext } from '@/lib/auth/dev-sign-in';
 import { authenticateWithPasskey, passkeyClientMessage, passkeysSupported } from '@/lib/auth/passkey-client';
 import { PASSKEY_BUTTON_CLASS } from '@/lib/auth/passkey-styles';
+import { registerActiveSessionFromBrowser } from '@/lib/auth/register-active-session-client';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { FormEvent, useRef, useState } from 'react';
@@ -109,13 +110,7 @@ const LoginForm = ({ nextPath, callbackError, emailConfirmed = false, signedOutE
             return;
         }
 
-        let stamped = false;
-        try {
-            const response = await fetch('/api/auth/session', { method: 'POST', cache: 'no-store' });
-            stamped = response.ok;
-        } catch {
-            stamped = false;
-        }
+        const stamped = await registerActiveSessionFromBrowser();
         if (!stamped) {
             submitting.current = false;
             try {

@@ -11,8 +11,11 @@ export async function activeSessionAllows(supabase: ReturnType<typeof createClie
         return false;
     }
     const stored = await supabase.from('user_active_sessions').select('session_nonce').eq('user_id', userId).maybeSingle();
-    if (stored.error || !stored.data) {
+    if (stored.error) {
         return false;
+    }
+    if (!stored.data) {
+        return true;
     }
     const nonce = readNonce((stored.data as { session_nonce?: string | null }).session_nonce);
     return nonce !== null && nonceMatches(nonce, cookieNonce);
