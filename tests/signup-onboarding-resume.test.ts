@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
@@ -124,6 +124,31 @@ test('email confirmation callback wiring', () => {
     assert.match(read('components/auth/signup-form.tsx'), /SIGNUP_PROGRESS_TOAST_ID/);
     assert.match(read('components/auth/login-form.tsx'), /resolveClientSignInRedirect/);
     assert.match(read('components/onboarding/workspace-onboarding-form.tsx'), /SignupFlowProgress step=\{2\}/);
+});
+
+test('playwright: signup progress overlay loading and success', async () => {
+    const { chromium } = await import('playwright');
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { SignupProgressOverlay } = await import('../components/auth/signup-progress-overlay');
+    const artifactDir = '/opt/cursor/artifacts';
+    mkdirSync(artifactDir, { recursive: true });
+    const browser = await chromium.launch();
+    try {
+        for (const { name, stage, message, dark } of [
+            { name: 'signup-overlay-loading-1440', stage: 'creating' as const, message: 'Creating your account…', dark: false, width: 1440, height: 900 },
+            { name: 'signup-overlay-loading-mobile-390', stage: 'creating' as const, message: 'Creating your account…', dark: true, width: 390, height: 844 },
+            { name: 'signup-overlay-success-1440', stage: 'complete' as const, message: 'All set!', dark: false, width: 1440, height: 900 },
+        ]) {
+            const overlay = renderToStaticMarkup(createElement(SignupProgressOverlay, { stage, statusMessage: message }));
+            const page = await browser.newPage({ viewport: { width: name.includes('390') ? 390 : 1440, height: name.includes('390') ? 844 : 900 }, colorScheme: dark ? 'dark' : 'light' });
+            await page.setContent(`<body class="${dark ? 'dark' : ''}">${overlay}</body>`);
+            await page.screenshot({ path: path.join(artifactDir, `${name}.png`), fullPage: false });
+            await page.close();
+        }
+    } finally {
+        await browser.close();
+    }
 });
 
 test('signup form focuses email after fix-email return', () => {
