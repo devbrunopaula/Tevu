@@ -132,6 +132,6 @@ export function buildTruckDraftForSave(input: {
         trailerNumber: input.trailerMode === 'own' ? input.trailerNumber : '',
         equipmentChip: input.equipmentChip,
         customEquipment: input.equipmentChip === 'Other' ? input.customEquipment : '',
-        equipmentType: equipmentTypeForSave(input.equipmentChip, input.customEquipment),
+        equipmentType: equipmentTypeForSave(input.equipmentChip, input.customEquipment ?? '') ?? '',
     };
 }
