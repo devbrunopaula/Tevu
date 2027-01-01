@@ -247,11 +247,11 @@ test('PDF report logo keeps the source lockup aspect ratio', async () => {
     const intrinsic = pngSize(source);
     assert.ok(intrinsic.width >= 600);
     const fitted = fitReportLogo(intrinsic.width, intrinsic.height, TEVU_REPORT_LOGO_BOX.width, TEVU_REPORT_LOGO_BOX.height);
-    assert.ok(fitted.width >= 120 && fitted.width <= 140);
-    assert.ok(fitted.height >= 50 && fitted.height <= 58);
+    assert.ok(fitted.width >= 94 && fitted.width <= 98);
+    assert.ok(fitted.height >= 38 && fitted.height <= 41);
     assert.doesNotMatch(read('lib/reports/pdf.ts'), /height: 22/);
     assert.match(read('lib/reports/pdf.ts'), /scaleToFit/);
-    assert.match(read('components/reports/reports-print-view.tsx'), /h-\[54px\] w-auto/);
+    assert.match(read('components/reports/reports-print-view.tsx'), /h-\[40px\] w-auto/);
     assert.match(read('components/reports/reports-print-view.tsx'), /object-contain/);
 
     const pdf = await buildReportPdfBytes({ snapshot: reportsVisualSnapshot({ sheet: 'weekly', week: '2026-12-21' }), paper: 'letter' });
@@ -261,8 +261,8 @@ test('PDF report logo keeps the source lockup aspect ratio', async () => {
     const sourceRatio = intrinsic.width / intrinsic.height;
     const drawnRatio = logo.width / logo.height;
     assert.ok(Math.abs(drawnRatio - sourceRatio) / sourceRatio < 0.01);
-    assert.ok(logo.width >= 120 && logo.width <= 140);
-    assert.ok(logo.height >= 50 && logo.height <= 58);
+    assert.ok(logo.width >= 94 && logo.width <= 98);
+    assert.ok(logo.height >= 38 && logo.height <= 41);
 
     const companyPdf = await buildReportPdfBytes({
         snapshot: reportsVisualSnapshot({ sheet: 'weekly', week: '2026-12-21' }),
@@ -272,8 +272,8 @@ test('PDF report logo keeps the source lockup aspect ratio', async () => {
     const companyLogo = drawnImageSizes(companyPdf)[0]!;
     const companyRatio = companyLogo.width / companyLogo.height;
     assert.ok(Math.abs(companyRatio - sourceRatio) / sourceRatio < 0.01);
-    assert.ok(companyLogo.width <= 140);
-    assert.ok(companyLogo.height <= 56);
+    assert.ok(companyLogo.width <= 100);
+    assert.ok(companyLogo.height <= 40);
 });
 
 test('export route denies drivers and unsigned sessions stay role-checked', async () => {

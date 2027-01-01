@@ -68,8 +68,8 @@ function drawFooter(ctx: Ctx, page: PDFPage, index: number, total: number): void
     page.drawText(company, { x: ctx.width - 36 - size, y: 24, size: 8, font: ctx.font, color: MUTED });
 }
 
-export const TEVU_REPORT_LOGO_BOX = { width: 132, height: 58 };
-export const COMPANY_REPORT_LOGO_BOX = { width: 140, height: 56 };
+export const TEVU_REPORT_LOGO_BOX = { width: 96, height: 40 };
+export const COMPANY_REPORT_LOGO_BOX = { width: 100, height: 40 };
 export const TEVU_LOCKUP_PNG_PATH = 'public/brand/tevu-logo/tevu-lockup-light-bg-transparent.png';
 
 export function fitReportLogo(srcWidth: number, srcHeight: number, maxWidth: number, maxHeight: number): { width: number; height: number } {
@@ -249,7 +249,7 @@ export async function buildReportPdfBytes(input: {
         font,
         color: MUTED,
     });
-    ctx.y = Math.min(logoBottom, textBottom) - 12;
+    ctx.y = Math.min(logoBottom, textBottom) - 8;
     ctx.page.drawLine({ start: { x: 36, y: ctx.y }, end: { x: paper.width - 36, y: ctx.y }, thickness: 1.5, color: NAVY });
     ctx.y -= 22;
     ctx.page.drawText(input.includeAllTabs ? 'All tabs' : input.snapshot.filters.tab === 'overview' ? 'Overview' : input.snapshot.filters.tab, {
