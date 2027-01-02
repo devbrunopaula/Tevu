@@ -518,3 +518,36 @@ test('billing migration lets owners read billing and only the service role write
         await db.close();
     }
 });
+
+test('billing scope migration keeps scopes already allowed on api keys', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(`
+            CREATE TABLE public.api_keys (
+              id integer PRIMARY KEY,
+              scopes text[] NOT NULL,
+              CONSTRAINT api_keys_scopes_check CHECK (
+                cardinality(scopes) BETWEEN 1 AND 3
+                AND scopes <@ ARRAY['loads:read', 'audit:read', 'contacts:write']::text[]
+              )
+            );
+            INSERT INTO public.api_keys (id, scopes) VALUES (1, ARRAY['contacts:write']);
+        `);
+        await db.exec(readSql('supabase/migrations/20280102120000_api_keys_add_billing_read_scope.sql'));
+        await db.exec(readSql('supabase/migrations/20280102120000_api_keys_add_billing_read_scope.sql'));
+
+        const definition = await db.query<{ def: string }>(
+            "SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'api_keys_scopes_check'",
+        );
+        const check = definition.rows[0]?.def ?? '';
+        assert.match(check, /audit:read/);
+        assert.match(check, /contacts:write/);
+        assert.match(check, /billing:read/);
+        assert.match(check, /loads:read/);
+
+        await db.exec("INSERT INTO public.api_keys (id, scopes) VALUES (2, ARRAY['billing:read', 'contacts:write', 'audit:read'])");
+        await assert.rejects(() => db.exec("INSERT INTO public.api_keys (id, scopes) VALUES (3, ARRAY['billing:write'])"));
+    } finally {
+        await db.close();
+    }
+});

@@ -497,61 +497,68 @@ BEGIN
 END
 $grants$;
 
+-- Add billing:read without replacing the scopes already allowed on api_keys.
+-- Other open migrations also rewrite api_keys_scopes_check. Keep their values.
 DO $$
 DECLARE
   constraint_name text;
+  constraint_def text;
+  allowed text[] := ARRAY[]::text[];
+  scope text;
 BEGIN
-  SELECT con.conname INTO constraint_name
+  IF to_regclass('public.api_keys') IS NULL THEN
+    RETURN;
+  END IF;
+
+  SELECT con.conname, pg_catalog.pg_get_constraintdef(con.oid)
+    INTO constraint_name, constraint_def
   FROM pg_catalog.pg_constraint AS con
-    JOIN pg_catalog.pg_class AS rel ON rel.oid = con.conrelid
-    JOIN pg_catalog.pg_namespace AS nsp ON nsp.oid = rel.relnamespace
+  JOIN pg_catalog.pg_class AS rel ON rel.oid = con.conrelid
+  JOIN pg_catalog.pg_namespace AS nsp ON nsp.oid = rel.relnamespace
   WHERE nsp.nspname = 'public'
     AND rel.relname = 'api_keys'
     AND con.contype = 'c'
-    AND pg_catalog.pg_get_constraintdef(con.oid) ILIKE '%scopes%';
+    AND pg_catalog.pg_get_constraintdef(con.oid) ILIKE '%scopes%'
+  LIMIT 1;
+
+  IF constraint_def IS NOT NULL THEN
+    FOR scope IN
+      SELECT match[1]
+      FROM regexp_matches(constraint_def, '([a-z][a-z0-9_]*:[a-z][a-z0-9_]*)', 'g') AS match
+    LOOP
+      IF NOT scope = ANY (allowed) THEN
+        allowed := array_append(allowed, scope);
+      END IF;
+    END LOOP;
+  END IF;
+
+  FOR scope IN
+    SELECT DISTINCT stored.scope
+    FROM public.api_keys AS keys
+    CROSS JOIN LATERAL unnest(keys.scopes) AS stored(scope)
+  LOOP
+    IF scope IS NOT NULL AND NOT scope = ANY (allowed) THEN
+      allowed := array_append(allowed, scope);
+    END IF;
+  END LOOP;
+
+  IF cardinality(allowed) = 0 THEN
+    RAISE EXCEPTION 'api_keys_scopes_check has no existing scopes to keep';
+  END IF;
+
+  IF NOT 'billing:read' = ANY (allowed) THEN
+    allowed := array_append(allowed, 'billing:read');
+  END IF;
 
   IF constraint_name IS NOT NULL THEN
     EXECUTE format('ALTER TABLE public.api_keys DROP CONSTRAINT %I', constraint_name);
   END IF;
-END
-$$;
 
-DO $$
-BEGIN
-  IF EXISTS (
-    SELECT 1
-    FROM information_schema.tables
-    WHERE table_schema = 'public' AND table_name = 'api_keys'
-  ) THEN
-    ALTER TABLE public.api_keys
-      ADD CONSTRAINT api_keys_scopes_check CHECK (
-        cardinality(scopes) BETWEEN 1 AND 19
-        AND scopes <@ ARRAY[
-          'loads:read',
-          'loads:write',
-          'documents:read',
-          'documents:write',
-          'costs:read',
-          'costs:write',
-          'settlements:read',
-          'settlements:write',
-          'equipment:read',
-          'equipment:write',
-          'ifta:read',
-          'eld:write',
-          'telematics:write',
-          'freight_intel:read',
-          'freight_intel:write',
-          'integrations:read',
-          'reports:read',
-          'audit:read',
-          'billing:read'
-        ]::text[]
-      );
-  END IF;
-EXCEPTION
-  WHEN duplicate_object THEN
-    NULL;
+  EXECUTE format(
+    'ALTER TABLE public.api_keys ADD CONSTRAINT api_keys_scopes_check CHECK (cardinality(scopes) BETWEEN 1 AND %s AND scopes <@ %L::text[])',
+    cardinality(allowed),
+    allowed
+  );
 END
 $$;
 
