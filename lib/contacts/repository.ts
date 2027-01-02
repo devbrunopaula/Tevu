@@ -17,7 +17,9 @@ import {
     type LinkedLoad,
     type NoteWrite,
 } from '@/lib/contacts/schema';
+import { deleteContactAttachments } from '@/lib/contacts/storage';
 import { createClient } from '@/lib/supabase/server';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 type QueryError = { message?: string; code?: string } | null;
 
@@ -63,8 +65,8 @@ type LoadRow = {
 const CONTACT_COLUMNS = 'id, full_name, company, role, contact_type, email, phone, street_address, location, customer_since, created_at, updated_at';
 const LOAD_COLUMNS = 'id, load_number, status, origin_city, origin_state, destination_city, destination_state, pickup_date, bco_gross_cents';
 
-export function createContactsRepository(tenantId: string): ContactsStore {
-    const supabase = createClient();
+export function createContactsRepository(tenantId: string, supabaseClient?: SupabaseClient): ContactsStore {
+    const supabase = supabaseClient ?? createClient();
 
     return {
         async list() {
@@ -96,6 +98,32 @@ export function createContactsRepository(tenantId: string): ContactsStore {
         },
 
         async remove(id) {
+            const existing = await supabase
+                .from('contacts')
+                .select('id, full_name, street_address, location')
+                .eq('tenant_id', tenantId)
+                .eq('id', id)
+                .maybeSingle();
+            if (existing.error) {
+                fail(existing.error, 'Could not delete the contact.');
+            }
+            if (!existing.data) {
+                return false;
+            }
+            const row = existing.data as { id: string; full_name: string; street_address: string | null; location: string | null };
+            const snapshot = await supabase
+                .from('loads')
+                .update({
+                    linked_contact_full_name: row.full_name,
+                    linked_contact_street_address: row.street_address,
+                    linked_contact_location: row.location,
+                })
+                .eq('tenant_id', tenantId)
+                .eq('contact_id', id);
+            if (snapshot.error) {
+                fail(snapshot.error, 'Could not delete the contact.');
+            }
+            await deleteContactAttachments(supabase, tenantId, id);
             const { data, error } = await supabase.from('contacts').delete().eq('tenant_id', tenantId).eq('id', id).select('id');
             if (error) {
                 fail(error, 'Could not delete the contact.');
@@ -168,6 +196,23 @@ export function createContactsRepository(tenantId: string): ContactsStore {
                     throw new ContactDataError('That load is already linked.', 409);
                 }
                 fail(error, 'Could not link the load.');
+            }
+            const contactRow = await supabase.from('contacts').select('full_name, street_address, location').eq('tenant_id', tenantId).eq('id', contactId).maybeSingle();
+            if (contactRow.data) {
+                const linked = contactRow.data as { full_name: string; street_address: string | null; location: string | null };
+                const touchLoad = await supabase
+                    .from('loads')
+                    .update({
+                        contact_id: contactId,
+                        linked_contact_full_name: linked.full_name,
+                        linked_contact_street_address: linked.street_address,
+                        linked_contact_location: linked.location,
+                    })
+                    .eq('tenant_id', tenantId)
+                    .eq('id', loadId);
+                if (touchLoad.error) {
+                    fail(touchLoad.error, 'Could not link the load.');
+                }
             }
             return loadBundle(supabase, tenantId, contactId);
         },

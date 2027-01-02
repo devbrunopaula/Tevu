@@ -1203,6 +1203,39 @@ export const openApiPaths = {
             responses: { '200': { description: 'Exported file.' }, '403': { $ref: '#/components/responses/Forbidden' } },
         },
     },
+    '/contacts/{id}': {
+        delete: {
+            tags: ['Contacts'],
+            operationId: 'deleteContact',
+            summary: 'Delete contact',
+            description: 'Permanently delete a contact for your company. Requires `contacts:write`. Emits `contact.deleted`. Linked loads keep saved name and address snapshots.',
+            'x-status': 'live',
+            parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }],
+            responses: {
+                '200': {
+                    description: 'Contact deleted.',
+                    content: {
+                        [json]: {
+                            schema: {
+                                type: 'object',
+                                properties: {
+                                    data: {
+                                        type: 'object',
+                                        properties: {
+                                            id: { type: 'string', format: 'uuid' },
+                                            deleted: { type: 'boolean', const: true },
+                                            full_name: { type: 'string' },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+                '404': { $ref: '#/components/responses/NotFound' },
+            },
+        },
+    },
     '/activity': {
         get: {
             tags: ['Audit Log'],

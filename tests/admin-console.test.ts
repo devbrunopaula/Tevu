@@ -72,8 +72,8 @@ test('error capture route derives tenant from auth and ignores client tenant ids
     assert.match(read('lib/errors/log.ts'), /p_tenant_id: input.tenantId/);
 });
 
-test('admin console shell is standalone and version is 1.11.1', () => {
-    assert.match(read('lib/app-version.ts'), /APP_VERSION = '1.11.1'/);
+test('admin console shell is standalone and version is 1.11.2', () => {
+    assert.match(read('lib/app-version.ts'), /APP_VERSION = '1.11.2'/);
     assert.match(read('app/(admin)/layout.tsx'), /AdminShell/);
     assert.match(read('components/admin/admin-shell.tsx'), /ADMIN CONSOLE/);
     assert.match(read('components/admin/admin-shell.tsx'), /Error Log/);

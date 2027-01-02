@@ -14,6 +14,7 @@ export function ContactFormModal({
     pending,
     onClose,
     onSubmit,
+    onDelete,
 }: {
     open: boolean;
     mode: 'add' | 'edit';
@@ -21,6 +22,7 @@ export function ContactFormModal({
     pending: boolean;
     onClose: () => void;
     onSubmit: (input: ContactWrite) => Promise<{ error: string; fields?: ContactFieldErrors } | null>;
+    onDelete?: () => void;
 }) {
     const [draft, setDraft] = useState<ContactDraft>(initial);
     const [errors, setErrors] = useState<ContactFieldErrors>({});
@@ -108,7 +110,12 @@ export function ContactFormModal({
                                     <AccountFormField id="customerSince" label="Customer Since" optional error={errors.customerSince} touched={touched} value={draft.customerSince}>
                                         <input id="customerSince" type="date" className="form-input" value={draft.customerSince} onChange={(event) => update('customerSince', event.target.value)} />
                                     </AccountFormField>
-                                    <div className="flex items-center justify-end gap-3 pt-2">
+                                    <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
+                                        {mode === 'edit' && onDelete ? (
+                                            <button type="button" className="btn btn-outline-danger ltr:mr-auto rtl:ml-auto" disabled={pending} onClick={onDelete}>
+                                                Delete
+                                            </button>
+                                        ) : null}
                                         <button type="button" className="btn btn-outline-danger" disabled={pending} onClick={onClose}>
                                             Cancel
                                         </button>

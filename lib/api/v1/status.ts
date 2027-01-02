@@ -24,6 +24,7 @@ export const LIVE_API_SUFFIXES = [
     '/reports/summary',
     '/reports/sheets',
     '/reports/export',
+    '/contacts/{id}',
 ] as const;
 
 export type ApiStatusPayload = {
