@@ -12,6 +12,7 @@ import {
     removePaymentMethod,
     saveDefaultPaymentMethod,
     startTenantSubscription,
+    stripeBillingReadError,
     type AdminPlan,
 } from '@/lib/billing/admin';
 import { requirePlatformPermission } from '@/lib/admin/session';
@@ -45,7 +46,11 @@ export async function previewPlanAction(tenantId: string, plan: string): Promise
         }
         const preview = await previewPlanChange(tenantId, plan);
         return { ok: true, message: preview.note, amountDueCents: preview.amountDueCents };
-    } catch {
+    } catch (error) {
+        const stripeError = stripeBillingReadError(error);
+        if (stripeError.startsWith('The Stripe test key')) {
+            return { ok: false, error: stripeError };
+        }
         return { ok: false, error: 'Could not preview the plan change.' };
     }
 }

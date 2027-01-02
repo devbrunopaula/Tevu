@@ -39,6 +39,7 @@ test('slice 2 pages, coming soon placeholders, and admin API docs are wired', ()
     assert.match(read('lib/api/v1/docs-content.ts'), /\/admin\/\{resource\}/);
     assert.match(read('lib/billing/admin.ts'), /stripeBillingReadError/);
     assert.match(read('lib/admin/platform.ts'), /stripeBillingReadError/);
+    assert.match(read('lib/admin/billing-actions.ts'), /stripeBillingReadError/);
     assert.match(read('supabase/migrations/20270103196000_admin_console_slice2.sql'), /signup_approval_required/);
     assert.match(read('supabase/migrations/20270103196000_admin_console_slice2.sql'), /CREATE TABLE IF NOT EXISTS public.api_scopes/);
     assert.doesNotMatch(read('supabase/migrations/20270103196000_admin_console_slice2.sql'), /ADD CONSTRAINT api_keys_scopes_check/);
