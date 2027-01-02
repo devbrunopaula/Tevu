@@ -104,6 +104,8 @@ export async function middleware(request: NextRequest) {
     requestHeaders.delete(FORWARDED_SESSION_HEADER);
     requestHeaders.delete(ACTIVE_SESSION_REJECTED_HEADER);
     requestHeaders.set('x-dashve-pathname', pathWithSearch);
+    const requestId = request.headers.get('x-request-id') || crypto.randomUUID();
+    requestHeaders.set('x-request-id', requestId);
     const client = createMiddlewareClient(request, requestHeaders);
     if (!client) {
         return finalizeMiddlewareResponse(request, rewriteSetup(request));

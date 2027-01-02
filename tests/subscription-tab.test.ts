@@ -41,12 +41,14 @@ function buttonAttrs(html: string, tier: string) {
 }
 
 test('subscription tab is visible to owners and platform admins and hidden from company drivers', () => {
-    const ownerTabs = ['personal', 'company', 'payment-details', 'subscription', 'preferences'];
+    const ownerTabs = ['personal', 'company', 'payment-details', 'subscription', 'preferences', 'audit-log'];
     assert.deepEqual(visibleAccountSettingsTabs('tenant_owner'), ownerTabs);
     assert.deepEqual(visibleAccountSettingsTabs('platform_super_admin'), ownerTabs);
     // d@tevu.app signs in as the company driver role. Security is its own settings page.
     assert.deepEqual(visibleAccountSettingsTabs('driver'), ['personal', 'preferences']);
-    assert.deepEqual(visibleAccountSettingsTabs('dispatcher'), ['personal', 'preferences']);
+    assert.deepEqual(visibleAccountSettingsTabs('dispatcher'), ['personal', 'preferences', 'audit-log']);
+    assert.equal(resolveAccountSettingsTab('audit-log', 'driver'), 'personal');
+    assert.equal(resolveAccountSettingsTab('audit-log', 'dispatcher'), 'audit-log');
     assert.equal(resolveAccountSettingsTab('subscription', 'driver'), 'personal');
     assert.equal(resolveAccountSettingsTab('payment-details', 'driver'), 'personal');
     assert.equal(resolveAccountSettingsTab('subscription', 'tenant_owner'), 'subscription');
@@ -55,7 +57,7 @@ test('subscription tab is visible to owners and platform admins and hidden from 
 
     const tabBar = readFileSync(path.join(process.cwd(), 'components/users/account-settings/account-settings-tab-bar.tsx'), 'utf8');
     assert.match(tabBar, /visibleAccountSettingsTabs\(role\)/);
-    const labels = ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_security'];
+    const labels = ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_audit_log', 'account_tab_security'];
     let cursor = -1;
     for (const label of labels) {
         const index = tabBar.indexOf(`'${label}'`);

@@ -2,6 +2,7 @@ import { signedCompanyLogoUrl } from '@/lib/account/company-logo-url';
 import { mapTruckSetupRow, truckShareSetupComplete, type TruckShareSetup } from '@/lib/onboarding/truck-share';
 import { buildTruckSetupPatch, validateTruckSetupCompleteBody, type TruckSetupPatchBody } from '@/lib/onboarding/truck-setup-patch';
 import { requireVerifiedEmailApi } from '@/lib/auth/session';
+import { recordTenantActivity } from '@/lib/activity/tenant';
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
@@ -147,5 +148,14 @@ export async function PATCH(request: Request) {
         }
     }
 
+    await recordTenantActivity({
+        tenantId,
+        area: 'settings',
+        action: 'settings.updated',
+        summary: 'Updated company settings',
+        entityType: 'settings',
+        entityId: tenantId,
+        after: { company_name: body.companyName ?? null, operating_mode: body.operatingMode ?? null },
+    });
     return NextResponse.json({ ok: true }, { headers: { 'cache-control': 'no-store' } });
 }

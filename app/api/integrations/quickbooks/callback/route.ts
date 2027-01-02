@@ -5,6 +5,7 @@ import { exchangeQuickBooksToken } from '@/lib/integrations/quickbooks/client';
 import { readQuickBooksConfig, readQuickBooksScopes } from '@/lib/integrations/quickbooks/config';
 import { fetchQuickBooksCompany } from '@/lib/integrations/quickbooks/sync';
 import { DEFAULT_QUICKBOOKS_SYNC_SETTINGS } from '@/lib/integrations/quickbooks/settings';
+import { recordTenantActivity } from '@/lib/activity/tenant';
 import { marketplaceActorFromSession } from '@/lib/integrations/session';
 import { upsertQuickBooksConnection } from '@/lib/integrations/store';
 
@@ -68,6 +69,15 @@ export async function GET(request: Request) {
                 companyPlan: company.plan,
                 classTracking: company.classTracking,
             },
+        });
+        await recordTenantActivity({
+            tenantId: session.actor.tenantId,
+            area: 'integrations',
+            action: 'integration.connected',
+            summary: 'Connected QuickBooks',
+            entityType: 'integration',
+            target: 'QuickBooks',
+            after: { integration: 'quickbooks', company: company.name },
         });
         return detailRedirect(request, { connected: '1' });
     } catch {

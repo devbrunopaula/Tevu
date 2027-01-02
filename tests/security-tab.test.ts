@@ -102,7 +102,7 @@ test('preferences no longer includes passkeys; security tab does', () => {
     const profile = sampleProfile();
     const preferences = render(
         createElement(ComponentsUsersAccountSettingsTabs, {
-            account: { name: 'Ada', email: 'ada@tevu.app', role: 'tenant_owner', roleLabel: 'BCO Tenant Owner', avatarUrl: null },
+            account: { name: 'Ada', email: 'ada@tevu.app', role: 'tenant_owner', roleLabel: 'Account Owner', avatarUrl: null },
             profile,
             initialTab: 'preferences',
             initialEditing: false,

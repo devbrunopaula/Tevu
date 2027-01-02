@@ -146,7 +146,7 @@ export function roleLabel(role: AppRole): string {
         case 'platform_super_admin':
             return 'Platform Super Admin';
         case 'tenant_owner':
-            return 'BCO Tenant Owner';
+            return 'Account Owner';
         case 'dispatcher':
             return 'Dispatcher';
         case 'driver':

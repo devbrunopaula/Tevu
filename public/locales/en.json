@@ -243,6 +243,7 @@
     "account_tab_payment_details": "Payment Details",
     "account_tab_subscription": "Subscription",
     "account_tab_preferences": "Preferences",
+    "account_tab_audit_log": "Audit Log",
     "account_tab_security": "Security",
     "account_tab_danger_zone": "Danger Zone",
     "security_change_password_eyebrow": "Change Password",

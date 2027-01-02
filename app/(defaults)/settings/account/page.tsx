@@ -42,6 +42,7 @@ const AccountSettingsPage = async ({
                 account={access.account}
                 profile={profile}
                 tenantId={access.tenant?.id ?? null}
+                tenantName={access.tenant?.name ?? null}
                 initialTab={resolveAccountSettingsTab(tab, access.account.role)}
                 initialEditing={!tab || wantsGeneralEdit(searchParams?.edit)}
                 subscription={subscription}

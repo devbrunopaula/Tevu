@@ -86,6 +86,11 @@ export default async function DefaultLayout({ children }: { children: React.Reac
         );
     }
     const account = access.account;
+    try {
+        await createClient().rpc('touch_tenant_last_active');
+    } catch {
+        // Last-active is best-effort.
+    }
     return (
         <OnlineProvider userId={access.user.id} tenantId={access.tenant?.id ?? null}>
             <ActiveSessionGuard />

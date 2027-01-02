@@ -1,17 +1,14 @@
 import AdminApiScreen from '@/components/api/admin-api-screen';
 import { toAdminView } from '@/lib/api/control';
 import { userApiStore } from '@/lib/api/v1/runtime';
-import { requireAccess } from '@/lib/auth/session';
+import { requirePlatformStaff } from '@/lib/admin/session';
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = {
-    title: 'API Controls',
-};
-
+export const metadata: Metadata = { title: 'API Controls' };
 export const dynamic = 'force-dynamic';
 
 export default async function AdminApiPage() {
-    await requireAccess('/admin/api');
+    await requirePlatformStaff();
     try {
         const snapshot = await userApiStore().adminSnapshot(new Date());
         const view = toAdminView(snapshot);

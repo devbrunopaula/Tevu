@@ -115,9 +115,13 @@ export class SupabaseApiStore implements ControlStore {
     }
 
     async getRuntimePolicy(tenantId: string): Promise<RuntimePolicy | null> {
-        const { data: company, error: companyError } = await this.client.from('tenants').select('id, plan_tier').eq('id', tenantId).maybeSingle();
+        const { data: company, error: companyError } = await this.client.from('tenants').select('id, plan_tier, status').eq('id', tenantId).maybeSingle();
         assertOk(companyError, 'read company');
         if (!company) return null;
+        const companyStatus = String((company as { status?: string }).status ?? 'active');
+        if (companyStatus === 'deactivated' || companyStatus === 'suspended' || companyStatus === 'canceled') {
+            return null;
+        }
         const planTier = String((company as { plan_tier: string }).plan_tier) as PlanTier;
         const [{ data: plan, error: planError }, { data: globalRow, error: globalError }, { data: control, error: controlError }] = await Promise.all([
             this.client.from('api_plan_settings').select('api_enabled, rate_limit_per_minute, max_keys').eq('plan_tier', planTier).maybeSingle(),
