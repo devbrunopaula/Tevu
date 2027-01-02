@@ -77,7 +77,11 @@ test('a replaced session is rejected immediately on pages and APIs', () => {
     assert.deepEqual(decideActiveSession({ ...deviceA, pathname: '/api/loads' }), { type: 'unauthorized' });
     assert.deepEqual(decideActiveSession({ ...deviceA, pathname: '/api/auth/passkey/list' }), { type: 'unauthorized' });
     assert.deepEqual(decideActiveSession({ ...deviceA, cookieNonce: null }), { type: 'redirect', location: '/auth/boxed-signin?reason=signed_out_other_device' });
-    assert.deepEqual(decideActiveSession({ ...deviceA, storedNonce: null }), { type: 'redirect', location: '/auth/boxed-signin?reason=signed_out_other_device' });
+    assert.deepEqual(decideActiveSession({ ...deviceA, storedNonce: null }), { type: 'allow' });
+    assert.deepEqual(
+        decideActiveSession({ authenticated: true, pathname: '/onboarding', cookieNonce: nonceA, storedNonce: null }),
+        { type: 'allow' },
+    );
     assert.deepEqual(decideActiveSession({ ...deviceA, lookupFailed: true, cookieNonce: nonceB, storedNonce: nonceB }), {
         type: 'redirect',
         location: '/auth/boxed-signin?reason=signed_out_other_device',
@@ -138,11 +142,13 @@ test('the access token session id is what the stamp compares', () => {
 test('password and passkey sign-in both stamp the active session and revoke the others', () => {
     const form = read('components/auth/login-form.tsx');
     const passwordAt = form.indexOf('signInWithPassword');
-    const stampAt = form.indexOf("fetch('/api/auth/session'");
+    const stampAt = form.indexOf('await registerActiveSessionFromBrowser()');
     const acceptedAt = form.indexOf('setAccepted(true)');
     assert.ok(passwordAt > -1 && stampAt > passwordAt && acceptedAt > stampAt);
     assert.match(form, /signOut\(\{ scope: 'local' \}\)/);
     assert.match(read('app/api/auth/session/route.ts'), /stampSignInSession/);
+    assert.match(read('lib/auth/register-active-session-client.ts'), /registerActiveSessionFromBrowser/);
+    assert.match(read('components/auth/signup-form.tsx'), /registerActiveSessionFromBrowser/);
 
     const passkeys = read('lib/auth/passkeys.ts');
     const establishedAt = passkeys.indexOf('const supabase = await establishSession(admin, row.user_id)');

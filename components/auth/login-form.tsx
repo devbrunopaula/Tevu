@@ -3,11 +3,12 @@
 import { AuthAlert, AuthField, AuthPasswordField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
 import IconFaceId from '@/components/icon/icon-face-id';
 import { useTranslation } from '@/components/i18n/use-translation';
-import { signInDestination } from '@/lib/auth/access';
+import { resolveClientSignInRedirect } from '@/lib/auth/signup-client-redirect';
 import { confirmEmailRedirect, isEmailVerified } from '@/lib/auth/verified-email';
 import { devSignInAliasesEnabled, resolveDevSignInEmail, type DevSignInContext } from '@/lib/auth/dev-sign-in';
 import { authenticateWithPasskey, passkeyClientMessage, passkeysSupported } from '@/lib/auth/passkey-client';
 import { PASSKEY_BUTTON_CLASS } from '@/lib/auth/passkey-styles';
+import { registerActiveSessionFromBrowser } from '@/lib/auth/register-active-session-client';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import Link from 'next/link';
 import { FormEvent, useRef, useState } from 'react';
@@ -109,13 +110,7 @@ const LoginForm = ({ nextPath, callbackError, emailConfirmed = false, signedOutE
             return;
         }
 
-        let stamped = false;
-        try {
-            const response = await fetch('/api/auth/session', { method: 'POST', cache: 'no-store' });
-            stamped = response.ok;
-        } catch {
-            stamped = false;
-        }
+        const stamped = await registerActiveSessionFromBrowser();
         if (!stamped) {
             submitting.current = false;
             try {
@@ -147,7 +142,17 @@ const LoginForm = ({ nextPath, callbackError, emailConfirmed = false, signedOutE
         stageSignedInShell(shell);
         // Full-page navigation avoids the client router cache that records "/" → /auth/login
         // while signed out (common for Home Screen PWAs opened at /).
-        navigateAfterSignIn(signInDestination(nextPath, isPlatformSuperAdmin ? 'platform_super_admin' : 'tenant_owner'));
+        if (signedInUserId) {
+            const destination = await resolveClientSignInRedirect(supabase, signedInUserId, {
+                isPlatformSuperAdmin,
+                nextPath,
+                emailVerified: true,
+                userEmail: signedInUser?.email,
+            });
+            navigateAfterSignIn(destination);
+        } else {
+            navigateAfterSignIn('/');
+        }
     };
 
     const signInWithPasskey = async () => {

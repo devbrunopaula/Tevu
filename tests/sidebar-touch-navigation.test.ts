@@ -53,8 +53,11 @@ test('sidebar uses native scrolling instead of PerfectScrollbar', () => {
     const sidebar = read('components/layouts/sidebar.tsx');
     assert.doesNotMatch(sidebar, /PerfectScrollbar/);
     assert.match(sidebar, /overflow-y-auto/);
-    assert.match(sidebar, /overscroll-contain/);
+    assert.match(sidebar, /overscroll-y-contain/);
     assert.match(sidebar, /touch-pan-y/);
+    assert.match(sidebar, /data-sidebar-nav-scroll/);
+    const css = read('styles/tailwind.css');
+    assert.match(css, /\.sidebar \.sidebar-nav-scroll/);
 });
 
 test('active sidebar nav item uses Tevu primary icon and wordmark navy label', () => {

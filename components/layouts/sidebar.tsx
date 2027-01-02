@@ -33,6 +33,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useSidebarIdleCollapse } from '@/hooks/use-sidebar-idle-collapse';
 import { isCollapsibleVerticalShell } from '@/lib/navigation/sidebar-shell';
+import {
+    settingsChevronCollapsed,
+    settingsNavParentActive,
+    settingsSubmenuAnimateHeight,
+    toggleSidebarMenuSection,
+} from '@/lib/navigation/sidebar-menu-state';
+import { scrollSidebarActiveLinkIntoView } from '@/lib/navigation/sidebar-nav-scroll';
 import { readSidebarViewport, sidebarSupportsSlimStrip } from '@/lib/navigation/sidebar-viewport';
 import { useEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react';
 import AnimateHeight from 'react-animate-height';
@@ -101,6 +108,7 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
     const themeConfig = useSelector((state: IRootState) => state.themeConfig);
     const semidark = useSelector((state: IRootState) => state.themeConfig.semidark);
     const navRef = useRef<HTMLElement | null>(null);
+    const navScrollRef = useRef<HTMLDivElement | null>(null);
     const { expandFromStrip, collapseNow, autoCloseEnabled } = useSidebarIdleCollapse(navRef);
     const viewport = readSidebarViewport();
     const collapsibleShell = isCollapsibleVerticalShell(themeConfig.menu);
@@ -156,9 +164,7 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
         dispatch(toggleSidebar());
     };
     const toggleMenu = (value: string) => {
-        setCurrentMenu((oldValue) => {
-            return oldValue === value ? '' : value;
-        });
+        setCurrentMenu((oldValue) => toggleSidebarMenuSection(oldValue, value));
     };
 
     const openMenuSection = (value: string) => {
@@ -213,6 +219,12 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
         });
         const activeLink = findBestSidebarNavLink(pathname);
         activeLink?.classList.add('active');
+        requestAnimationFrame(() => {
+            const container = navScrollRef.current;
+            if (container && activeLink) {
+                scrollSidebarActiveLinkIntoView(container, activeLink);
+            }
+        });
         if (initialSidebarMenu(pathname) === 'settings') {
             setCurrentMenu('settings');
         } else if (isLoadsAreaPath(pathname)) {
@@ -259,7 +271,7 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
                             </button>
                         </div>
                     ) : (
-                        <div className="flex shrink-0 items-center justify-between px-4 py-3">
+                        <div className="flex shrink-0 items-center justify-between border-b border-[#ebedf2] px-4 py-3 dark:border-[#1b2e4b]">
                             <Link href="/" prefetch className="main-logo flex shrink-0 items-center">
                                 <TevuHorizontalLockup className="ml-[5px] h-9 w-auto flex-none" />
                             </Link>
@@ -280,8 +292,12 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
                             </button>
                         </div>
                     )}
-                    <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y">
-                        <ul className="relative space-y-0.5 p-4 py-0 font-semibold">
+                    <div
+                        ref={navScrollRef}
+                        data-sidebar-nav-scroll=""
+                        className="sidebar-nav-scroll relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain touch-pan-y"
+                    >
+                        <ul className="relative space-y-0.5 p-4 pb-6 pt-2 font-semibold">
                             <li className="menu nav-item">
                                 <Link href="/" prefetch className={isSidebarLinkActive(pathname, '/') ? 'active group' : 'group'} title={t('dashboard')} data-sidebar-tooltip={t('dashboard')}>
                                     <div className="flex items-center">
@@ -298,7 +314,10 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
                                     <button
                                         type="button"
                                         className={`${currentMenu === 'loads' || isLoadsAreaPath(pathname) ? 'active' : ''} nav-link group w-full`}
-                                        onClick={() => openMenuSection('loads')}
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            openMenuSection('loads');
+                                        }}
                                     >
                                         <div className="flex items-center">
                                             <IconTruck className="shrink-0 group-hover:!text-primary" />
@@ -332,7 +351,10 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
                                     <button
                                         type="button"
                                         className={`${currentMenu === 'freight-intel' || isFreightIntelPath(pathname) ? 'active' : ''} nav-link group w-full`}
-                                        onClick={() => openMenuSection('freight-intel')}
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            openMenuSection('freight-intel');
+                                        }}
                                     >
                                         <div className="flex items-center">
                                             <IconMapPin className="shrink-0 group-hover:!text-primary" />
@@ -361,7 +383,10 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
                                     <button
                                         type="button"
                                         className={`${currentMenu === 'fuel' || isFuelAreaPath(pathname) ? 'active' : ''} nav-link group w-full`}
-                                        onClick={() => openMenuSection('fuel')}
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            openMenuSection('fuel');
+                                        }}
                                     >
                                         <div className="flex items-center">
                                             <IconDroplet className="shrink-0 group-hover:!text-primary" />
@@ -424,18 +449,25 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
 
                             {settingsLinks.length > 0 ? (
                                 <li className="menu nav-item" data-menu="settings">
-                                    <button type="button" className={`${currentMenu === 'settings' ? 'active' : ''} nav-link group w-full`} onClick={() => openMenuSection('settings')}>
+                                    <button
+                                        type="button"
+                                        className={`${settingsNavParentActive(currentMenu, pathname) ? 'active' : ''} nav-link group w-full`}
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            openMenuSection('settings');
+                                        }}
+                                    >
                                         <div className="flex items-center">
                                             <IconSettings className="shrink-0 group-hover:!text-primary" />
                                             <span className="sidebar-link-text text-black ltr:pl-3 rtl:pr-3 dark:text-[#a0a8c0] dark:group-hover:text-white-dark">{t('settings')}</span>
                                         </div>
 
-                                        <div className={currentMenu !== 'settings' ? '-rotate-90 rtl:rotate-90' : ''}>
+                                        <div className={settingsChevronCollapsed(currentMenu) ? '-rotate-90 rtl:rotate-90' : ''}>
                                             <IconCaretDown />
                                         </div>
                                     </button>
 
-                                    <AnimateHeight duration={300} height={currentMenu === 'settings' ? 'auto' : 0}>
+                                    <AnimateHeight duration={300} height={settingsSubmenuAnimateHeight(currentMenu)}>
                                         <ul className="sub-menu text-gray-500">
                                             {settingsLinks.map((item) => (
                                                 <li key={item.href}>
@@ -459,7 +491,7 @@ const Sidebar = ({ account, devToolsNavVisible = false }: { account: AccountSumm
                             {canSee('/admin/api') ? <SidebarLink href="/admin/api" label={t('admin_api')} Icon={IconServer} active={isSidebarLinkActive(pathname, '/admin/api')} /> : null}
                         </ul>
                     </div>
-                    <AppVersionLabel className="shrink-0 px-3 py-2 font-medium text-[#0e1726]/70 dark:text-white" />
+                    <AppVersionLabel className="mt-auto shrink-0 border-t border-[#ebedf2] px-3 py-3 font-medium text-[#0e1726]/70 dark:border-[#1b2e4b] dark:text-white" />
                 </div>
             </nav>
         </div>

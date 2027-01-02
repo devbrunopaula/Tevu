@@ -72,7 +72,7 @@ test('truck and share nudge and paid-conversion gate', () => {
 
 test('route access for launch step and email gate on onboarding', () => {
     assert.equal(decideAccess({ authenticated: true, role: 'tenant_owner', pathname: '/onboarding/launch' }).allow, true);
-    assert.equal(decideAccess({ authenticated: true, role: 'unassigned', pathname: '/onboarding/launch' }).allow, false);
+    assert.equal(decideAccess({ authenticated: true, role: 'unassigned', pathname: '/onboarding/launch', emailVerified: true }).allow, true);
     const blocked = decideAccess({ authenticated: true, role: 'unassigned', pathname: '/onboarding', emailVerified: false, userEmail: 'a@b.co' });
     assert.equal(blocked.allow, false);
 });
@@ -95,8 +95,8 @@ test('verified unassigned users may POST workspace creation; unverified users st
 });
 
 test('onboarding UI and API wiring exists', () => {
-    assert.match(read('components/onboarding/workspace-onboarding-form.tsx'), /create_onboarding_workspace|\/api\/onboarding\/workspace/);
-    assert.match(read('app/api/onboarding/workspace/route.ts'), /create_onboarding_workspace/);
+    assert.match(read('components/onboarding/workspace-onboarding-form.tsx'), /\/api\/onboarding\/draft/);
+    assert.match(read('app/api/onboarding/complete/route.ts'), /complete_onboarding_from_draft/);
     assert.match(read('components/team/invite-team-modal.tsx'), /Invite by Email/);
     assert.match(read('supabase/migrations/20261227120000_onboarding_workspace_invites_truck.sql'), /tenant_invites/);
     assert.match(read('components/onboarding/tevu-brand-shell.tsx'), /AuthCoverBackdrop/);

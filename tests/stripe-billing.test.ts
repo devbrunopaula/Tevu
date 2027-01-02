@@ -509,7 +509,7 @@ test('billing migration lets owners read billing and only the service role write
         await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
         await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
         await db.exec(readSql('supabase/migrations/20261219040000_tenant_stripe_billing.sql'));
-        await db.exec(readSql('supabase/migrations/20270102180000_in_app_tenant_billing.sql'));
+        await db.exec(readSql('supabase/migrations/20270103170000_in_app_tenant_billing.sql'));
         await db.exec(readSql('supabase/tests/rls_billing.sql'));
 
         const tenants = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.tenants');
@@ -537,7 +537,7 @@ test('billing migration adds billing:read without recreating the scopes check', 
             );
             INSERT INTO public.api_keys (id, scopes) VALUES (1, ARRAY['contacts:write']);
         `);
-        await db.exec(readSql('supabase/migrations/20270102180000_in_app_tenant_billing.sql'));
+        await db.exec(readSql('supabase/migrations/20270103170000_in_app_tenant_billing.sql'));
 
         const scopes = await db.query<{ scope: string }>('SELECT scope FROM public.api_scopes ORDER BY scope');
         const allowed = scopes.rows.map((row) => row.scope);
@@ -590,7 +590,7 @@ test('billing migration inserts billing:read when api_scopes already exists', as
               FOR EACH ROW
               EXECUTE FUNCTION public.validate_api_key_scopes();
         `);
-        await db.exec(readSql('supabase/migrations/20270102180000_in_app_tenant_billing.sql'));
+        await db.exec(readSql('supabase/migrations/20270103170000_in_app_tenant_billing.sql'));
 
         const scopes = await db.query<{ scope: string }>('SELECT scope FROM public.api_scopes ORDER BY scope');
         const allowed = scopes.rows.map((row) => row.scope);

@@ -1,6 +1,9 @@
 'use client';
 
-export type ToastVariant = 'success' | 'error' | 'warning' | 'info';
+export type ToastVariant = 'success' | 'error' | 'warning' | 'info' | 'loading';
+
+/** Toasts with this duration stay until dismissed or replaced. */
+export const TOAST_PERSISTENT_DURATION_MS = 0;
 
 export type ToastOptions = {
     durationMs?: number;
@@ -40,6 +43,9 @@ function clearDismissTimer(id: string) {
 
 function scheduleDismiss(record: ToastRecord) {
     clearDismissTimer(record.id);
+    if (record.durationMs === TOAST_PERSISTENT_DURATION_MS) {
+        return;
+    }
     const remaining = record.pausedRemainingMs ?? record.durationMs;
     if (remaining <= 0) {
         dismiss(record.id);
@@ -140,6 +146,36 @@ export function resumeToast(id: string) {
     scheduleDismiss(next);
 }
 
+export function updateToast(
+    id: string,
+    patch: {
+        variant?: ToastVariant;
+        message?: string;
+        durationMs?: number;
+    },
+): void {
+    const index = toastStack.findIndex((item) => item.id === id);
+    if (index < 0) {
+        if (patch.variant && patch.message) {
+            push(patch.variant, patch.message, { id, durationMs: patch.durationMs });
+        }
+        return;
+    }
+    const record = toastStack[index]!;
+    const next: ToastRecord = {
+        ...record,
+        variant: patch.variant ?? record.variant,
+        message: patch.message?.trim() ? patch.message.trim() : record.message,
+        durationMs: patch.durationMs ?? record.durationMs,
+        createdAt: Date.now(),
+        pausedRemainingMs: null,
+    };
+    clearDismissTimer(id);
+    toastStack = [...toastStack.slice(0, index), next, ...toastStack.slice(index + 1)];
+    emit();
+    scheduleDismiss(next);
+}
+
 export const toast = {
     success(message: string, options?: ToastOptions) {
         return push('success', message, options);
@@ -153,7 +189,11 @@ export const toast = {
     info(message: string, options?: ToastOptions) {
         return push('info', message, options);
     },
+    loading(message: string, options?: ToastOptions) {
+        return push('loading', message, { durationMs: TOAST_PERSISTENT_DURATION_MS, ...options });
+    },
     dismiss: dismissToast,
+    update: updateToast,
 };
 
 export function useToast() {
