@@ -1,4 +1,5 @@
 import { ContactDetail } from '@/components/apps/contacts/contact-detail';
+import { canManageContacts } from '@/lib/contacts/access-manage';
 import { requireAccess } from '@/lib/auth/session';
 import { ContactDataError } from '@/lib/contacts/handlers';
 import { createContactsRepository } from '@/lib/contacts/repository';
@@ -31,7 +32,7 @@ const ContactDetailPage = async ({ params }: { params: { id: string } }) => {
         if (!bundle) {
             notFound();
         }
-        return <ContactDetail bundle={bundle} />;
+        return <ContactDetail bundle={bundle} canManage={canManageContacts(access.role)} />;
     } catch (caught) {
         const message = caught instanceof ContactDataError ? caught.message : 'Could not load the contact.';
         return (

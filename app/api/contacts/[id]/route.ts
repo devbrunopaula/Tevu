@@ -1,4 +1,4 @@
-import { requireContactsApi } from '@/lib/contacts/access';
+import { requireContactsApi, requireContactsManageApi } from '@/lib/contacts/access';
 import { contactFailureResponse, deleteContact, getContact, updateContact } from '@/lib/contacts/handlers';
 import { createContactsRepository } from '@/lib/contacts/repository';
 
@@ -31,7 +31,7 @@ export async function PATCH(request: Request, context: Context) {
 }
 
 export async function DELETE(_request: Request, context: Context) {
-    const gate = await requireContactsApi();
+    const gate = await requireContactsManageApi();
     if (gate.response) {
         return gate.response;
     }

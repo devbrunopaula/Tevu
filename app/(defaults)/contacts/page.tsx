@@ -1,4 +1,5 @@
 import { ComponentsAppsContacts } from '@/components/apps/contacts/components-apps-contacts';
+import { canManageContacts } from '@/lib/contacts/access-manage';
 import { requireAccess } from '@/lib/auth/session';
 import { ContactDataError } from '@/lib/contacts/handlers';
 import { createContactsRepository } from '@/lib/contacts/repository';
@@ -40,7 +41,7 @@ const ContactsPage = async () => {
         );
     }
 
-    return <ComponentsAppsContacts contacts={contacts} />;
+    return <ComponentsAppsContacts contacts={contacts} canManage={canManageContacts(access.role)} />;
 };
 
 export default ContactsPage;
