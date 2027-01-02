@@ -29,12 +29,25 @@ export function ContactRowMenu({
             >
                 <ul className="!min-w-[10rem] text-sm">
                     <li>
-                        <button type="button" onClick={onEdit}>
+                        <button
+                            type="button"
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                onEdit();
+                            }}
+                        >
                             Edit
                         </button>
                     </li>
                     <li>
-                        <button type="button" className="text-danger" onClick={onDelete}>
+                        <button
+                            type="button"
+                            className="text-danger"
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                onDelete();
+                            }}
+                        >
                             Delete
                         </button>
                     </li>

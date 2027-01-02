@@ -588,54 +588,72 @@ test('public contacts API delete is tenant scoped and requires contacts:write', 
     assert.doesNotMatch(migration, /cardinality\(scopes\) BETWEEN 1 AND 19/);
 });
 
+async function nonWhitePixelRatio(imagePath: string): Promise<number> {
+    const sharp = (await import('sharp')).default;
+    const { data, info } = await sharp(imagePath).raw().toBuffer({ resolveWithObject: true });
+    let nonWhite = 0;
+    const pixels = info.width * info.height;
+    for (let index = 0; index < data.length; index += info.channels) {
+        if (data[index] < 250 || data[index + 1] < 250 || data[index + 2] < 250) {
+            nonWhite += 1;
+        }
+    }
+    return nonWhite / pixels;
+}
+
+async function signInPreviewOwner(page: import('playwright').Page, baseUrl: string): Promise<void> {
+    await page.goto(`${baseUrl}/auth/login`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    await page.locator('input').first().fill('owner');
+    await page.locator('input[type="password"]').fill('password');
+    await page.locator('button[type="submit"]').click();
+    await page.waitForTimeout(4000);
+}
+
+async function openDeleteContactModal(page: import('playwright').Page, contactName = 'Alan Green'): Promise<void> {
+    const consoleLines: string[] = [];
+    page.on('pageerror', (error) => {
+        consoleLines.push(`pageerror: ${error.message}`);
+    });
+    const row = page.locator('tr').filter({ hasText: contactName });
+    await row.locator('button').last().click();
+    await page.waitForTimeout(400);
+    await page.locator('button.text-danger').first().click();
+    await page.getByText('Delete contact?').waitFor({ timeout: 15_000 });
+    if (consoleLines.length > 0) {
+        throw new Error(consoleLines.join('\n'));
+    }
+}
+
 test('playwright: delete contact modal at desktop and 390px', async () => {
+    const shareQuery = process.env.VERCEL_SHARE_QUERY?.trim() ?? '';
+    const query = shareQuery.startsWith('?') ? shareQuery : shareQuery ? `?${shareQuery}` : '';
+    const previewUrl =
+        process.env.CONTACTS_PREVIEW_URL?.replace(/\/$/, '') ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
+    if (!previewUrl) {
+        return;
+    }
+    const baseUrl = `${previewUrl}${query}`;
     const { chromium } = await import('playwright');
     const { mkdirSync } = await import('node:fs');
     const artifactDir = '/opt/cursor/artifacts';
     mkdirSync(artifactDir, { recursive: true });
-    let cssInline = '';
-    try {
-        const cssDir = path.join(root, '.next/static/css');
-        for (const name of readdirSync(cssDir)) {
-            if (name.endsWith('.css')) {
-                cssInline += readFileSync(path.join(cssDir, name), 'utf8');
-            }
-        }
-    } catch {
-        // optional built CSS
-    }
-    const markup = renderAt(
-        '/contacts',
-        createElement(ContactConfirmDialog, {
-            open: true,
-            contactName: 'Alan Green',
-            linkedLoadCount: 2,
-            pending: false,
-            onClose: () => undefined,
-            onConfirm: () => undefined,
-        }),
-    );
-    const previewUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null;
     const browser = await chromium.launch();
     try {
         for (const layout of [
-            { name: 'contacts-delete-modal-desktop', width: 1280, height: 800 },
+            { name: 'contacts-delete-modal-desktop', width: 1440, height: 900 },
             { name: 'contacts-delete-modal-390', width: 390, height: 844 },
         ] as const) {
             const page = await browser.newPage({ viewport: { width: layout.width, height: layout.height } });
-            if (previewUrl) {
-                const shotPath = path.join(artifactDir, `${layout.name}-preview.png`);
-                try {
-                    await page.goto(`${previewUrl}/contacts`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
-                    await page.screenshot({ path: shotPath, fullPage: false });
-                } catch {
-                    await page.setContent(`<!DOCTYPE html><html class="dark"><head><meta charset="utf-8"/><style>${cssInline}</style></head><body class="dark">${markup}</body></html>`);
-                    await page.screenshot({ path: path.join(artifactDir, `${layout.name}.png`), fullPage: false });
-                }
-            } else {
-                await page.setContent(`<!DOCTYPE html><html class="dark"><head><meta charset="utf-8"/><style>${cssInline}</style></head><body class="dark">${markup}</body></html>`);
-                await page.screenshot({ path: path.join(artifactDir, `${layout.name}.png`), fullPage: false });
-            }
+            const pageErrors: string[] = [];
+            page.on('pageerror', (error) => pageErrors.push(error.message));
+            await signInPreviewOwner(page, baseUrl);
+            await page.goto(`${baseUrl}/contacts`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+            await page.waitForTimeout(2000);
+            await openDeleteContactModal(page);
+            const shotPath = path.join(artifactDir, `${layout.name}.png`);
+            await page.screenshot({ path: shotPath, fullPage: false });
+            const ratio = await nonWhitePixelRatio(shotPath);
+            assert.ok(ratio > 0.05, `${layout.name} looks blank (non-white ratio ${ratio.toFixed(4)}). pageerrors: ${pageErrors.join('; ')}`);
             await page.close();
         }
     } finally {
