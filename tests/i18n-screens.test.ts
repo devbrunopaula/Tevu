@@ -58,7 +58,7 @@ const profile = profileFromRow(
     null,
 );
 
-const account = { name: 'Ada', email: 'ada@tevu.app', role: 'tenant_owner' as const, roleLabel: 'BCO Tenant Owner', avatarUrl: null };
+const account = { name: 'Ada', email: 'ada@tevu.app', role: 'tenant_owner' as const, roleLabel: 'Account Owner', avatarUrl: null };
 
 function settings(tab: 'personal' | 'preferences' | 'subscription', editing = false) {
     return render(
@@ -161,7 +161,7 @@ test('profile, preferences, subscription, and dashboard render Portuguese and Sp
             assert.equal(dashboard.includes(translate(item.locale, 'fleet_overview')), false);
 
             const tabs = render(createElement(AccountSettingsTabBar, { role: 'tenant_owner', active: 'personal', onSelect: () => {} }));
-            const order = ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences'].map((key) => translate(item.locale, key));
+            const order = ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_audit_log'].map((key) => translate(item.locale, key));
             let cursor = -1;
             for (const label of order) {
                 const index = tabs.indexOf(label);

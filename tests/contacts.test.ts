@@ -53,7 +53,7 @@ const owner: AccountSummary = {
     name: 'Ada Owner',
     email: 'ada@tevu.app',
     role: 'tenant_owner',
-    roleLabel: 'BCO Tenant Owner',
+    roleLabel: 'Account Owner',
     avatarUrl: null,
 };
 

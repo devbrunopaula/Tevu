@@ -47,6 +47,7 @@ export const API_SCOPES_DOCS = [
     { id: 'integrations:read', label: 'Integrations: read' },
     { id: 'reports:read', label: 'Reports: read' },
     { id: 'billing:read', label: 'Billing: read' },
+    { id: 'audit:read', label: 'Audit Log: read' },
     { id: 'webhooks:manage', label: 'Webhooks: manage' },
 ] as const;
 
@@ -669,6 +670,41 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
                 status: 'live',
                 scope: 'billing:read',
                 examples: ex('GET', '/billing/payment-methods'),
+            },
+        ],
+    },
+    {
+        id: 'audit',
+        title: 'Audit Log',
+        status: 'live',
+        description: 'Company activity that the account can see. Staff actions are labeled Tevu Support. Requires `audit:read`.',
+        endpoints: [
+            {
+                id: 'activity-list',
+                method: 'GET',
+                path: '/activity',
+                title: 'List activity',
+                description: 'Tenant-visible audit log rows for the company that owns the API key.',
+                status: 'live',
+                scope: 'audit:read',
+                examples: ex('GET', '/activity?area=loads&limit=50'),
+            },
+        ],
+    },
+    {
+        id: 'admin',
+        title: 'Admin Console',
+        status: 'live',
+        description: 'Platform staff reads. These endpoints require a signed-in platform staff session. Tenant API keys receive 403.',
+        endpoints: [
+            {
+                id: 'admin-resource',
+                method: 'GET',
+                path: '/admin/{resource}',
+                title: 'Read an admin resource',
+                description: 'resource is plans, billing, health, settings, or notifications.',
+                status: 'live',
+                examples: ex('GET', '/admin/plans', undefined, false),
             },
         ],
     },

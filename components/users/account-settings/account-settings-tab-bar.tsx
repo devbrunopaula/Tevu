@@ -1,6 +1,7 @@
 'use client';
 
 import IconBriefcase from '@/components/icon/icon-briefcase';
+import IconClipboardText from '@/components/icon/icon-clipboard-text';
 import IconCreditCard from '@/components/icon/icon-credit-card';
 import IconDollarSignCircle from '@/components/icon/icon-dollar-sign-circle';
 import IconHome from '@/components/icon/icon-home';
@@ -17,6 +18,7 @@ const TAB_LABEL: Record<AccountSettingsTabId, string> = {
     'payment-details': 'account_tab_payment_details',
     subscription: 'account_tab_subscription',
     preferences: 'account_tab_preferences',
+    'audit-log': 'account_tab_audit_log',
     security: 'account_tab_security',
 };
 
@@ -37,6 +39,9 @@ function TabIcon({ tab }: { tab: AccountSettingsTabId }) {
     }
     if (tab === 'preferences') {
         return <IconUser className={tabIconClass} />;
+    }
+    if (tab === 'audit-log') {
+        return <IconClipboardText className={tabIconClass} />;
     }
     return <IconShield className={tabIconClass} />;
 }

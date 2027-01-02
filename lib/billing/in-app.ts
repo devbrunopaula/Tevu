@@ -335,8 +335,8 @@ export async function savePaymentMethod(
     }
     await logActivity({
         tenantId: actor.tenant.id,
-        actorId: actor.user.id,
-        actorRole: actor.role,
+        visibility: 'tenant',
+        area: 'billing',
         action: 'payment_method.added',
         summary: 'Added a payment method',
     });
@@ -361,8 +361,8 @@ export async function setDefaultPaymentMethod(actor: BillingActor, stripe: Billi
     await persistDefaultMethod(store, actor.tenant.id, method);
     await logActivity({
         tenantId: actor.tenant.id,
-        actorId: actor.user.id,
-        actorRole: actor.role,
+        visibility: 'tenant',
+        area: 'billing',
         action: 'payment_method.default',
         summary: 'Changed the default payment method',
     });
@@ -395,8 +395,8 @@ export async function removePaymentMethod(actor: BillingActor, stripe: BillingSt
     }
     await logActivity({
         tenantId: actor.tenant.id,
-        actorId: actor.user.id,
-        actorRole: actor.role,
+        visibility: 'tenant',
+        area: 'billing',
         action: 'payment_method.removed',
         summary: 'Removed a payment method',
     });
@@ -429,8 +429,8 @@ export async function saveBillingDetails(actor: BillingActor, stripe: BillingStr
     });
     await logActivity({
         tenantId: actor.tenant.id,
-        actorId: actor.user.id,
-        actorRole: actor.role,
+        visibility: 'tenant',
+        area: 'billing',
         action: 'billing_details.saved',
         summary: 'Saved billing details',
     });
@@ -535,8 +535,8 @@ export async function changePlan(actor: BillingActor, stripe: BillingStripeClien
         }
         await logActivity({
             tenantId: actor.tenant.id,
-            actorId: actor.user.id,
-            actorRole: actor.role,
+            visibility: 'tenant',
+            area: 'billing',
             action: 'subscription.plan_changed',
             summary: `Changed trial plan to ${planByTier(planTier).name}`,
         });
@@ -565,8 +565,8 @@ export async function changePlan(actor: BillingActor, stripe: BillingStripeClien
         });
         await logActivity({
             tenantId: actor.tenant.id,
-            actorId: actor.user.id,
-            actorRole: actor.role,
+            visibility: 'tenant',
+            area: 'billing',
             action: 'subscription.started',
             summary: `Started the ${planByTier(planTier).name} plan`,
         });
@@ -599,8 +599,8 @@ export async function changePlan(actor: BillingActor, stripe: BillingStripeClien
     }
     await logActivity({
         tenantId: actor.tenant.id,
-        actorId: actor.user.id,
-        actorRole: actor.role,
+        visibility: 'tenant',
+        area: 'billing',
         action: 'subscription.plan_changed',
         summary: `Changed plan to ${planByTier(planTier).name}`,
     });
@@ -624,8 +624,8 @@ export async function cancelSubscription(actor: BillingActor, stripe: BillingStr
     });
     await logActivity({
         tenantId: actor.tenant.id,
-        actorId: actor.user.id,
-        actorRole: actor.role,
+        visibility: 'tenant',
+        area: 'billing',
         action: 'subscription.canceled',
         summary: 'Scheduled subscription cancellation at period end',
         reason,
@@ -646,8 +646,8 @@ export async function reactivateSubscription(actor: BillingActor, stripe: Billin
     });
     await logActivity({
         tenantId: actor.tenant.id,
-        actorId: actor.user.id,
-        actorRole: actor.role,
+        visibility: 'tenant',
+        area: 'billing',
         action: 'subscription.reactivated',
         summary: 'Reactivated the subscription',
     });

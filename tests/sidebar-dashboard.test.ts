@@ -24,7 +24,7 @@ const owner: AccountSummary = {
     name: 'Ada Owner',
     email: 'ada@tevu.app',
     role: 'tenant_owner',
-    roleLabel: 'BCO Tenant Owner',
+    roleLabel: 'Account Owner',
     avatarUrl: null,
 };
 
@@ -237,7 +237,7 @@ body { margin: 0; }
 </body></html>`;
 }
 
-test('playwright: built Next CSS keeps Tevu lockup and Version 1.10.0 visible at 1180×820 dark mode', async () => {
+test('playwright: built Next CSS keeps Tevu lockup and Version 1.12.0 visible at 1180×820 dark mode', async () => {
     const { chromium } = await import('playwright');
     const artifactDir = '/opt/cursor/artifacts';
     mkdirSync(artifactDir, { recursive: true });

@@ -42,6 +42,7 @@ import { parserPayload, parseReviewedFields } from '@/lib/loads/fields';
 import { parseRateConfirmation, type ParsedRateConfirmation } from '@/lib/ratecon-parser';
 import { extractPdfText } from '@/lib/ratecon-pdf';
 import { SAMPLE_RATE_CONFIRMATION_TEXT } from '@/lib/ratecon-sample';
+import { recordTenantActivity } from '@/lib/activity/tenant';
 import { createClient } from '@/lib/supabase/server';
 
 export type ParsePdfResult = { ok: true; parsed: ParsedRateConfirmation; fileName: string } | { ok: false; error: string };
@@ -179,6 +180,15 @@ export async function saveImportedLoad(formData: FormData): Promise<SaveLoadResu
         return { ok: false, error: 'Could not save this load to your carrier.' };
     }
 
+    await recordTenantActivity({
+        tenantId: access.tenantId,
+        area: 'loads',
+        action: 'load.created',
+        summary: `Created load ${reviewed.fields.loadNumber || data}`,
+        entityType: 'load',
+        entityId: data,
+        after: { load_number: reviewed.fields.loadNumber, origin_city: reviewed.fields.originCity, destination_city: reviewed.fields.destinationCity },
+    });
     return { ok: true, loadId: data };
 }
 
@@ -325,6 +335,16 @@ export async function updateLoadWorkflow(loadId: string, patch: { status?: strin
     if (!isLoadStatus(saved.status) || !isDispatchStatus(saved.dispatch_status)) {
         return { ok: false, error: 'Could not update that load. Your carrier access may have changed.' };
     }
+    await recordTenantActivity({
+        tenantId: row.tenant_id,
+        area: 'loads',
+        action: 'load.status_changed',
+        summary: `Updated load status to ${saved.status}`,
+        entityType: 'load',
+        entityId: loadId,
+        before: { status: row.status, dispatch_status: row.dispatch_status },
+        after: { status: saved.status, dispatch_status: saved.dispatch_status },
+    });
     return { ok: true, status: saved.status, dispatchStatus: saved.dispatch_status };
 }
 
@@ -505,6 +525,16 @@ async function markDriverProgress(loadId: string, kind: 'pickup' | 'delivery'): 
     if (!isLoadStatus(next.status) || !isDispatchStatus(next.dispatch_status)) {
         return { ok: false, error: 'Could not update that load. Your carrier access may have changed.' };
     }
+    await recordTenantActivity({
+        tenantId: row.tenant_id,
+        area: 'loads',
+        action: 'load.status_changed',
+        summary: kind === 'pickup' ? 'Marked load picked up' : 'Marked load delivered',
+        entityType: 'load',
+        entityId: loadId,
+        before: { status: row.status },
+        after: { status: next.status },
+    });
     return { ok: true, status: next.status, dispatchStatus: next.dispatch_status };
 }
 
@@ -721,6 +751,15 @@ export async function publishCreatedLoad(input: { draftId: string | null; form: 
     if (draftId) {
         const saved = await updateCreateLoadRow(supabase, draftId, access.tenantId, access.role, row, true);
         if (saved.ok) {
+            await recordTenantActivity({
+                tenantId: access.tenantId,
+                area: 'loads',
+                action: 'load.updated',
+                summary: `Updated load ${form.loadNumber.trim() || draftId}`,
+                entityType: 'load',
+                entityId: draftId,
+                after: { load_number: form.loadNumber.trim() || null, status: form.status },
+            });
             return { ok: true, loadId: draftId };
         }
     }
@@ -729,6 +768,15 @@ export async function publishCreatedLoad(input: { draftId: string | null; form: 
     if (!inserted.ok) {
         return inserted;
     }
+    await recordTenantActivity({
+        tenantId: access.tenantId,
+        area: 'loads',
+        action: 'load.created',
+        summary: `Created load ${form.loadNumber.trim() || inserted.loadId}`,
+        entityType: 'load',
+        entityId: inserted.loadId,
+        after: { load_number: form.loadNumber.trim() || null, status: form.status },
+    });
     return { ok: true, loadId: inserted.loadId };
 }
 
