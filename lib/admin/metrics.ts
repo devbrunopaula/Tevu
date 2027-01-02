@@ -67,7 +67,13 @@ export type SnapshotRow = {
 export type MrrPoint = { label: string; date: string; mrr_cents: number };
 export type SignupPoint = { label: string; week_start: string; count: number };
 export type StatusSlice = { status: AccountStatus; label: string; count: number; pct: number };
-export type FunnelStep = { key: string; label: string; count: number; pct_of_previous: number | null };
+export type FunnelStep = {
+    key: string;
+    label: string;
+    count: number;
+    pct_of_previous: number | null;
+    pct_of_signed_up: number | null;
+};
 export type ChurnPoint = { label: string; date: string; churn_pct: number; past_due: number };
 export type PlanMixRow = {
     plan: PlanKey;
@@ -395,6 +401,18 @@ export function tenantPaid(tenant: TenantMetricRow, billing: BillingMetricRow | 
     return billing?.status === 'active' || billing?.status === 'past_due';
 }
 
+export function funnelPercent(part: number, whole: number): number {
+    if (whole <= 0) {
+        return 0;
+    }
+    return Math.min(100, Math.round((part / whole) * 100));
+}
+
+/**
+ * Trial-to-paid funnel. Trials can start before setup is finished, so stages are:
+ * Signed up → Started trial → Finished setup → Paid.
+ * Each later stage is the subset of accounts that reached that stage and every earlier stage.
+ */
 export function buildFunnel(
     tenants: TenantMetricRow[],
     billingRows: BillingMetricRow[],
@@ -414,20 +432,41 @@ export function buildFunnel(
         return created != null && created >= from;
     });
     const signedUp = periodTenants.length + periodDrafts.length;
-    const finished = periodTenants.filter((tenant) => tenantFinishedSetup(tenant.id, checklist)).length;
-    const trials = periodTenants.filter((tenant) => tenantStartedTrial(tenant, billingByTenant.get(tenant.id))).length;
-    const paid = periodTenants.filter((tenant) => tenantPaid(tenant, billingByTenant.get(tenant.id))).length;
+    const trialTenants = periodTenants.filter((tenant) => tenantStartedTrial(tenant, billingByTenant.get(tenant.id)));
+    const finishedTenants = trialTenants.filter((tenant) => tenantFinishedSetup(tenant.id, checklist));
+    const paidTenants = finishedTenants.filter((tenant) => tenantPaid(tenant, billingByTenant.get(tenant.id)));
+    const trials = trialTenants.length;
+    const finished = finishedTenants.length;
+    const paid = paidTenants.length;
     const steps: FunnelStep[] = [
-        { key: 'signed_up', label: 'Signed up', count: signedUp, pct_of_previous: null },
-        { key: 'finished_setup', label: 'Finished setup', count: finished, pct_of_previous: signedUp === 0 ? 0 : Math.round((finished / signedUp) * 100) },
-        { key: 'started_trial', label: 'Started trial', count: trials, pct_of_previous: finished === 0 ? 0 : Math.round((trials / finished) * 100) },
-        { key: 'paid', label: 'Paid', count: paid, pct_of_previous: trials === 0 ? 0 : Math.round((paid / trials) * 100) },
+        { key: 'signed_up', label: 'Signed up', count: signedUp, pct_of_previous: null, pct_of_signed_up: signedUp === 0 ? 0 : 100 },
+        {
+            key: 'started_trial',
+            label: 'Started trial',
+            count: trials,
+            pct_of_previous: funnelPercent(trials, signedUp),
+            pct_of_signed_up: funnelPercent(trials, signedUp),
+        },
+        {
+            key: 'finished_setup',
+            label: 'Finished setup',
+            count: finished,
+            pct_of_previous: funnelPercent(finished, trials),
+            pct_of_signed_up: funnelPercent(finished, signedUp),
+        },
+        {
+            key: 'paid',
+            label: 'Paid',
+            count: paid,
+            pct_of_previous: funnelPercent(paid, finished),
+            pct_of_signed_up: funnelPercent(paid, signedUp),
+        },
     ];
     return {
         steps,
         converted: paid,
         trials,
-        conversion_pct: trials === 0 ? 0 : Math.round((paid / trials) * 100),
+        conversion_pct: funnelPercent(paid, trials),
     };
 }
 

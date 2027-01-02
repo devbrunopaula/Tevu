@@ -9,6 +9,7 @@ import {
     buildSignupSeries,
     churnRatePct,
     currentMrrCents,
+    funnelPercent,
     percentChange,
     tenantMrrCents,
     type BillingMetricRow,
@@ -102,13 +103,29 @@ test('plan mix attributes MRR to the billed plan, not a default bucket', () => {
 
 test('funnel counts drafts, setup, trials, and paid conversions', () => {
     const funnel = buildFunnel(tenants, billing, drafts, checklist, '12m', now);
+    assert.deepEqual(
+        funnel.steps.map((step) => step.key),
+        ['signed_up', 'started_trial', 'finished_setup', 'paid'],
+    );
     assert.equal(funnel.steps[0]?.count, 5);
-    assert.equal(funnel.steps[1]?.count, 3);
-    assert.equal(funnel.steps[2]?.count, 4);
+    assert.equal(funnel.steps[1]?.count, 4);
+    assert.equal(funnel.steps[2]?.count, 3);
     assert.equal(funnel.steps[3]?.count, 1);
     assert.equal(funnel.converted, 1);
     assert.equal(funnel.trials, 4);
     assert.equal(funnel.conversion_pct, 25);
+    for (let i = 1; i < funnel.steps.length; i += 1) {
+        assert.ok((funnel.steps[i]?.count ?? 0) <= (funnel.steps[i - 1]?.count ?? 0));
+        assert.ok((funnel.steps[i]?.pct_of_previous ?? 0) <= 100);
+        assert.ok((funnel.steps[i]?.pct_of_signed_up ?? 0) <= 100);
+    }
+    assert.equal(funnel.steps[1]?.pct_of_previous, 80);
+    assert.equal(funnel.steps[1]?.pct_of_signed_up, 80);
+    assert.equal(funnel.steps[2]?.pct_of_previous, 75);
+    assert.equal(funnel.steps[2]?.pct_of_signed_up, 60);
+    assert.equal(funnel.steps[3]?.pct_of_previous, 33);
+    assert.equal(funnel.steps[3]?.pct_of_signed_up, 20);
+    assert.equal(funnelPercent(7, 4), 100);
 });
 
 test('churn rate and weekly signups use real timestamps', () => {

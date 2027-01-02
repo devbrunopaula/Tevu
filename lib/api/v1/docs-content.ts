@@ -726,7 +726,7 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
                 method: 'GET',
                 path: '/admin/metrics',
                 title: 'Read Admin Dashboard metrics',
-                description: 'Platform staff session required. Returns MRR, signups, status, conversion, churn, and plan mix from live platform tables. Tenant API keys receive 403.',
+                description: 'Platform staff session required. Returns MRR, signups, status, conversion, churn, and plan mix from live platform tables. The conversion funnel is Signed up, Started trial, Finished setup, then Paid, and each stage is a subset of the previous stage. Tenant API keys receive 403.',
                 status: 'live',
                 scope: 'metrics:read',
                 examples: ex('GET', '/admin/metrics', undefined, false),

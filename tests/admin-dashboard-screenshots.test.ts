@@ -43,7 +43,7 @@ async function resolveAppBaseUrl(): Promise<{ baseUrl: string; stop?: () => Prom
     };
 }
 
-test('playwright: Admin Dashboard charts at 1440, 1024, and 390 in light and dark', async (t) => {
+test('playwright: Admin Dashboard charts at 1440, 1024, 390, and 375 in light and dark', async (t) => {
     const email = process.env.ADMIN_SCREENSHOT_EMAIL?.trim();
     const password = process.env.ADMIN_SCREENSHOT_PASSWORD?.trim();
     if (!email || !password) {
@@ -65,6 +65,7 @@ test('playwright: Admin Dashboard charts at 1440, 1024, and 390 in light and dar
                 { name: '1440', width: 1440, height: 1100 },
                 { name: '1024', width: 1024, height: 1100 },
                 { name: '390', width: 390, height: 1200 },
+                { name: '375', width: 375, height: 1200 },
             ] as const) {
                 const context = await browser.newContext({
                     viewport: { width: viewport.width, height: viewport.height },
@@ -87,10 +88,40 @@ test('playwright: Admin Dashboard charts at 1440, 1024, and 390 in light and dar
                     document.body.classList.toggle('dark', mode === 'dark');
                     document.body.setAttribute('data-color-scheme', mode);
                 }, theme);
-                await page.waitForSelector('.apexcharts-svg', { timeout: 30000 });
+                await page.waitForFunction(
+                    () => {
+                        const titles = ['MRR trend', 'New signups per week', 'Accounts by status', 'Churn & past due'];
+                        return titles.every((title) => {
+                            const heading = [...document.querySelectorAll('h2')].find((node) => node.textContent === title);
+                            const svg = heading?.closest('section')?.querySelector('.apexcharts-svg');
+                            return Boolean(svg && Number(svg.getAttribute('width')) > 40 && svg.clientWidth > 40);
+                        });
+                    },
+                    { timeout: 30000 },
+                );
                 await page.waitForTimeout(600);
                 const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
                 assert.equal(overflow, false, `${viewport.name} ${theme} has horizontal scroll`);
+                const funnelPercents = await page.evaluate(() => {
+                    const heading = [...document.querySelectorAll('h2')].find((node) => node.textContent === 'Trial-to-paid conversion');
+                    const rows = [...(heading?.closest('section')?.querySelectorAll('.funnel-share') ?? [])].map((node) => node.textContent ?? '');
+                    return rows.flatMap((text) => [...text.matchAll(/(\d+)%/g)].map((match) => Number(match[1])));
+                });
+                assert.ok(funnelPercents.length >= 6, `${viewport.name} ${theme} funnel shares are missing`);
+                assert.ok(funnelPercents.every((value) => value <= 100), `${viewport.name} ${theme} funnel percent exceeded 100`);
+                const pickerAligned = await page.evaluate(() => {
+                    return [...document.querySelectorAll('section.panel')]
+                        .filter((section) => section.querySelector('[aria-label$="period"]'))
+                        .every((section) => {
+                            const title = section.querySelector('h2');
+                            const picker = section.querySelector('[aria-label$="period"]');
+                            if (!title || !picker) {
+                                return false;
+                            }
+                            return Math.abs(title.getBoundingClientRect().top - picker.getBoundingClientRect().top) < 12;
+                        });
+                });
+                assert.equal(pickerAligned, true, `${viewport.name} ${theme} period picker wrapped below the title`);
                 await page.screenshot({
                     path: path.join(artifactDir, `admin-dashboard-${viewport.name}-${theme}.png`),
                     fullPage: true,

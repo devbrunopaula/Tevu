@@ -1290,7 +1290,7 @@ export const openApiPaths = {
             tags: ['Admin Console'],
             operationId: 'getAdminMetrics',
             summary: 'Read Admin Dashboard metrics',
-            description: 'Platform staff session required. Returns live MRR, signup, status, conversion, churn, and plan-mix series. Tenant API keys receive 403. Documented scope `metrics:read`.',
+            description: 'Platform staff session required. Returns live MRR, signup, status, conversion, churn, and plan-mix series. The trial-to-paid funnel is Signed up, Started trial, Finished setup, then Paid; each stage is a subset of the previous stage. Tenant API keys receive 403. Documented scope `metrics:read`.',
             'x-status': 'live',
             security: [],
             responses: {

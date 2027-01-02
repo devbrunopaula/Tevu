@@ -6,7 +6,7 @@ import { formatMoney } from '@/lib/admin/format';
 import type { DashboardMetricsPayload, FunnelStep, PlanMixRow, StatusSlice } from '@/lib/admin/metrics';
 import type { ApexOptions } from 'apexcharts';
 import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 const ReactApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
 
@@ -127,6 +127,9 @@ const BAR_WIDTH = [
     'w-full',
 ] as const;
 
+const FUNNEL_NOTE =
+    'Each stage counts accounts that reached that stage and every earlier stage. Trials can start before setup is finished, so the order is Signed up, Started trial, Finished setup, then Paid. Percents show share of the previous stage and of signed up, and never exceed 100%.';
+
 function periodLabel(options: Array<{ value: string; label: string }>, value: string) {
     return options.find((option) => option.value === value)?.label ?? value;
 }
@@ -163,6 +166,32 @@ function compactDateLabel(isoDate: string, fallback: string) {
     return `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
 }
 
+function labelStep(count: number, narrow: boolean, compact: boolean) {
+    if (count <= 6) {
+        return 1;
+    }
+    if (narrow) {
+        return count > 10 ? 3 : 2;
+    }
+    if (compact) {
+        return 2;
+    }
+    return 1;
+}
+
+function sparseLabelFormatter(categories: string[], step: number) {
+    return (value: string) => {
+        const index = categories.indexOf(String(value));
+        if (index < 0 || step <= 1) {
+            return value;
+        }
+        if (index === 0 || index === categories.length - 1 || index % step === 0) {
+            return value;
+        }
+        return '';
+    };
+}
+
 function ChartEmpty({ message }: { message: string }) {
     return (
         <div className="grid min-h-[180px] place-content-center px-2">
@@ -176,6 +205,58 @@ function widthClass(pct: number) {
     return BAR_WIDTH[clamped];
 }
 
+function AdminChartSlot({
+    heightClass,
+    chartKey,
+    children,
+}: {
+    heightClass: string;
+    chartKey: string;
+    children: (width: number) => ReactNode;
+}) {
+    const slotRef = useRef<HTMLDivElement>(null);
+    const [width, setWidth] = useState(0);
+
+    useEffect(() => {
+        const element = slotRef.current;
+        if (!element) {
+            return;
+        }
+        const apply = () => {
+            const next = Math.max(0, Math.floor(element.clientWidth));
+            setWidth((current) => (current === next ? current : next));
+        };
+        apply();
+        const observer = new ResizeObserver(apply);
+        observer.observe(element);
+        window.addEventListener('orientationchange', apply);
+        window.addEventListener('resize', apply);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('orientationchange', apply);
+            window.removeEventListener('resize', apply);
+        };
+    }, [chartKey]);
+
+    return (
+        <div ref={slotRef} className={`min-w-0 w-full max-w-full overflow-hidden ${heightClass}`}>
+            {width > 0 ? children(width) : <div className={`${heightClass} w-full`} aria-hidden="true" />}
+        </div>
+    );
+}
+
+function CardHeader({ title, picker, extra }: { title: ReactNode; picker: ReactNode; extra?: ReactNode }) {
+    return (
+        <div className="mb-3 flex items-start justify-between gap-2">
+            <div className="min-w-0">
+                {title}
+                {extra}
+            </div>
+            <div className="shrink-0">{picker}</div>
+        </div>
+    );
+}
+
 function FunnelBars({ steps }: { steps: FunnelStep[] }) {
     const max = Math.max(...steps.map((step) => step.count), 1);
     return (
@@ -185,11 +266,15 @@ function FunnelBars({ steps }: { steps: FunnelStep[] }) {
                 const barColor = step.key === 'paid' ? 'bg-[#00ab55]' : index === 0 ? 'bg-[#001C56] dark:bg-[#2889FE]' : 'bg-[#2889FE]';
                 return (
                     <div key={step.key}>
-                        <div className="mb-1 flex items-center justify-between gap-2 text-[12px] font-semibold text-[#0e1726] dark:text-white-light">
+                        <div className="mb-1 flex items-start justify-between gap-2 text-[12px] font-semibold text-[#0e1726] dark:text-white-light">
                             <span className="shrink-0">{step.label}</span>
                             <span className="min-w-0 text-right tabular-nums text-[#515365] dark:text-[#a0a8c0]">
-                                {step.count}
-                                {step.pct_of_previous == null ? '' : `  ·  ${step.pct_of_previous}% of previous`}
+                                <span className="block">{step.count}</span>
+                                {step.pct_of_previous == null ? null : (
+                                    <span className="funnel-share block text-[11px] font-normal">
+                                        {step.pct_of_previous}% of previous · {step.pct_of_signed_up ?? 0}% of signed up
+                                    </span>
+                                )}
                             </span>
                         </div>
                         <div className="h-[18px] overflow-hidden rounded bg-[#eef2f7] dark:bg-[#1b2e4b]">
@@ -232,7 +317,7 @@ function StatusLegend({ slices }: { slices: StatusSlice[] }) {
             {slices.map((slice, index) => (
                 <li key={slice.status} className="flex items-center gap-2">
                     <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${['bg-[#2889FE]', 'bg-[#001C56]', 'bg-[#e2a03f]', 'bg-[#e7515a]', 'bg-[#888ea8]'][index]}`} />
-                    <span className="min-w-0 flex-1 text-[#0e1726] dark:text-white-light">{slice.label}</span>
+                    <span className="min-w-0 flex-1 whitespace-nowrap text-[#0e1726] dark:text-white-light">{slice.label}</span>
                     <span className="tabular-nums font-semibold">{slice.count}</span>
                     <span className="w-12 text-right tabular-nums text-[#888ea8] dark:text-[#a0a8c0]">({slice.pct}%)</span>
                 </li>
@@ -260,20 +345,34 @@ export default function AdminDashboardCharts({ metrics }: { metrics: DashboardMe
     const churn = metrics.churn[churnPeriod];
     const planMix = metrics.plan_mix[planPeriod];
     const changePositive = metrics.mrr_change_pct >= 0;
+    const mrrCategories = mrrSeries.map((point) => (compact && mrrPeriod === '30d' ? compactDateLabel(point.date, point.label) : point.label));
     const signupCategories = signupSeries.map((point) => (compact ? compactDateLabel(point.week_start, point.label) : point.label));
     const churnCategories = churn.map((point) => (compact ? compactDateLabel(point.date, point.label) : point.label));
+    const mrrStep = labelStep(mrrCategories.length, narrow, compact);
+    const signupStep = labelStep(signupCategories.length, narrow, compact);
+    const churnStep = labelStep(churnCategories.length, narrow, compact);
+    const chartBase = useMemo(
+        () => ({ fontFamily: 'Nunito, sans-serif', toolbar: { show: false }, animations: { enabled: false }, redrawOnParentResize: true, redrawOnWindowResize: true }),
+        [],
+    );
 
     const mrrOptions: ApexOptions = useMemo(
         () => ({
-            chart: { type: 'area', fontFamily: 'Nunito, sans-serif', toolbar: { show: false }, zoom: { enabled: false }, animations: { enabled: false } },
+            chart: { type: 'area', zoom: { enabled: false }, ...chartBase },
             colors: ['#2889FE'],
             dataLabels: { enabled: false },
             stroke: { curve: 'smooth', width: 2 },
             fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.05 } },
             markers: { size: 4, colors: ['#ffffff'], strokeColors: '#2889FE', strokeWidth: 2 },
             xaxis: {
-                categories: mrrSeries.map((point) => point.label),
-                labels: { style: { colors: axis, fontSize: '10px', fontFamily: 'Nunito, sans-serif' } },
+                categories: mrrCategories,
+                labels: {
+                    style: { colors: axis, fontSize: '10px', fontFamily: 'Nunito, sans-serif' },
+                    rotate: compact ? -40 : 0,
+                    hideOverlappingLabels: true,
+                    trim: false,
+                    formatter: sparseLabelFormatter(mrrCategories, mrrStep),
+                },
                 axisBorder: { show: false },
                 axisTicks: { show: false },
             },
@@ -287,18 +386,24 @@ export default function AdminDashboardCharts({ metrics }: { metrics: DashboardMe
             legend: { show: false },
             tooltip: { theme: dark ? 'dark' : 'light', y: { formatter: (value: number) => formatMoney(Math.round(value)) } },
         }),
-        [axis, dark, grid, mrrSeries],
+        [axis, chartBase, compact, dark, grid, mrrCategories, mrrStep],
     );
 
     const signupOptions: ApexOptions = useMemo(
         () => ({
-            chart: { type: 'bar', fontFamily: 'Nunito, sans-serif', toolbar: { show: false }, animations: { enabled: false } },
+            chart: { type: 'bar', ...chartBase },
             colors: ['#2889FE'],
             plotOptions: { bar: { columnWidth: '45%', borderRadius: 4 } },
             dataLabels: { enabled: !narrow, style: { fontSize: '10px', fontFamily: 'Nunito, sans-serif', colors: [dark ? '#e0e6ed' : '#0e1726'] } },
             xaxis: {
                 categories: signupCategories,
-                labels: { style: { colors: axis, fontSize: '10px', fontFamily: 'Nunito, sans-serif' }, rotate: compact ? -40 : -45, hideOverlappingLabels: true, trim: false },
+                labels: {
+                    style: { colors: axis, fontSize: '10px', fontFamily: 'Nunito, sans-serif' },
+                    rotate: compact ? -40 : -45,
+                    hideOverlappingLabels: true,
+                    trim: false,
+                    formatter: sparseLabelFormatter(signupCategories, signupStep),
+                },
                 axisBorder: { show: false },
                 axisTicks: { show: false },
             },
@@ -311,12 +416,12 @@ export default function AdminDashboardCharts({ metrics }: { metrics: DashboardMe
             legend: { show: false },
             tooltip: { theme: dark ? 'dark' : 'light' },
         }),
-        [axis, compact, dark, grid, narrow, signupCategories],
+        [axis, chartBase, compact, dark, grid, narrow, signupCategories, signupStep],
     );
 
     const donutOptions: ApexOptions = useMemo(
         () => ({
-            chart: { type: 'donut', fontFamily: 'Nunito, sans-serif', animations: { enabled: false } },
+            chart: { type: 'donut', ...chartBase },
             labels: status.slices.map((slice) => slice.label),
             colors: STATUS_COLORS,
             legend: { show: false },
@@ -337,19 +442,25 @@ export default function AdminDashboardCharts({ metrics }: { metrics: DashboardMe
             },
             tooltip: { theme: dark ? 'dark' : 'light' },
         }),
-        [axis, dark, status.slices, status.total],
+        [axis, chartBase, dark, status.slices, status.total],
     );
 
     const churnOptions: ApexOptions = useMemo(
         () => ({
-            chart: { type: 'line', fontFamily: 'Nunito, sans-serif', toolbar: { show: false }, animations: { enabled: false } },
+            chart: { type: 'line', ...chartBase },
             colors: ['#e7515a', '#e2a03f'],
             stroke: { curve: 'smooth', width: 2 },
             markers: { size: 4 },
             dataLabels: { enabled: false },
             xaxis: {
                 categories: churnCategories,
-                labels: { style: { colors: axis, fontSize: '10px', fontFamily: 'Nunito, sans-serif' }, rotate: compact ? -40 : 0, hideOverlappingLabels: true, trim: false },
+                labels: {
+                    style: { colors: axis, fontSize: '10px', fontFamily: 'Nunito, sans-serif' },
+                    rotate: compact ? -40 : 0,
+                    hideOverlappingLabels: true,
+                    trim: false,
+                    formatter: sparseLabelFormatter(churnCategories, churnStep),
+                },
                 axisBorder: { show: false },
                 axisTicks: { show: false },
             },
@@ -371,38 +482,50 @@ export default function AdminDashboardCharts({ metrics }: { metrics: DashboardMe
             legend: { show: false },
             tooltip: { theme: dark ? 'dark' : 'light' },
         }),
-        [axis, churnCategories, compact, dark, grid],
+        [axis, chartBase, churnCategories, churnStep, compact, dark, grid],
     );
 
     return (
         <div className="space-y-4">
             <section className="panel min-w-0 overflow-hidden dark:border dark:border-[#191e3a] dark:bg-[#0e1726]">
-                <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">MRR trend</h2>
-                        <p className="text-xl font-extrabold text-[#001C56] dark:text-white-light">{formatMoney(metrics.current_mrr_cents)}</p>
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${changePositive ? 'bg-[#00ab55]/15 text-[#00ab55]' : 'bg-[#e7515a]/15 text-[#e7515a]'}`}>
-                            {metrics.mrr_change_pct.toFixed(1)}% vs {metrics.previous_month_label}
-                        </span>
-                    </div>
-                    <div className="flex items-center justify-between gap-3 sm:justify-end">
-                        <span className="hidden items-center gap-1.5 text-[11px] font-semibold text-[#888ea8] sm:inline-flex dark:text-[#a0a8c0]">
-                            <span className="h-2.5 w-2.5 rounded-sm bg-[#2889FE]" />
-                            MRR
-                        </span>
+                <CardHeader
+                    title={<h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">MRR trend</h2>}
+                    extra={
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <p className="text-xl font-extrabold text-[#001C56] dark:text-white-light">{formatMoney(metrics.current_mrr_cents)}</p>
+                            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${changePositive ? 'bg-[#00ab55]/15 text-[#00ab55]' : 'bg-[#e7515a]/15 text-[#e7515a]'}`}>
+                                {metrics.mrr_change_pct.toFixed(1)}% vs {metrics.previous_month_label}
+                            </span>
+                            <span className="hidden items-center gap-1.5 text-[11px] font-semibold text-[#888ea8] sm:inline-flex dark:text-[#a0a8c0]">
+                                <span className="h-2.5 w-2.5 rounded-sm bg-[#2889FE]" />
+                                MRR
+                            </span>
+                        </div>
+                    }
+                    picker={
                         <AdminPeriodPicker
                             label={periodLabel(MONTH_PERIODS, mrrPeriod)}
                             value={mrrPeriod}
                             options={MONTH_PERIODS}
                             onChange={(next) => setMrrPeriod(next as '30d' | '3m' | '12m')}
                             ariaLabel="MRR period"
+                            compact={compact}
                         />
-                    </div>
-                </div>
+                    }
+                />
                 {metrics.has_history ? (
-                    <div className="min-w-0">
-                        <ReactApexChart type="area" height={230} series={[{ name: 'MRR', data: mrrSeries.map((point) => point.mrr_cents) }]} options={mrrOptions} />
-                    </div>
+                    <AdminChartSlot heightClass="min-h-[230px]" chartKey={`mrr-${mrrPeriod}-${dark ? 'dark' : 'light'}`}>
+                        {(width) => (
+                            <ReactApexChart
+                                key={`mrr-${width}`}
+                                type="area"
+                                height={230}
+                                width={width}
+                                series={[{ name: 'MRR', data: mrrSeries.map((point) => point.mrr_cents) }]}
+                                options={mrrOptions}
+                            />
+                        )}
+                    </AdminChartSlot>
                 ) : (
                     <ChartEmpty message="No MRR history yet. Daily snapshots will fill this chart as billing data is recorded." />
                 )}
@@ -410,39 +533,65 @@ export default function AdminDashboardCharts({ metrics }: { metrics: DashboardMe
 
             <div className="grid gap-4 lg:grid-cols-2">
                 <section className="panel min-w-0 overflow-hidden dark:border dark:border-[#191e3a] dark:bg-[#0e1726]">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">New signups per week</h2>
-                        <AdminPeriodPicker
-                            label={periodLabel(WEEK_PERIODS, signupPeriod)}
-                            value={signupPeriod}
-                            options={WEEK_PERIODS}
-                            onChange={(next) => setSignupPeriod(next as '12w' | '8w' | '4w')}
-                            ariaLabel="Signups period"
-                        />
-                    </div>
+                    <CardHeader
+                        title={<h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">New signups per week</h2>}
+                        picker={
+                            <AdminPeriodPicker
+                                label={periodLabel(WEEK_PERIODS, signupPeriod)}
+                                value={signupPeriod}
+                                options={WEEK_PERIODS}
+                                onChange={(next) => setSignupPeriod(next as '12w' | '8w' | '4w')}
+                                ariaLabel="Signups period"
+                                compact={compact}
+                            />
+                        }
+                    />
                     {metrics.has_history ? (
-                        <div className="min-w-0">
-                            <ReactApexChart type="bar" height={compact ? 250 : 220} series={[{ name: 'Signups', data: signupSeries.map((point) => point.count) }]} options={signupOptions} />
-                        </div>
+                        <AdminChartSlot heightClass={compact ? 'min-h-[250px]' : 'min-h-[220px]'} chartKey={`signups-${signupPeriod}-${dark ? 'dark' : 'light'}`}>
+                            {(width) => (
+                                <ReactApexChart
+                                    key={`signups-${width}`}
+                                    type="bar"
+                                    height={compact ? 250 : 220}
+                                    width={width}
+                                    series={[{ name: 'Signups', data: signupSeries.map((point) => point.count) }]}
+                                    options={signupOptions}
+                                />
+                            )}
+                        </AdminChartSlot>
                     ) : (
                         <ChartEmpty message="No signup history yet. Weekly bars appear after the first account is created." />
                     )}
                 </section>
 
                 <section className="panel min-w-0 overflow-hidden dark:border dark:border-[#191e3a] dark:bg-[#0e1726]">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">Accounts by status</h2>
-                        <AdminPeriodPicker
-                            label={periodLabel(MONTH_PERIODS, statusPeriod)}
-                            value={statusPeriod}
-                            options={MONTH_PERIODS}
-                            onChange={(next) => setStatusPeriod(next as '30d' | '3m' | '12m')}
-                            ariaLabel="Status period"
-                        />
-                    </div>
+                    <CardHeader
+                        title={<h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">Accounts by status</h2>}
+                        picker={
+                            <AdminPeriodPicker
+                                label={periodLabel(MONTH_PERIODS, statusPeriod)}
+                                value={statusPeriod}
+                                options={MONTH_PERIODS}
+                                onChange={(next) => setStatusPeriod(next as '30d' | '3m' | '12m')}
+                                ariaLabel="Status period"
+                                compact={compact}
+                            />
+                        }
+                    />
                     {status.total > 0 ? (
-                        <div className="grid grid-cols-[minmax(0,132px)_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[minmax(0,190px)_minmax(0,1fr)] sm:gap-3">
-                            <ReactApexChart type="donut" height={narrow ? 160 : 200} series={status.slices.map((slice) => slice.count)} options={donutOptions} />
+                        <div className={`grid items-center gap-2 ${compact ? 'grid-cols-[minmax(0,132px)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,190px)_minmax(0,1fr)] sm:gap-3'}`}>
+                            <AdminChartSlot heightClass={compact ? 'min-h-[160px]' : 'min-h-[200px]'} chartKey={`status-${statusPeriod}-${dark ? 'dark' : 'light'}`}>
+                                {(width) => (
+                                    <ReactApexChart
+                                        key={`status-${width}`}
+                                        type="donut"
+                                        height={compact ? 160 : 200}
+                                        width={width}
+                                        series={status.slices.map((slice) => slice.count)}
+                                        options={donutOptions}
+                                    />
+                                )}
+                            </AdminChartSlot>
                             <StatusLegend slices={status.slices} />
                         </div>
                     ) : (
@@ -453,20 +602,24 @@ export default function AdminDashboardCharts({ metrics }: { metrics: DashboardMe
 
             <div className="grid gap-4 lg:grid-cols-2">
                 <section className="panel min-w-0 overflow-hidden dark:border dark:border-[#191e3a] dark:bg-[#0e1726]">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">Trial-to-paid conversion</h2>
-                        <AdminPeriodPicker
-                            label={periodLabel(MONTH_PERIODS, funnelPeriod)}
-                            value={funnelPeriod}
-                            options={MONTH_PERIODS}
-                            onChange={(next) => setFunnelPeriod(next as '30d' | '3m' | '12m')}
-                            ariaLabel="Conversion period"
-                        />
-                    </div>
+                    <CardHeader
+                        title={<h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">Trial-to-paid conversion</h2>}
+                        picker={
+                            <AdminPeriodPicker
+                                label={periodLabel(MONTH_PERIODS, funnelPeriod)}
+                                value={funnelPeriod}
+                                options={MONTH_PERIODS}
+                                onChange={(next) => setFunnelPeriod(next as '30d' | '3m' | '12m')}
+                                ariaLabel="Conversion period"
+                                compact={compact}
+                            />
+                        }
+                    />
                     {funnel.steps[0]?.count ? (
                         <>
                             <FunnelBars steps={funnel.steps} />
-                            <div className="mt-3">
+                            <div className="mt-3 space-y-1.5">
+                                <AdminDashboardNote>{FUNNEL_NOTE}</AdminDashboardNote>
                                 <AdminDashboardNote>{`${funnel.converted} of ${funnel.trials} trials converted to paid (${funnel.conversion_pct}%).`}</AdminDashboardNote>
                             </div>
                         </>
@@ -476,16 +629,19 @@ export default function AdminDashboardCharts({ metrics }: { metrics: DashboardMe
                 </section>
 
                 <section className="panel min-w-0 overflow-hidden dark:border dark:border-[#191e3a] dark:bg-[#0e1726]">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">Churn & past due</h2>
-                        <AdminPeriodPicker
-                            label={periodLabel(MONTH_PERIODS, churnPeriod)}
-                            value={churnPeriod}
-                            options={MONTH_PERIODS}
-                            onChange={(next) => setChurnPeriod(next as '30d' | '3m' | '12m')}
-                            ariaLabel="Churn period"
-                        />
-                    </div>
+                    <CardHeader
+                        title={<h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">Churn & past due</h2>}
+                        picker={
+                            <AdminPeriodPicker
+                                label={periodLabel(MONTH_PERIODS, churnPeriod)}
+                                value={churnPeriod}
+                                options={MONTH_PERIODS}
+                                onChange={(next) => setChurnPeriod(next as '30d' | '3m' | '12m')}
+                                ariaLabel="Churn period"
+                                compact={compact}
+                            />
+                        }
+                    />
                     <div className="mb-2 flex flex-wrap gap-3 text-[11px] font-semibold text-[#888ea8] dark:text-[#a0a8c0]">
                         <span className="inline-flex items-center gap-1.5">
                             <span className="h-2.5 w-2.5 rounded-sm bg-[#e7515a]" />
@@ -497,17 +653,21 @@ export default function AdminDashboardCharts({ metrics }: { metrics: DashboardMe
                         </span>
                     </div>
                     {metrics.has_history ? (
-                        <div className="min-w-0">
-                            <ReactApexChart
-                                type="line"
-                                height={compact ? 250 : 220}
-                                series={[
-                                    { name: 'Churn (30-day %)', data: churn.map((point) => point.churn_pct) },
-                                    { name: 'Past-due accounts', data: churn.map((point) => point.past_due) },
-                                ]}
-                                options={churnOptions}
-                            />
-                        </div>
+                        <AdminChartSlot heightClass={compact ? 'min-h-[250px]' : 'min-h-[220px]'} chartKey={`churn-${churnPeriod}-${dark ? 'dark' : 'light'}`}>
+                            {(width) => (
+                                <ReactApexChart
+                                    key={`churn-${width}`}
+                                    type="line"
+                                    height={compact ? 250 : 220}
+                                    width={width}
+                                    series={[
+                                        { name: 'Churn (30-day %)', data: churn.map((point) => point.churn_pct) },
+                                        { name: 'Past-due accounts', data: churn.map((point) => point.past_due) },
+                                    ]}
+                                    options={churnOptions}
+                                />
+                            )}
+                        </AdminChartSlot>
                     ) : (
                         <ChartEmpty message="No churn history yet. Daily snapshots record churn and past-due counts." />
                     )}
@@ -515,26 +675,31 @@ export default function AdminDashboardCharts({ metrics }: { metrics: DashboardMe
             </div>
 
             <section className="panel min-w-0 overflow-hidden dark:border dark:border-[#191e3a] dark:bg-[#0e1726]">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">Plan mix</h2>
-                    <div className="flex flex-wrap items-center gap-3">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#888ea8] dark:text-[#a0a8c0]">
-                            <span className="h-2.5 w-2.5 rounded-sm bg-[#2889FE]" />
-                            Accounts
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#888ea8] dark:text-[#a0a8c0]">
-                            <span className="h-2.5 w-2.5 rounded-sm bg-[#001C56] dark:bg-[#7eb6ff]" />
-                            MRR share
-                        </span>
+                <CardHeader
+                    title={<h2 className="text-[15px] font-bold text-[#001C56] dark:text-white-light">Plan mix</h2>}
+                    extra={
+                        <div className="mt-2 flex flex-wrap items-center gap-3">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#888ea8] dark:text-[#a0a8c0]">
+                                <span className="h-2.5 w-2.5 rounded-sm bg-[#2889FE]" />
+                                Accounts
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#888ea8] dark:text-[#a0a8c0]">
+                                <span className="h-2.5 w-2.5 rounded-sm bg-[#001C56] dark:bg-[#7eb6ff]" />
+                                MRR share
+                            </span>
+                        </div>
+                    }
+                    picker={
                         <AdminPeriodPicker
                             label={periodLabel(MONTH_PERIODS, planPeriod)}
                             value={planPeriod}
                             options={MONTH_PERIODS}
                             onChange={(next) => setPlanPeriod(next as '30d' | '3m' | '12m')}
                             ariaLabel="Plan mix period"
+                            compact={compact}
                         />
-                    </div>
-                </div>
+                    }
+                />
                 {planMix.some((row) => row.accounts > 0) ? (
                     <>
                         <PlanMixBars rows={planMix} />
