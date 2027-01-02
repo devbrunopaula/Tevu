@@ -47,7 +47,7 @@ test('admin actions check permissions on the server and never delete an account'
 });
 
 test('self-serve signup is marked and appears as a new account source', () => {
-    const migration = read('supabase/migrations/20270102140000_admin_console_foundations.sql');
+    const migration = read('supabase/migrations/20270103170000_admin_console_foundations.sql');
     assert.match(migration, /signup_source/);
     assert.match(migration, /'self_serve'/);
     assert.match(migration, /account.created_self_serve/);

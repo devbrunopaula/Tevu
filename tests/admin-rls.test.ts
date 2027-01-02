@@ -30,9 +30,9 @@ test('admin RLS isolates tenants, staff tables, activity, and the error log', as
         await db.exec(readSql('supabase/migrations/20261219040000_tenant_stripe_billing.sql'));
         await db.exec(readSql('supabase/migrations/20261227120000_onboarding_workspace_invites_truck.sql'));
         await db.exec(readSql('supabase/migrations/20261228120000_onboarding_profile_phone_company_sync.sql'));
-        await db.exec(readSql('supabase/migrations/20270102140000_admin_console_foundations.sql'));
-        await db.exec(readSql('supabase/migrations/20270102150000_tenant_audit_log.sql'));
-        await db.exec(readSql('supabase/migrations/20270102153000_activity_actor_snapshot.sql'));
+        await db.exec(readSql('supabase/migrations/20270103170000_admin_console_foundations.sql'));
+        await db.exec(readSql('supabase/migrations/20270103172000_tenant_audit_log.sql'));
+        await db.exec(readSql('supabase/migrations/20270103173000_activity_actor_snapshot.sql'));
         await db.exec(readSql('supabase/tests/rls_admin_console.sql'));
 
         const tenantA = await asUser(db, '00000000-0000-4000-8000-0000000000a1', 'SELECT summary, visibility FROM public.activity_log ORDER BY summary');

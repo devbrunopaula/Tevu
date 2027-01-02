@@ -30,11 +30,11 @@ test('public API exposes audit:read and the activity endpoint', () => {
     assert.match(read('app/api/v1/activity/route.ts'), /audit:read/);
     assert.match(read('lib/api/v1/openapi-paths.ts'), /'\/activity'/);
     assert.match(read('lib/api/v1/docs-content.ts'), /audit:read/);
-    assert.match(read('supabase/migrations/20270102150000_tenant_audit_log.sql'), /audit:read/);
-    assert.match(read('supabase/migrations/20270102150000_tenant_audit_log.sql'), /CREATE TABLE IF NOT EXISTS public.api_scopes/);
-    assert.match(read('supabase/migrations/20270102170000_api_scopes_audit_read.sql'), /ON CONFLICT \(scope\) DO NOTHING/);
-    assert.doesNotMatch(read('supabase/migrations/20270102170000_api_scopes_audit_read.sql'), /ADD CONSTRAINT api_keys_scopes_check/);
-    assert.doesNotMatch(read('supabase/migrations/20270102150000_tenant_audit_log.sql'), /ADD CONSTRAINT api_keys_scopes_check/);
+    assert.match(read('supabase/migrations/20270103172000_tenant_audit_log.sql'), /audit:read/);
+    assert.match(read('supabase/migrations/20270103172000_tenant_audit_log.sql'), /CREATE TABLE IF NOT EXISTS public.api_scopes/);
+    assert.match(read('supabase/migrations/20270103175000_api_scopes_audit_read.sql'), /ON CONFLICT \(scope\) DO NOTHING/);
+    assert.doesNotMatch(read('supabase/migrations/20270103175000_api_scopes_audit_read.sql'), /ADD CONSTRAINT api_keys_scopes_check/);
+    assert.doesNotMatch(read('supabase/migrations/20270103172000_tenant_audit_log.sql'), /ADD CONSTRAINT api_keys_scopes_check/);
 });
 
 test('audit scope migration keeps scopes already allowed by other pull requests', async () => {
@@ -57,7 +57,7 @@ test('audit scope migration keeps scopes already allowed by other pull requests'
             )
           );
         `);
-        await db.exec(read('supabase/migrations/20270102170000_api_scopes_audit_read.sql'));
+        await db.exec(read('supabase/migrations/20270103175000_api_scopes_audit_read.sql'));
         const constraint = await db.query<{ def: string }>(
             `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'api_keys_scopes_check'`,
         );
@@ -84,8 +84,8 @@ test('actor labels identify the person and staff stay masked for tenants', () =>
     assert.doesNotMatch(helper, /input\.actorId|input\.actorName|input\.actorEmail/);
     assert.match(read('lib/activity/record-settings.ts'), /requireAccess/);
     assert.doesNotMatch(read('lib/activity/record-settings.ts'), /actorId|actorName/);
-    assert.match(read('supabase/migrations/20270102153000_activity_actor_snapshot.sql'), /actor_name text/);
-    assert.match(read('supabase/migrations/20270102153000_activity_actor_snapshot.sql'), /actor snapshot is required/);
+    assert.match(read('supabase/migrations/20270103173000_activity_actor_snapshot.sql'), /actor_name text/);
+    assert.match(read('supabase/migrations/20270103173000_activity_actor_snapshot.sql'), /actor snapshot is required/);
 });
 
 test('key tenant actions write activity through the shared helper', () => {
@@ -107,5 +107,5 @@ test('key tenant actions write activity through the shared helper', () => {
     assert.doesNotMatch(read('components/admin/audit-table.tsx'), /row\.target \?\? row\.tenant_id/);
     assert.equal(formatActivityTimestamp('2027-01-01T23:58:00.000Z', 'America/New_York').includes('6:58'), true);
     assert.match(formatActivityTimestampUtc('2027-01-01T23:58:00.000Z'), /UTC/);
-    assert.match(read('supabase/migrations/20270102160000_tenant_timezone.sql'), /America\/New_York/);
+    assert.match(read('supabase/migrations/20270103174000_tenant_timezone.sql'), /America\/New_York/);
 });

@@ -9,7 +9,12 @@ export function generateMetadata(): Metadata {
     return { title: t('sign_up') };
 }
 
-const SignupPage = () => {
+function isFixEmailParam(value: string | string[] | undefined) {
+    const raw = typeof value === 'string' ? value : '';
+    return raw === '1' || raw === 'true';
+}
+
+const SignupPage = ({ searchParams }: { searchParams?: { fixEmail?: string | string[] } }) => {
     return (
         <AuthCover
             titleKey="sign_up"
@@ -21,7 +26,7 @@ const SignupPage = () => {
             copyrightKey="auth_independent_footer"
             footer={<AuthFooterLink prefixKey="have_account" linkKey="sign_in" href="/auth/login" />}
         >
-            <SignupForm />
+            <SignupForm initialFixEmail={isFixEmailParam(searchParams?.fixEmail)} />
         </AuthCover>
     );
 };
