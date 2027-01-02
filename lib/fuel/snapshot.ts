@@ -1,10 +1,13 @@
 import {
     companyMpg,
     fuelCostSharePercent,
+    sumDefSpendCents,
     sumDieselGallons,
     sumDieselSpendCents,
     weightedAvgPricePerGallon,
 } from '@/lib/fuel/calculations';
+import { buildEmptyPeriodNote } from '@/lib/fleet-overview/empty-period';
+import { priorFleetDashboardPeriodBounds, type FleetDashboardPeriod } from '@/lib/time/tenant-timezone';
 import { averageNationalDollarsPerGallon, nationalPeriodDeltaCents, nationalWeeksInBounds } from '@/lib/fuel/national-aggregate';
 import {
     filterPurchasesInBounds,
@@ -18,7 +21,7 @@ import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week
 import { sumTotalGrossCents } from '@/lib/fleet-overview/metrics';
 import { filterLoadsInInstantRange, type DispatchLoad } from '@/lib/loads/dispatch';
 
-const PERIODS: FuelSnapshotPeriod[] = ['week', 'month', 'last_month', '30_days', 'ytd'];
+const PERIODS: FuelSnapshotPeriod[] = ['week', 'month', 'last_month', '30_days', 'ytd', 'last_year', 'last_12_months'];
 
 function nationalPriceForWeek(weeks: readonly { periodEnd: string; dollarsPerGallon: number }[], bucketEnd: Date): number | null {
     const key = bucketEnd.toISOString().slice(0, 10);
@@ -64,14 +67,23 @@ function buildSlice(
     period: FuelSnapshotPeriod,
     now: Date,
     weekDef: WeekDefinition,
+    timeZone: string,
 ): FuelSnapshotSlice {
-    const bounds = fuelPeriodBounds(period, now, weekDef);
-    const priorBounds = fuelPeriodPriorBounds(period, now, weekDef);
+    const bounds = fuelPeriodBounds(period, now, weekDef, timeZone);
+    const priorBounds = fuelPeriodPriorBounds(period, now, weekDef, timeZone);
     const periodPurchases = filterPurchasesInBounds(purchases, bounds);
     const periodLoads = filterLoadsInInstantRange(loads, bounds);
 
     const gallons = sumDieselGallons(periodPurchases);
     const fuelSpendCents = sumDieselSpendCents(periodPurchases);
+    const defSpendCents = sumDefSpendCents(periodPurchases);
+    const priorPurchases = filterPurchasesInBounds(purchases, priorBounds);
+    const priorDieselCents = sumDieselSpendCents(priorPurchases);
+    const priorMeta =
+        period === 'month' || period === 'ytd' || period === 'last_year' || period === 'last_12_months'
+            ? priorFleetDashboardPeriodBounds(period, now, timeZone)
+            : null;
+    const priorLabelYear = priorMeta?.labelYear != null ? String(priorMeta.labelYear) : null;
     const avgPricePerGallon = weightedAvgPricePerGallon(periodPurchases);
     const miles = sumLoadedMilesInBounds(loads, bounds);
     const mpg = companyMpg(miles, gallons);
@@ -93,11 +105,25 @@ function buildSlice(
     const nationalTrend: FuelSnapshotSlice['nationalTrend'] =
         nationalPeriodDelta > 0 ? 'up' : nationalPeriodDelta < 0 ? 'down' : 'flat';
 
+    const dashboardPeriod = (
+        ['month', 'ytd', 'last_year', 'last_12_months'] as const
+    ).includes(period as FleetDashboardPeriod)
+        ? (period as FleetDashboardPeriod)
+        : 'month';
+
     return {
         gallons,
         avgPricePerGallon,
         mpg,
         fuelSpendCents,
+        defSpendCents,
+        emptyNote: buildEmptyPeriodNote({
+            period: dashboardPeriod,
+            metric: 'gallons',
+            currentValue: gallons,
+            priorTotal: priorDieselCents > 0 ? priorDieselCents : null,
+            priorLabel: priorLabelYear,
+        }),
         grossRevenueCents,
         fuelCostSharePct: fuelCostSharePercent(fuelSpendCents, grossRevenueCents),
         nationalAvgPerGallon,
@@ -115,16 +141,23 @@ export function buildFuelMpgSnapshot(input: {
     benchmark: NationalDieselBenchmark;
     now?: Date;
     weekDefinition?: WeekDefinition;
+    timeZone?: string;
 }): FuelMpgSnapshot {
     const now = input.now ?? new Date();
     const weekDef = input.weekDefinition ?? DEFAULT_WEEK_DEFINITION;
+    const timeZone = input.timeZone ?? 'America/New_York';
     const byPeriod = {} as Record<FuelSnapshotPeriod, FuelSnapshotSlice>;
     for (const period of PERIODS) {
-        byPeriod[period] = buildSlice(input.loads, input.purchases, input.benchmark, period, now, weekDef);
+        byPeriod[period] = buildSlice(input.loads, input.purchases, input.benchmark, period, now, weekDef, timeZone);
     }
     return { byPeriod };
 }
 
-export function emptyFuelMpgSnapshot(benchmark: NationalDieselBenchmark, now = new Date(), weekDefinition?: WeekDefinition): FuelMpgSnapshot {
-    return buildFuelMpgSnapshot({ loads: [], purchases: [], benchmark, now, weekDefinition });
+export function emptyFuelMpgSnapshot(
+    benchmark: NationalDieselBenchmark,
+    now = new Date(),
+    weekDefinition?: WeekDefinition,
+    timeZone?: string,
+): FuelMpgSnapshot {
+    return buildFuelMpgSnapshot({ loads: [], purchases: [], benchmark, now, weekDefinition, timeZone });
 }

@@ -1,14 +1,17 @@
 'use client';
 
+import { useFleetDashboardPeriod } from '@/components/dashboard/fleet-overview/fleet-dashboard-period';
+import { FleetPeriodNote } from '@/components/dashboard/fleet-overview/fleet-period-note';
 import FuelPriceSparkline from '@/components/dashboard/fleet-overview/fuel-price-sparkline';
 import IconDroplet from '@/components/icon/icon-droplet';
 import IconTrendingUp from '@/components/icon/icon-trending-up';
 import { formatNationalPeriodChangeLabel } from '@/lib/fuel/calculations';
-import { fuelCostShareHeadline, formatAvgPriceLabel, formatGallonsLabel, formatMpgLabel, formatNationalPriceLabel, vsNationalBadgeForSlice } from '@/lib/fuel/format';
-import { FUEL_SNAPSHOT_PERIOD_OPTIONS, type FuelMpgSnapshot, type FuelSnapshotPeriod } from '@/lib/fuel/types';
+import { formatKpiGallons } from '@/lib/fleet-overview/empty-period';
+import { fuelCostShareHeadline, formatAvgPriceLabel, formatMpgLabel, formatNationalPriceLabel, vsNationalBadgeForSlice } from '@/lib/fuel/format';
+import { FUEL_MPG_SNAPSHOT_TITLE, type FuelMpgSnapshot, type FuelSnapshotPeriod } from '@/lib/fuel/types';
+import type { FleetDashboardPeriod } from '@/lib/time/tenant-timezone';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
-import { FleetPeriodButton } from './fleet-shared';
+import { useMemo } from 'react';
 
 function FuelStatTile({ value, label, valueClassName }: { value: string; label: string; valueClassName?: string }) {
     return (
@@ -19,10 +22,14 @@ function FuelStatTile({ value, label, valueClassName }: { value: string; label: 
     );
 }
 
+function dashboardPeriodToFuelSlice(period: FleetDashboardPeriod): FuelSnapshotPeriod {
+    return period;
+}
+
 export default function FleetFuelMpgSnapshot({ snapshot }: { snapshot: FuelMpgSnapshot }) {
-    const [period, setPeriod] = useState<FuelSnapshotPeriod>('week');
-    const slice = snapshot.byPeriod[period];
-    const periodLabel = FUEL_SNAPSHOT_PERIOD_OPTIONS.find((option) => option.value === period)?.label ?? 'This week';
+    const { period } = useFleetDashboardPeriod();
+    const fuelPeriod = dashboardPeriodToFuelSlice(period);
+    const slice = snapshot.byPeriod[fuelPeriod] ?? snapshot.byPeriod.ytd;
     const badge = useMemo(() => vsNationalBadgeForSlice(slice), [slice]);
     const periodChange = formatNationalPeriodChangeLabel(slice.nationalPeriodDeltaCents, period);
 
@@ -41,24 +48,19 @@ export default function FleetFuelMpgSnapshot({ snapshot }: { snapshot: FuelMpgSn
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                     <IconDroplet className="h-[18px] w-[18px] shrink-0 text-primary lg:h-5 lg:w-5" />
-                    <h6 className="text-[15px] font-bold text-black dark:text-white-light lg:text-base">{`Fuel & MPG`}</h6>
+                    <h6 className="text-[15px] font-bold text-black dark:text-white-light lg:text-base">{FUEL_MPG_SNAPSHOT_TITLE}</h6>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                    <FleetPeriodButton
-                        label={periodLabel}
-                        options={[...FUEL_SNAPSHOT_PERIOD_OPTIONS]}
-                        value={period}
-                        onChange={(next) => setPeriod(next as FuelSnapshotPeriod)}
-                        ariaLabel="Fuel period"
-                    />
                     <Link href="/fuel" className="text-xs font-semibold text-primary hover:underline">
                         View Fuel
                     </Link>
                 </div>
             </div>
 
+            <FleetPeriodNote text={slice.emptyNote} />
+
             <div className="grid grid-cols-3 gap-2.5">
-                <FuelStatTile value={formatGallonsLabel(slice.gallons)} label="Gallons" />
+                <FuelStatTile value={formatKpiGallons(slice.gallons)} label="Diesel gallons" />
                 <FuelStatTile value={formatAvgPriceLabel(slice.avgPricePerGallon)} label="Avg Price" valueClassName="text-primary" />
                 <FuelStatTile value={formatMpgLabel(slice.mpg)} label="MPG" valueClassName="text-success" />
             </div>

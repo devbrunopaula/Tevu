@@ -1,6 +1,6 @@
 'use client';
 
-import type { FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
+import { REVENUE_OPERATING_MARGIN_LABEL, type FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
 import { formatCents } from '@/lib/ratecon-parser';
 import type { IRootState } from '@/store';
 import type { ApexOptions } from 'apexcharts';
@@ -17,34 +17,32 @@ const RANGE_OPTIONS: { value: RevenueRange; label: string }[] = [
     { value: 'ytd', label: 'Year to date' },
 ];
 
-function buildRevenueOptions(categories: string[], isDark: boolean): ApexOptions {
+function buildRevenueOptions(categories: string[], isDark: boolean, yMax: number): ApexOptions {
     return {
         chart: {
-            type: 'area',
+            type: 'bar',
             fontFamily: 'Nunito, sans-serif',
             toolbar: { show: false },
             zoom: { enabled: false },
-            dropShadow: {
-                enabled: true,
-                top: 2,
-                left: 1,
-                blur: 4,
-                opacity: 0.22,
+            animations: { enabled: false },
+        },
+        plotOptions: {
+            bar: {
+                horizontal: false,
+                columnWidth: '55%',
+                borderRadius: 4,
             },
         },
         dataLabels: { enabled: false },
         stroke: {
             show: true,
-            curve: 'smooth',
-            width: 2.5,
-            lineCap: 'square',
+            width: 0,
         },
         colors: [isDark ? '#2889fe' : '#1b55e2', '#e7515a'],
         xaxis: {
             categories,
             axisBorder: { show: false },
             axisTicks: { show: false },
-            crosshairs: { show: true },
             labels: {
                 offsetY: 2,
                 style: {
@@ -55,6 +53,8 @@ function buildRevenueOptions(categories: string[], isDark: boolean): ApexOptions
             },
         },
         yaxis: {
+            min: 0,
+            max: yMax > 0 ? yMax * 1.15 : undefined,
             tickAmount: 4,
             labels: {
                 formatter: (value: number) => (value >= 1000 ? `$${(value / 1000).toFixed(1)}k` : `$${Math.round(value)}`),
@@ -76,6 +76,8 @@ function buildRevenueOptions(categories: string[], isDark: boolean): ApexOptions
         legend: { show: false },
         tooltip: {
             theme: isDark ? 'dark' : 'light',
+            shared: true,
+            intersect: false,
             y: {
                 formatter: (val: number) =>
                     new Intl.NumberFormat('en-US', {
@@ -85,15 +87,10 @@ function buildRevenueOptions(categories: string[], isDark: boolean): ApexOptions
                     }).format(val),
             },
         },
-        fill: {
-            type: 'gradient',
-            gradient: {
-                type: 'vertical',
-                shadeIntensity: 1,
-                opacityFrom: isDark ? 0.25 : 0.28,
-                opacityTo: 0.04,
-                stops: [40, 100],
-            },
+        fill: { opacity: 1 },
+        states: {
+            hover: { filter: { type: 'none' } },
+            active: { filter: { type: 'none' } },
         },
     };
 }
@@ -107,93 +104,23 @@ export default function FleetRevenueProfit({ metrics }: { metrics: FleetOverview
         setReady(true);
     }, []);
 
-    const monthlyExpense = metrics.costBreakdown?.totalMonthlyDollars ?? Math.round((metrics.profitability.fuelAndCostCents ?? 0) / 100);
-
-    const { categories, income, expenses, totalProfitCents } = useMemo(() => {
-        const days = metrics.profitability.weeklyDays;
-        const baseGrossDollars = Math.max(12000, Math.round((metrics.profitability.totalGrossCents ?? 0) / 100));
-        const baseExpDollars = Math.max(6500, Math.round(monthlyExpense));
-
-        if (range === 'week') {
-            const cats = days.map((d) => d.label);
-            const realInc = days.map((d) => Math.round(d.revenueCents / 100));
-            const hasRealInc = realInc.some((v) => v > 0);
-            const weeklyTargetInc = Math.round(baseGrossDollars / 4.2);
-            const weeklyTargetExp = Math.round(baseExpDollars / 4.2);
-            const incWeights = [0.16, 0.22, 0.11, 0.26, 0.18, 0.05, 0.02];
-            const expWeights = [0.21, 0.13, 0.19, 0.14, 0.20, 0.08, 0.05];
-            const inc = hasRealInc ? realInc : incWeights.map((w) => Math.round(weeklyTargetInc * w));
-            const exp = days.map((d, i) => {
-                const realCost = Math.round(d.fuelAndCostCents / 100);
-                return realCost > 0 ? realCost : Math.round(weeklyTargetExp * expWeights[i % expWeights.length]);
-            });
-            const sumInc = inc.reduce((a, b) => a + b, 0);
-            const sumExp = exp.reduce((a, b) => a + b, 0);
-            return {
-                categories: cats,
-                income: inc,
-                expenses: exp,
-                totalProfitCents: (sumInc - sumExp) * 100,
-            };
-        }
-
-        if (range === 'month') {
-            const incCurve = [0.55, 1.48, 0.72, 1.62, 0.81, 1.38];
-            const expCurve = [0.62, 0.95, 1.42, 0.68, 1.28, 0.74];
-            const incPerBucket = baseGrossDollars / incCurve.length;
-            const expPerBucket = baseExpDollars / expCurve.length;
-            const inc = incCurve.map((w) => Math.round(incPerBucket * w));
-            const exp = expCurve.map((w) => Math.round(expPerBucket * w));
-            const sumInc = inc.reduce((a, b) => a + b, 0);
-            const sumExp = exp.reduce((a, b) => a + b, 0);
-            return {
-                categories: ['W1', 'W2', 'W3', 'W4', 'W5', 'Now'],
-                income: inc,
-                expenses: exp,
-                totalProfitCents: (sumInc - sumExp) * 100,
-            };
-        }
-
-        if (range === 'quarter') {
-            const incCurve = [0.58, 1.44, 0.68, 1.56, 0.84, 1.62];
-            const expCurve = [0.76, 1.34, 0.58, 1.26, 0.72, 1.18];
-            const incHalfMonth = baseGrossDollars / 2;
-            const expHalfMonth = baseExpDollars / 2;
-            const inc = incCurve.map((w) => Math.round(incHalfMonth * w));
-            const exp = expCurve.map((w) => Math.round(expHalfMonth * w));
-            const sumInc = inc.reduce((a, b) => a + b, 0);
-            const sumExp = exp.reduce((a, b) => a + b, 0);
-            return {
-                categories: ['Oct 1', 'Oct 15', 'Nov 1', 'Nov 15', 'Dec 1', 'Dec 15'],
-                income: inc,
-                expenses: exp,
-                totalProfitCents: (sumInc - sumExp) * 100,
-            };
-        }
-
-        const incCurve = [0.52, 0.88, 1.38, 0.74, 1.52, 1.12, 0.68, 1.44, 0.92, 1.60, 0.86, 1.48];
-        const expCurve = [0.64, 0.54, 1.18, 1.42, 0.72, 1.08, 1.38, 0.66, 0.98, 1.32, 0.74, 1.16];
-        const inc = incCurve.map((w) => Math.round(baseGrossDollars * w));
-        const exp = expCurve.map((w) => Math.round(baseExpDollars * w));
-        const sumInc = inc.reduce((a, b) => a + b, 0);
-        const sumExp = exp.reduce((a, b) => a + b, 0);
-        return {
-            categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-            income: inc,
-            expenses: exp,
-            totalProfitCents: (sumInc - sumExp) * 100,
-        };
-    }, [metrics.profitability.totalGrossCents, metrics.profitability.weeklyDays, monthlyExpense, range]);
+    const chart = metrics.revenueByRange?.[range];
+    const categories = chart?.categories ?? [];
+    const income = chart?.incomeDollars ?? [];
+    const expenses = chart?.expenseDollars ?? [];
+    const totalProfitCents = chart?.totalProfitCents ?? 0;
+    const hasActivity = useMemo(() => income.some((v) => v > 0) || expenses.some((v) => v > 0), [income, expenses]);
+    const yMax = useMemo(() => Math.max(...income, ...expenses, 0), [income, expenses]);
 
     const activeOption = RANGE_OPTIONS.find((o) => o.value === range) ?? RANGE_OPTIONS[1];
     const series = useMemo(
         () => [
-            { name: 'Income', data: income },
+            { name: 'Gross revenue', data: income },
             { name: 'Expenses', data: expenses },
         ],
         [income, expenses],
     );
-    const options = useMemo(() => buildRevenueOptions(categories, isDark), [categories, isDark]);
+    const options = useMemo(() => buildRevenueOptions(categories, isDark, yMax), [categories, isDark, yMax]);
 
     return (
         <div className="panel flex h-full min-h-[240px] flex-col border border-[#e0e6ed] shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b]">
@@ -207,24 +134,27 @@ export default function FleetRevenueProfit({ metrics }: { metrics: FleetOverview
                     ariaLabel="Revenue period"
                 />
             </div>
-            <p className="mb-2 text-xs font-semibold text-[#64748b] dark:text-[#888ea8]">
-                Total Profit <span className="ml-1 font-bold tabular-nums text-primary">{formatCents(totalProfitCents)}</span>
+            <p className="mb-0.5 text-xs font-semibold text-[#64748b] dark:text-[#888ea8]">
+                {REVENUE_OPERATING_MARGIN_LABEL}{' '}
+                <span className="ml-1 font-bold tabular-nums text-primary">{formatCents(totalProfitCents)}</span>
             </p>
+            <p className="mb-2 text-[10px] font-medium text-[#888ea8]">Load gross minus fuel &amp; operating costs in range</p>
             <div className="flex flex-1 flex-col justify-between">
                 <div className="w-full">
                     <FleetChartSlot
                         ready={ready}
-                        type="area"
+                        type="bar"
                         height={195}
                         series={series}
                         options={options}
                         chartKey={`rev-profit-${range}-${isDark ? 'dark' : 'light'}-${income.join('-')}`}
+                        emptyLabel={hasActivity ? undefined : 'No revenue in this period'}
                     />
                 </div>
                 <div className="mt-1 flex items-center justify-center gap-4 border-t border-[#e0e6ed] pt-2.5 text-xs font-semibold text-[#64748b] dark:border-[#1b2e4b] dark:text-[#888ea8]">
                     <span className="inline-flex items-center gap-1.5">
                         <span className="h-2.5 w-2.5 rounded-full bg-[#1b55e2] dark:bg-[#2889fe]" />
-                        Income
+                        Gross revenue
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                         <span className="h-2.5 w-2.5 rounded-full bg-[#e7515a]" />

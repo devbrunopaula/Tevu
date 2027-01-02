@@ -36,6 +36,10 @@ export function nationalComparisonSuffix(period: FuelSnapshotPeriod): string {
             return 'prior 30d';
         case 'ytd':
             return 'last yr';
+        case 'last_year':
+            return 'prior yr';
+        case 'last_12_months':
+            return 'prior 12 mo';
         default: {
             const exhaustive: never = period;
             return exhaustive;
