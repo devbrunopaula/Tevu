@@ -37,9 +37,9 @@ test('slice 2 pages, coming soon placeholders, and admin API docs are wired', ()
     assert.match(read('app/api/v1/admin/[resource]/route.ts'), /loadPlatformStaff/);
     assert.match(read('lib/api/v1/openapi-paths.ts'), /\/admin\/\{resource\}/);
     assert.match(read('lib/api/v1/docs-content.ts'), /\/admin\/\{resource\}/);
-    assert.match(read('supabase/migrations/20270103180000_admin_console_slice2.sql'), /signup_approval_required/);
-    assert.match(read('supabase/migrations/20270103180000_admin_console_slice2.sql'), /CREATE TABLE IF NOT EXISTS public.api_scopes/);
-    assert.doesNotMatch(read('supabase/migrations/20270103180000_admin_console_slice2.sql'), /ADD CONSTRAINT api_keys_scopes_check/);
+    assert.match(read('supabase/migrations/20270103196000_admin_console_slice2.sql'), /signup_approval_required/);
+    assert.match(read('supabase/migrations/20270103196000_admin_console_slice2.sql'), /CREATE TABLE IF NOT EXISTS public.api_scopes/);
+    assert.doesNotMatch(read('supabase/migrations/20270103196000_admin_console_slice2.sql'), /ADD CONSTRAINT api_keys_scopes_check/);
     assert.doesNotMatch(read('components/admin/account-detail.tsx'), /Delete account/);
     assert.match(read('lib/auth/account.ts'), /pendingApproval/);
     assert.match(read('middleware.ts'), /\/pending-approval/);
