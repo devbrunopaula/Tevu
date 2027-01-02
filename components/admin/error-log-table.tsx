@@ -103,7 +103,8 @@ export default function ErrorLogTable({
                         {grouped.length === 0 ? (
                             <tr>
                                 <td colSpan={6} className="py-4 text-white-dark">
-                                    No errors recorded.
+                                    <div>No errors recorded.</div>
+                                    <div className="mt-1 text-xs">Errors appear here automatically. Customers see an Error ID on the error page.</div>
                                 </td>
                             </tr>
                         ) : (

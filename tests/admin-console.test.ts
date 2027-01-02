@@ -77,6 +77,8 @@ test('admin console shell is standalone and version is 1.9.0', () => {
     assert.match(read('app/(admin)/layout.tsx'), /AdminShell/);
     assert.match(read('components/admin/admin-shell.tsx'), /ADMIN CONSOLE/);
     assert.match(read('components/admin/admin-shell.tsx'), /Error Log/);
+    assert.match(read('components/admin/error-log-table.tsx'), /No errors recorded\./);
+    assert.match(read('components/admin/error-log-table.tsx'), /Errors appear here automatically\. Customers see an Error ID on the error page\./);
     assert.match(read('lib/auth/access.ts'), /Account Owner/);
     assert.doesNotMatch(read('components/admin/admin-shell.tsx'), /Landstar/);
 });
