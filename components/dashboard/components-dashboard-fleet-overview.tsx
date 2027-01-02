@@ -1,5 +1,6 @@
 'use client';
 
+import { FleetDashboardPeriodPicker, FleetDashboardPeriodProvider } from '@/components/dashboard/fleet-overview/fleet-dashboard-period';
 import FleetComplianceMaintenance from '@/components/dashboard/fleet-overview/fleet-compliance-maintenance';
 import FleetKpiRow from '@/components/dashboard/fleet-overview/fleet-kpi-row';
 import FleetLatestLoads from '@/components/dashboard/fleet-overview/fleet-latest-loads';
@@ -22,9 +23,14 @@ type ComponentsDashboardFleetOverviewProps = {
 
 const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true, truckPositions = [], driverHos = [] }: ComponentsDashboardFleetOverviewProps) => {
     return (
-        <div>
-            <div className="fleet-overview">
-                <div className="fleet-overview-grid">
+        <FleetDashboardPeriodProvider>
+            <div>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-lg font-bold text-black dark:text-white-light">Fleet Overview</h2>
+                    <FleetDashboardPeriodPicker />
+                </div>
+                <div className="fleet-overview">
+                    <div className="fleet-overview-grid">
                     <div className="fleet-upper min-w-0 max-w-full">
                         <div className="fleet-span-main min-w-0 max-w-full">
                             <FleetKpiRow metrics={metrics} />
@@ -56,9 +62,10 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true, truc
                         <DriverHosCards clocks={driverHos} />
                         <FleetLatestLoads metrics={metrics} />
                     </div>
+                    </div>
                 </div>
             </div>
-        </div>
+        </FleetDashboardPeriodProvider>
     );
 };
 

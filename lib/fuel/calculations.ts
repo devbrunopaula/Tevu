@@ -21,6 +21,45 @@ export function sumDieselSpendCents(purchases: readonly FuelPurchaseRecord[]): n
     return total;
 }
 
+export function sumDefSpendCents(purchases: readonly FuelPurchaseRecord[]): number {
+    let total = 0;
+    for (const row of purchases) {
+        if (row.fuelType === 'def') {
+            total += row.totalCents;
+        }
+    }
+    return total;
+}
+
+export function sumDefGallons(purchases: readonly FuelPurchaseRecord[]): number {
+    let total = 0;
+    for (const row of purchases) {
+        if (row.fuelType === 'def') {
+            total += row.gallons;
+        }
+    }
+    return Math.round(total * 10) / 10;
+}
+
+/** Diesel + DEF spend for dashboard fuel-cost KPIs (excludes gasoline). */
+export function sumDieselAndDefSpendCents(purchases: readonly FuelPurchaseRecord[]): number {
+    let total = 0;
+    for (const row of purchases) {
+        if (row.fuelType === 'diesel' || row.fuelType === 'def') {
+            total += row.totalCents;
+        }
+    }
+    return total;
+}
+
+export function sumFuelSpendCents(purchases: readonly FuelPurchaseRecord[]): number {
+    let total = 0;
+    for (const row of purchases) {
+        total += row.totalCents;
+    }
+    return total;
+}
+
 /** Weighted average $/gal from diesel purchases. */
 export function weightedAvgPricePerGallon(purchases: readonly FuelPurchaseRecord[]): number | null {
     const diesel = purchases.filter((row) => row.fuelType === 'diesel');

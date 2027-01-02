@@ -20,6 +20,7 @@ export const LIVE_API_SUFFIXES = [
     '/integrations/motive/locations',
     '/integrations/motive/hos',
     '/integrations/motive/drivers',
+    '/dashboard/summary',
     '/reports/summary',
     '/reports/sheets',
     '/reports/export',

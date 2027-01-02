@@ -1,6 +1,7 @@
 import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
 import type { FuelPurchaseRecord, FuelSnapshotPeriod } from '@/lib/fuel/types';
 import { filterLoadsInInstantRange, loadAnchorInstant, periodInstantRange, priorKpiPeriodBounds, type DispatchLoad } from '@/lib/loads/dispatch';
+import { DEFAULT_TENANT_TIMEZONE, fleetDashboardPeriodBounds, priorFleetDashboardPeriodBounds, type FleetDashboardPeriod } from '@/lib/time/tenant-timezone';
 
 function startOfLast30Days(now: Date): Date {
     const start = new Date(now);
@@ -31,13 +32,24 @@ function priorYtdInstantRange(now: Date): { start: Date; end: Date } {
     return { start, end };
 }
 
-export function fuelPeriodBounds(period: FuelSnapshotPeriod, now: Date, weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION): { start: Date; end: Date } {
+export function fuelPeriodBounds(
+    period: FuelSnapshotPeriod,
+    now: Date,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+    timeZone: string = DEFAULT_TENANT_TIMEZONE,
+): { start: Date; end: Date } {
+    if (period === 'last_year' || period === 'last_12_months') {
+        return fleetDashboardPeriodBounds(period as FleetDashboardPeriod, now, timeZone);
+    }
     if (period === '30_days') {
         const end = new Date(now);
         end.setHours(23, 59, 59, 999);
         return { start: startOfLast30Days(now), end };
     }
     const dispatchPeriod = period === 'week' ? 'week' : period === 'month' ? 'month' : period === 'last_month' ? 'last_month' : 'ytd';
+    if (dispatchPeriod === 'month' || dispatchPeriod === 'ytd') {
+        return fleetDashboardPeriodBounds(dispatchPeriod, now, timeZone);
+    }
     const bounds = periodInstantRange(dispatchPeriod, now, weekDef);
     if (!bounds) {
         const end = new Date(now);
@@ -48,18 +60,27 @@ export function fuelPeriodBounds(period: FuelSnapshotPeriod, now: Date, weekDef:
 }
 
 /** Period immediately before the selected fuel window (for national avg deltas). */
-export function fuelPeriodPriorBounds(period: FuelSnapshotPeriod, now: Date, weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION): { start: Date; end: Date } {
+export function fuelPeriodPriorBounds(
+    period: FuelSnapshotPeriod,
+    now: Date,
+    weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+    timeZone: string = DEFAULT_TENANT_TIMEZONE,
+): { start: Date; end: Date } {
     switch (period) {
         case 'week':
             return priorKpiPeriodBounds('week', now, weekDef);
         case 'month':
-            return priorKpiPeriodBounds('month', now, weekDef);
+            return priorFleetDashboardPeriodBounds('month', now, timeZone);
         case 'last_month':
             return priorKpiPeriodBounds('last_month', now, weekDef);
         case '30_days':
             return priorLast30Days(now);
         case 'ytd':
-            return priorYtdInstantRange(now);
+            return priorFleetDashboardPeriodBounds('ytd', now, timeZone);
+        case 'last_year':
+            return priorFleetDashboardPeriodBounds('last_year', now, timeZone);
+        case 'last_12_months':
+            return priorFleetDashboardPeriodBounds('last_12_months', now, timeZone);
         default: {
             const exhaustive: never = period;
             return exhaustive;

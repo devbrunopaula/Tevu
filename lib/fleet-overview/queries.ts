@@ -7,6 +7,7 @@ import {
     type FleetOverviewMetrics,
 } from '@/lib/fleet-overview/metrics';
 import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
+import { getTenantTimezone } from '@/lib/account/tenant-timezone';
 import { getTenantWeekDefinition, listTenantLoads } from '@/lib/loads/queries';
 import { calculateCostProfileMetrics } from '@/lib/cost-profile/calculations';
 import { getTenantCostProfile } from '@/lib/cost-profile/queries';
@@ -77,9 +78,10 @@ function pickPmService(certifications: readonly CertificationRow[]): { dueOn: st
 }
 
 export async function loadFleetOverview(tenantId: string, now = new Date()): Promise<FleetOverviewPayload> {
-    const [listed, weekDefinition, truckSetup, directory, operators, certifications] = await Promise.all([
+    const [listed, weekDefinition, timeZone, truckSetup, directory, operators, certifications] = await Promise.all([
         listTenantLoads(tenantId),
         getTenantWeekDefinition(tenantId),
+        getTenantTimezone(tenantId),
         readTruckSetup(tenantId),
         readTenantMembers(tenantId),
         readOperators(),
@@ -149,6 +151,8 @@ export async function loadFleetOverview(tenantId: string, now = new Date()): Pro
             compliance,
             now,
             weekDefinition,
+            fuelPurchases,
+            timeZone,
         }),
         fuelMpgSnapshot: buildFuelMpgSnapshot({
             loads: listed.loads,
@@ -156,6 +160,7 @@ export async function loadFleetOverview(tenantId: string, now = new Date()): Pro
             benchmark: nationalBenchmark,
             now,
             weekDefinition,
+            timeZone,
         }),
         costBreakdown: {
             fixedMonthlyDollars,

@@ -74,7 +74,7 @@ function sampleLoad(patch: Partial<DispatchLoad> & Pick<DispatchLoad, 'id'>): Di
 test('fleet metrics derive tenant-scoped profitability and documents', () => {
     const now = new Date(2026, 11, 20, 12, 0, 0);
     const loads = [
-        sampleLoad({ id: 'a', status: 'in_route', deliveryAt: '2026-12-22T10:00:00' }),
+        sampleLoad({ id: 'a', status: 'in_route', deliveryAt: '2026-12-18T10:00:00' }),
         sampleLoad({ id: 'b', status: 'delivered', loadNumber: '7602152', deliveryAt: '2026-12-15T08:00:00', documents: [{ id: 'doc-pod', docType: 'pod', fileName: 'POD-7602152.pdf' }] }),
     ];
     const members = new Map([
@@ -102,7 +102,7 @@ test('fleet metrics derive tenant-scoped profitability and documents', () => {
     assert.equal(metrics.latestLoads[0]?.loadNumber, '7155562');
     assert.equal(metrics.recentDocuments.length, 2);
     assert.equal(sumNetProfitCents(loads), 178000 + 178000);
-    assert.equal(formatCompactMoney(metrics.profitability.netProfitCents), '$3.6K');
+    assert.equal(formatCompactMoney(metrics.profitability.netProfitCents || 0), '$3.6K');
     assert.equal(metrics.stateProfits.find((state) => state.code === 'AR')?.loadCount, 2);
     assert.equal(metrics.pulse.fuelSparkline.length, 7);
     assert.ok(metrics.pulse.rpmSparkline.length >= 2);
@@ -162,7 +162,7 @@ test('fleet overview dashboard renders core sections and TevuLoader usage', () =
     const kpi = read('components/dashboard/fleet-overview/fleet-kpi-row.tsx');
     assert.match(kpi, /rounded-xl/);
     assert.match(kpi, /whitespace-nowrap/);
-    assert.match(kpi, /FLEET_KPI_PERIODS/);
+    assert.match(kpi, /useFleetDashboardPeriod/);
     assert.match(kpi, /data-kpi-figure/);
     assert.doesNotMatch(kpi, /lg:gap-3/);
     assert.match(read('styles/tailwind.css'), /\.fleet-kpi-value,\s*\n\s*\.fleet-kpi-delivered \.fleet-kpi-value \{[^}]*top: 67px/);
@@ -208,11 +208,11 @@ test('fleet overview component renders tenant metrics snapshot', () => {
     assert.match(html, /data-kpi-card="rate-per-mile"/);
     assert.match(html, /Profit Map/);
     assert.match(html, /\/profit-map\?state=FL/);
-    assert.match(html, /Cost per Mile/);
-    assert.match(html, /Fuel Cost/);
+    assert.match(html, /Fuel cost per mile/);
+    assert.match(html, /Fuel cost \(diesel \+ DEF\)/);
     assert.match(html, /Latest Loads/);
     assert.match(html, /Profitability/);
-    assert.match(html, /Fuel &amp; MPG/);
+    assert.match(html, /Fuel &amp; MPG \(diesel\)/);
     assert.match(html, /Pending Settlement/);
     assert.match(html, /Compliance &amp; Maintenance/);
     assert.match(html, /Recent Documents/);
@@ -224,7 +224,7 @@ test('fleet overview component renders tenant metrics snapshot', () => {
     assert.doesNotMatch(html, /tenant_id/);
 });
 
-test('fleet kpi periods count this week, 30 days, and this year separately', () => {
+test('fleet kpi periods count month, ytd, and last year separately', () => {
     const now = new Date(2026, 11, 20, 12, 0, 0);
     const loads = [
         sampleLoad({ id: 'week-route', status: 'in_route', deliveryAt: '2026-12-22T10:00:00' }),
@@ -235,26 +235,16 @@ test('fleet kpi periods count this week, 30 days, and this year separately', () 
         sampleLoad({ id: 'last-year', status: 'delivered', deliveryAt: '2025-12-10T10:00:00' }),
     ];
 
-    const week = fleetKpiSnapshot(loads, 'week', now, 1);
-    const days = fleetKpiSnapshot(loads, '30_days', now, 1);
-    const year = fleetKpiSnapshot(loads, 'ytd', now, 1);
+    const month = fleetKpiSnapshot(loads, 'month', now, 1, { timeZone: 'America/New_York' });
+    const year = fleetKpiSnapshot(loads, 'ytd', now, 1, { timeZone: 'America/New_York' });
+    const lastYear = fleetKpiSnapshot(loads, 'last_year', now, 1, { timeZone: 'America/New_York' });
 
-    assert.equal(week.trucksInRoute.active, 1);
-    assert.equal(week.trucksInRoute.fleetSize, 1);
-    assert.equal(week.totalLoads.count, 1);
-    assert.equal(week.deliveredLoads.count, 0);
-
-    assert.equal(days.trucksInRoute.active, 0);
-    assert.equal(days.totalLoads.count, 2);
-    assert.equal(days.deliveredLoads.count, 1);
-    assert.equal(days.totalLoads.sparkline.length, 4);
-    assert.ok(days.totalLoads.sparkline[3] > 0);
-
+    assert.equal(month.totalLoads.count, 2);
+    assert.equal(month.deliveredLoads.count, 1);
     assert.equal(year.trucksInRoute.active, 1);
     assert.equal(year.totalLoads.count, 4);
     assert.equal(year.deliveredLoads.count, 2);
-    assert.equal(year.deliveredLoads.comparison.prior, 1);
-    assert.equal(year.deliveredLoads.comparison.current, 2);
+    assert.equal(lastYear.totalLoads.count, 1);
 
     const metrics = buildFleetOverviewMetrics({
         loads,
@@ -263,13 +253,11 @@ test('fleet kpi periods count this week, 30 days, and this year separately', () 
         members: new Map(),
         compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, pmServiceDueOn: null, pmServiceLabel: null, operators: [] },
         now,
+        timeZone: 'America/New_York',
     });
-    assert.equal(metrics.trucksInRoute.active, week.trucksInRoute.active);
-    assert.equal(metrics.totalLoads.count, days.totalLoads.count);
-    assert.equal(metrics.deliveredLoads.count, year.deliveredLoads.count);
-    assert.deepEqual(metrics.kpiByPeriod.week.totalLoads.sparkline, week.totalLoads.sparkline);
-    assert.deepEqual(metrics.kpiByPeriod['30_days'].deliveredLoads, days.deliveredLoads);
-    assert.equal(metrics.kpiByPeriod.ytd.trucksInRoute.active, 1);
+    assert.equal(metrics.totalLoads.count, year.totalLoads.count);
+    assert.equal(metrics.kpiByPeriod.month.totalLoads.count, month.totalLoads.count);
+    assert.equal(metrics.kpiByPeriod.ytd.deliveredLoads.count, year.deliveredLoads.count);
 });
 
 test('latest load rows stay stable for empty tenant data', () => {

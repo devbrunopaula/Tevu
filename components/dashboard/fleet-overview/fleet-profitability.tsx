@@ -3,7 +3,9 @@
 import IconBarChart from '@/components/icon/icon-bar-chart';
 import Link from 'next/link';
 import { formatCents } from '@/lib/ratecon-parser';
-import { formatCompactMoney, type FleetOverviewMetrics, type FleetWeeklyProfitDay } from '@/lib/fleet-overview/metrics';
+import { FleetPeriodNote } from '@/components/dashboard/fleet-overview/fleet-period-note';
+import { formatKpiMoney } from '@/lib/fleet-overview/empty-period';
+import { AGENCY_RETENTION_LABEL, type FleetOverviewMetrics, type FleetWeeklyProfitDay } from '@/lib/fleet-overview/metrics';
 import type { ApexOptions } from 'apexcharts';
 import type { IRootState } from '@/store';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -212,7 +214,7 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
                 <div className="rounded-lg bg-[#f1f4ff] px-4 py-3.5 dark:bg-primary/10">
                     <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                            <div className="fleet-profit-figure font-extrabold leading-none tabular-nums text-black dark:text-white-light">{formatCents(metrics.profitability.netProfitCents)}</div>
+                            <div className="fleet-profit-figure font-extrabold leading-none tabular-nums text-black dark:text-white-light">{formatKpiMoney(metrics.profitability.netProfitCents)}</div>
                             <div className="mt-1.5 flex items-center gap-2">
                                 <p className="text-[13px] font-semibold text-[#888ea8]">BCO Net Profit</p>
                                 <span
@@ -283,9 +285,24 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 px-5 py-4">
-                <StatTile label="Total Gross" value={formatCompactMoney(metrics.profitability.totalGrossCents)} tone="text-primary" />
-                <StatTile label="Fuel & Costs" value={formatCompactMoney(metrics.profitability.fuelAndCostCents)} tone="text-warning" />
-                <StatTile label="Net Profit" value={formatCompactMoney(metrics.profitability.netProfitCents)} tone="text-success" />
+                <StatTile
+                    label="Total Gross"
+                    value={formatKpiMoney(metrics.profitability.totalGrossCents)}
+                    tone="text-primary"
+                    note={metrics.profitability.totalGrossEmptyNote}
+                />
+                <StatTile
+                    label={AGENCY_RETENTION_LABEL}
+                    value={formatKpiMoney(metrics.profitability.fuelAndCostCents)}
+                    tone="text-warning"
+                    note="Gross minus BCO net (not fuel purchases)"
+                />
+                <StatTile
+                    label="Net Profit"
+                    value={formatKpiMoney(metrics.profitability.netProfitCents)}
+                    tone="text-success"
+                    note={metrics.profitability.netProfitEmptyNote}
+                />
             </div>
 
             <div className="border-t border-white-light px-5 py-4 dark:border-[#1b2e4b]">
@@ -339,11 +356,12 @@ function WeekBarLabels({ days, revenueDollars }: { days: FleetWeeklyProfitDay[];
     );
 }
 
-function StatTile({ label, value, tone }: { label: string; value: string; tone: string }) {
+function StatTile({ label, value, tone, note }: { label: string; value: string; tone: string; note?: string | null }) {
     return (
         <div className="min-w-0 rounded-md border border-[#e0e6ed] bg-[#f6f8fa] px-1 py-3 text-center dark:border-[#1b2e4b] dark:bg-[#1b2e4b]/40">
             <div className={`truncate text-lg font-extrabold tabular-nums leading-none ${tone}`}>{value}</div>
             <div className="mt-1.5 text-xs font-semibold text-[#888ea8]">{label}</div>
+            {note ? <div className="mt-1 px-1 text-left"><FleetPeriodNote text={note} /></div> : null}
         </div>
     );
 }
