@@ -162,7 +162,7 @@ await captureInAppShell(
         bannerFile: 'pr224-finish-setup-banner-390.png',
         captureWizard: true,
         loadingFile: 'pr224-wizard-loading-390.png',
-        backFile: 'pr224-wizard-back-prefilled-1440.png',
+        backFile: 'pr224-wizard-back-prefilled-390.png',
     },
 );
 

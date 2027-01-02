@@ -95,6 +95,8 @@ const ROUTE_RULES: readonly RouteRule[] = [
     { path: '/api/dev-tools', roles: ['platform_super_admin', 'tenant_owner'] },
     { path: '/settings/dev-tools', roles: ['platform_super_admin', 'tenant_owner'] },
     { path: '/api/onboarding/workspace', roles: ['unassigned'] },
+    { path: '/api/onboarding/draft', roles: ['unassigned'] },
+    { path: '/api/onboarding/complete', roles: ['unassigned'] },
     { path: '/api/setup/checklist', roles: ['platform_super_admin', 'tenant_owner'] },
     { path: '/api/onboarding/truck-setup', roles: ['tenant_owner'] },
     { path: '/api/onboarding/launch', roles: ['unassigned', 'tenant_owner'] },

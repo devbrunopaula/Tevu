@@ -55,6 +55,8 @@ test('unfinished truck details keep user on setup wizard', () => {
 test('unassigned users may access draft onboarding routes before tenant exists', () => {
     assert.equal(decideAccess({ authenticated: true, role: 'unassigned', pathname: '/onboarding/launch', emailVerified: true }).allow, true);
     assert.equal(decideAccess({ authenticated: true, role: 'unassigned', pathname: '/onboarding/setup', emailVerified: true }).allow, true);
+    assert.equal(decideAccess({ authenticated: true, role: 'unassigned', pathname: '/api/onboarding/draft', emailVerified: true }).allow, true);
+    assert.equal(decideAccess({ authenticated: true, role: 'unassigned', pathname: '/api/onboarding/complete', emailVerified: true }).allow, true);
 });
 
 test('deferred tenant architecture is wired in migration and APIs', () => {
