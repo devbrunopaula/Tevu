@@ -3,6 +3,7 @@ import { signedAvatarUrls } from '@/lib/communication/avatars';
 import {
     buildExpenseByRange,
     buildFleetOverviewMetrics,
+    buildRevenueByRange,
     type ComplianceSource,
     type FleetMemberLookup,
     type FleetOverviewMetrics,
@@ -165,10 +166,20 @@ export async function loadFleetOverview(tenantId: string, now = new Date()): Pro
         profileFuelMonthlyDollars: fuelMonthlyDollars,
     });
     const monthExpenses = expenseByRange.month;
+    const revenueByRange = buildRevenueByRange({
+        loads: listed.loads,
+        now,
+        timeZone,
+        weekDef: weekDefinition,
+        fuelPurchases,
+        expenseByRange,
+        weeklyDaysThisWeek: built.profitability.weeklyDaysByRange.this_week,
+    });
 
     const metrics = {
         ...built,
         expenseByRange,
+        revenueByRange,
         fuelMpgSnapshot: buildFuelMpgSnapshot({
             loads: listed.loads,
             purchases: fuelPurchases,

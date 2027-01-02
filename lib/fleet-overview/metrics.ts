@@ -11,8 +11,10 @@ import {
     DEFAULT_TENANT_TIMEZONE,
     fleetDashboardPeriodBounds,
     fleetExpenseRangeBounds,
+    endOfZonedDayUtc,
     priorFleetDashboardPeriodBounds,
     tenantWorkWeekBounds,
+    zonedDayStartUtc,
     zonedWeekday,
     type FleetDashboardPeriod,
     type FleetExpenseRange,
@@ -106,6 +108,13 @@ export type FleetExpenseBreakdown = {
     totalDollars: number;
 };
 
+export type FleetRevenueChartSlice = {
+    categories: string[];
+    incomeDollars: number[];
+    expenseDollars: number[];
+    totalProfitCents: number;
+};
+
 export type FleetStateProfit = {
     code: string;
     avgRpm: number | null;
@@ -161,6 +170,7 @@ export type FleetOverviewMetrics = {
     stateProfits: FleetStateProfit[];
     stateProfitsByPeriod: Record<FleetKpiPeriod, FleetStateProfit[]>;
     expenseByRange: Record<FleetExpenseRange, FleetExpenseBreakdown>;
+    revenueByRange: Record<FleetExpenseRange, FleetRevenueChartSlice>;
     latestLoads: FleetLatestLoadRow[];
     complianceAlerts: FleetComplianceAlert[];
     recentDocuments: FleetDocumentRow[];
@@ -319,6 +329,116 @@ function prorateMonthlyDollars(monthlyDollars: number, bounds: { start: Date; en
     }
     const overlapMs = overlapEnd - overlapStart + 1;
     return Math.round((monthlyDollars * overlapMs) / monthSpan);
+}
+
+function sumGrossDollarsInBounds(loads: readonly DispatchLoad[], bounds: { start: Date; end: Date }): number {
+    return Math.round((sumTotalGrossCents(filterLoadsByInstantBounds(loads, bounds)) ?? 0) / 100);
+}
+
+function sumFuelDollarsInBounds(purchases: readonly FuelPurchaseRecord[], bounds: { start: Date; end: Date }): number {
+    return Math.round(sumDieselAndDefSpendCents(filterPurchasesInBounds(purchases, bounds)) / 100);
+}
+
+export function buildRevenueByRange(input: {
+    loads: readonly DispatchLoad[];
+    now: Date;
+    timeZone: string;
+    weekDef: WeekDefinition;
+    fuelPurchases: readonly FuelPurchaseRecord[];
+    expenseByRange: Record<FleetExpenseRange, FleetExpenseBreakdown>;
+    weeklyDaysThisWeek: FleetWeeklyProfitDay[];
+}): Record<FleetExpenseRange, FleetRevenueChartSlice> {
+    const monthBounds = fleetDashboardPeriodBounds('month', input.now, input.timeZone);
+    const result = {} as Record<FleetExpenseRange, FleetRevenueChartSlice>;
+
+    result.week = (() => {
+        const days = input.weeklyDaysThisWeek;
+        const incomeDollars = days.map((day) => Math.round(day.revenueCents / 100));
+        const expenseDollars = days.map((day) => Math.round(day.fuelAndCostCents / 100));
+        const slice = input.expenseByRange.week;
+        const extraPerDay =
+            days.length > 0 ? Math.round((slice.fixedDollars + slice.variableDollars) / Math.max(days.filter((d) => d.revenueCents > 0 || d.fuelAndCostCents > 0).length, 1)) : 0;
+        const adjustedExp = expenseDollars.map((fuel, idx) => (incomeDollars[idx] > 0 || fuel > 0 ? fuel + extraPerDay : fuel));
+        const sumInc = incomeDollars.reduce((a, b) => a + b, 0);
+        const sumExp = adjustedExp.reduce((a, b) => a + b, 0);
+        return {
+            categories: days.map((d) => d.label),
+            incomeDollars,
+            expenseDollars: adjustedExp,
+            totalProfitCents: (sumInc - sumExp) * 100,
+        };
+    })();
+
+    result.month = (() => {
+        const categories = ['W1', 'W2', 'W3', 'W4', 'W5', 'Now'];
+        const monthMs = monthBounds.end.getTime() - monthBounds.start.getTime() + 1;
+        const chunkMs = Math.max(1, Math.ceil(monthMs / 5));
+        const incomeDollars: number[] = [];
+        const expenseDollars: number[] = [];
+        for (let index = 0; index < 5; index += 1) {
+            const start = new Date(monthBounds.start.getTime() + index * chunkMs);
+            const end = new Date(Math.min(monthBounds.end.getTime(), start.getTime() + chunkMs - 1));
+            const bounds = { start, end };
+            incomeDollars.push(sumGrossDollarsInBounds(input.loads, bounds));
+            expenseDollars.push(sumFuelDollarsInBounds(input.fuelPurchases, bounds));
+        }
+        incomeDollars.push(sumGrossDollarsInBounds(input.loads, monthBounds));
+        expenseDollars.push(input.expenseByRange.month.totalDollars);
+        const sumInc = incomeDollars[5] ?? 0;
+        const sumExp = expenseDollars[5] ?? 0;
+        return { categories, incomeDollars, expenseDollars, totalProfitCents: (sumInc - sumExp) * 100 };
+    })();
+
+    result.quarter = (() => {
+        const bounds = fleetExpenseRangeBounds('quarter', input.now, input.timeZone, input.weekDef);
+        const quarterMs = bounds.end.getTime() - bounds.start.getTime() + 1;
+        const chunkMs = Math.max(1, Math.ceil(quarterMs / 6));
+        const categories = ['P1', 'P2', 'P3', 'P4', 'P5', 'MTD'];
+        const incomeDollars: number[] = [];
+        const expenseDollars: number[] = [];
+        for (let index = 0; index < 5; index += 1) {
+            const start = new Date(bounds.start.getTime() + index * chunkMs);
+            const end = new Date(Math.min(bounds.end.getTime(), start.getTime() + chunkMs - 1));
+            const slice = { start, end };
+            incomeDollars.push(sumGrossDollarsInBounds(input.loads, slice));
+            expenseDollars.push(sumFuelDollarsInBounds(input.fuelPurchases, slice));
+        }
+        incomeDollars.push(sumGrossDollarsInBounds(input.loads, bounds));
+        expenseDollars.push(input.expenseByRange.quarter.totalDollars);
+        const sumInc = incomeDollars[5] ?? 0;
+        const sumExp = expenseDollars[5] ?? 0;
+        return { categories, incomeDollars, expenseDollars, totalProfitCents: (sumInc - sumExp) * 100 };
+    })();
+
+    result.ytd = (() => {
+        const ytdBounds = fleetDashboardPeriodBounds('ytd', input.now, input.timeZone);
+        const ymd = zonedYmd(input.now, input.timeZone);
+        const monthCount = ymd.month;
+        const categories = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].slice(0, Math.max(monthCount, 1));
+        const incomeDollars: number[] = [];
+        const expenseDollars: number[] = [];
+        for (let month = 1; month <= categories.length; month += 1) {
+            const start = zonedDayStartUtc(ymd.year, month, 1, input.timeZone);
+            const lastDay = new Date(Date.UTC(ymd.year, month, 0)).getUTCDate();
+            const end = endOfZonedDayUtc(zonedDayStartUtc(ymd.year, month, lastDay, input.timeZone), input.timeZone);
+            const sliceBounds = {
+                start,
+                end: new Date(Math.min(end.getTime(), ytdBounds.end.getTime())),
+            };
+            if (sliceBounds.end.getTime() < sliceBounds.start.getTime()) {
+                incomeDollars.push(0);
+                expenseDollars.push(0);
+                continue;
+            }
+            incomeDollars.push(sumGrossDollarsInBounds(input.loads, sliceBounds));
+            expenseDollars.push(sumFuelDollarsInBounds(input.fuelPurchases, sliceBounds));
+        }
+        const sumInc = incomeDollars.reduce((a, b) => a + b, 0);
+        const sumExp = input.expenseByRange.ytd.totalDollars;
+        return { categories, incomeDollars, expenseDollars, totalProfitCents: (sumInc - sumExp) * 100 };
+    })();
+
+    return result;
 }
 
 export function buildExpenseByRange(input: {
@@ -873,6 +993,15 @@ export function buildFleetOverviewMetrics(input: {
         variableMonthlyDollars: 0,
         profileFuelMonthlyDollars: 0,
     });
+    const revenueByRange = buildRevenueByRange({
+        loads,
+        now,
+        timeZone,
+        weekDef,
+        fuelPurchases,
+        expenseByRange,
+        weeklyDaysThisWeek,
+    });
 
     return {
         trucksInRoute: kpiByPeriod.ytd.trucksInRoute,
@@ -908,6 +1037,7 @@ export function buildFleetOverviewMetrics(input: {
         stateProfits: stateProfitsByPeriod.ytd,
         stateProfitsByPeriod,
         expenseByRange,
+        revenueByRange,
         latestLoads: buildLatestLoadRows(loads, input.members, input.truckUnitLabel),
         complianceAlerts: buildComplianceAlerts(input.compliance, now),
         recentDocuments: buildRecentDocuments(loads),

@@ -174,7 +174,17 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
     );
     const options = useMemo(() => weeklyChartOptions(days, isDark), [days, isDark]);
     const yoyData = useMemo(() => {
-        const base = Math.max(4000, Math.round((metrics.profitability.netProfitCents ?? 0) / 100));
+        const base = Math.round((metrics.profitability.netProfitCents ?? 0) / 100);
+        if (base <= 0) {
+            const zeros = [0, 0, 0, 0, 0, 0, 0, 0];
+            return {
+                series: [
+                    { name: `${new Date().getFullYear()}`, data: zeros },
+                    { name: `${new Date().getFullYear() - 1}`, data: zeros },
+                ],
+                deltaPct: 0,
+            };
+        }
         const currentYear = [0.68, 0.74, 0.82, 0.78, 0.91, 0.96, 1.04, 1.12].map((w) => Math.round(base * w));
         const lastYear = [0.72, 0.79, 0.76, 0.83, 0.81, 0.86, 0.89, 0.94].map((w) => Math.round(base * w));
         const currSum = currentYear.reduce((a, b) => a + b, 0);

@@ -158,7 +158,22 @@ export function FleetChartSlot({
             </div>
         );
     }
-    if (emptyLabel && (!series || (Array.isArray(series) && series.every((entry) => (Array.isArray(entry) ? entry.length === 0 : !entry))))) {
+    const seriesHasValues =
+        Array.isArray(series) &&
+        series.some((entry) => {
+            if (typeof entry === 'number') {
+                return entry > 0;
+            }
+            if (Array.isArray(entry)) {
+                return entry.some((value) => value > 0);
+            }
+            if (entry && typeof entry === 'object' && 'data' in entry && Array.isArray((entry as { data: unknown }).data)) {
+                return ((entry as { data: number[] }).data ?? []).some((value) => value > 0);
+            }
+            return false;
+        });
+
+    if (emptyLabel && !seriesHasValues) {
         return (
             <div ref={slotRef} className="fleet-chart-slot flex min-w-0 w-full max-w-full items-center justify-center overflow-hidden text-xs text-white-dark" style={{ minHeight: height }}>
                 {emptyLabel}

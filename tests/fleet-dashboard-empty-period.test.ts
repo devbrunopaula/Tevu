@@ -1,31 +1,42 @@
 import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { Provider } from 'react-redux';
-import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime.js';
-import ComponentsDashboardFleetOverview from '../components/dashboard/components-dashboard-fleet-overview';
 import { formatKpiMoney } from '../lib/fleet-overview/empty-period';
-import { buildFleetOverviewMetrics, buildStateProfits, fleetKpiSnapshot, FUEL_COST_KPI_LABEL, routeStateCodesForLoad } from '../lib/fleet-overview/metrics';
+import { buildFleetOverviewMetrics, buildStateProfits, fleetKpiSnapshot, FUEL_COST_KPI_LABEL, routeStateCodesForLoad, type FleetOverviewMetrics } from '../lib/fleet-overview/metrics';
 import { referenceSnapshotBenchmark } from '../lib/fuel/national-diesel-snapshot';
 import { buildFuelMpgSnapshot } from '../lib/fuel/snapshot';
 import { sumDieselAndDefSpendCents } from '../lib/fuel/calculations';
 import type { FuelPurchaseRecord } from '../lib/fuel/types';
 import type { DispatchLoad } from '../lib/loads/dispatch';
 import { fleetDashboardPeriodBounds, instantInBounds } from '../lib/time/tenant-timezone';
-import store from '../store';
 
 const root = process.cwd();
-const router = {
-    back() {},
-    forward() {},
-    refresh() {},
-    push() {},
-    replace() {},
-    prefetch() {},
-};
+
+function serializeMetrics(metrics: FleetOverviewMetrics): string {
+    return JSON.stringify(metrics, (_key, value) => (value instanceof Date ? value.toISOString() : value));
+}
+
+function ensureDashboardMountBundle(): string {
+    const outFile = path.join(root, '.tmp/dashboard-mount.js');
+    mkdirSync(path.dirname(outFile), { recursive: true });
+    execSync(
+        `npx esbuild tests/dashboard-screenshot-mount.tsx --bundle --outfile=${outFile} --platform=browser --format=iife --loader:.tsx=tsx --loader:.ts=tsx --jsx=automatic --alias:@=${root} --banner:js="globalThis.process=globalThis.process||{env:{NODE_ENV:'production',NEXT_RUNTIME:'nodejs'}};" --log-level=warning`,
+        { cwd: root },
+    );
+    return outFile;
+}
+
+function writeHydratedDashboardHtml(metrics: FleetOverviewMetrics, htmlPath: string, cssInline: string, mountBundlePath: string) {
+    const mountName = 'dashboard-mount.js';
+    writeFileSync(path.join(path.dirname(htmlPath), mountName), readFileSync(mountBundlePath));
+    const metricsJson = serializeMetrics(metrics).replace(/</g, '\\u003c');
+    writeFileSync(
+        htmlPath,
+        `<!DOCTYPE html><html class="dark"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><style>${cssInline}</style></head><body class="dark"><div id="root"></div><script>globalThis.process=globalThis.process||{env:{NODE_ENV:"production",NEXT_RUNTIME:"nodejs"}};</script><script id="fleet-metrics" type="application/json">${metricsJson}</script><script>window.__FLEET_DASHBOARD_METRICS__=JSON.parse(document.getElementById('fleet-metrics').textContent)</script><script src="${mountName}"></script></body></html>`,
+    );
+}
 
 function purchase(totalCents: number, gallons: number, fuelType: FuelPurchaseRecord['fuelType'], purchasedAt: string): FuelPurchaseRecord {
     return {
@@ -163,7 +174,7 @@ test('playwright: dashboard empty and populated fuel KPI screenshots', async () 
         fuelPurchases: [purchase(258_700, 700, 'diesel', '2026-08-01T12:00:00-04:00')],
     });
     const fuelNote = emptyMetrics.kpiByPeriod.ytd.fuelCost.emptyNote;
-    assert.match(fuelNote ?? '', /2026: \$2\.6K|2026: \$2,587/);
+    assert.match(fuelNote ?? '', /2026: \$2,587/);
     emptyMetrics.fuelMpgSnapshot = buildFuelMpgSnapshot({
         loads: [],
         purchases: [],
@@ -213,19 +224,13 @@ test('playwright: dashboard empty and populated fuel KPI screenshots', async () 
     assert.ok(populatedMetrics.expenseByRange.ytd.fuelDollars >= 893);
     assert.ok(populatedMetrics.profitability.weeklyDays.some((day) => day.revenueCents > 0));
     assert.ok(populatedMetrics.profitability.weeklyDays.some((day) => day.fuelAndCostCents > 0));
+    assert.equal(populatedMetrics.revenueByRange.month.incomeDollars[5], 2290);
+    assert.equal(populatedMetrics.revenueByRange.month.totalProfitCents, 139_600);
 
     const artifactDir = '/opt/cursor/artifacts';
     mkdirSync(artifactDir, { recursive: true });
+    const mountBundle = ensureDashboardMountBundle();
     const { chromium } = await import('playwright');
-
-    const render = (metrics: ReturnType<typeof buildFleetOverviewMetrics>) =>
-        renderToStaticMarkup(
-            createElement(
-                AppRouterContext.Provider,
-                { value: router as never },
-                createElement(Provider, { store: reduxStore() } as never, createElement(ComponentsDashboardFleetOverview, { metrics, showBreadcrumb: false })),
-            ),
-        );
 
     const browser = await chromium.launch();
     try {
@@ -237,13 +242,13 @@ test('playwright: dashboard empty and populated fuel KPI screenshots', async () 
         ] as const) {
             const htmlPath = path.join(root, `.tmp/${name}.html`);
             mkdirSync(path.dirname(htmlPath), { recursive: true });
-            writeFileSync(
-                htmlPath,
-                `<!DOCTYPE html><html class="dark"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><style>${cssInline}</style></head><body class="dark">${render(metrics)}</body></html>`,
-            );
+            writeHydratedDashboardHtml(metrics, htmlPath, cssInline, mountBundle);
             const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 820 }, colorScheme: 'dark' });
-            await page.goto(`file://${htmlPath}`, { waitUntil: 'domcontentloaded', timeout: 15000 });
-            await page.waitForTimeout(800);
+            await page.goto(`file://${htmlPath}`, { waitUntil: 'load', timeout: 60_000 });
+            await page.waitForSelector('.fleet-overview', { timeout: 30_000 });
+            const minCharts = name.includes('populated') ? 4 : 1;
+            await page.waitForFunction((min) => document.querySelectorAll('.apexcharts-svg').length >= min, minCharts, { timeout: 60_000 });
+            await page.waitForTimeout(600);
             await page.screenshot({ path: path.join(artifactDir, `${name}.png`), fullPage: false });
             await page.close();
         }

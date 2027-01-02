@@ -148,19 +148,22 @@ export default function FleetStatistics({ metrics }: { metrics: FleetOverviewMet
                 />
             </div>
             <div className="flex flex-1 flex-col items-center justify-center">
-                <div className="w-full max-w-[230px]">
-                    <FleetChartSlot
-                        ready={ready}
-                        type="donut"
-                        height={205}
-                        series={series}
-                        options={buildDonutOptions(isDark, totalDollars, activeOption.centerLabel)}
-                        chartKey={`cost-donut-${range}-${isDark ? 'dark' : 'light'}-${series.join('-')}`}
-                    />
-                </div>
-                {!hasValues ? (
-                    <p className="mt-2 text-center text-[11px] font-semibold text-[#888ea8]">No expenses recorded for this period</p>
-                ) : null}
+                {hasValues ? (
+                    <div className="w-full max-w-[230px]">
+                        <FleetChartSlot
+                            ready={ready}
+                            type="donut"
+                            height={205}
+                            series={series}
+                            options={buildDonutOptions(isDark, totalDollars, activeOption.centerLabel)}
+                            chartKey={`cost-donut-${range}-${isDark ? 'dark' : 'light'}-${series.join('-')}`}
+                        />
+                    </div>
+                ) : (
+                    <div className="grid min-h-[205px] w-full max-w-[230px] place-content-center text-center text-xs font-semibold text-[#888ea8]">
+                        No expenses recorded for this period
+                    </div>
+                )}
                 <div className="mt-2 grid w-full grid-cols-3 gap-2 border-t border-[#e0e6ed] pt-3 text-center text-xs dark:border-[#1b2e4b]">
                     <div>
                         <div className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold text-[#64748b] dark:text-[#888ea8]">
