@@ -87,6 +87,12 @@ export default function ErrorLogTable({
                     <option value="edge">Edge</option>
                 </select>
             </div>
+            {grouped.length === 0 ? (
+                <div className="panel py-4 text-sm text-white-dark">
+                    <div>No errors recorded.</div>
+                    <div className="mt-1 text-xs">Errors appear here automatically. Customers see an Error ID on the error page.</div>
+                </div>
+            ) : (
             <div className="panel overflow-x-auto">
                 <table className="w-full text-sm">
                     <thead>
@@ -100,15 +106,7 @@ export default function ErrorLogTable({
                         </tr>
                     </thead>
                     <tbody>
-                        {grouped.length === 0 ? (
-                            <tr>
-                                <td colSpan={6} className="py-4 text-white-dark">
-                                    <div>No errors recorded.</div>
-                                    <div className="mt-1 text-xs">Errors appear here automatically. Customers see an Error ID on the error page.</div>
-                                </td>
-                            </tr>
-                        ) : (
-                            grouped.map(([fingerprint, items]) => {
+                            {grouped.map(([fingerprint, items]) => {
                                 const tenants = new Set(items.map((item) => String(item.tenant_id ?? '')));
                                 return (
                                     <tr key={fingerprint} className="border-t border-[#e0e6ed] align-top">
@@ -157,11 +155,11 @@ export default function ErrorLogTable({
                                         </td>
                                     </tr>
                                 );
-                            })
-                        )}
+                            })}
                     </tbody>
                 </table>
             </div>
+            )}
         </div>
     );
 }
