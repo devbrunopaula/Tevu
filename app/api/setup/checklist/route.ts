@@ -1,4 +1,9 @@
-import { firstPendingChecklistHref, humanizePendingItems, SETUP_CHECKLIST_ITEMS } from '@/lib/onboarding/checklist';
+import {
+    firstPendingChecklistHref,
+    humanizePendingItems,
+    orderedPendingChecklistSteps,
+    SETUP_CHECKLIST_ITEMS,
+} from '@/lib/onboarding/checklist';
 import { getAccessContext, requireVerifiedEmailApi } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
@@ -29,14 +34,20 @@ export async function GET() {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    const pendingKeys = (rows ?? [])
-        .filter((row) => row.status === 'pending' && SETUP_CHECKLIST_ITEMS.includes(row.item as (typeof SETUP_CHECKLIST_ITEMS)[number]))
-        .map((row) => row.item as string);
+    const checklistRows = (rows ?? []).filter((row) =>
+        SETUP_CHECKLIST_ITEMS.includes(row.item as (typeof SETUP_CHECKLIST_ITEMS)[number]),
+    );
+    const pendingKeys = checklistRows.filter((row) => row.status === 'pending').map((row) => row.item as string);
+    const completedCount = checklistRows.filter((row) => row.status === 'done').length;
+    const totalCount = SETUP_CHECKLIST_ITEMS.length;
 
     const hasPending = pendingKeys.length > 0;
     if (!hasPending) {
         return NextResponse.json({
             pending: [],
+            completedCount,
+            totalCount,
+            pendingSteps: [],
             showBanner: false,
             showSetupDot: false,
             ctaHref: null,
@@ -56,6 +67,9 @@ export async function GET() {
     return NextResponse.json({
         pending: pendingKeys,
         pendingLabels: humanizePendingItems(pendingKeys),
+        pendingSteps: orderedPendingChecklistSteps(pendingKeys),
+        completedCount,
+        totalCount,
         showBanner,
         showSetupDot: true,
         ctaHref: firstPendingChecklistHref(pendingKeys),

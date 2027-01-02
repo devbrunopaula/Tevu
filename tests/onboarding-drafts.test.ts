@@ -58,7 +58,7 @@ test('unassigned users may access draft onboarding routes before tenant exists',
 });
 
 test('deferred tenant architecture is wired in migration and APIs', () => {
-    const migration = read('supabase/migrations/20280101183000_onboarding_drafts_deferred_tenant.sql');
+    const migration = read('supabase/migrations/20270103130000_onboarding_drafts_deferred_tenant.sql');
     assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.onboarding_drafts/);
     assert.match(migration, /complete_onboarding_from_draft/);
     assert.match(migration, /admin_incomplete_signups/);

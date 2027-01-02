@@ -35,3 +35,17 @@ export function firstPendingChecklistHref(pendingItems: readonly string[]): stri
     const first = ordered[0];
     return first ? setupChecklistItemHref(first) : '/?setup=checklist';
 }
+
+export type SetupChecklistStepLink = {
+    item: SetupChecklistItem;
+    label: string;
+    href: string;
+};
+
+export function orderedPendingChecklistSteps(pendingItems: readonly string[]): SetupChecklistStepLink[] {
+    return SETUP_CHECKLIST_ITEMS.filter((item) => pendingItems.includes(item)).map((item) => ({
+        item,
+        label: SETUP_CHECKLIST_LABELS[item],
+        href: setupChecklistItemHref(item),
+    }));
+}
