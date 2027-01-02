@@ -19,7 +19,7 @@ CREATE POLICY activity_log_tenant_member_select
   ON public.activity_log
   FOR SELECT
   TO authenticated
-  USING (public.has_tenant_access(tenant_id));
+  USING (public.has_tenant_role(tenant_id, ARRAY['tenant_owner', 'dispatcher', 'driver']::text[]));
 
 GRANT SELECT ON public.activity_log TO authenticated;
 
@@ -49,7 +49,7 @@ CREATE POLICY setup_checklist_tenant_member_select
   ON public.setup_checklist
   FOR SELECT
   TO authenticated
-  USING (public.has_tenant_access(tenant_id));
+  USING (public.has_tenant_role(tenant_id, ARRAY['tenant_owner', 'dispatcher', 'driver']::text[]));
 
 CREATE POLICY setup_checklist_owner_update
   ON public.setup_checklist
