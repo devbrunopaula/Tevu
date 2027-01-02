@@ -1,7 +1,5 @@
--- Add billing:read to api_keys without dropping scopes added by other migrations.
--- Later files on this branch, and open PRs, still rewrite api_keys_scopes_check.
--- This file runs after those known timestamps and unions billing:read into
--- whatever the current constraint already allows. Apply on Dev only.
+-- Add billing:read to api_keys without dropping scopes already allowed.
+-- The union is idempotent. Apply on Dev only.
 
 DO $$
 DECLARE

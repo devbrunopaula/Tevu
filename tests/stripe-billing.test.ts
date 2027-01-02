@@ -533,8 +533,8 @@ test('billing scope migration keeps scopes already allowed on api keys', async (
             );
             INSERT INTO public.api_keys (id, scopes) VALUES (1, ARRAY['contacts:write']);
         `);
-        await db.exec(readSql('supabase/migrations/20280102120000_api_keys_add_billing_read_scope.sql'));
-        await db.exec(readSql('supabase/migrations/20280102120000_api_keys_add_billing_read_scope.sql'));
+        await db.exec(readSql('supabase/migrations/20270102181000_api_keys_add_billing_read_scope.sql'));
+        await db.exec(readSql('supabase/migrations/20270102181000_api_keys_add_billing_read_scope.sql'));
 
         const definition = await db.query<{ def: string }>(
             "SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'api_keys_scopes_check'",
