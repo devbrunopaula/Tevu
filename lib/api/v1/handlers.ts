@@ -11,6 +11,7 @@ import { tiersFromCostProfile } from '@/lib/profit-map/tiers';
 import type { ApiV1Store } from '@/lib/api/v1/store';
 import type { ApiScope, DocType, DocumentRecord } from '@/lib/api/v1/types';
 import { newId } from '@/lib/api/v1/keys';
+import { recordApiKeyActivity } from '@/lib/activity/tenant';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -105,6 +106,17 @@ export async function handleCreateLoad(request: Request, store: ApiV1Store, now 
         if (record.tenantId !== auth.tenantId) {
             return notFound();
         }
+        await recordApiKeyActivity({
+            tenantId: auth.tenantId,
+            keyId: auth.key.id,
+            keyName: auth.key.name,
+            area: 'loads',
+            action: 'load.created',
+            summary: `API key created load ${record.loadNumber || record.id}`,
+            entityType: 'load',
+            entityId: record.id,
+            after: { load_number: record.loadNumber, status: record.status },
+        });
         return Response.json({ data: toPublicLoad(record) }, { status: 201 });
     });
 }
@@ -139,6 +151,17 @@ export async function handlePatchLoad(request: Request, store: ApiV1Store, id: s
         if (!record) {
             return notFound();
         }
+        await recordApiKeyActivity({
+            tenantId: auth.tenantId,
+            keyId: auth.key.id,
+            keyName: auth.key.name,
+            area: 'loads',
+            action: parsed.data.status ? 'load.status_changed' : 'load.updated',
+            summary: parsed.data.status ? `API key updated load status to ${record.status}` : `API key updated load ${record.loadNumber || record.id}`,
+            entityType: 'load',
+            entityId: record.id,
+            after: { load_number: record.loadNumber, status: record.status },
+        });
         return Response.json({ data: toPublicLoad(record) });
     });
 }

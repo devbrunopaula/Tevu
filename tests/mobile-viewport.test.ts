@@ -49,7 +49,7 @@ test('profile tabs scroll in a width-constrained row and keep every label intact
     assert.doesNotMatch(source, /overflow-y-auto/);
     assert.match(read('app/(defaults)/users/profile/page.tsx'), /min-w-0 max-w-full/);
 
-    for (const key of ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_security']) {
+    for (const key of ['account_tab_personal', 'account_tab_company', 'account_tab_payment_details', 'account_tab_subscription', 'account_tab_preferences', 'account_tab_audit_log', 'account_tab_security']) {
         assert.match(source, new RegExp(`'${key}'`));
     }
     assert.match(source, /IconBriefcase/);

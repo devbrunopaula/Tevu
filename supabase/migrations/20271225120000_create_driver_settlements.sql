@@ -333,11 +333,25 @@ $$;
 -- Public API scopes
 -- ---------------------------------------------------------------------------
 
+-- Add scopes through public.api_scopes when that table exists.
+-- Never recreate api_keys_scopes_check once the lookup table is present.
 DO $$
 DECLARE
   constraint_name text;
 BEGIN
+  IF to_regclass('public.api_scopes') IS NOT NULL THEN
+    INSERT INTO public.api_scopes (scope)
+    VALUES
+    ('settlements:read'),
+    ('settlements:write')
+    ON CONFLICT (scope) DO NOTHING;
+  END IF;
+
   IF to_regclass('public.api_keys') IS NULL THEN
+    RETURN;
+  END IF;
+
+  IF to_regclass('public.api_scopes') IS NULL THEN
     RETURN;
   END IF;
 
@@ -353,20 +367,6 @@ BEGIN
   IF constraint_name IS NOT NULL THEN
     EXECUTE format('ALTER TABLE public.api_keys DROP CONSTRAINT %I', constraint_name);
   END IF;
-
-  ALTER TABLE public.api_keys
-    ADD CONSTRAINT api_keys_scopes_check CHECK (
-      cardinality(scopes) BETWEEN 1 AND 8
-      AND scopes <@ ARRAY[
-        'loads:read',
-        'loads:write',
-        'documents:read',
-        'documents:write',
-        'costs:read',
-        'costs:write',
-        'settlements:read',
-        'settlements:write'
-      ]::text[]
-    );
 END
 $$;
+

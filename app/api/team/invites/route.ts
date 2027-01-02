@@ -1,5 +1,6 @@
 import { inviteRoleToMembershipRole, INVITE_UI_ROLES, type InviteUiRole } from '@/lib/onboarding/invite-roles';
 import { requireVerifiedEmailApi } from '@/lib/auth/session';
+import { recordTenantActivity } from '@/lib/activity/tenant';
 import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
@@ -57,6 +58,15 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Could not send the invite.' }, { status: 500 });
         }
         void membershipRole;
+        await recordTenantActivity({
+            tenantId,
+            area: 'users',
+            action: 'user.invited',
+            summary: `Invited ${email} as ${role}`,
+            entityType: 'invite',
+            entityId: (inserted.data as { id: string } | null)?.id ?? null,
+            after: { email, role },
+        });
         return NextResponse.json({ ok: true });
     }
 
@@ -75,6 +85,14 @@ export async function POST(request: Request) {
         if (inserted.error || !inserted.data) {
             return NextResponse.json({ error: 'Could not create a link.' }, { status: 500 });
         }
+        await recordTenantActivity({
+            tenantId,
+            area: 'users',
+            action: 'user.invited',
+            summary: `Created an invite link for ${role}`,
+            entityType: 'invite',
+            after: { role, mode: 'link' },
+        });
         const token = (inserted.data as { invite_token: string }).invite_token;
         const origin = new URL(request.url).origin;
         return NextResponse.json({ link: `${origin}/auth/signup?invite=${encodeURIComponent(token)}` });

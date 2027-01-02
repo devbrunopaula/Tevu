@@ -9,6 +9,8 @@ export type LoadedAccount = {
     name: string;
     email: string;
     tenant: { id: string; name: string; slug: string } | null;
+    /** True when the chosen workspace is waiting for platform approval. */
+    pendingApproval?: boolean;
     theme: ThemePreference | null;
     avatarPath: string | null;
     hideLeftNav: boolean;
@@ -84,7 +86,7 @@ function savedTheme(profile: ProfileRow | null): ThemePreference | null {
 }
 
 export async function loadAccount(supabase: SupabaseClient, user: User): Promise<LoadedAccount> {
-    const [profileResult, membershipResult] = await Promise.all([
+    const [profileResult, membershipResult, staffResult] = await Promise.all([
         supabase
             .from('user_profiles')
             .select(
@@ -93,6 +95,7 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
             .eq('id', user.id)
             .maybeSingle(),
         supabase.from('tenant_memberships').select('tenant_id, role, status').eq('user_id', user.id).eq('status', 'active'),
+        supabase.from('platform_staff').select('role, status').eq('user_id', user.id).maybeSingle(),
     ]);
 
     if (profileResult.error) {
@@ -102,7 +105,8 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
     const profile = (profileResult.data as ProfileRow | null) ?? null;
     const email = profile?.email?.trim() || user.email?.trim() || 'Signed in';
 
-    if (profile?.is_platform_super_admin) {
+    const staff = staffResult.error ? null : ((staffResult.data as { role?: string; status?: string } | null) ?? null);
+    if (profile?.is_platform_super_admin || (staff?.status === 'active' && staff.role)) {
         return {
             role: resolveRoleTier({ isPlatformSuperAdmin: true, activeRoles: [] }),
             name: displayName(user, profile, email),
@@ -146,8 +150,19 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
         };
     }
 
-    const tenantResult = await supabase.from('tenants').select('id, name, slug').eq('id', chosen.tenantId).maybeSingle();
-    const tenant = (tenantResult.data as TenantRow | null) ?? null;
+    const tenantResult = await supabase.from('tenants').select('id, name, slug, status').eq('id', chosen.tenantId).maybeSingle();
+    const tenant = (tenantResult.data as (TenantRow & { status?: string }) | null) ?? null;
+    if (tenant?.status === 'deactivated' || tenant?.status === 'suspended' || tenant?.status === 'canceled' || tenant?.status === 'pending') {
+        return {
+            role: 'unassigned',
+            name: displayName(user, profile, email),
+            email,
+            tenant: null,
+            pendingApproval: tenant.status === 'pending',
+            theme: savedTheme(profile),
+            ...profileShell(user.id, profile),
+        };
+    }
 
     return {
         role,

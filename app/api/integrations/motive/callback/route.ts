@@ -5,6 +5,7 @@ import { readMotiveConfig, readMotiveScopes } from '@/lib/integrations/motive/co
 import { fetchMotiveCompany } from '@/lib/integrations/motive/sync';
 import { verifyMotiveOAuthState } from '@/lib/integrations/oauth-state';
 import { marketplaceActorFromSession } from '@/lib/integrations/session';
+import { recordTenantActivity } from '@/lib/activity/tenant';
 import { upsertMotiveConnection } from '@/lib/integrations/store';
 
 export const dynamic = 'force-dynamic';
@@ -62,6 +63,15 @@ export async function GET(request: Request) {
             scopes,
             companyId: company.id,
             companyName: company.name,
+        });
+        await recordTenantActivity({
+            tenantId: session.actor.tenantId,
+            area: 'integrations',
+            action: 'integration.connected',
+            summary: 'Connected Motive',
+            entityType: 'integration',
+            target: 'Motive',
+            after: { integration: 'motive', company: company.name },
         });
         return detailRedirect(request, { connected: '1' });
     } catch (caught) {
