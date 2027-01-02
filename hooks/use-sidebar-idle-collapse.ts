@@ -13,6 +13,7 @@ import {
     type SidebarIdleState,
 } from '@/lib/navigation/sidebar-idle';
 import { shouldCollapseSidebarFromMainContentTap } from '@/lib/navigation/sidebar-main-content-tap';
+import { isEventInsideSidebarNav } from '@/lib/navigation/sidebar-nav-scroll';
 import { shouldAllowSidebarHoverExpand, shouldCollapseSidebarOnPageScroll } from '@/lib/navigation/sidebar-scroll-collapse';
 import {
     readSidebarViewport,
@@ -290,6 +291,8 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
                     sidebarExpanded: sidebarOpen,
                     manualPinnedCollapsed: manualPinnedCollapsedRef.current,
                     eventType: event.type,
+                    eventTarget: event.target,
+                    isInsideSidebarNav: isEventInsideSidebarNav,
                 })
             ) {
                 return;

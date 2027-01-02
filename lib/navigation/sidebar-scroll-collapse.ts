@@ -13,8 +13,14 @@ export function shouldCollapseSidebarOnPageScroll(options: {
     sidebarExpanded: boolean;
     manualPinnedCollapsed: boolean;
     eventType: string;
+    eventTarget?: EventTarget | null;
+    isInsideSidebarNav?: (target: EventTarget | null) => boolean;
 }): boolean {
     if (!options.autoCloseEnabled || !options.sidebarExpanded) {
+        return false;
+    }
+    const insideSidebar = options.isInsideSidebarNav?.(options.eventTarget ?? null) ?? false;
+    if (insideSidebar) {
         return false;
     }
     return isSidebarScrollCollapseEvent(options.eventType);
