@@ -447,7 +447,7 @@ test('RLS isolates contacts, notes, conversations, and load links between compan
         await db.exec(read('supabase/migrations/20261218043000_create_user_access.sql'));
         await db.exec(read('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
         await db.exec(read('supabase/migrations/20270102120000_create_contacts.sql'));
-        await db.exec(read('supabase/migrations/20270207120000_contacts_delete_and_load_contact_fk.sql'));
+        await db.exec(read('supabase/migrations/20270102130000_contacts_delete_and_load_contact_fk.sql'));
         await db.exec(read('supabase/tests/rls_contacts.sql'));
 
         const contacts = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.contacts');
@@ -471,7 +471,7 @@ test('deleting a contact nulls the load FK but keeps the load row and snapshot',
         await db.exec(read('supabase/migrations/20261218043000_create_user_access.sql'));
         await db.exec(read('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
         await db.exec(read('supabase/migrations/20270102120000_create_contacts.sql'));
-        await db.exec(read('supabase/migrations/20270207120000_contacts_delete_and_load_contact_fk.sql'));
+        await db.exec(read('supabase/migrations/20270102130000_contacts_delete_and_load_contact_fk.sql'));
 
         await db.exec(`
             INSERT INTO auth.users (id, email) VALUES ('00000000-0000-4000-8000-0000000000a1', 'owner-a@dashve.test');
@@ -581,6 +581,11 @@ test('public contacts API delete is tenant scoped and requires contacts:write', 
     assert.match(read('lib/api/v1/openapi-paths.ts'), /\/contacts\/\{id\}/);
     assert.equal((openApiDocument.paths['/contacts/{id}'].delete as { 'x-status'?: string })['x-status'], 'live');
     assert.match(read('lib/app-version.ts'), /1\.8\.1/);
+    const migration = read('supabase/migrations/20270102130000_contacts_delete_and_load_contact_fk.sql');
+    assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.api_scopes/);
+    assert.match(migration, /validate_api_key_scopes/);
+    assert.match(migration, /contacts:write/);
+    assert.doesNotMatch(migration, /cardinality\(scopes\) BETWEEN 1 AND 19/);
 });
 
 test('playwright: delete contact modal at desktop and 390px', async () => {
