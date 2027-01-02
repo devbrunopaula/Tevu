@@ -61,7 +61,7 @@ const owner: AccountSummary = {
     name: 'Ada Owner',
     email: 'ada@tevu.app',
     role: 'tenant_owner',
-    roleLabel: 'BCO Tenant Owner',
+    roleLabel: 'Account Owner',
     avatarUrl: null,
 };
 
@@ -580,11 +580,12 @@ test('public contacts API delete is tenant scoped and requires contacts:write', 
     assert.match(read('lib/api/v1/docs-content.ts'), /contact\.deleted/);
     assert.match(read('lib/api/v1/openapi-paths.ts'), /\/contacts\/\{id\}/);
     assert.equal((openApiDocument.paths['/contacts/{id}'].delete as { 'x-status'?: string })['x-status'], 'live');
-    assert.match(read('lib/app-version.ts'), /1\.8\.3/);
+    assert.match(read('lib/app-version.ts'), /1\.11\.2/);
     const migration = read('supabase/migrations/20270103170000_contacts_delete_and_load_contact_fk.sql');
+    assert.match(migration, /20270103192000_tenant_audit_log/);
     assert.match(migration, /CREATE TABLE IF NOT EXISTS public\.api_scopes/);
-    assert.match(migration, /validate_api_key_scopes/);
     assert.match(migration, /contacts:write/);
+    assert.doesNotMatch(migration, /validate_api_key_scopes/);
     assert.doesNotMatch(migration, /cardinality\(scopes\) BETWEEN 1 AND 19/);
 });
 

@@ -5,7 +5,9 @@ import { loadAccountProfile } from '@/lib/account/load-profile';
 import { wantsGeneralEdit } from '@/lib/account/profile-card';
 import { billingReturnNotice, firstQueryValue, resolveAccountSettingsTab } from '@/lib/billing/subscription';
 import { loadTenantSubscription } from '@/lib/billing/load-subscription';
+import { DEFAULT_TENANT_TIMEZONE, resolveTimeZone } from '@/lib/activity/format';
 import { requireAccess } from '@/lib/auth/session';
+import { createClient } from '@/lib/supabase/server';
 import { getTranslation } from '@/i18n';
 import { Metadata } from 'next';
 import React from 'react';
@@ -34,6 +36,11 @@ const AccountSettingsPage = async ({
         }),
         canManageBilling ? loadTenantSubscription(access.tenant?.id ?? null) : Promise.resolve(undefined),
     ]);
+    let tenantTimeZone = DEFAULT_TENANT_TIMEZONE;
+    if (access.tenant?.id) {
+        const { data } = await createClient().from('tenants').select('timezone').eq('id', access.tenant.id).maybeSingle();
+        tenantTimeZone = resolveTimeZone((data as { timezone?: string | null } | null)?.timezone);
+    }
 
     return (
         <div className="min-w-0 max-w-full">
@@ -42,6 +49,8 @@ const AccountSettingsPage = async ({
                 account={access.account}
                 profile={profile}
                 tenantId={access.tenant?.id ?? null}
+                tenantName={access.tenant?.name ?? null}
+                tenantTimeZone={tenantTimeZone}
                 initialTab={resolveAccountSettingsTab(tab, access.account.role)}
                 initialEditing={!tab || wantsGeneralEdit(searchParams?.edit)}
                 subscription={subscription}

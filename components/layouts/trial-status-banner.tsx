@@ -18,7 +18,7 @@ export function trialBannerCopy(trial: TrialBannerModel, _placement?: 'pill' | '
         return t('trial_banner_free');
     }
     if (days === 0) {
-        return t('trial_banner_free_status', { status: t('trial_ends_today') });
+        return 'Trial ended · Upgrade to keep editing';
     }
     const status = days === 1 ? t('trial_day_left') : t('trial_days_left', { count: days });
     return t('trial_banner_free_status', { status });

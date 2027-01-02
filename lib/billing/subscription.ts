@@ -12,7 +12,7 @@ export const SUBSCRIPTION_PLAN_TIERS = ['solo', 'fleet', 'enterprise'] as const;
 
 export type SubscriptionPlanTier = (typeof SUBSCRIPTION_PLAN_TIERS)[number];
 
-export const ACCOUNT_SETTINGS_TABS = ['personal', 'company', 'payment-details', 'subscription', 'preferences', 'security'] as const;
+export const ACCOUNT_SETTINGS_TABS = ['personal', 'company', 'payment-details', 'subscription', 'preferences', 'audit-log', 'security'] as const;
 
 export type AccountSettingsTabId = (typeof ACCOUNT_SETTINGS_TABS)[number];
 
@@ -202,6 +202,9 @@ export function visibleAccountSettingsTabs(role: AppRole): AccountSettingsTabId[
         }
         if (tab === 'company') {
             return company;
+        }
+        if (tab === 'audit-log') {
+            return role === 'tenant_owner' || role === 'dispatcher' || role === 'platform_super_admin';
         }
         return true;
     });

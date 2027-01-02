@@ -4,6 +4,7 @@ import IconLock from '@/components/icon/icon-lock';
 import IconPencil from '@/components/icon/icon-pencil';
 import IconX from '@/components/icon/icon-x';
 import { AccountSettingsTabBar } from '@/components/users/account-settings/account-settings-tab-bar';
+import { AuditLogPanel } from '@/components/users/account-settings/audit-log-panel';
 import { CompanyTabPanel } from '@/components/users/account-settings/company-tab-panel';
 import AvatarEditor from '@/components/users/account-settings/avatar-editor';
 import { PushNotificationControl } from '@/components/push/push-notification-control';
@@ -15,6 +16,7 @@ import { canSeeCompanySettings } from '@/lib/account/company-settings';
 import { fetchCompanyTruckSetup, shouldPreloadCompanySettings, type CompanySettingsPreloadState } from '@/lib/account/company-truck-setup-client';
 import { accountDataExport, canSeePaymentDetails, formatProfilePhone, languageLabel, PROFILE_COUNTRIES, PROFILE_LANGUAGES, type AccountProfile, type PreferenceSettings } from '@/lib/account/settings';
 import { saveAccountPreferences, saveAccountProfile } from '@/lib/account/client-settings';
+import { recordSettingsActivityAction } from '@/lib/activity/record-settings';
 import { toast } from '@/lib/ui/toast';
 import { useSyncedAvatarUrl } from '@/lib/account/use-avatar-sync';
 import { goToSavedProfile, profileCardModel } from '@/lib/account/profile-card';
@@ -369,6 +371,8 @@ const ComponentsUsersAccountSettingsTabs = ({
     initialEditing = false,
     titleKey,
     tenantId = null,
+    tenantName = null,
+    tenantTimeZone = null,
     subscription = EMPTY_SUBSCRIPTION,
     billingNotice = null,
 }: {
@@ -378,6 +382,8 @@ const ComponentsUsersAccountSettingsTabs = ({
     initialEditing?: boolean;
     titleKey?: string;
     tenantId?: string | null;
+    tenantName?: string | null;
+    tenantTimeZone?: string | null;
     subscription?: SubscriptionSnapshot;
     billingNotice?: BillingReturnNotice | null;
 }) => {
@@ -623,6 +629,7 @@ const ComponentsUsersAccountSettingsTabs = ({
             return;
         }
         toast.success('Profile saved');
+        void recordSettingsActivityAction('Updated personal settings');
         setEditing(false);
         setSavingGeneral(false);
         goToSavedProfile(router);
@@ -641,6 +648,7 @@ const ComponentsUsersAccountSettingsTabs = ({
             return false;
         }
         toast.success('Preferences saved');
+        void recordSettingsActivityAction('Updated preferences');
         setPreferenceSaved(true);
         if (patch.language) {
             setLocale(patch.language);
@@ -1317,6 +1325,7 @@ const ComponentsUsersAccountSettingsTabs = ({
                 ''
             )}
             {showCompanySettings && tabs === 'company' && tenantId ? <CompanyTabPanel tenantId={tenantId} role={account.role} preload={companyPreload} /> : null}
+            {tabs === 'audit-log' && tenantId ? <AuditLogPanel tenantId={tenantId} companyName={tenantName || profile.companyName || 'Your company'} timeZone={tenantTimeZone} /> : null}
         </div>
     );
 };

@@ -2,6 +2,7 @@
 
 import { requireAccess } from '@/lib/auth/session';
 import { motiveFeedLocks } from '@/lib/integrations/motive/locks';
+import { recordTenantActivity } from '@/lib/activity/tenant';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
@@ -53,6 +54,14 @@ export async function addManualFuelPurchase(input: {
     if (error) {
         return { ok: false, error: error.message };
     }
+    await recordTenantActivity({
+        tenantId: access.tenant.id,
+        area: 'fuel',
+        action: 'fuel.created',
+        summary: `Added a fuel purchase of ${input.gallons} gallons in ${jurisdiction}`,
+        entityType: 'fuel_purchase',
+        after: { gallons: input.gallons, jurisdiction, total_cents: Math.max(0, Math.round(input.totalCents)) },
+    });
     revalidateFuel();
     return { ok: true };
 }

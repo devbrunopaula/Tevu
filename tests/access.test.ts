@@ -67,7 +67,7 @@ test('role homes and labels', () => {
     assert.equal(homeForRole('tenant_owner'), '/');
     assert.equal(homeForRole('dispatcher'), '/');
     assert.equal(homeForRole('driver'), '/');
-    assert.equal(roleLabel('tenant_owner'), 'BCO Tenant Owner');
+    assert.equal(roleLabel('tenant_owner'), 'Account Owner');
     assert.equal(roleLabel('driver'), 'Driver');
     assert.equal(roleLabel('platform_super_admin'), 'Platform Super Admin');
 });

@@ -16,6 +16,7 @@ export const API_SCOPES = [
     'freight_intel:write',
     'integrations:read',
     'reports:read',
+    'audit:read',
     'contacts:read',
     'contacts:write',
 ] as const;
