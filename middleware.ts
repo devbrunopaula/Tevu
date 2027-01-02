@@ -7,6 +7,7 @@ import {
     expiredAuthCookieOptions,
     isAuthVerificationUnavailable,
     isManualSignOutMarker,
+    isSingleSessionDisabled,
     MANUAL_SIGNOUT_COOKIE,
     OTHER_DEVICE_REASON,
     secureCookie,
