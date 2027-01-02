@@ -56,6 +56,12 @@ export const FUEL_COST_KPI_LABEL = 'Fuel cost (diesel + DEF)';
 
 export const AGENCY_RETENTION_LABEL = 'Agency & retention';
 
+/** Revenue card: load gross minus fuel and operating expenses in the selected range. */
+export const REVENUE_OPERATING_MARGIN_LABEL = 'Gross − expenses';
+
+/** Profitability card: BCO (carrier) net from delivered loads in the current calendar month. */
+export const BCO_NET_PROFIT_MONTH_LABEL = 'BCO net profit (this month)';
+
 export type FleetProfitPeriod = 'month' | 'week';
 
 export type FleetComplianceAlert = {
@@ -158,6 +164,14 @@ export type FleetOverviewMetrics = {
             last_week: FleetWeeklyProfitDay[];
         };
         last7DaysRevenue: { label: string; revenueCents: number }[];
+        /** Same month last year, comparable MTD in tenant TZ; null when not meaningful. */
+        bcoNetProfitYoyPct: number | null;
+        bcoNetSparkline: {
+            currentYearLabel: string;
+            priorYearLabel: string;
+            currentDollars: number[];
+            priorDollars: number[];
+        };
     };
     /** Month average RPM and fuel series for the Statistics card. */
     pulse: {
@@ -339,6 +353,103 @@ function sumFuelDollarsInBounds(purchases: readonly FuelPurchaseRecord[], bounds
     return Math.round(sumDieselAndDefSpendCents(filterPurchasesInBounds(purchases, bounds)) / 100);
 }
 
+function monthNetProfitCents(
+    loads: readonly DispatchLoad[],
+    year: number,
+    month: number,
+    throughDay: number,
+    timeZone: string,
+): number {
+    const start = zonedDayStartUtc(year, month, 1, timeZone);
+    const end = endOfZonedDayUtc(zonedDayStartUtc(year, month, throughDay, timeZone), timeZone);
+    return sumNetProfitCents(filterLoadsByInstantBounds(loads, { start, end })) ?? 0;
+}
+
+function priorYearMonthToDateBounds(now: Date, timeZone: string): { start: Date; end: Date } {
+    const ymd = zonedYmd(now, timeZone);
+    const start = zonedDayStartUtc(ymd.year - 1, ymd.month, 1, timeZone);
+    const end = endOfZonedDayUtc(zonedDayStartUtc(ymd.year - 1, ymd.month, ymd.day, timeZone), timeZone);
+    return { start, end };
+}
+
+export function buildBcoNetProfitYoy(
+    loads: readonly DispatchLoad[],
+    now: Date,
+    timeZone: string,
+    currentMonthNetCents: number,
+): {
+    bcoNetProfitYoyPct: number | null;
+    bcoNetSparkline: FleetOverviewMetrics['profitability']['bcoNetSparkline'];
+} {
+    const ymd = zonedYmd(now, timeZone);
+    const priorBounds = priorYearMonthToDateBounds(now, timeZone);
+    const priorMtdNet = sumNetProfitCents(filterLoadsByInstantBounds(loads, priorBounds)) ?? 0;
+    let bcoNetProfitYoyPct: number | null = null;
+    if (priorMtdNet > 0 && currentMonthNetCents > 0) {
+        bcoNetProfitYoyPct = Math.round(((currentMonthNetCents - priorMtdNet) / priorMtdNet) * 1000) / 10;
+    }
+
+    const currentDollars: number[] = [];
+    const priorDollars: number[] = [];
+    for (let month = 1; month <= ymd.month; month += 1) {
+        const lastDay = month === ymd.month ? ymd.day : new Date(Date.UTC(ymd.year, month, 0)).getUTCDate();
+        currentDollars.push(Math.round(monthNetProfitCents(loads, ymd.year, month, lastDay, timeZone) / 100));
+        priorDollars.push(Math.round(monthNetProfitCents(loads, ymd.year - 1, month, lastDay, timeZone) / 100));
+    }
+
+    return {
+        bcoNetProfitYoyPct,
+        bcoNetSparkline: {
+            currentYearLabel: String(ymd.year),
+            priorYearLabel: String(ymd.year - 1),
+            currentDollars,
+            priorDollars,
+        },
+    };
+}
+
+/** Drop zero-only points so charts do not smooth across fabricated empty buckets. */
+export function sparseRevenueChartPoints(slice: FleetRevenueChartSlice): FleetRevenueChartSlice {
+    const rows = slice.categories
+        .map((category, index) => ({
+            category,
+            income: slice.incomeDollars[index] ?? 0,
+            expense: slice.expenseDollars[index] ?? 0,
+        }))
+        .filter((row) => row.income > 0 || row.expense > 0);
+    if (rows.length === 0) {
+        return slice;
+    }
+    return {
+        categories: rows.map((row) => row.category),
+        incomeDollars: rows.map((row) => row.income),
+        expenseDollars: rows.map((row) => row.expense),
+        totalProfitCents: slice.totalProfitCents,
+    };
+}
+
+function monthWeekSlices(now: Date, timeZone: string, weekDef: WeekDefinition): { label: string; bounds: { start: Date; end: Date } }[] {
+    const monthBounds = fleetDashboardPeriodBounds('month', now, timeZone);
+    const slices: { label: string; bounds: { start: Date; end: Date } }[] = [];
+    const seen = new Set<string>();
+    for (let offset = 0; offset < 6; offset += 1) {
+        const anchor = new Date(monthBounds.start.getTime() + offset * 7 * 86_400_000);
+        if (anchor.getTime() > monthBounds.end.getTime()) {
+            break;
+        }
+        const week = tenantWorkWeekBounds(anchor, timeZone, weekDef, 0);
+        const start = new Date(Math.max(week.start.getTime(), monthBounds.start.getTime()));
+        const end = new Date(Math.min(week.end.getTime(), monthBounds.end.getTime()));
+        const key = `${start.getTime()}-${end.getTime()}`;
+        if (seen.has(key)) {
+            continue;
+        }
+        seen.add(key);
+        slices.push({ label: `W${slices.length + 1}`, bounds: { start, end } });
+    }
+    return slices;
+}
+
 export function buildRevenueByRange(input: {
     loads: readonly DispatchLoad[];
     now: Date;
@@ -370,23 +481,23 @@ export function buildRevenueByRange(input: {
     })();
 
     result.month = (() => {
-        const categories = ['W1', 'W2', 'W3', 'W4', 'W5', 'Now'];
-        const monthMs = monthBounds.end.getTime() - monthBounds.start.getTime() + 1;
-        const chunkMs = Math.max(1, Math.ceil(monthMs / 5));
-        const incomeDollars: number[] = [];
-        const expenseDollars: number[] = [];
-        for (let index = 0; index < 5; index += 1) {
-            const start = new Date(monthBounds.start.getTime() + index * chunkMs);
-            const end = new Date(Math.min(monthBounds.end.getTime(), start.getTime() + chunkMs - 1));
-            const bounds = { start, end };
-            incomeDollars.push(sumGrossDollarsInBounds(input.loads, bounds));
-            expenseDollars.push(sumFuelDollarsInBounds(input.fuelPurchases, bounds));
-        }
-        incomeDollars.push(sumGrossDollarsInBounds(input.loads, monthBounds));
-        expenseDollars.push(input.expenseByRange.month.totalDollars);
-        const sumInc = incomeDollars[5] ?? 0;
-        const sumExp = expenseDollars[5] ?? 0;
-        return { categories, incomeDollars, expenseDollars, totalProfitCents: (sumInc - sumExp) * 100 };
+        const weeks = monthWeekSlices(input.now, input.timeZone, input.weekDef);
+        const incomeDollars = weeks.map((week) => sumGrossDollarsInBounds(input.loads, week.bounds));
+        const expenseDollars = weeks.map((week) => {
+            const fuel = sumFuelDollarsInBounds(input.fuelPurchases, week.bounds);
+            if (fuel > 0) {
+                return fuel;
+            }
+            return 0;
+        });
+        const sumInc = sumGrossDollarsInBounds(input.loads, monthBounds);
+        const sumExp = input.expenseByRange.month.totalDollars;
+        return {
+            categories: weeks.map((week) => week.label),
+            incomeDollars,
+            expenseDollars,
+            totalProfitCents: (sumInc - sumExp) * 100,
+        };
     })();
 
     result.quarter = (() => {
@@ -993,7 +1104,7 @@ export function buildFleetOverviewMetrics(input: {
         variableMonthlyDollars: 0,
         profileFuelMonthlyDollars: 0,
     });
-    const revenueByRange = buildRevenueByRange({
+    const revenueByRangeRaw = buildRevenueByRange({
         loads,
         now,
         timeZone,
@@ -1002,6 +1113,13 @@ export function buildFleetOverviewMetrics(input: {
         expenseByRange,
         weeklyDaysThisWeek,
     });
+    const revenueByRange = {
+        week: sparseRevenueChartPoints(revenueByRangeRaw.week),
+        month: sparseRevenueChartPoints(revenueByRangeRaw.month),
+        quarter: sparseRevenueChartPoints(revenueByRangeRaw.quarter),
+        ytd: sparseRevenueChartPoints(revenueByRangeRaw.ytd),
+    };
+    const bcoYoy = buildBcoNetProfitYoy(loads, now, timeZone, netProfitCents);
 
     return {
         trucksInRoute: kpiByPeriod.ytd.trucksInRoute,
@@ -1027,6 +1145,8 @@ export function buildFleetOverviewMetrics(input: {
                 last_week: weeklyDaysLastWeek,
             },
             last7DaysRevenue: buildLast7DaysRevenueSeries(loads, now),
+            bcoNetProfitYoyPct: bcoYoy.bcoNetProfitYoyPct,
+            bcoNetSparkline: bcoYoy.bcoNetSparkline,
         },
         pulse: {
             avgRpm: monthKpis.avgRpm,

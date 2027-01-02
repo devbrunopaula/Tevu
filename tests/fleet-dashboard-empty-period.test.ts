@@ -4,7 +4,16 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { formatKpiMoney } from '../lib/fleet-overview/empty-period';
-import { buildFleetOverviewMetrics, buildStateProfits, fleetKpiSnapshot, FUEL_COST_KPI_LABEL, routeStateCodesForLoad, type FleetOverviewMetrics } from '../lib/fleet-overview/metrics';
+import {
+    buildBcoNetProfitYoy,
+    buildFleetOverviewMetrics,
+    buildStateProfits,
+    fleetKpiSnapshot,
+    FUEL_COST_KPI_LABEL,
+    routeStateCodesForLoad,
+    sparseRevenueChartPoints,
+    type FleetOverviewMetrics,
+} from '../lib/fleet-overview/metrics';
 import { referenceSnapshotBenchmark } from '../lib/fuel/national-diesel-snapshot';
 import { buildFuelMpgSnapshot } from '../lib/fuel/snapshot';
 import { sumDieselAndDefSpendCents } from '../lib/fuel/calculations';
@@ -147,6 +156,31 @@ test('seed-shaped Jan 1 totals sum diesel and DEF for populated dashboard state'
     assert.equal(sumDieselAndDefSpendCents(purchases), 89396);
 });
 
+test('BCO net YoY badge requires prior-year month MTD with positive BCO net', () => {
+    const timeZone = 'America/New_York';
+    const now = new Date('2027-01-15T12:00:00-05:00');
+    const currentLoads = [load({ id: 'now', linehaulCents: 100_000, bcoGrossCents: 70_000, deliveryAt: '2027-01-10T10:00:00' })];
+    const withPrior = [
+        ...currentLoads,
+        load({ id: 'prior', linehaulCents: 80_000, bcoGrossCents: 50_000, deliveryAt: '2026-01-10T10:00:00' }),
+    ];
+    const currentMonthNet = 70_000;
+    assert.equal(buildBcoNetProfitYoy(currentLoads, now, timeZone, currentMonthNet).bcoNetProfitYoyPct, null);
+    const yoy = buildBcoNetProfitYoy(withPrior, now, timeZone, currentMonthNet);
+    assert.equal(yoy.bcoNetProfitYoyPct, 40);
+});
+
+test('sparse revenue chart drops zero-only buckets', () => {
+    const sparse = sparseRevenueChartPoints({
+        categories: ['W1', 'W2', 'W3'],
+        incomeDollars: [0, 2290, 0],
+        expenseDollars: [0, 894, 0],
+        totalProfitCents: 139_600,
+    });
+    assert.deepEqual(sparse.categories, ['W2']);
+    assert.deepEqual(sparse.incomeDollars, [2290]);
+});
+
 test('fuel cost KPI label documents diesel + DEF scope', () => {
     assert.match(FUEL_COST_KPI_LABEL, /diesel \+ DEF/i);
     const kpiRow = readFileSync(path.join(root, 'components/dashboard/fleet-overview/fleet-kpi-row.tsx'), 'utf8');
@@ -224,8 +258,9 @@ test('playwright: dashboard empty and populated fuel KPI screenshots', async () 
     assert.ok(populatedMetrics.expenseByRange.ytd.fuelDollars >= 893);
     assert.ok(populatedMetrics.profitability.weeklyDays.some((day) => day.revenueCents > 0));
     assert.ok(populatedMetrics.profitability.weeklyDays.some((day) => day.fuelAndCostCents > 0));
-    assert.equal(populatedMetrics.revenueByRange.month.incomeDollars[5], 2290);
     assert.equal(populatedMetrics.revenueByRange.month.totalProfitCents, 139_600);
+    assert.ok(populatedMetrics.revenueByRange.month.incomeDollars.includes(2290));
+    assert.equal(populatedMetrics.profitability.bcoNetProfitYoyPct, null);
 
     const artifactDir = '/opt/cursor/artifacts';
     mkdirSync(artifactDir, { recursive: true });
@@ -246,8 +281,12 @@ test('playwright: dashboard empty and populated fuel KPI screenshots', async () 
             const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 820 }, colorScheme: 'dark' });
             await page.goto(`file://${htmlPath}`, { waitUntil: 'load', timeout: 60_000 });
             await page.waitForSelector('.fleet-overview', { timeout: 30_000 });
-            const minCharts = name.includes('populated') ? 4 : 1;
-            await page.waitForFunction((min) => document.querySelectorAll('.apexcharts-svg').length >= min, minCharts, { timeout: 60_000 });
+            const minCharts = name.includes('populated') ? 4 : 0;
+            if (minCharts > 0) {
+                await page.waitForFunction((min) => document.querySelectorAll('.apexcharts-svg').length >= min, minCharts, { timeout: 60_000 });
+            } else {
+                await page.waitForSelector('text=No revenue in this period', { timeout: 30_000 });
+            }
             await page.waitForTimeout(600);
             await page.screenshot({ path: path.join(artifactDir, `${name}.png`), fullPage: false });
             await page.close();

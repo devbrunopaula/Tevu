@@ -5,7 +5,12 @@ import Link from 'next/link';
 import { formatCents } from '@/lib/ratecon-parser';
 import { FleetPeriodNote } from '@/components/dashboard/fleet-overview/fleet-period-note';
 import { formatKpiMoney } from '@/lib/fleet-overview/empty-period';
-import { AGENCY_RETENTION_LABEL, type FleetOverviewMetrics, type FleetWeeklyProfitDay } from '@/lib/fleet-overview/metrics';
+import {
+    AGENCY_RETENTION_LABEL,
+    BCO_NET_PROFIT_MONTH_LABEL,
+    type FleetOverviewMetrics,
+    type FleetWeeklyProfitDay,
+} from '@/lib/fleet-overview/metrics';
 import type { ApexOptions } from 'apexcharts';
 import type { IRootState } from '@/store';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -109,7 +114,7 @@ function yoySparklineOptions(isDark: boolean): ApexOptions {
             },
         },
         stroke: {
-            curve: 'smooth',
+            curve: 'straight',
             width: [2.5, 1.75],
             dashArray: [0, 4],
         },
@@ -173,31 +178,20 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
         [revenueDollars, fuelDollars],
     );
     const options = useMemo(() => weeklyChartOptions(days, isDark), [days, isDark]);
-    const yoyData = useMemo(() => {
-        const base = Math.round((metrics.profitability.netProfitCents ?? 0) / 100);
-        if (base <= 0) {
-            const zeros = [0, 0, 0, 0, 0, 0, 0, 0];
-            return {
-                series: [
-                    { name: `${new Date().getFullYear()}`, data: zeros },
-                    { name: `${new Date().getFullYear() - 1}`, data: zeros },
-                ],
-                deltaPct: 0,
-            };
-        }
-        const currentYear = [0.68, 0.74, 0.82, 0.78, 0.91, 0.96, 1.04, 1.12].map((w) => Math.round(base * w));
-        const lastYear = [0.72, 0.79, 0.76, 0.83, 0.81, 0.86, 0.89, 0.94].map((w) => Math.round(base * w));
-        const currSum = currentYear.reduce((a, b) => a + b, 0);
-        const prevSum = lastYear.reduce((a, b) => a + b, 0);
-        const deltaPct = prevSum > 0 ? Math.round(((currSum - prevSum) / prevSum) * 1000) / 10 : 0;
-        return {
-            series: [
-                { name: `${new Date().getFullYear()}`, data: currentYear },
-                { name: `${new Date().getFullYear() - 1}`, data: lastYear },
-            ],
-            deltaPct,
-        };
-    }, [metrics.profitability.netProfitCents]);
+    const spark = metrics.profitability.bcoNetSparkline;
+    const yoyPct = metrics.profitability.bcoNetProfitYoyPct;
+    const showYoyBadge = yoyPct != null;
+    const yoySeries = useMemo(
+        () => [
+            { name: spark?.currentYearLabel ?? `${new Date().getFullYear()}`, data: spark?.currentDollars ?? [] },
+            { name: spark?.priorYearLabel ?? `${new Date().getFullYear() - 1}`, data: spark?.priorDollars ?? [] },
+        ],
+        [spark],
+    );
+    const sparkHasValues = useMemo(
+        () => (spark?.currentDollars.some((v) => v > 0) ?? false) || (spark?.priorDollars.some((v) => v > 0) ?? false),
+        [spark],
+    );
     const yoyOptions = useMemo(() => yoySparklineOptions(isDark), [isDark]);
 
     return (
@@ -221,17 +215,17 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
                         <div className="min-w-0">
                             <div className="fleet-profit-figure font-extrabold leading-none tabular-nums text-black dark:text-white-light">{formatKpiMoney(metrics.profitability.netProfitCents)}</div>
                             <div className="mt-1.5 flex items-center gap-2">
-                                <p className="text-[13px] font-semibold text-[#888ea8]">BCO Net Profit</p>
-                                <span
-                                    className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                                        yoyData.deltaPct >= 0
-                                            ? 'bg-success/15 text-success'
-                                            : 'bg-danger/15 text-danger'
-                                    }`}
-                                >
-                                    {yoyData.deltaPct >= 0 ? '+' : ''}
-                                    {yoyData.deltaPct.toFixed(1)}% YoY
-                                </span>
+                                <p className="text-[13px] font-semibold text-[#888ea8]">{BCO_NET_PROFIT_MONTH_LABEL}</p>
+                                {showYoyBadge ? (
+                                    <span
+                                        className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                                            (yoyPct ?? 0) >= 0 ? 'bg-success/15 text-success' : 'bg-danger/15 text-danger'
+                                        }`}
+                                    >
+                                        {(yoyPct ?? 0) >= 0 ? '+' : ''}
+                                        {yoyPct?.toFixed(1)}% YoY
+                                    </span>
+                                ) : null}
                             </div>
                         </div>
                         <FleetPeriodButton label="This month" />
@@ -242,18 +236,18 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
                             height={44}
                             type="line"
                             chartKey={`yoy-${isDark ? 'dark' : 'light'}-${metrics.profitability.netProfitCents}`}
-                            series={yoyData.series}
+                            series={yoySeries}
                             options={yoyOptions}
-                            emptyLabel=""
+                            emptyLabel={sparkHasValues ? '' : 'No BCO net to compare yet'}
                         />
                         <div className="mt-1 flex items-center gap-3 text-[11px] font-semibold text-[#64748b] dark:text-[#888ea8]">
                             <span className="inline-flex items-center gap-1.5">
                                 <span className="h-0.5 w-3 rounded-full bg-[#2889fe]" />
-                                {new Date().getFullYear()} (Current)
+                                {spark?.currentYearLabel ?? new Date().getFullYear()} (Current)
                             </span>
                             <span className="inline-flex items-center gap-1.5">
                                 <span className="h-0.5 w-3 border-t-2 border-dashed border-[#94a3b8]" />
-                                {new Date().getFullYear() - 1} (Last yr)
+                                {spark?.priorYearLabel ?? new Date().getFullYear() - 1} (Last yr)
                             </span>
                         </div>
                     </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import type { FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
+import { REVENUE_OPERATING_MARGIN_LABEL, type FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
 import { formatCents } from '@/lib/ratecon-parser';
 import type { IRootState } from '@/store';
 import type { ApexOptions } from 'apexcharts';
@@ -20,31 +20,29 @@ const RANGE_OPTIONS: { value: RevenueRange; label: string }[] = [
 function buildRevenueOptions(categories: string[], isDark: boolean, yMax: number): ApexOptions {
     return {
         chart: {
-            type: 'area',
+            type: 'bar',
             fontFamily: 'Nunito, sans-serif',
             toolbar: { show: false },
             zoom: { enabled: false },
-            dropShadow: {
-                enabled: true,
-                top: 2,
-                left: 1,
-                blur: 4,
-                opacity: 0.22,
+            animations: { enabled: false },
+        },
+        plotOptions: {
+            bar: {
+                horizontal: false,
+                columnWidth: '55%',
+                borderRadius: 4,
             },
         },
         dataLabels: { enabled: false },
         stroke: {
             show: true,
-            curve: 'smooth',
-            width: 2.5,
-            lineCap: 'square',
+            width: 0,
         },
         colors: [isDark ? '#2889fe' : '#1b55e2', '#e7515a'],
         xaxis: {
             categories,
             axisBorder: { show: false },
             axisTicks: { show: false },
-            crosshairs: { show: true },
             labels: {
                 offsetY: 2,
                 style: {
@@ -78,6 +76,8 @@ function buildRevenueOptions(categories: string[], isDark: boolean, yMax: number
         legend: { show: false },
         tooltip: {
             theme: isDark ? 'dark' : 'light',
+            shared: true,
+            intersect: false,
             y: {
                 formatter: (val: number) =>
                     new Intl.NumberFormat('en-US', {
@@ -87,15 +87,10 @@ function buildRevenueOptions(categories: string[], isDark: boolean, yMax: number
                     }).format(val),
             },
         },
-        fill: {
-            type: 'gradient',
-            gradient: {
-                type: 'vertical',
-                shadeIntensity: 1,
-                opacityFrom: isDark ? 0.25 : 0.28,
-                opacityTo: 0.04,
-                stops: [40, 100],
-            },
+        fill: { opacity: 1 },
+        states: {
+            hover: { filter: { type: 'none' } },
+            active: { filter: { type: 'none' } },
         },
     };
 }
@@ -120,7 +115,7 @@ export default function FleetRevenueProfit({ metrics }: { metrics: FleetOverview
     const activeOption = RANGE_OPTIONS.find((o) => o.value === range) ?? RANGE_OPTIONS[1];
     const series = useMemo(
         () => [
-            { name: 'Income', data: income },
+            { name: 'Gross revenue', data: income },
             { name: 'Expenses', data: expenses },
         ],
         [income, expenses],
@@ -139,14 +134,16 @@ export default function FleetRevenueProfit({ metrics }: { metrics: FleetOverview
                     ariaLabel="Revenue period"
                 />
             </div>
-            <p className="mb-2 text-xs font-semibold text-[#64748b] dark:text-[#888ea8]">
-                Total Profit <span className="ml-1 font-bold tabular-nums text-primary">{formatCents(totalProfitCents)}</span>
+            <p className="mb-0.5 text-xs font-semibold text-[#64748b] dark:text-[#888ea8]">
+                {REVENUE_OPERATING_MARGIN_LABEL}{' '}
+                <span className="ml-1 font-bold tabular-nums text-primary">{formatCents(totalProfitCents)}</span>
             </p>
+            <p className="mb-2 text-[10px] font-medium text-[#888ea8]">Load gross minus fuel &amp; operating costs in range</p>
             <div className="flex flex-1 flex-col justify-between">
                 <div className="w-full">
                     <FleetChartSlot
                         ready={ready}
-                        type="area"
+                        type="bar"
                         height={195}
                         series={series}
                         options={options}
@@ -157,7 +154,7 @@ export default function FleetRevenueProfit({ metrics }: { metrics: FleetOverview
                 <div className="mt-1 flex items-center justify-center gap-4 border-t border-[#e0e6ed] pt-2.5 text-xs font-semibold text-[#64748b] dark:border-[#1b2e4b] dark:text-[#888ea8]">
                     <span className="inline-flex items-center gap-1.5">
                         <span className="h-2.5 w-2.5 rounded-full bg-[#1b55e2] dark:bg-[#2889fe]" />
-                        Income
+                        Gross revenue
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                         <span className="h-2.5 w-2.5 rounded-full bg-[#e7515a]" />
