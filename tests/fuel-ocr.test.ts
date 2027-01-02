@@ -110,7 +110,7 @@ test('resolveFuelOcrGate wires Bearer JWT into the Supabase client for RLS', () 
 
 test('normalizeFuelOcrResult coerces enums, cents, jurisdiction, and odometer', () => {
     const normalized = normalizeFuelOcrResult({
-        vendor: "Love's",
+        vendor: "Love's Travel Stop #410",
         purchased_at: '2026-10-24',
         station_city: 'Orangeburg',
         jurisdiction: 'sc',
@@ -134,6 +134,8 @@ test('normalizeFuelOcrResult coerces enums, cents, jurisdiction, and odometer', 
         notes: 'thermal blur on total',
     });
 
+    assert.equal(normalized.vendor, "Love's Travel Stop #410");
+    assert.equal(normalized.station_address, '3205 Five Chop Rd.');
     assert.equal(normalized.jurisdiction, 'SC');
     assert.equal(normalized.fuel_type, 'diesel');
     assert.equal(normalized.total_cents, 41237);
@@ -147,11 +149,11 @@ test('normalizeFuelOcrResult coerces enums, cents, jurisdiction, and odometer', 
 
 test('normalizeFuelOcrResult extracts combined diesel and DEF on one truck-stop receipt', () => {
     const normalized = normalizeFuelOcrResult({
-        vendor: 'TA',
+        vendor: 'TA Travel Center',
         purchased_at: '2026-12-15',
         station_city: 'Amarillo',
         jurisdiction: 'TX',
-        station_address: null,
+        station_address: '7000 E. Interstate 40',
         fuel_type: 'diesel',
         gallons: 91.657,
         pump_price_per_gallon: 4.499,
@@ -180,6 +182,65 @@ test('normalizeFuelOcrResult extracts combined diesel and DEF on one truck-stop 
     assert.equal(normalized.def_total_cents, 5463);
     assert.equal(normalized.total_cents, 46699);
     assert.notEqual(normalized.gallons, normalized.def_gallons);
+    assert.equal(normalized.vendor, 'TA Travel Center');
+    assert.equal(normalized.station_address, '7000 E. Interstate 40');
+});
+
+test('normalizeFuelOcrResult treats diesel and DEF line subtotals as a combined receipt', () => {
+    const normalized = normalizeFuelOcrResult({
+        fuel_type: 'diesel',
+        gallons: 91.657,
+        pump_price_per_gallon: 4.499,
+        total_cents: 46699,
+        diesel_total_cents: 41236,
+        def_total_cents: 5463,
+        confidence: 'high',
+    });
+    assert.equal(normalized.fuel_type, 'diesel');
+    assert.equal(normalized.diesel_total_cents, 41236);
+    assert.equal(normalized.def_total_cents, 5463);
+    assert.equal(normalized.def_gallons, null);
+});
+
+test('normalizeFuelOcrResult rejects Pilot Price/Gal placeholder and derives diesel unit price', () => {
+    const normalized = normalizeFuelOcrResult({
+        vendor: 'Pilot Travel Center #735',
+        fuel_type: 'diesel',
+        gallons: 51.463,
+        pump_price_per_gallon: 0,
+        total_cents: 26447,
+        station_address: '7112 I-10 W',
+        confidence: 'high',
+    });
+    assert.equal(normalized.pump_price_per_gallon?.toFixed(3), '5.139');
+    assert.notEqual(normalized.pump_price_per_gallon, 0);
+});
+
+test('normalizeFuelOcrResult derives missing DEF fields on combined receipts', () => {
+    const fromPlaceholderPrice = normalizeFuelOcrResult({
+        fuel_type: 'diesel',
+        gallons: 100,
+        pump_price_per_gallon: 4,
+        diesel_total_cents: 40000,
+        def_gallons: 10,
+        def_price_per_gallon: 0,
+        def_total_cents: 4370,
+        total_cents: 44370,
+        confidence: 'medium',
+    });
+    assert.equal(fromPlaceholderPrice.def_price_per_gallon, 4.37);
+
+    const fromMissingGallons = normalizeFuelOcrResult({
+        fuel_type: 'diesel',
+        gallons: 100,
+        pump_price_per_gallon: 4,
+        diesel_total_cents: 40000,
+        def_price_per_gallon: 4.37,
+        def_total_cents: 4370,
+        total_cents: 44370,
+        confidence: 'medium',
+    });
+    assert.equal(fromMissingGallons.def_gallons, 10);
 });
 
 test('normalizeFuelOcrResult keeps diesel-only and DEF-only receipts backward compatible', () => {
@@ -218,16 +279,23 @@ test('normalizeFuelOcrResult keeps diesel-only and DEF-only receipts backward co
 test('buildFuelOcrPrompt instructs Gemini to separate diesel and DEF product lines', () => {
     const prompt = buildFuelOcrPrompt({ hasReceipt: true, hasOdometer: false });
     assert.match(prompt, /DEF|Diesel Exhaust Fluid/i);
+    assert.match(prompt, /BULK DEF|TRK DEF|TRKDEF/i);
     assert.match(prompt, /diesel_total_cents/);
     assert.match(prompt, /def_price_per_gallon/);
     assert.match(prompt, /never add DEF gallons into gallons/i);
     assert.match(prompt, /TA, Petro, Pilot/i);
+    assert.match(prompt, /full printed travel-center/i);
+    assert.match(prompt, /Do not shorten to a bare brand/i);
+    assert.match(prompt, /station_address/);
+    assert.match(prompt, /7112 I-10 W/);
+    assert.match(prompt, /Price\/Gal: \$0\.000/i);
+    assert.match(prompt, /Never return 0 for pump_price_per_gallon/i);
 });
 
 test('parseFuelOcrJsonText accepts raw JSON and fenced blocks', () => {
     const raw = parseFuelOcrJsonText(
         JSON.stringify({
-            vendor: 'Pilot',
+            vendor: 'Pilot Travel Center #735',
             purchased_at: null,
             station_city: null,
             jurisdiction: null,
@@ -252,7 +320,7 @@ test('parseFuelOcrJsonText accepts raw JSON and fenced blocks', () => {
         }),
     );
     assert.ok(raw);
-    assert.equal(raw.vendor, 'Pilot');
+    assert.equal(raw.vendor, 'Pilot Travel Center #735');
 
     const fenced = parseFuelOcrJsonText('```json\n' + JSON.stringify({ fuel_type: 'def', confidence: 'low' }) + '\n```');
     assert.ok(fenced);
