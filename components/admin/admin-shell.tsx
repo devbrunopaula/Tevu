@@ -25,7 +25,7 @@ import { FormEvent, useMemo, useState, type ComponentType } from 'react';
 type NavItem = { href: string; label: string; permission?: PlatformPermission; icon: ComponentType<{ className?: string }> };
 
 const MAIN: NavItem[] = [
-    { href: '/admin', label: 'Overview', icon: IconMenuDashboard },
+    { href: '/admin', label: 'Dashboard', icon: IconMenuDashboard },
     { href: '/admin/accounts', label: 'Accounts', icon: IconUsers },
 ];
 const REVENUE: NavItem[] = [
@@ -128,7 +128,7 @@ export default function AdminShell({
     }
 
     return (
-        <div className="flex min-h-screen bg-[#f4f6fb] text-[#0e1726]">
+        <div className="flex min-h-screen bg-[#f4f6fb] text-[#0e1726] dark:bg-[#060818] dark:text-white-light">
             <div className="hidden lg:block">{renderSidebar(false)}</div>
             {drawer ? (
                 <div className="fixed inset-0 z-40 lg:hidden">
@@ -142,7 +142,7 @@ export default function AdminShell({
                 </div>
             ) : null}
             <div className="flex min-w-0 flex-1 flex-col">
-                <header className="flex h-14 items-center gap-3 border-b border-[#e0e6ed] bg-white px-3 md:px-4 lg:px-6">
+                <header className="flex h-14 items-center gap-3 border-b border-[#e0e6ed] bg-white px-3 md:px-4 lg:px-6 dark:border-[#191e3a] dark:bg-[#0e1726]">
                     <button type="button" className="lg:hidden" aria-label="Open admin menu" onClick={() => setDrawer(true)}>
                         <IconMenu />
                     </button>

@@ -24,6 +24,10 @@
         {
             "path": "/api/cron/quickbooks-sync",
             "schedule": "0 * * * *"
+        },
+        {
+            "path": "/api/cron/platform-metrics",
+            "schedule": "15 6 * * *"
         }
     ]
 }

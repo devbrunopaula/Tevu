@@ -1,16 +1,18 @@
+import AdminDashboardCharts from '@/components/admin/admin-dashboard-charts';
 import StatusPill from '@/components/admin/status-pill';
-import { fetchActivity, fetchAdminAccounts, fetchAdminOverview, fetchErrorRows } from '@/lib/admin/queries';
-import { formatDate, formatMoney, planLabel, sourceLabel } from '@/lib/admin/format';
+import { fetchDashboardMetrics } from '@/lib/admin/metrics-source';
+import { fetchActivity, fetchAdminAccounts, fetchErrorRows } from '@/lib/admin/queries';
+import { formatDate, planLabel, sourceLabel } from '@/lib/admin/format';
 import { requirePlatformStaff } from '@/lib/admin/session';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = { title: 'Admin Overview' };
+export const metadata: Metadata = { title: 'Admin Dashboard' };
 export const dynamic = 'force-dynamic';
 
-export default async function AdminOverviewPage() {
+export default async function AdminDashboardPage() {
     await requirePlatformStaff();
-    const [overview, accounts, activity, errors] = await Promise.all([fetchAdminOverview(), fetchAdminAccounts(), fetchActivity({}), fetchErrorRows({})]);
+    const [metrics, accounts, activity, errors] = await Promise.all([fetchDashboardMetrics(), fetchAdminAccounts(), fetchActivity({}), fetchErrorRows({})]);
     const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const signups = accounts.filter((account) => new Date(account.created_at).getTime() >= weekAgo);
     const attention = accounts.filter((account) => account.status === 'past_due' || account.status === 'deactivated' || (account.status === 'trialing' && account.trial_ends_at && new Date(account.trial_ends_at).getTime() < Date.now() + 3 * 86400000));
@@ -22,36 +24,18 @@ export default async function AdminOverviewPage() {
         }
     }
 
-    const cards = [
-        ['Monthly recurring revenue', formatMoney(overview.mrr_cents)],
-        ['Annual recurring revenue', formatMoney(overview.arr_cents)],
-        ['Active tenants', String(overview.active_tenants)],
-        ['Trials', `${overview.trials} · ${overview.trials_ending_soon} ending soon`],
-        ['New signups · 7 days', String(overview.new_signups_7d)],
-        ['Churned · 30 days', String(overview.churned_30d)],
-        ['Past due', String(overview.past_due)],
-        ['Trial-to-paid conversion', `${overview.trial_to_paid_pct}%`],
-    ];
-
     return (
         <div className="space-y-[10px]">
             <div className="flex flex-wrap items-center justify-between gap-[10px]">
                 <div>
-                    <h1 className="text-2xl font-bold">Admin Overview</h1>
+                    <h1 className="text-2xl font-bold text-[#001C56] dark:text-white-light">Admin Dashboard</h1>
                     <p className="text-sm text-white-dark">Platform accounts and billing at a glance.</p>
                 </div>
                 <Link href="/admin/accounts/new" className="btn btn-primary">
                     Create account
                 </Link>
             </div>
-            <div className="grid gap-[10px] sm:grid-cols-2 xl:grid-cols-4">
-                {cards.map(([label, value]) => (
-                    <div key={label} className="panel">
-                        <p className="text-sm text-white-dark">{label}</p>
-                        <p className="mt-2 text-2xl font-bold">{value}</p>
-                    </div>
-                ))}
-            </div>
+            <AdminDashboardCharts metrics={metrics} />
             <div className="panel overflow-x-auto">
                 <div className="mb-3 flex items-center justify-between">
                     <h2 className="text-lg font-semibold">New signups · last 7 days</h2>
