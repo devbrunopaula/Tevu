@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
 import { activityActionLabel, activityDiffRows, activityRoleLabel, formatActivityTimestamp, formatActivityTimestampUtc, staffShortName, tenantActorLabel } from '../lib/activity/format';
 import { visibleAccountSettingsTabs } from '../lib/billing/subscription';
 import { API_SCOPES } from '../lib/api/v1/types';
@@ -30,6 +31,44 @@ test('public API exposes audit:read and the activity endpoint', () => {
     assert.match(read('lib/api/v1/openapi-paths.ts'), /'\/activity'/);
     assert.match(read('lib/api/v1/docs-content.ts'), /audit:read/);
     assert.match(read('supabase/migrations/20280101140000_tenant_audit_log.sql'), /audit:read/);
+    assert.match(read('supabase/migrations/20280101140000_tenant_audit_log.sql'), /union of the current constraint/);
+    assert.match(read('supabase/migrations/20280101170000_api_scopes_audit_read_union.sql'), /audit:read/);
+    assert.doesNotMatch(read('supabase/migrations/20280101170000_api_scopes_audit_read_union.sql'), /BETWEEN 1 AND 18/);
+});
+
+test('audit scope migration keeps scopes already allowed by other pull requests', async () => {
+    const db = new PGlite();
+    try {
+        await db.exec(`
+          CREATE TABLE public.api_keys (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            scopes text[] NOT NULL,
+            CONSTRAINT api_keys_scopes_check CHECK (
+              cardinality(scopes) BETWEEN 1 AND 21
+              AND scopes <@ ARRAY[
+                'loads:read', 'loads:write', 'documents:read', 'documents:write',
+                'costs:read', 'costs:write', 'settlements:read', 'settlements:write',
+                'equipment:read', 'equipment:write', 'ifta:read', 'eld:write',
+                'telematics:write', 'freight_intel:read', 'freight_intel:write',
+                'integrations:read', 'reports:read', 'billing:read',
+                'contacts:read', 'contacts:write'
+              ]::text[]
+            )
+          );
+        `);
+        await db.exec(read('supabase/migrations/20280101170000_api_scopes_audit_read_union.sql'));
+        const constraint = await db.query<{ def: string }>(
+            `SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'api_keys_scopes_check'`,
+        );
+        const def = constraint.rows[0]?.def ?? '';
+        assert.match(def, /audit:read/);
+        assert.match(def, /billing:read/);
+        assert.match(def, /contacts:read/);
+        assert.match(def, /contacts:write/);
+        await db.exec(`INSERT INTO public.api_keys (scopes) VALUES (ARRAY['billing:read', 'contacts:write', 'audit:read'])`);
+    } finally {
+        await db.close();
+    }
 });
 
 test('actor labels identify the person and staff stay masked for tenants', () => {
