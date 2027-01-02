@@ -1143,6 +1143,25 @@ export const openApiPaths = {
             },
         },
     },
+    '/dashboard/summary': {
+        get: {
+            tags: ['Dashboard'],
+            operationId: 'getDashboardSummary',
+            summary: 'Dashboard summary',
+            description:
+                'Fleet Overview KPI totals for the caller company using tenant timezone boundaries. Fuel cost sums diesel and DEF `fuel_purchases.total_cents` (not gross minus BCO net). Requires `loads:read`.',
+            'x-status': 'live',
+            parameters: [
+                {
+                    name: 'period',
+                    in: 'query',
+                    schema: { type: 'string', enum: ['month', 'ytd', 'last_year', 'last_12_months'], default: 'ytd' },
+                    description: 'Dashboard period (defaults to year to date).',
+                },
+            ],
+            responses: { '200': { description: 'Dashboard summary.' }, '403': { $ref: '#/components/responses/Forbidden' } },
+        },
+    },
     '/reports/summary': {
         get: {
             tags: ['Reports'],

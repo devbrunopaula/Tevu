@@ -601,6 +601,17 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
         description: 'Company performance reports. Summary KPIs, sheet rows, and CSV, Excel, or PDF exports. Requires `reports:read`.',
         endpoints: [
             {
+                id: 'dashboard-summary',
+                method: 'GET',
+                path: '/dashboard/summary',
+                title: 'Dashboard summary',
+                description:
+                    'Fleet Overview KPIs for a period (`month`, `ytd`, `last_year`, `last_12_months`). Fuel cost uses diesel and DEF purchase totals in the company timezone.',
+                status: 'live',
+                scope: 'loads:read',
+                examples: ex('GET', '/dashboard/summary?period=ytd'),
+            },
+            {
                 id: 'reports-summary',
                 method: 'GET',
                 path: '/reports/summary',

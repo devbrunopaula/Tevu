@@ -6,15 +6,14 @@ import IconDroplet from '@/components/icon/icon-droplet';
 import IconTrendingUp from '@/components/icon/icon-trending-up';
 import IconSquareCheck from '@/components/icon/icon-square-check';
 import IconWheel from '@/components/icon/icon-wheel';
+import { useFleetDashboardPeriod } from '@/components/dashboard/fleet-overview/fleet-dashboard-period';
+import { FleetPeriodNote } from '@/components/dashboard/fleet-overview/fleet-period-note';
+import { formatKpiMoney, formatKpiRpm } from '@/lib/fleet-overview/empty-period';
 import {
     deliveredRadialPercent,
-    FLEET_KPI_DEFAULT_PERIOD,
-    FLEET_KPI_PERIOD_LABELS,
-    FLEET_KPI_PERIODS,
-    formatCompactMoney,
     formatDeltaBadge,
+    FUEL_COST_KPI_LABEL,
     trucksRadialPercent,
-    type FleetKpiPeriod,
     type FleetKpiWindow,
     type FleetOverviewMetrics,
 } from '@/lib/fleet-overview/metrics';
@@ -22,14 +21,12 @@ import type { IRootState } from '@/store';
 import type { ApexOptions } from 'apexcharts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSelector } from 'react-redux';
-import { FleetChartSlot, FleetDeltaBadge, FleetPeriodButton } from './fleet-shared';
+import { FleetChartSlot, FleetDeltaBadge } from './fleet-shared';
 
 const fleetCardClass =
     'panel relative border border-[#e0e6ed] !p-3 shadow-[0_2px_6px_rgba(0,0,0,0.04)] dark:border-[#1b2e4b] lg:!p-4';
 
 const WIDE_KPI_QUERY = 620;
-
-const PERIOD_OPTIONS = FLEET_KPI_PERIODS.map((period) => ({ value: period, label: FLEET_KPI_PERIOD_LABELS[period] }));
 
 function revenueAreaOptions(isDark: boolean): ApexOptions {
     return {
@@ -303,53 +300,29 @@ function useWideKpiRow() {
     return { ref, wide, squareRing };
 }
 
-function PeriodMenu({
-    card,
-    period,
-    onChange,
-}: {
-    card: string;
-    period: FleetKpiPeriod;
-    onChange: (period: FleetKpiPeriod) => void;
-}) {
-    return (
-        <FleetPeriodButton
-            label={FLEET_KPI_PERIOD_LABELS[period]}
-            value={period}
-            options={PERIOD_OPTIONS}
-            ariaLabel={`${card} period`}
-            onChange={(next) => {
-                if ((FLEET_KPI_PERIODS as readonly string[]).includes(next)) {
-                    onChange(next as FleetKpiPeriod);
-                }
-            }}
-        />
-    );
-}
-
 function SoloKpiHeader({
     icon,
     figure,
     label,
     figureClassName,
-    period,
+    note,
 }: {
     icon: ReactNode;
     figure: ReactNode;
     label: string;
     figureClassName: string;
-    period: ReactNode;
+    note?: ReactNode;
 }) {
     return (
         <div className="fleet-kpi-solo-head px-3 pt-3 lg:px-4 lg:pt-4">
             <div className="fleet-kpi-solo-icon">{icon}</div>
-            <div className="fleet-kpi-solo-copy">
+            <div className="fleet-kpi-solo-copy min-w-0">
                 <p className={`fleet-kpi-solo-figure text-base font-extrabold leading-tight tabular-nums md:text-lg lg:text-xl ${figureClassName}`} data-kpi-figure>
                     {figure}
                 </p>
                 <h5 className="fleet-kpi-solo-label text-xs font-semibold text-[#506690] dark:text-[#888ea8]">{label}</h5>
+                {note}
             </div>
-            <div className="fleet-kpi-solo-period shrink-0">{period}</div>
         </div>
     );
 }
@@ -369,48 +342,33 @@ export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics
     const isDark = useSelector((state: IRootState) => state.themeConfig.isDarkMode);
     const [ready, setReady] = useState(false);
     const { ref, wide, squareRing } = useWideKpiRow();
-    const [trucksPeriod, setTrucksPeriod] = useState<FleetKpiPeriod>(FLEET_KPI_DEFAULT_PERIOD.trucks);
-    const [loadsPeriod, setLoadsPeriod] = useState<FleetKpiPeriod>(FLEET_KPI_DEFAULT_PERIOD.loads);
-    const [deliveredPeriod, setDeliveredPeriod] = useState<FleetKpiPeriod>(FLEET_KPI_DEFAULT_PERIOD.delivered);
+    const { period } = useFleetDashboardPeriod();
 
     useEffect(() => {
         setReady(true);
     }, []);
 
-    const windows = metrics.kpiByPeriod;
-    const trucksWindow: FleetKpiWindow = windows?.[trucksPeriod] ?? {
-        trucksInRoute: metrics.trucksInRoute,
-        revenue1099: {
-            totalGrossCents: metrics.profitability.totalGrossCents,
-            sparkline: metrics.profitability.weeklyDays.map((d) => Math.round(d.revenueCents / 100)),
-        },
-        ratePerMile: { avgRpm: null, series: [] },
-        fuelCost: { totalCostCents: null, series: [] },
-        costPerMile: { avgCpm: null, series: [] },
-        totalLoads: metrics.totalLoads,
-        deliveredLoads: metrics.deliveredLoads,
-    };
-    const loadsWindow: FleetKpiWindow = windows?.[loadsPeriod] ?? trucksWindow;
-    const deliveredWindow: FleetKpiWindow = windows?.[deliveredPeriod] ?? trucksWindow;
-
-    const trucks = trucksWindow.trucksInRoute;
-    const ratePerMile = trucksWindow.ratePerMile ?? { avgRpm: null, series: [] };
-    const rpmLabel = ratePerMile.avgRpm != null ? `$${ratePerMile.avgRpm.toFixed(2)}` : '—';
-    const fuelCost = loadsWindow.fuelCost ?? { totalCostCents: null, series: [] };
-    const costPerMile = deliveredWindow.costPerMile ?? { avgCpm: null, series: [] };
-    const cpmLabel = costPerMile.avgCpm != null ? `$${costPerMile.avgCpm.toFixed(2)}` : '—';
-    const revenue1099 = trucksWindow.revenue1099 ?? {
-        totalGrossCents: metrics.profitability.totalGrossCents,
-        sparkline: metrics.profitability.weeklyDays.map((d) => Math.round(d.revenueCents / 100)),
-    };
-    const loads = loadsWindow.totalLoads;
-    const delivered = deliveredWindow.deliveredLoads;
+    const window: FleetKpiWindow =
+        metrics.kpiByPeriod[period] ??
+        metrics.kpiByPeriod.ytd;
+    const trucks = window.trucksInRoute;
+    const ratePerMile = window.ratePerMile ?? { avgRpm: null, series: [], emptyNote: null };
+    const rpmFigure = formatKpiRpm(ratePerMile.avgRpm);
+    const fuelCost = window.fuelCost ?? { totalCostCents: 0, dieselCostCents: 0, defCostCents: 0, series: [], emptyNote: null };
+    const costPerMile = window.costPerMile ?? { avgCpm: null, series: [], emptyNote: null };
+    const cpmFigure = formatKpiRpm(costPerMile.avgCpm);
+    const fuelSplitNote =
+        fuelCost.defCostCents > 0
+            ? `Diesel ${formatKpiMoney(fuelCost.dieselCostCents)} · DEF ${formatKpiMoney(fuelCost.defCostCents)}`
+            : null;
+    const loads = window.totalLoads;
+    const delivered = window.deliveredLoads;
     const trucksPercent = trucksRadialPercent(trucks.active, trucks.fleetSize);
-    const deliveredPercent = deliveredRadialPercent(delivered.count, Math.max(deliveredWindow.totalLoads.count, delivered.count, 1));
+    const deliveredPercent = deliveredRadialPercent(delivered.count, Math.max(loads.count, delivered.count, 1));
     const trucksDelta = formatDeltaBadge(trucks.comparison);
     const loadsDelta = formatDeltaBadge(loads.comparison);
     const deliveredDelta = formatDeltaBadge(delivered.comparison);
-    const fleetSizeLabel = trucks.fleetSize > 0 ? trucks.fleetSize : '—';
+    const fleetSizeLabel = trucks.fleetSize > 0 ? trucks.fleetSize : '0';
     const deliveredRing = wide ? 58 : 52;
 
     return (
@@ -430,13 +388,13 @@ export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics
                                 }
                                 figure={
                                     <>
-                                        {rpmLabel}
-                                        {ratePerMile.avgRpm != null ? <span className="ml-0.5 text-xs font-semibold text-[#888ea8]">/mi</span> : null}
+                                        {rpmFigure}
+                                        <span className="ml-0.5 text-xs font-semibold text-[#888ea8]">/mi</span>
                                     </>
                                 }
                                 label="Rate per Mile"
                                 figureClassName="text-primary dark:text-white-light"
-                                period={<PeriodMenu card="Rate per Mile" period={trucksPeriod} onChange={setTrucksPeriod} />}
+                                note={<FleetPeriodNote text={ratePerMile.emptyNote} />}
                             />
                             <FollowersAreaWave points={ratePerMile.series} color="#4361ee" gradientId="kpiWaveRpm" formatValue={(v) => `$${v.toFixed(2)}/mi`} />
                         </article>
@@ -451,10 +409,15 @@ export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics
                                         <IconDroplet className="h-4 w-4" />
                                     </MetricIconTile>
                                 }
-                                figure={formatCompactMoney(fuelCost.totalCostCents)}
-                                label="Fuel Cost"
+                                figure={formatKpiMoney(fuelCost.totalCostCents)}
+                                label={FUEL_COST_KPI_LABEL}
                                 figureClassName="text-danger dark:text-white-light"
-                                period={<PeriodMenu card="Fuel Cost" period={loadsPeriod} onChange={setLoadsPeriod} />}
+                                note={
+                                    <>
+                                        {fuelSplitNote ? <FleetPeriodNote text={fuelSplitNote} /> : null}
+                                        <FleetPeriodNote text={fuelCost.emptyNote} />
+                                    </>
+                                }
                             />
                             <FollowersAreaWave points={fuelCost.series} color="#e7515a" gradientId="kpiWaveFuel" formatValue={(v) => `$${Math.round(v).toLocaleString()}`} />
                         </article>
@@ -471,13 +434,13 @@ export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics
                                 }
                                 figure={
                                     <>
-                                        {cpmLabel}
-                                        {costPerMile.avgCpm != null ? <span className="ml-0.5 text-xs font-semibold text-[#888ea8]">/mi</span> : null}
+                                        {cpmFigure}
+                                        <span className="ml-0.5 text-xs font-semibold text-[#888ea8]">/mi</span>
                                     </>
                                 }
-                                label="Cost per Mile"
+                                label="Fuel cost per mile"
                                 figureClassName="text-success dark:text-white-light"
-                                period={<PeriodMenu card="Cost per Mile" period={deliveredPeriod} onChange={setDeliveredPeriod} />}
+                                note={<FleetPeriodNote text={costPerMile.emptyNote} />}
                             />
                             <FollowersAreaWave points={costPerMile.series} color="#00ab55" gradientId="kpiWaveCpm" formatValue={(v) => `$${v.toFixed(2)}/mi`} />
                         </article>
@@ -491,7 +454,6 @@ export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics
                                 </MetricIconTile>
                                 <div className="min-w-0">
                                     <h5 className="whitespace-nowrap text-[13px] font-semibold leading-5 text-black dark:text-white-light lg:text-sm">Trucks in Route</h5>
-                                    <PeriodMenu card="Trucks in Route" period={trucksPeriod} onChange={setTrucksPeriod} />
                                 </div>
                             </div>
                             <KpiValue
@@ -504,7 +466,8 @@ export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics
                                     </>
                                 }
                             />
-                            <RadialRing ready={ready} percent={trucksPercent} chartKey={`trucks-${trucksPeriod}-${trucksPercent}`} size={squareRing} />
+                            <FleetPeriodNote text={trucks.emptyNote} />
+                            <RadialRing ready={ready} percent={trucksPercent} chartKey={`trucks-${period}-${trucksPercent}`} size={squareRing} />
                         </article>
 
                         <article className={`${fleetCardClass} fleet-kpi-card`} data-kpi-card="total-loads">
@@ -514,10 +477,10 @@ export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics
                                 </MetricIconTile>
                                 <div className="min-w-0">
                                     <h5 className="whitespace-nowrap text-[13px] font-semibold leading-5 text-black dark:text-white-light lg:text-sm">Total Loads</h5>
-                                    <PeriodMenu card="Total Loads" period={loadsPeriod} onChange={setLoadsPeriod} />
                                 </div>
                             </div>
                             <KpiValue tone="primary" badge={loadsDelta} figure={loads.count} />
+                            <FleetPeriodNote text={loads.emptyNote} />
                             <MiniColumns values={loads.sparkline} wide={wide} />
                         </article>
 
@@ -528,11 +491,11 @@ export default function FleetKpiRow({ metrics }: { metrics: FleetOverviewMetrics
                                 </MetricIconTile>
                                 <div className="min-w-0">
                                     <h5 className="whitespace-nowrap text-[13px] font-semibold leading-5 text-black dark:text-white-light lg:text-sm">Delivered Loads</h5>
-                                    <PeriodMenu card="Delivered Loads" period={deliveredPeriod} onChange={setDeliveredPeriod} />
                                 </div>
                             </div>
                             <KpiValue tone="success" badge={deliveredDelta} figure={delivered.count} />
-                            <RadialRing ready={ready} percent={deliveredPercent} chartKey={`delivered-${deliveredPeriod}-${deliveredPercent}`} size={deliveredRing} />
+                            <FleetPeriodNote text={delivered.emptyNote} />
+                            <RadialRing ready={ready} percent={deliveredPercent} chartKey={`delivered-${period}-${deliveredPercent}`} size={deliveredRing} />
                         </article>
                     </>
                 )}

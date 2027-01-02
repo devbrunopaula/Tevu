@@ -117,22 +117,22 @@ export default function FleetStatistics({ metrics }: { metrics: FleetOverviewMet
         return () => observer.disconnect();
     }, []);
 
+    const expenseSlice = metrics.expenseByRange?.[range];
     const base = metrics.costBreakdown ?? {
         fixedMonthlyDollars: 0,
         variableMonthlyDollars: 0,
         fuelMonthlyDollars: 0,
         totalMonthlyDollars: 0,
     };
-
     const mult = rangeMultiplier(range);
-    const fixedDollars = Math.round(base.fixedMonthlyDollars * mult);
-    const variableDollars = Math.round(base.variableMonthlyDollars * mult);
-    const fuelDollars = Math.round(base.fuelMonthlyDollars * mult);
-    const totalDollars = fixedDollars + variableDollars + fuelDollars;
+    const fixedDollars = expenseSlice?.fixedDollars ?? Math.round(base.fixedMonthlyDollars * mult);
+    const variableDollars = expenseSlice?.variableDollars ?? Math.round(base.variableMonthlyDollars * mult);
+    const fuelDollars = expenseSlice?.fuelDollars ?? Math.round(base.fuelMonthlyDollars * mult);
+    const totalDollars = expenseSlice?.totalDollars ?? fixedDollars + variableDollars + fuelDollars;
 
     const activeOption = RANGE_OPTIONS.find((opt) => opt.value === range) ?? RANGE_OPTIONS[1];
     const hasValues = totalDollars > 0;
-    const series = hasValues ? [fixedDollars, variableDollars, fuelDollars] : [1, 1, 1];
+    const series = hasValues ? [fixedDollars, variableDollars, fuelDollars] : [0, 0, 0];
     const pct = (val: number) => (totalDollars > 0 ? Math.round((val / totalDollars) * 100) : 0);
 
     return (
@@ -148,16 +148,22 @@ export default function FleetStatistics({ metrics }: { metrics: FleetOverviewMet
                 />
             </div>
             <div className="flex flex-1 flex-col items-center justify-center">
-                <div className="w-full max-w-[230px]">
-                    <FleetChartSlot
-                        ready={ready}
-                        type="donut"
-                        height={205}
-                        series={series}
-                        options={buildDonutOptions(isDark, totalDollars, activeOption.centerLabel)}
-                        chartKey={`cost-donut-${range}-${isDark ? 'dark' : 'light'}-${series.join('-')}`}
-                    />
-                </div>
+                {hasValues ? (
+                    <div className="w-full max-w-[230px]">
+                        <FleetChartSlot
+                            ready={ready}
+                            type="donut"
+                            height={205}
+                            series={series}
+                            options={buildDonutOptions(isDark, totalDollars, activeOption.centerLabel)}
+                            chartKey={`cost-donut-${range}-${isDark ? 'dark' : 'light'}-${series.join('-')}`}
+                        />
+                    </div>
+                ) : (
+                    <div className="grid min-h-[205px] w-full max-w-[230px] place-content-center text-center text-xs font-semibold text-[#888ea8]">
+                        No expenses recorded for this period
+                    </div>
+                )}
                 <div className="mt-2 grid w-full grid-cols-3 gap-2 border-t border-[#e0e6ed] pt-3 text-center text-xs dark:border-[#1b2e4b]">
                     <div>
                         <div className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold text-[#64748b] dark:text-[#888ea8]">

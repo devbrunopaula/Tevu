@@ -41,7 +41,7 @@ export function serializeFuelPurchases(rows: readonly FuelPurchaseRecord[]): Ser
     }));
 }
 
-export type FuelSnapshotPeriod = 'week' | 'month' | 'last_month' | '30_days' | 'ytd';
+export type FuelSnapshotPeriod = 'week' | 'month' | 'last_month' | '30_days' | 'ytd' | 'last_year' | 'last_12_months';
 
 export const FUEL_SNAPSHOT_PERIOD_OPTIONS: { value: FuelSnapshotPeriod; label: string }[] = [
     { value: 'week', label: 'This week' },
@@ -49,7 +49,12 @@ export const FUEL_SNAPSHOT_PERIOD_OPTIONS: { value: FuelSnapshotPeriod; label: s
     { value: 'last_month', label: 'Last month' },
     { value: '30_days', label: 'Last 30 days' },
     { value: 'ytd', label: 'This year' },
+    { value: 'last_year', label: 'Last year' },
+    { value: 'last_12_months', label: 'Last 12 months' },
 ];
+
+/** Fuel & MPG snapshot on the dashboard tracks diesel gallons/MPG only (DEF excluded from gallons). */
+export const FUEL_MPG_SNAPSHOT_TITLE = 'Fuel & MPG (diesel)';
 
 export type NationalDieselWeek = {
     periodEnd: string;
@@ -65,7 +70,10 @@ export type FuelSnapshotSlice = {
     gallons: number;
     avgPricePerGallon: number | null;
     mpg: number | null;
+    /** Diesel purchase spend only (DEF excluded — see dieselAndDefSpendCents on KPI card). */
     fuelSpendCents: number;
+    defSpendCents: number;
+    emptyNote: string | null;
     grossRevenueCents: number;
     fuelCostSharePct: number;
     nationalAvgPerGallon: number;

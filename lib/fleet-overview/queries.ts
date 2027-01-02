@@ -1,12 +1,15 @@
 import { communicationDisplayName } from '@/lib/communication/display-name';
 import { signedAvatarUrls } from '@/lib/communication/avatars';
 import {
+    buildExpenseByRange,
     buildFleetOverviewMetrics,
+    buildRevenueByRange,
     type ComplianceSource,
     type FleetMemberLookup,
     type FleetOverviewMetrics,
 } from '@/lib/fleet-overview/metrics';
 import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
+import { getTenantTimezone } from '@/lib/account/tenant-timezone';
 import { getTenantWeekDefinition, listTenantLoads } from '@/lib/loads/queries';
 import { calculateCostProfileMetrics } from '@/lib/cost-profile/calculations';
 import { getTenantCostProfile } from '@/lib/cost-profile/queries';
@@ -77,9 +80,10 @@ function pickPmService(certifications: readonly CertificationRow[]): { dueOn: st
 }
 
 export async function loadFleetOverview(tenantId: string, now = new Date()): Promise<FleetOverviewPayload> {
-    const [listed, weekDefinition, truckSetup, directory, operators, certifications] = await Promise.all([
+    const [listed, weekDefinition, timeZone, truckSetup, directory, operators, certifications] = await Promise.all([
         listTenantLoads(tenantId),
         getTenantWeekDefinition(tenantId),
+        getTenantTimezone(tenantId),
         readTruckSetup(tenantId),
         readTenantMembers(tenantId),
         readOperators(),
@@ -140,28 +144,55 @@ export async function loadFleetOverview(tenantId: string, now = new Date()): Pro
     const variableMonthlyDollars = Math.max(0, Math.round(costProfileMetrics.totalVariableMonthly - costProfile.fuelMonthly));
     const totalMonthlyDollars = fixedMonthlyDollars + variableMonthlyDollars + fuelMonthlyDollars;
 
+    const built = buildFleetOverviewMetrics({
+        loads: listed.loads,
+        fleetTruckCount,
+        truckUnitLabel,
+        members,
+        compliance,
+        now,
+        weekDefinition,
+        fuelPurchases,
+        timeZone,
+    });
+
+    const expenseByRange = buildExpenseByRange({
+        now,
+        timeZone,
+        weekDef: weekDefinition,
+        fuelPurchases,
+        fixedMonthlyDollars,
+        variableMonthlyDollars,
+        profileFuelMonthlyDollars: fuelMonthlyDollars,
+    });
+    const monthExpenses = expenseByRange.month;
+    const revenueByRange = buildRevenueByRange({
+        loads: listed.loads,
+        now,
+        timeZone,
+        weekDef: weekDefinition,
+        fuelPurchases,
+        expenseByRange,
+        weeklyDaysThisWeek: built.profitability.weeklyDaysByRange.this_week,
+    });
+
     const metrics = {
-        ...buildFleetOverviewMetrics({
-            loads: listed.loads,
-            fleetTruckCount,
-            truckUnitLabel,
-            members,
-            compliance,
-            now,
-            weekDefinition,
-        }),
+        ...built,
+        expenseByRange,
+        revenueByRange,
         fuelMpgSnapshot: buildFuelMpgSnapshot({
             loads: listed.loads,
             purchases: fuelPurchases,
             benchmark: nationalBenchmark,
             now,
             weekDefinition,
+            timeZone,
         }),
         costBreakdown: {
             fixedMonthlyDollars,
             variableMonthlyDollars,
-            fuelMonthlyDollars,
-            totalMonthlyDollars,
+            fuelMonthlyDollars: monthExpenses.fuelDollars > 0 ? monthExpenses.fuelDollars : fuelMonthlyDollars,
+            totalMonthlyDollars: monthExpenses.totalDollars > 0 ? monthExpenses.totalDollars : totalMonthlyDollars,
         },
     };
 
