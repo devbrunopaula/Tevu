@@ -33,6 +33,7 @@ export default function AccountDetail({
     cardBrand,
     cardLast4,
     cancelAtPeriodEnd,
+    tenantTimeZone,
 }: {
     account: Record<string, unknown>;
     users: Array<Record<string, unknown>>;
@@ -47,6 +48,7 @@ export default function AccountDetail({
     cardBrand: string | null;
     cardLast4: string | null;
     cancelAtPeriodEnd: boolean;
+    tenantTimeZone: string;
 }) {
     const [tab, setTab] = useState<Tab>((initialTab as Tab) || 'overview');
     const [modal, setModal] = useState(false);
@@ -170,6 +172,7 @@ export default function AccountDetail({
                         canRefund={can('billing.refund')}
                         canChangePlan={can('billing.edit') || can('accounts.change_plan')}
                         canExtendTrial={can('accounts.extend_trial')}
+                        timeZone={tenantTimeZone}
                     />
                 ) : (
                     <div className="panel">

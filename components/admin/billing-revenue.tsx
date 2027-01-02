@@ -2,6 +2,7 @@
 
 import { retryInvoiceAction } from '@/lib/admin/platform-actions';
 import { formatDate, formatMoney, planLabel } from '@/lib/admin/format';
+import AdminNote from '@/components/admin/admin-note';
 import StatusPill from '@/components/admin/status-pill';
 import { toast } from '@/lib/ui/toast';
 import Link from 'next/link';
@@ -49,7 +50,7 @@ export default function BillingRevenue({ data, canEdit }: { data: Revenue; canEd
                 ))}
             </div>
             {!data.stripeReady ? <p className="text-sm text-white-dark">Stripe test mode is not configured in this environment. Account counts still come from Tevu.</p> : null}
-            {data.stripeError ? <p className="text-sm text-danger">{data.stripeError}</p> : null}
+            {data.stripeError ? <AdminNote>{data.stripeError}</AdminNote> : null}
             <div className="panel overflow-x-auto">
                 <h2 className="mb-2 font-semibold">Subscriptions</h2>
                 <table className="w-full text-sm">

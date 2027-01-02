@@ -46,4 +46,18 @@ test('slice 2 pages, coming soon placeholders, and admin API docs are wired', ()
     assert.doesNotMatch(read('components/admin/account-detail.tsx'), /Delete account/);
     assert.match(read('lib/auth/account.ts'), /pendingApproval/);
     assert.match(read('middleware.ts'), /\/pending-approval/);
+    const billingPanel = read('components/admin/account-billing-panel.tsx');
+    assert.match(billingPanel, /Cancel\/Reactivate/);
+    assert.match(billingPanel, /Invoices & credits/);
+    assert.match(billingPanel, /No card on file|cardLabel/);
+    assert.match(billingPanel, /disabled=\{!canEdit \|\| !canReactivate\}/);
+    assert.match(billingPanel, /disabled=\{!canEdit \|\| !hasCard\}/);
+    assert.match(billingPanel, /Credit amount/);
+    assert.match(billingPanel, />\$</);
+    assert.match(billingPanel, /AdminNote/);
+    assert.doesNotMatch(billingPanel, /text-danger/);
+    assert.match(read('components/admin/billing-revenue.tsx'), /AdminNote/);
+    assert.doesNotMatch(read('components/admin/billing-revenue.tsx'), /stripeError \? <p className="text-sm text-danger"/);
+    assert.match(read('components/admin/account-detail.tsx'), /Deactivate account/);
+    assert.match(read('components/admin/account-detail.tsx'), /toast\.success/);
 });
