@@ -19,6 +19,7 @@ import { beginNotificationPermissionRequest, readBrowserWebPushEnvironment, type
 import { subscribePushAfterPermission } from '@/lib/push/browser';
 import { SetupWizardStepSaving } from '@/components/onboarding/setup-wizard-step-saving';
 import { useSetupWizardStepUrl } from '@/hooks/use-setup-wizard-step-url';
+import { flushSync } from 'react-dom';
 import {
     inferMaxReachableSetupStep,
     setupWizardStepHeadingId,
@@ -331,7 +332,7 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed,
                 toast.error(draftSaved.error);
                 return;
             }
-            bumpMaxReachable(2);
+            flushSync(() => bumpMaxReachable(2));
             navigateToStep(2);
         }
     };
@@ -351,7 +352,7 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed,
                 toast.error(draftSaved.error);
                 return;
             }
-            bumpMaxReachable(3);
+            flushSync(() => bumpMaxReachable(3));
             navigateToStep(3);
         }
     };

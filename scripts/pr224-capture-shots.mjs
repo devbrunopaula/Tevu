@@ -65,15 +65,14 @@ async function fillCompanyStep(page) {
     await page.locator('#company-address').fill('200 Market St');
     await page.locator('#company-city').fill('Houston');
     const stateSelect = page.locator('#company-state');
-    const options = await stateSelect.locator('option').allTextContents();
-    const texas = options.find((o) => /texas/i.test(o)) ?? 'Texas';
-    await stateSelect.selectOption({ label: texas }).catch(async () => stateSelect.selectOption({ value: 'TX' }));
+    await stateSelect.selectOption({ label: 'Texas' });
     await page.locator('#company-zip').fill('77002');
 }
 
 async function fillTruckStep(page) {
     await page.locator('#truck-unit').waitFor({ state: 'visible', timeout: 60_000 });
     await page.locator('#truck-unit').fill('T-104');
+    await page.locator('#revenue-share').fill('80');
     const dryVan = page.getByRole('button', { name: /dry van/i }).first();
     if (await dryVan.count()) {
         await dryVan.click();
