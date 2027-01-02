@@ -14,6 +14,14 @@ import { ContactDetail } from '../components/apps/contacts/contact-detail';
 import Sidebar from '../components/layouts/sidebar';
 import { setLocale } from '../i18n';
 import { canAccessPath, type AccountSummary } from '../lib/auth/access';
+import { ContactConfirmDialog } from '../components/apps/contacts/contact-confirm-dialog';
+import { handleDeleteContact } from '../lib/api/v1/contact-handlers';
+import { MemoryContactsStore } from '../lib/api/v1/contacts-memory-store';
+import { generateApiKey, newId } from '../lib/api/v1/keys';
+import { MemoryApiStore } from '../lib/api/v1/memory-store';
+import { openApiDocument } from '../lib/api/v1/openapi';
+import type { ApiKeyRecord, ApiScope } from '../lib/api/v1/types';
+import { canManageContacts } from '../lib/contacts/access-manage';
 import {
     createContact,
     createConversation,
@@ -357,9 +365,24 @@ test('Contacts sits in the User section and stays active on the directory and de
     assert.equal(read('components/layouts/nav-items.tsx').includes('/contacts'), false);
 });
 
+test('office roles manage contacts and drivers cannot', () => {
+    assert.equal(canManageContacts('tenant_owner'), true);
+    assert.equal(canManageContacts('dispatcher'), true);
+    assert.equal(canManageContacts('driver'), false);
+});
+
+test('delete confirmation modal uses permanent-delete copy', () => {
+    const modal = read('components/apps/contacts/contact-confirm-dialog.tsx');
+    assert.match(modal, /Delete contact\?/);
+    assert.match(modal, /Delete permanently/);
+    assert.match(modal, /autoFocus/);
+    assert.match(modal, /deleteContactBody/);
+    assert.match(read('lib/contacts/delete-copy.ts'), /Linked to \$\{linkedLoadCount\}/);
+});
+
 test('directory and detail markup follow the Vristo contacts pattern without demo clutter', () => {
     setLocale('en');
-    const directory = renderAt('/contacts', createElement(ComponentsAppsContacts, { contacts: [sampleContact] }));
+    const directory = renderAt('/contacts', createElement(ComponentsAppsContacts, { contacts: [sampleContact], canManage: true }));
     assert.match(directory, />Contacts</);
     assert.match(directory, /Add Contact/);
     assert.match(directory, /Search Contacts/);
@@ -368,8 +391,8 @@ test('directory and detail markup follow the Vristo contacts pattern without dem
     assert.match(directory, />Alan Green</);
     assert.match(directory, /alan@mail\.com/);
     assert.match(directory, /Boston, USA/);
-    assert.match(directory, />Edit</);
-    assert.match(directory, />Delete</);
+    assert.match(directory, /Contact actions/);
+    assert.match(read('components/apps/contacts/contact-row-menu.tsx'), /Delete/);
     assert.equal(/facebook|instagram|linkedin|twitter|followers|following/i.test(directory), false);
 
     const modal = read('components/apps/contacts/contact-form-modal.tsx');
@@ -385,7 +408,8 @@ test('directory and detail markup follow the Vristo contacts pattern without dem
     assert.match(modal, /aria-label="Close"/);
     assert.match(modal, /TevuLoader/);
 
-    const detail = renderAt(`/contacts/${contactId}`, createElement(ContactDetail, { bundle: sampleBundle }));
+    const detail = renderAt(`/contacts/${contactId}`, createElement(ContactDetail, { bundle: sampleBundle, canManage: true }));
+    assert.match(read('components/apps/contacts/contact-detail.tsx'), /ContactConfirmDialog/);
     assert.match(detail, /href="\/contacts"/);
     assert.match(detail, />Alan Green</);
     assert.match(detail, /Harbor Logistics/);
@@ -423,6 +447,7 @@ test('RLS isolates contacts, notes, conversations, and load links between compan
         await db.exec(read('supabase/migrations/20261218043000_create_user_access.sql'));
         await db.exec(read('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
         await db.exec(read('supabase/migrations/20270102120000_create_contacts.sql'));
+        await db.exec(read('supabase/migrations/20270207120000_contacts_delete_and_load_contact_fk.sql'));
         await db.exec(read('supabase/tests/rls_contacts.sql'));
 
         const contacts = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.contacts');
@@ -435,5 +460,180 @@ test('RLS isolates contacts, notes, conversations, and load links between compan
         assert.equal(links.rows[0]?.n, 0);
     } finally {
         await db.close();
+    }
+});
+
+test('deleting a contact nulls the load FK but keeps the load row and snapshot', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(read('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(read('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(read('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(read('supabase/migrations/20261218060000_create_loads_and_documents.sql'));
+        await db.exec(read('supabase/migrations/20270102120000_create_contacts.sql'));
+        await db.exec(read('supabase/migrations/20270207120000_contacts_delete_and_load_contact_fk.sql'));
+
+        await db.exec(`
+            INSERT INTO auth.users (id, email) VALUES ('00000000-0000-4000-8000-0000000000a1', 'owner-a@dashve.test');
+            INSERT INTO public.tenants (id, name, slug) VALUES ('00000000-0000-4000-8000-0000000000b1', 'Company A Freight', 'company-a');
+            INSERT INTO public.tenant_memberships (tenant_id, user_id, role, status)
+            VALUES ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000a1', 'tenant_owner', 'active');
+        `);
+
+        await db.exec(`SELECT set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+SET LOCAL ROLE authenticated;`);
+
+        await db.exec(`
+            INSERT INTO public.contacts (id, tenant_id, created_by, full_name, street_address, location)
+            VALUES ('11111111-1111-4111-8111-111111111111', '00000000-0000-4000-8000-0000000000b1', auth.uid(), 'Alan Green', '120 Harbor Street', 'Boston, USA');
+            INSERT INTO public.loads (id, tenant_id, created_by, load_number, contact_id, linked_contact_full_name, linked_contact_street_address, linked_contact_location, linehaul_cents, bco_share_percent)
+            VALUES ('33333333-3333-4333-8333-333333333333', '00000000-0000-4000-8000-0000000000b1', auth.uid(), 'LD-100', '11111111-1111-4111-8111-111111111111', 'Alan Green', '120 Harbor Street', 'Boston, USA', 100000, 65);
+        `);
+
+        await db.exec(`DELETE FROM public.contacts WHERE id = '11111111-1111-4111-8111-111111111111';`);
+
+        const load = await db.query<{
+            contact_id: string | null;
+            linked_contact_full_name: string | null;
+        }>(`SELECT contact_id, linked_contact_full_name FROM public.loads WHERE id = '33333333-3333-4333-8333-333333333333'`);
+        assert.equal(load.rows[0]?.contact_id, null);
+        assert.equal(load.rows[0]?.linked_contact_full_name, 'Alan Green');
+    } finally {
+        await db.close();
+    }
+});
+
+const tenantA = '00000000-0000-4000-8000-0000000000b1';
+const tenantB = '00000000-0000-4000-8000-0000000000b2';
+const now = new Date('2026-01-02T12:00:00.000Z');
+
+async function seedContactsApiKey(memory: MemoryApiStore, tenantId: string, scopes: ApiScope[]) {
+    const generated = generateApiKey();
+    const record: ApiKeyRecord = {
+        id: newId(),
+        tenantId,
+        name: 'Contacts',
+        keyPrefix: generated.keyPrefix,
+        keyHash: generated.keyHash,
+        scopes,
+        expiresAt: null,
+        rateLimitPerMinute: 60,
+        lastUsedAt: null,
+        revokedAt: null,
+        createdAt: now.toISOString(),
+    };
+    await memory.insertKey(record, '00000000-0000-4000-8000-0000000000a1');
+    return generated.plaintext;
+}
+
+function authedDelete(url: string, token: string) {
+    return new Request(url, { method: 'DELETE', headers: { authorization: `Bearer ${token}` } });
+}
+
+test('public contacts API delete is tenant scoped and requires contacts:write', async () => {
+    const auth = new MemoryApiStore();
+    auth.addCompany(tenantA, 'North Freight', 'fleet');
+    auth.addCompany(tenantB, 'South Freight', 'fleet');
+    const store = new MemoryContactsStore();
+    store.seed({
+        tenantId: tenantA,
+        id: contactId,
+        fullName: 'Alan Green',
+        company: null,
+        email: null,
+        phone: null,
+        streetAddress: null,
+        location: null,
+        contactType: null,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+    });
+    const writeKey = await seedContactsApiKey(auth, tenantA, ['contacts:write']);
+    const otherKey = await seedContactsApiKey(auth, tenantB, ['contacts:write']);
+    const readOnly = await seedContactsApiKey(auth, tenantA, ['contacts:read']);
+
+    const deleted = await handleDeleteContact(authedDelete(`https://tevu.app/api/v1/contacts/${contactId}`, writeKey), auth, store, contactId, now);
+    assert.equal(deleted.status, 200);
+
+    const missing = await handleDeleteContact(authedDelete(`https://tevu.app/api/v1/contacts/${contactId}`, writeKey), auth, store, contactId, now);
+    assert.equal(missing.status, 404);
+
+    store.seed({
+        tenantId: tenantA,
+        id: otherId,
+        fullName: 'Blair Quinn',
+        company: null,
+        email: null,
+        phone: null,
+        streetAddress: null,
+        location: null,
+        contactType: null,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+    });
+    const crossTenant = await handleDeleteContact(authedDelete(`https://tevu.app/api/v1/contacts/${otherId}`, otherKey), auth, store, otherId, now);
+    assert.equal(crossTenant.status, 404);
+
+    const forbidden = await handleDeleteContact(authedDelete(`https://tevu.app/api/v1/contacts/${otherId}`, readOnly), auth, store, otherId, now);
+    assert.equal(forbidden.status, 403);
+
+    assert.match(read('lib/api/v1/docs-content.ts'), /contact\.deleted/);
+    assert.match(read('lib/api/v1/openapi-paths.ts'), /\/contacts\/\{id\}/);
+    assert.equal((openApiDocument.paths['/contacts/{id}'].delete as { 'x-status'?: string })['x-status'], 'live');
+    assert.match(read('lib/app-version.ts'), /1\.8\.1/);
+});
+
+test('playwright: delete contact modal at desktop and 390px', async () => {
+    const { chromium } = await import('playwright');
+    const { mkdirSync } = await import('node:fs');
+    const artifactDir = '/opt/cursor/artifacts';
+    mkdirSync(artifactDir, { recursive: true });
+    let cssInline = '';
+    try {
+        const cssDir = path.join(root, '.next/static/css');
+        for (const name of readdirSync(cssDir)) {
+            if (name.endsWith('.css')) {
+                cssInline += readFileSync(path.join(cssDir, name), 'utf8');
+            }
+        }
+    } catch {
+        // optional built CSS
+    }
+    const markup = renderAt(
+        '/contacts',
+        createElement(ContactConfirmDialog, {
+            open: true,
+            contactName: 'Alan Green',
+            linkedLoadCount: 2,
+            pending: false,
+            onClose: () => undefined,
+            onConfirm: () => undefined,
+        }),
+    );
+    const previewUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null;
+    const browser = await chromium.launch();
+    try {
+        for (const layout of [
+            { name: 'contacts-delete-modal-desktop', width: 1280, height: 800 },
+            { name: 'contacts-delete-modal-390', width: 390, height: 844 },
+        ] as const) {
+            const page = await browser.newPage({ viewport: { width: layout.width, height: layout.height } });
+            if (previewUrl) {
+                const shotPath = path.join(artifactDir, `${layout.name}-preview.png`);
+                try {
+                    await page.goto(`${previewUrl}/contacts`, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+                    await page.screenshot({ path: shotPath, fullPage: false });
+                } catch {
+                    await page.setContent(`<!DOCTYPE html><html class="dark"><head><meta charset="utf-8"/><style>${cssInline}</style></head><body class="dark">${markup}</body></html>`);
+                    await page.screenshot({ path: path.join(artifactDir, `${layout.name}.png`), fullPage: false });
+                }
+            } else {
+                await page.setContent(`<!DOCTYPE html><html class="dark"><head><meta charset="utf-8"/><style>${cssInline}</style></head><body class="dark">${markup}</body></html>`);
+                await page.screenshot({ path: path.join(artifactDir, `${layout.name}.png`), fullPage: false });
+            }
+            await page.close();
+        }
+    } finally {
+        await browser.close();
     }
 });

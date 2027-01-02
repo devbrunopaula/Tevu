@@ -1,6 +1,8 @@
 'use client';
 
+import { ContactConfirmDialog } from '@/components/apps/contacts/contact-confirm-dialog';
 import { ContactFormModal } from '@/components/apps/contacts/contact-form-modal';
+import { ContactRowMenu } from '@/components/apps/contacts/contact-row-menu';
 import { ComponentsTabsLine } from '@/components/components/tabs/components-tabs-line';
 import { TevuLoader } from '@/components/elements/tevu-loader';
 import IconMail from '@/components/icon/icon-mail';
@@ -47,7 +49,7 @@ async function readPayload(response: Response): Promise<Record<string, unknown> 
     return (await response.json().catch(() => null)) as Record<string, unknown> | null;
 }
 
-export function ContactDetail({ bundle }: { bundle: ContactBundle }) {
+export function ContactDetail({ bundle, canManage }: { bundle: ContactBundle; canManage: boolean }) {
     const router = useRouter();
     const [detail, setDetail] = useState(bundle);
     const [tab, setTab] = useState<DetailTab>('notes');
@@ -63,8 +65,27 @@ export function ContactDetail({ bundle }: { bundle: ContactBundle }) {
     const [loadId, setLoadId] = useState('');
     const [loadError, setLoadError] = useState<string | null>(null);
     const [banner, setBanner] = useState<string | null>(null);
+    const [removing, setRemoving] = useState(false);
     const contact = detail.contact;
     const since = formatCustomerSince(contact.customerSince);
+
+    const deleteContact = async () => {
+        setPending(true);
+        setBanner(null);
+        const response = await fetch(`/api/contacts/${contact.id}`, { method: 'DELETE' });
+        setPending(false);
+        if (!response.ok) {
+            const payload = await readPayload(response);
+            const error = typeof payload?.error === 'string' ? payload.error : 'Could not delete the contact.';
+            setBanner(error);
+            toast.error(error);
+            setRemoving(false);
+            return;
+        }
+        toast.success('Contact deleted');
+        router.push('/contacts');
+        router.refresh();
+    };
 
     const saveContact = async (input: ContactWrite) => {
         setPending(true);
@@ -189,11 +210,16 @@ export function ContactDetail({ bundle }: { bundle: ContactBundle }) {
             <div>
                 <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-3 xl:grid-cols-4">
                     <div className="panel">
-                        <div className="mb-5 flex items-center justify-between">
+                        <div className="mb-5 flex items-center justify-between gap-3">
                             <h5 className="text-lg font-semibold dark:text-white-light">Contact</h5>
-                            <button type="button" className="btn btn-primary rounded-full p-2 ltr:ml-auto rtl:mr-auto" aria-label="Edit contact" onClick={() => setEditing(true)}>
-                                <IconPencilPaper />
-                            </button>
+                            {canManage ? (
+                                <div className="flex items-center gap-2 ltr:ml-auto rtl:mr-auto">
+                                    <button type="button" className="btn btn-primary rounded-full p-2" aria-label="Edit contact" onClick={() => setEditing(true)}>
+                                        <IconPencilPaper />
+                                    </button>
+                                    <ContactRowMenu canManage={canManage} onEdit={() => setEditing(true)} onDelete={() => setRemoving(true)} />
+                                </div>
+                            ) : null}
                         </div>
                         <div className="mb-5">
                             <div className="flex flex-col items-center justify-center">
@@ -318,8 +344,29 @@ export function ContactDetail({ bundle }: { bundle: ContactBundle }) {
                         }
                     }}
                     onSubmit={saveContact}
+                    onDelete={
+                        canManage
+                            ? () => {
+                                  setEditing(false);
+                                  setRemoving(true);
+                              }
+                            : undefined
+                    }
                 />
             ) : null}
+
+            <ContactConfirmDialog
+                open={removing}
+                contactName={contact.fullName}
+                linkedLoadCount={detail.loads.linked.length}
+                pending={pending}
+                onClose={() => {
+                    if (!pending) {
+                        setRemoving(false);
+                    }
+                }}
+                onConfirm={() => void deleteContact()}
+            />
         </div>
     );
 }

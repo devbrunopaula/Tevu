@@ -2,6 +2,7 @@
 
 import { ContactConfirmDialog } from '@/components/apps/contacts/contact-confirm-dialog';
 import { ContactFormModal } from '@/components/apps/contacts/contact-form-modal';
+import { ContactRowMenu } from '@/components/apps/contacts/contact-row-menu';
 import Link from 'next/link';
 import IconLayoutGrid from '@/components/icon/icon-layout-grid';
 import IconListCheck from '@/components/icon/icon-list-check';
@@ -19,14 +20,16 @@ async function readError(response: Response): Promise<string> {
     return payload?.error ?? 'Could not save the contact.';
 }
 
-export function ComponentsAppsContacts({ contacts: initialContacts }: { contacts: ContactRecord[] }) {
+type RemovingState = { contact: ContactRecord; linkedLoadCount: number };
+
+export function ComponentsAppsContacts({ contacts: initialContacts, canManage }: { contacts: ContactRecord[]; canManage: boolean }) {
     const router = useRouter();
     const [contacts, setContacts] = useState(initialContacts);
     const [view, setView] = useState<ViewMode>('list');
     const [search, setSearch] = useState('');
     const [editor, setEditor] = useState<{ mode: 'add' | 'edit'; contact: ContactRecord | null } | null>(null);
     const [pending, setPending] = useState(false);
-    const [removing, setRemoving] = useState<ContactRecord | null>(null);
+    const [removing, setRemoving] = useState<RemovingState | null>(null);
     const [banner, setBanner] = useState<string | null>(null);
     const visible = useMemo(() => filterContacts(contacts, search), [contacts, search]);
 
@@ -60,13 +63,23 @@ export function ComponentsAppsContacts({ contacts: initialContacts }: { contacts
         return null;
     };
 
+    const openRemove = async (contact: ContactRecord) => {
+        let linkedLoadCount = 0;
+        const response = await fetch(`/api/contacts/${contact.id}`);
+        if (response.ok) {
+            const payload = (await response.json().catch(() => null)) as { loads?: { linked?: unknown[] } } | null;
+            linkedLoadCount = payload?.loads?.linked?.length ?? 0;
+        }
+        setRemoving({ contact, linkedLoadCount });
+    };
+
     const confirmRemove = async () => {
         if (!removing) {
             return;
         }
         setPending(true);
         setBanner(null);
-        const response = await fetch(`/api/contacts/${removing.id}`, { method: 'DELETE' });
+        const response = await fetch(`/api/contacts/${removing.contact.id}`, { method: 'DELETE' });
         setPending(false);
         if (!response.ok) {
             const error = await readError(response);
@@ -76,7 +89,7 @@ export function ComponentsAppsContacts({ contacts: initialContacts }: { contacts
             return;
         }
         toast.success('Contact deleted');
-        setContacts((current) => current.filter((item) => item.id !== removing.id));
+        setContacts((current) => current.filter((item) => item.id !== removing.contact.id));
         setRemoving(null);
         router.refresh();
     };
@@ -152,28 +165,11 @@ export function ComponentsAppsContacts({ contacts: initialContacts }: { contacts
                                             <td className="whitespace-nowrap">{contact.location || '—'}</td>
                                             <td className="whitespace-nowrap">{contact.phone || '—'}</td>
                                             <td>
-                                                <div className="flex items-center justify-center gap-4">
-                                                    <button
-                                                        type="button"
-                                                        className="btn btn-sm btn-outline-primary"
-                                                        onClick={(event) => {
-                                                            event.stopPropagation();
-                                                            setEditor({ mode: 'edit', contact });
-                                                        }}
-                                                    >
-                                                        Edit
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="btn btn-sm btn-outline-danger"
-                                                        onClick={(event) => {
-                                                            event.stopPropagation();
-                                                            setRemoving(contact);
-                                                        }}
-                                                    >
-                                                        Delete
-                                                    </button>
-                                                </div>
+                                                <ContactRowMenu
+                                                    canManage={canManage}
+                                                    onEdit={() => setEditor({ mode: 'edit', contact })}
+                                                    onDelete={() => void openRemove(contact)}
+                                                />
                                             </td>
                                         </tr>
                                     ))
@@ -210,28 +206,30 @@ export function ComponentsAppsContacts({ contacts: initialContacts }: { contacts
                                         </div>
                                     </div>
                                 </div>
-                                <div className="absolute bottom-0 flex w-full gap-4 p-6 ltr:left-0 rtl:right-0">
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-primary w-1/2"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            setEditor({ mode: 'edit', contact });
-                                        }}
-                                    >
-                                        Edit
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="btn btn-outline-danger w-1/2"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            setRemoving(contact);
-                                        }}
-                                    >
-                                        Delete
-                                    </button>
-                                </div>
+                                {canManage ? (
+                                    <div className="absolute bottom-0 flex w-full gap-4 p-6 ltr:left-0 rtl:right-0">
+                                        <button
+                                            type="button"
+                                            className="btn btn-outline-primary w-1/2"
+                                            onClick={(event) => {
+                                                event.stopPropagation();
+                                                setEditor({ mode: 'edit', contact });
+                                            }}
+                                        >
+                                            Edit
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn btn-outline-danger w-1/2"
+                                            onClick={(event) => {
+                                                event.stopPropagation();
+                                                void openRemove(contact);
+                                            }}
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
+                                ) : null}
                             </article>
                         ))
                     )}
@@ -256,9 +254,8 @@ export function ComponentsAppsContacts({ contacts: initialContacts }: { contacts
 
             <ContactConfirmDialog
                 open={removing !== null}
-                title="Delete contact"
-                message={removing ? `Delete ${removing.fullName}? Notes and conversation history for this contact will be removed.` : ''}
-                confirmLabel="Delete"
+                contactName={removing?.contact.fullName ?? ''}
+                linkedLoadCount={removing?.linkedLoadCount ?? 0}
                 pending={pending}
                 onClose={() => {
                     if (!pending) {

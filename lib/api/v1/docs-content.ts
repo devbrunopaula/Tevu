@@ -46,6 +46,8 @@ export const API_SCOPES_DOCS = [
     { id: 'freight_intel:write', label: 'Freight Intel: write' },
     { id: 'integrations:read', label: 'Integrations: read' },
     { id: 'reports:read', label: 'Reports: read' },
+    { id: 'contacts:read', label: 'Contacts: read' },
+    { id: 'contacts:write', label: 'Contacts: write' },
     { id: 'webhooks:manage', label: 'Webhooks: manage' },
 ] as const;
 
@@ -84,6 +86,7 @@ export const WEBHOOK_EVENTS = [
     'equipment.pm_due',
     'equipment.dvir_defect_reported',
     'equipment.repair_logged',
+    'contact.deleted',
 ] as const;
 
 const loadExample = `{
@@ -802,6 +805,24 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
                 status: 'live',
                 scope: 'settlements:write',
                 examples: ex('POST', '/settlements/deductions', '{"name":"Insurance","category":"insurance","frequency":"weekly","amount_cents":15000}'),
+            },
+        ],
+    },
+    {
+        id: 'contacts',
+        title: 'Contacts',
+        status: 'live',
+        description: 'Company contact directory. Office roles manage contacts in the app. API keys use contacts:write to delete permanently. Webhook event: contact.deleted.',
+        endpoints: [
+            {
+                id: 'contacts-delete',
+                method: 'DELETE',
+                path: '/contacts/{id}',
+                title: 'Delete contact',
+                description: 'Hard-delete a contact for your company. Linked loads keep name and address snapshots. Emits contact.deleted.',
+                status: 'live',
+                scope: 'contacts:write',
+                examples: ex('DELETE', '/contacts/550e8400-e29b-41d4-a716-4466554400aa'),
             },
         ],
     },

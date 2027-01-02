@@ -121,6 +121,11 @@ SELECT public._dashve_test_expect('driver A reads the shared load link', (SELECT
 UPDATE public.contacts SET phone = '+1 202 555 0100' WHERE full_name = 'Alan Green';
 SELECT public._dashve_test_expect('driver A can update a shared contact', (SELECT count(*) FROM public.contacts WHERE phone = '+1 202 555 0100'), 1);
 
+WITH deleted AS (
+  DELETE FROM public.contacts WHERE full_name = 'Alan Green' RETURNING 1
+)
+SELECT public._dashve_test_expect('driver A cannot delete a shared contact', (SELECT count(*) FROM deleted), 0);
+
 RESET ROLE;
 
 SELECT set_config('test.load_a', (SELECT id::text FROM public.loads WHERE load_number = 'FB-A-CONTACT'), true);
