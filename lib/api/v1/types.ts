@@ -20,6 +20,7 @@ export const API_SCOPES = [
     'contacts:read',
     'contacts:write',
     'billing:read',
+    'metrics:read',
 ] as const;
 
 export type ApiScope = (typeof API_SCOPES)[number];

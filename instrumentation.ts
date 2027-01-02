@@ -1,3 +1,7 @@
+export async function register() {
+    // Next.js requires this export when the instrumentation hook is enabled.
+}
+
 export async function onRequestError(
     error: { digest?: string; message?: string; name?: string; stack?: string },
     request: { path: string; method: string; headers: { get(name: string): string | null } },
