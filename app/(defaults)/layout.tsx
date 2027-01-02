@@ -38,7 +38,8 @@ async function ShellHeader({ userId }: { userId: string }) {
     const tenantId = account && canSeeTrialBanner(account.role) ? (access.tenant?.id ?? null) : null;
     const subscription = tenantId ? await loadTenantSubscription(tenantId) : null;
     const trial = account && subscription ? trialBannerFromSnapshot(account.role, subscription) : null;
-    return <Header account={account} trial={trial} userId={userId} />;
+    const pastDue = Boolean(account && subscription && canSeeTrialBanner(account.role) && subscription.status === 'past_due');
+    return <Header account={account} trial={trial} pastDue={pastDue} userId={userId} />;
 }
 
 export default async function DefaultLayout({ children }: { children: React.ReactNode }) {
@@ -112,7 +113,7 @@ export default async function DefaultLayout({ children }: { children: React.Reac
                     {/* END SIDEBAR */}
                     <div className="main-content flex min-h-screen min-w-0 max-w-full flex-col">
                         {/* BEGIN TOP NAVBAR */}
-                        <Suspense fallback={<Header account={shellAccount(account)} trial={null} userId={access.user.id} />}>
+                        <Suspense fallback={<Header account={shellAccount(account)} trial={null} pastDue={false} userId={access.user.id} />}>
                             <ShellHeader userId={access.user.id} />
                         </Suspense>
                         <SetupChecklistBanner />

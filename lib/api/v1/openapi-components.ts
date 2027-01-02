@@ -656,6 +656,8 @@ export const openApiComponents = {
                             'equipment.pm_due',
                             'equipment.dvir_defect_reported',
                             'equipment.repair_logged',
+                            'billing.subscription.updated',
+                            'billing.payment_failed',
                             'contact.deleted',
                         ],
                     },

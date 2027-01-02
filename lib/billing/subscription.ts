@@ -4,8 +4,8 @@ import { canSeePaymentDetails } from '@/lib/account/settings';
 
 /**
  * Customer-facing subscription copy and button rules.
- * Checkout always opens a new subscription session, so a tenant that already
- * has a subscription changes plans through the billing portal instead.
+ * Plans start and change inside Tevu Settings. Hosted Checkout and the
+ * Customer Portal are not used.
  */
 
 export const SUBSCRIPTION_PLAN_TIERS = ['solo', 'fleet', 'enterprise'] as const;
@@ -66,7 +66,7 @@ const PLAN_RANK: Record<SubscriptionPlanTier, number> = {
     enterprise: 2,
 };
 
-/** Statuses that already have a subscription. A second Checkout session would start another one. */
+/** Statuses that already have a subscription. Plan changes stay in the in-app Change plan flow. */
 const MANAGED_STATUSES = new Set<SubscriptionStatus>(['trialing', 'active', 'past_due', 'unpaid', 'paused', 'incomplete']);
 
 export type SubscriptionSnapshot = {
@@ -93,15 +93,18 @@ export type BillingPriceIds = Record<SubscriptionPlanTier, string | null | undef
 
 export type BillingRowInput = {
     plan_tier?: string | null;
+    plan?: string | null;
     stripe_customer_id?: string | null;
     stripe_price_id?: string | null;
     subscription_status?: string | null;
+    status?: string | null;
     trial_ends_at?: string | null;
+    trial_end?: string | null;
     current_period_end?: string | null;
     cancel_at_period_end?: boolean | null;
 };
 
-export type PlanButtonAction = 'none' | 'checkout' | 'portal';
+export type PlanButtonAction = 'none' | 'change';
 
 export type PlanButtonState = {
     label: string;
@@ -110,7 +113,7 @@ export type PlanButtonState = {
     tone: 'current' | 'primary' | 'outline';
 };
 
-export type BillingAction = { kind: 'checkout'; planTier: SubscriptionPlanTier } | { kind: 'portal' };
+export type BillingAction = { kind: 'change'; planTier: SubscriptionPlanTier };
 
 export type BillingReturnNotice = {
     tone: 'success' | 'canceled';
@@ -169,6 +172,9 @@ export function planTierFromBillingRow(row: BillingRowInput, prices: BillingPric
     if (isSubscriptionPlanTier(row.plan_tier)) {
         return row.plan_tier;
     }
+    if (isSubscriptionPlanTier(row.plan)) {
+        return row.plan;
+    }
     return null;
 }
 
@@ -182,8 +188,8 @@ export function snapshotFromBillingRow(row: BillingRowInput | null, prices: Bill
     return {
         tenantReady: true,
         planTier: planTierFromBillingRow(row, prices),
-        status: isSubscriptionStatus(row.subscription_status) ? row.subscription_status : null,
-        trialEndsAt: row.trial_ends_at ?? null,
+        status: isSubscriptionStatus(row.subscription_status) ? row.subscription_status : isSubscriptionStatus(row.status) ? row.status : null,
+        trialEndsAt: row.trial_ends_at ?? row.trial_end ?? null,
         currentPeriodEnd: row.current_period_end ?? null,
         cancelAtPeriodEnd: row.cancel_at_period_end === true,
         hasCustomer: Boolean(row.stripe_customer_id?.trim()),
@@ -359,21 +365,18 @@ export function planButtonState(snapshot: SubscriptionSnapshot, tier: Subscripti
         return { label: 'Current Plan', disabled: true, action: 'none', tone: 'current' };
     }
     if (managed && snapshot.planTier) {
-        return { label: changeLabel(snapshot.planTier, tier), disabled: false, action: 'portal', tone };
+        return { label: changeLabel(snapshot.planTier, tier), disabled: false, action: 'change', tone };
     }
     if (managed) {
-        return { label: 'Manage Plan', disabled: false, action: 'portal', tone };
+        return { label: 'Change plan', disabled: false, action: 'change', tone };
     }
-    return { label: 'Start 14-Day Trial', disabled: false, action: 'checkout', tone };
+    return { label: 'Start 14-Day Trial', disabled: false, action: 'change', tone };
 }
 
 export function billingActionForPlan(snapshot: SubscriptionSnapshot, tier: SubscriptionPlanTier): BillingAction | null {
     const state = planButtonState(snapshot, tier);
-    if (state.action === 'checkout') {
-        return { kind: 'checkout', planTier: tier };
-    }
-    if (state.action === 'portal') {
-        return { kind: 'portal' };
+    if (state.action === 'change') {
+        return { kind: 'change', planTier: tier };
     }
     return null;
 }
@@ -392,14 +395,13 @@ export function customerBillingError(status: number, serverMessage: string): str
     return message;
 }
 
-export async function openBillingSession(action: BillingAction, fetchImpl: typeof fetch = fetch): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
-    const path = action.kind === 'checkout' ? '/api/stripe/checkout' : '/api/stripe/portal';
+export async function openBillingSession(action: BillingAction, fetchImpl: typeof fetch = fetch): Promise<{ ok: true } | { ok: false; error: string }> {
     let response: Response;
     try {
-        response = await fetchImpl(path, {
+        response = await fetchImpl('/api/billing/plan', {
             method: 'POST',
-            headers: action.kind === 'checkout' ? { 'content-type': 'application/json' } : undefined,
-            body: action.kind === 'checkout' ? JSON.stringify({ planTier: action.planTier }) : undefined,
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ planTier: action.planTier }),
         });
     } catch {
         return { ok: false, error: 'Billing could not be opened. Try again in a moment.' };
@@ -411,13 +413,10 @@ export async function openBillingSession(action: BillingAction, fetchImpl: typeo
     } catch {
         payload = null;
     }
-    const record = payload && typeof payload === 'object' ? (payload as { url?: unknown; error?: unknown }) : {};
+    const record = payload && typeof payload === 'object' ? (payload as { error?: unknown }) : {};
     if (!response.ok) {
         const message = typeof record.error === 'string' ? record.error : '';
         return { ok: false, error: customerBillingError(response.status, message) };
     }
-    if (typeof record.url !== 'string' || !record.url.startsWith('https://')) {
-        return { ok: false, error: 'Billing could not be opened. Try again in a moment.' };
-    }
-    return { ok: true, url: record.url };
+    return { ok: true };
 }

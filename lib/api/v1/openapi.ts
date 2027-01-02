@@ -49,6 +49,7 @@ export const openApiDocument = {
         { name: 'Equipment', description: 'Trucks, trailers, maintenance logs, PM schedules, and DVIR inspections. **Live**', 'x-status': 'live' },
         { name: 'Integrations', description: 'Marketplace connection status for the company. Tokens are never returned. **Live**', 'x-status': 'live' },
         { name: 'Reports', description: 'Company performance reports, sheet rows, and exports. **Live**', 'x-status': 'live' },
+        { name: 'Billing', description: 'Company subscription, invoices, and payment methods. **Live**', 'x-status': 'live' },
         { name: 'Audit Log', description: 'Company activity visible to the account. **Live**', 'x-status': 'live' },
         { name: 'Admin Console', description: 'Platform staff reads. Requires a staff session, not a tenant API key. **Live**', 'x-status': 'live' },
         { name: 'Contacts', description: 'Company contact directory. **Live**', 'x-status': 'live' },

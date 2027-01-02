@@ -1425,6 +1425,22 @@ GRANT EXECUTE ON FUNCTION public.tenant_is_accessible(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.tenant_is_accessible(uuid) TO service_role;
 
 -- tenant_billing: platform staff with billing.view can read billing columns.
+-- In-app billing (20270103180000) replaces this view with a table. Do not
+-- recreate the view when that table is already present.
+DO $tenant_billing_view$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_class AS rel
+    JOIN pg_catalog.pg_namespace AS nsp ON nsp.oid = rel.relnamespace
+    WHERE nsp.nspname = 'public'
+      AND rel.relname = 'tenant_billing'
+      AND rel.relkind = 'r'
+  ) THEN
+    RETURN;
+  END IF;
+
+  EXECUTE $view$
 CREATE OR REPLACE VIEW public.tenant_billing
 WITH (security_barrier = true, security_invoker = false) AS
 SELECT
@@ -1440,7 +1456,10 @@ SELECT
 FROM public.tenants AS tenants
 WHERE public.has_tenant_role(tenants.id, ARRAY['tenant_owner']::text[])
    OR COALESCE(public.is_platform_super_admin(), false)
-   OR COALESCE(public.platform_has_permission('billing.view'), false);
+   OR COALESCE(public.platform_has_permission('billing.view'), false)
+$view$;
+END
+$tenant_billing_view$;
 
 -- Backfill signup activity for existing tenants so Overview recent activity is not empty.
 INSERT INTO public.activity_log (

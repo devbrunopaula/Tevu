@@ -100,8 +100,7 @@ test('company tab UI wiring and quick setup polish', () => {
 });
 
 test('subscription plan cards use three columns from md breakpoint', () => {
-    const panel = readFileSync(path.join(process.cwd(), 'components/users/account-settings/subscription-panel.tsx'), 'utf8');
-    assert.match(panel, /md:grid-cols-3 md:items-start md:gap-4 md:pt-4 lg:gap-6/);
-    assert.match(panel, /md:-mt-4 lg:px-7 lg:pb-7 lg:pt-11/);
-    assert.match(panel, /text-\[32px\][\s\S]*lg:text-\[40px\]/);
+    const modal = readFileSync(path.join(process.cwd(), 'components/billing/change-plan-modal.tsx'), 'utf8');
+    assert.match(modal, /grid grid-cols-1 gap-3 md:grid-cols-3/);
+    assert.match(modal, /SUBSCRIPTION_PLANS\.map/);
 });

@@ -290,7 +290,7 @@ test('hosted billing only opens https urls and refuses to navigate otherwise', (
     assert.equal(storage.dump(), null);
 });
 
-test('profile tabs and the portal button use the history helpers', () => {
+test('profile tabs stay in the app and do not open hosted billing', () => {
     const tabs = readFileSync(path.join(process.cwd(), 'components/users/account-settings/components-users-account-settings-tabs.tsx'), 'utf8');
     const panel = readFileSync(path.join(process.cwd(), 'components/users/account-settings/subscription-panel.tsx'), 'utf8');
     assert.match(tabs, /installExternalBillingReturnRepair/);
@@ -300,7 +300,9 @@ test('profile tabs and the portal button use the history helpers', () => {
     assert.match(tabs, /addEventListener\('popstate'/);
     assert.equal(tabs.includes('history.replaceState'), false);
     assert.equal(tabs.includes('history.pushState'), false);
-    assert.match(panel, /beginExternalBillingNavigation/);
+    assert.equal(panel.includes('beginExternalBillingNavigation'), false);
+    assert.equal(panel.includes('/api/stripe/portal'), false);
+    assert.equal(panel.includes('/api/stripe/checkout'), false);
     assert.equal(panel.includes('location.assign'), false);
     assert.equal(panel.includes('location.replace'), false);
     assert.equal(panel.includes('location.href'), false);

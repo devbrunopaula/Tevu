@@ -30,7 +30,7 @@ export type MembershipRecord = {
 export type AccessDecision = { allow: true } | { allow: false; redirectTo: string };
 
 // Stripe signs POST /api/stripe/webhook itself. The route checks that signature.
-// Checkout and the billing portal stay authenticated.
+// Billing APIs stay authenticated. Hosted Checkout and the Customer Portal are retired.
 // The service worker and web manifest must load before sign-in so a home-screen
 // install can register them.
 const PUBLIC_PATHS = [
@@ -49,6 +49,7 @@ const PUBLIC_PATHS = [
     '/setup',
     '/office',
     '/api/stripe/webhook',
+    '/api/webhooks/stripe',
     // Motive signs webhook bodies; the route verifies X-KT-Webhook-Signature.
     '/api/integrations/motive/webhook',
     // Intuit signs webhook bodies; the route verifies intuit-signature when a verifier token is set.

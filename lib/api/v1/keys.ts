@@ -42,7 +42,8 @@ export function isApiScope(value: string): value is ApiScope {
         value === 'reports:read' ||
         value === 'audit:read' ||
         value === 'contacts:read' ||
-        value === 'contacts:write'
+        value === 'contacts:write' ||
+        value === 'billing:read'
     );
 }
 

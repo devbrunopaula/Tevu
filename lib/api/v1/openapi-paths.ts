@@ -1203,6 +1203,36 @@ export const openApiPaths = {
             responses: { '200': { description: 'Exported file.' }, '403': { $ref: '#/components/responses/Forbidden' } },
         },
     },
+    '/billing/subscription': {
+        get: {
+            tags: ['Billing'],
+            operationId: 'getBillingSubscription',
+            summary: 'Get subscription',
+            description: 'Current plan and subscription status for the company that owns the API key. Requires `billing:read`.',
+            'x-status': 'live',
+            responses: { '200': { description: 'Subscription snapshot.' }, '403': { $ref: '#/components/responses/Forbidden' } },
+        },
+    },
+    '/billing/invoices': {
+        get: {
+            tags: ['Billing'],
+            operationId: 'listBillingInvoices',
+            summary: 'List invoices',
+            description: 'Recent invoices for the company. Requires `billing:read`.',
+            'x-status': 'live',
+            responses: { '200': { description: 'Invoice list.' }, '403': { $ref: '#/components/responses/Forbidden' } },
+        },
+    },
+    '/billing/payment-methods': {
+        get: {
+            tags: ['Billing'],
+            operationId: 'listBillingPaymentMethods',
+            summary: 'List payment methods',
+            description: 'Saved cards and bank accounts for the company. Requires `billing:read`.',
+            'x-status': 'live',
+            responses: { '200': { description: 'Payment method list.' }, '403': { $ref: '#/components/responses/Forbidden' } },
+        },
+    },
     '/contacts/{id}': {
         delete: {
             tags: ['Contacts'],

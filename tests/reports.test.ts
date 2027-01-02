@@ -374,7 +374,7 @@ test('report queries stay tenant-scoped and the page matches the approved shell'
     assert.match(read('components/reports/reports-table.tsx'), /usePersistentColumnWidths/);
     assert.match(read('lib/api/v1/openapi.ts'), /Reports/);
     assert.match(read('lib/api/v1/docs-content.ts'), /reports:read/);
-    assert.match(read('lib/app-version.ts'), /1\.9\.0/);
+    assert.match(read('lib/app-version.ts'), /1\.12\.0/);
     assert.doesNotMatch(read('components/reports/reports-board.tsx'), /Landstar|BCODash/);
     assert.doesNotMatch(read('components/reports/reports-board.tsx'), /style=\{\{/);
     const weekly = sheetRows(reportsVisualSnapshot({ week: '2026-12-21' }), 'weekly');

@@ -24,6 +24,9 @@ export const LIVE_API_SUFFIXES = [
     '/reports/summary',
     '/reports/sheets',
     '/reports/export',
+    '/billing/subscription',
+    '/billing/invoices',
+    '/billing/payment-methods',
     '/contacts/{id}',
 ] as const;
 

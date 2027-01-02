@@ -24,7 +24,7 @@ test('slice 2 billing permissions match the owner matrix', () => {
 });
 
 test('slice 2 pages, coming soon placeholders, and admin API docs are wired', () => {
-    assert.match(read('lib/app-version.ts'), /1\.11\.0/);
+    assert.match(read('lib/app-version.ts'), /1\.12\.0/);
     assert.match(read('app/(admin)/admin/plans/page.tsx'), /PlansPanel/);
     assert.match(read('app/(admin)/admin/billing/page.tsx'), /BillingRevenue/);
     assert.match(read('app/(admin)/admin/health/page.tsx'), /Platform Health/);
