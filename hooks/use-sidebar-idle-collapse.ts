@@ -13,6 +13,8 @@ import {
     type SidebarIdleState,
 } from '@/lib/navigation/sidebar-idle';
 import { shouldCollapseSidebarFromMainContentTap } from '@/lib/navigation/sidebar-main-content-tap';
+import { isEventInsideSidebarNav } from '@/lib/navigation/sidebar-nav-scroll';
+import { shouldAllowSidebarHoverExpand, shouldCollapseSidebarOnPageScroll } from '@/lib/navigation/sidebar-scroll-collapse';
 import {
     readSidebarViewport,
     sidebarIsDesktopViewport,
@@ -50,6 +52,7 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
     const prevSidebarOpen = useRef(sidebarOpen);
     const lastPageActivityRef = useRef(0);
     const manualCollapseGuardUntilRef = useRef(0);
+    const manualPinnedCollapsedRef = useRef(false);
     const autoCloseEnabled = isAutoCloseNavigation(menu);
 
     const timeoutMs = useCallback(() => resolveSidebarIdleTimeoutMs(undefined, sidebarIdleSeconds), [sidebarIdleSeconds]);
@@ -220,6 +223,9 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
             if (at < manualCollapseGuardUntilRef.current) {
                 return;
             }
+            if (!shouldAllowSidebarHoverExpand(manualPinnedCollapsedRef.current)) {
+                return;
+            }
             applyIdleEvent({ type: 'pointer-enter', at });
             const viewport = viewportFromWindow();
             if (sidebarSupportsSlimStrip(viewport) && idleState.current.phase === 'collapsed') {
@@ -262,6 +268,7 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
             ) {
                 return;
             }
+            manualPinnedCollapsedRef.current = true;
             manualCollapseGuardUntilRef.current = Date.now() + 300;
             if (autoCloseEnabled) {
                 applyIdleEvent({ type: 'collapse', at: Date.now() });
@@ -272,7 +279,45 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
         return () => main.removeEventListener('pointerdown', onMainPointerDown);
     }, [applyIdleEvent, autoCloseEnabled, dispatch, hideLeftNav, menu, sidebarOpen]);
 
+    useEffect(() => {
+        if (!autoCloseEnabled || hideLeftNav || menu === 'horizontal') {
+            return;
+        }
+
+        const onScrollLike = (event: Event) => {
+            if (
+                !shouldCollapseSidebarOnPageScroll({
+                    autoCloseEnabled,
+                    sidebarExpanded: sidebarOpen,
+                    manualPinnedCollapsed: manualPinnedCollapsedRef.current,
+                    eventType: event.type,
+                    eventTarget: event.target,
+                    isInsideSidebarNav: isEventInsideSidebarNav,
+                })
+            ) {
+                return;
+            }
+            manualPinnedCollapsedRef.current = true;
+            manualCollapseGuardUntilRef.current = Date.now() + 500;
+            applyIdleEvent({ type: 'collapse', at: Date.now() });
+            syncReduxSidebar(false, dispatch);
+        };
+
+        for (const eventName of ['scroll', 'wheel', 'touchmove']) {
+            window.addEventListener(eventName, onScrollLike, { capture: true, passive: true });
+            document.addEventListener(eventName, onScrollLike, { capture: true, passive: true });
+        }
+
+        return () => {
+            for (const eventName of ['scroll', 'wheel', 'touchmove']) {
+                window.removeEventListener(eventName, onScrollLike, { capture: true });
+                document.removeEventListener(eventName, onScrollLike, { capture: true });
+            }
+        };
+    }, [applyIdleEvent, autoCloseEnabled, dispatch, hideLeftNav, menu, sidebarOpen]);
+
     const expandFromStrip = useCallback(() => {
+        manualPinnedCollapsedRef.current = false;
         if (!autoCloseEnabled) {
             dispatch(openSidebar());
             return;
@@ -281,6 +326,7 @@ export function useSidebarIdleCollapse(sidebarRef: RefObject<HTMLElement | null>
     }, [applyIdleEvent, autoCloseEnabled, dispatch]);
 
     const collapseNow = useCallback(() => {
+        manualPinnedCollapsedRef.current = true;
         manualCollapseGuardUntilRef.current = Date.now() + 500;
         if (!autoCloseEnabled) {
             dispatch(resetToggleSidebar());

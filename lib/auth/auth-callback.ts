@@ -1,5 +1,10 @@
 import { safeNextPath } from '@/lib/auth/access';
-import { ONBOARDING_AFTER_EMAIL_CONFIRM_PATH, postEmailConfirmationLandingPath } from '@/lib/auth/confirm-email-auto-redirect';
+import {
+    legacyConfirmInterstitialPath,
+    ONBOARDING_AFTER_EMAIL_CONFIRM_PATH,
+} from '@/lib/auth/confirm-email-auto-redirect';
+import { confirmEmailExpiredPath, isAllowlistedEmailConfirmNext } from '@/lib/auth/onboarding-resume';
+import { CONFIRM_EMAIL_PATH } from '@/lib/auth/verified-email';
 
 const EMAIL_OTP_TYPES = ['signup', 'email', 'recovery', 'invite', 'magiclink', 'email_change'] as const;
 
@@ -17,25 +22,32 @@ export function isEmailConfirmationCallbackNext(next: string): boolean {
     if (!safe) {
         return false;
     }
-    if (safe === ONBOARDING_AFTER_EMAIL_CONFIRM_PATH) {
+    if (isAllowlistedEmailConfirmNext(safe)) {
         return true;
     }
-    if (safe === postEmailConfirmationLandingPath()) {
+    if (safe === ONBOARDING_AFTER_EMAIL_CONFIRM_PATH || safe.startsWith(`${ONBOARDING_AFTER_EMAIL_CONFIRM_PATH}?`)) {
         return true;
     }
-    return safe.startsWith('/auth/signup/confirm-email');
+    if (safe === legacyConfirmInterstitialPath()) {
+        return true;
+    }
+    if (safe.startsWith(CONFIRM_EMAIL_PATH)) {
+        return true;
+    }
+    return false;
 }
 
+/** Non-email success redirects; email confirm success is resolved in the callback route with account state. */
 export function resolveAuthCallbackSuccessRedirect(nextParam: string | null | undefined): string {
     const next = safeNextPath(nextParam);
     if (isEmailConfirmationCallbackNext(next)) {
-        return postEmailConfirmationLandingPath();
+        return ONBOARDING_AFTER_EMAIL_CONFIRM_PATH;
     }
     return next;
 }
 
 export function emailConfirmationFailureLoginPath(): string {
-    return `/auth/login?confirmed=1&next=${encodeURIComponent(ONBOARDING_AFTER_EMAIL_CONFIRM_PATH)}`;
+    return confirmEmailExpiredPath();
 }
 
 export function genericAuthCallbackFailureLoginPath(): string {
