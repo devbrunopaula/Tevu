@@ -66,6 +66,8 @@ export function statusLabel(status: string | null | undefined): string {
             return 'Deactivated';
         case 'canceled':
             return 'Canceled';
+        case 'pending':
+            return 'Pending approval';
         default:
             return status || 'Unknown';
     }

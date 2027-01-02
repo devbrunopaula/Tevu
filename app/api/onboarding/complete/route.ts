@@ -25,6 +25,16 @@ export async function POST() {
 
     const tenantId = completed.data as string;
     try {
+        const { createServiceRoleClient } = await import('@/lib/supabase/service-role');
+        const service = createServiceRoleClient();
+        const settings = await service.from('platform_settings').select('signup_approval_required').eq('id', true).maybeSingle();
+        if ((settings.data as { signup_approval_required?: boolean } | null)?.signup_approval_required) {
+            await service.from('tenants').update({ status: 'pending' }).eq('id', tenantId);
+        }
+    } catch {
+        // Approval is applied when platform settings are available.
+    }
+    try {
         await syncUserTenantJwt(gate.user.id, tenantId);
     } catch {
         return NextResponse.json({ error: 'Workspace created but session could not be updated. Sign in again.' }, { status: 503 });

@@ -651,6 +651,23 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
         ],
     },
     {
+        id: 'admin',
+        title: 'Admin Console',
+        status: 'live',
+        description: 'Platform staff reads. These endpoints require a signed-in platform staff session. Tenant API keys receive 403.',
+        endpoints: [
+            {
+                id: 'admin-resource',
+                method: 'GET',
+                path: '/admin/{resource}',
+                title: 'Read an admin resource',
+                description: 'resource is plans, billing, health, settings, or notifications.',
+                status: 'live',
+                examples: ex('GET', '/admin/plans', undefined, false),
+            },
+        ],
+    },
+    {
         id: 'integrations',
         title: 'Integrations',
         status: 'live',

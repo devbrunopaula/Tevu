@@ -1,5 +1,6 @@
 'use client';
 
+import AccountBillingPanel from '@/components/admin/account-billing-panel';
 import StatusPill from '@/components/admin/status-pill';
 import {
     addNoteAction,
@@ -27,6 +28,10 @@ export default function AccountDetail({
     role,
     initialTab,
     userFilter,
+    invoices,
+    cardBrand,
+    cardLast4,
+    cancelAtPeriodEnd,
 }: {
     account: Record<string, unknown>;
     users: Array<Record<string, unknown>>;
@@ -36,6 +41,10 @@ export default function AccountDetail({
     role: PlatformStaffRole;
     initialTab?: string;
     userFilter?: string;
+    invoices: Array<{ id: string; number: string | null; status: string | null; amountDue: number; amountPaid: number; pdf: string | null }>;
+    cardBrand: string | null;
+    cardLast4: string | null;
+    cancelAtPeriodEnd: boolean;
 }) {
     const [tab, setTab] = useState<Tab>((initialTab as Tab) || 'overview');
     const [modal, setModal] = useState(false);
@@ -144,49 +153,26 @@ export default function AccountDetail({
                 </div>
             ) : null}
             {tab === 'billing' ? (
-                <div className="panel space-y-[10px]">
-                    <h2 className="font-semibold">Billing</h2>
-                    {can('billing.view') ? (
-                        <>
-                            <p className="text-sm">Subscription {String(account.subscription_status ?? 'None')}</p>
-                            <p className="text-sm">Customer {String(account.stripe_customer_id ?? '—')}</p>
-                            <form
-                                className="flex flex-wrap gap-2"
-                                onSubmit={(event) => {
-                                    event.preventDefault();
-                                    const data = new FormData(event.currentTarget);
-                                    data.set('tenantId', tenantId);
-                                    void run(changePlanAction, data, 'Plan changed.');
-                                }}
-                            >
-                                <select name="plan" className="form-select w-auto" defaultValue={String(account.plan_tier)} disabled={!can('accounts.change_plan')}>
-                                    <option value="solo">Solo</option>
-                                    <option value="fleet">Fleet</option>
-                                    <option value="enterprise">Enterprise</option>
-                                </select>
-                                <button type="submit" className="btn btn-primary" disabled={!can('accounts.change_plan')} title={can('accounts.change_plan') ? 'Save plan' : 'Your role cannot change plans'}>
-                                    Save plan
-                                </button>
-                            </form>
-                            <form
-                                className="flex flex-wrap gap-2"
-                                onSubmit={(event) => {
-                                    event.preventDefault();
-                                    const data = new FormData(event.currentTarget);
-                                    data.set('tenantId', tenantId);
-                                    void run(extendTrialAction, data, 'Trial extended.');
-                                }}
-                            >
-                                <input name="days" type="number" min={1} max={90} defaultValue={7} className="form-input w-24" disabled={!can('accounts.extend_trial')} />
-                                <button type="submit" className="btn btn-outline-primary" disabled={!can('accounts.extend_trial')} title={can('accounts.extend_trial') ? 'Extend trial' : 'Your role cannot extend trials'}>
-                                    Extend trial
-                                </button>
-                            </form>
-                        </>
-                    ) : (
+                can('billing.view') ? (
+                    <AccountBillingPanel
+                        tenantId={tenantId}
+                        plan={String(account.plan_tier)}
+                        status={String(account.subscription_status ?? account.status ?? '')}
+                        trialEndsAt={account.trial_ends_at ? String(account.trial_ends_at) : null}
+                        cancelAtPeriodEnd={cancelAtPeriodEnd}
+                        cardBrand={cardBrand}
+                        cardLast4={cardLast4}
+                        invoices={invoices}
+                        canEdit={can('billing.edit')}
+                        canRefund={can('billing.refund')}
+                        canChangePlan={can('billing.edit') || can('accounts.change_plan')}
+                        canExtendTrial={can('accounts.extend_trial')}
+                    />
+                ) : (
+                    <div className="panel">
                         <p className="text-sm text-white-dark">Your role cannot view billing.</p>
-                    )}
-                </div>
+                    </div>
+                )
             ) : null}
             {tab === 'users' ? (
                 <div className="panel overflow-x-auto">

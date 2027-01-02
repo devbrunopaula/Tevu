@@ -9,6 +9,8 @@ export type LoadedAccount = {
     name: string;
     email: string;
     tenant: { id: string; name: string; slug: string } | null;
+    /** True when the chosen workspace is waiting for platform approval. */
+    pendingApproval?: boolean;
     theme: ThemePreference | null;
     avatarPath: string | null;
     hideLeftNav: boolean;
@@ -150,12 +152,13 @@ export async function loadAccount(supabase: SupabaseClient, user: User): Promise
 
     const tenantResult = await supabase.from('tenants').select('id, name, slug, status').eq('id', chosen.tenantId).maybeSingle();
     const tenant = (tenantResult.data as (TenantRow & { status?: string }) | null) ?? null;
-    if (tenant?.status === 'deactivated' || tenant?.status === 'suspended' || tenant?.status === 'canceled') {
+    if (tenant?.status === 'deactivated' || tenant?.status === 'suspended' || tenant?.status === 'canceled' || tenant?.status === 'pending') {
         return {
             role: 'unassigned',
             name: displayName(user, profile, email),
             email,
             tenant: null,
+            pendingApproval: tenant.status === 'pending',
             theme: savedTheme(profile),
             ...profileShell(user.id, profile),
         };

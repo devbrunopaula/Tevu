@@ -176,9 +176,9 @@ export default function AdminShell({
                     <button type="button" className="hidden rounded-full p-2 hover:bg-[#f4f6fb] lg:inline-flex" aria-label="Collapse sidebar" onClick={() => setCollapsed((value) => !value)}>
                         {collapsed ? <IconMenu /> : <IconX />}
                     </button>
-                    <button type="button" className="rounded-full p-2 hover:bg-[#f4f6fb]" aria-label="Notifications">
+                    <Link href="/admin/notifications" className="rounded-full p-2 hover:bg-[#f4f6fb]" aria-label="Notifications">
                         <IconBell />
-                    </button>
+                    </Link>
                     <div className="relative">
                         <button type="button" className="flex items-center gap-2" onClick={() => setMenuOpen((value) => !value)}>
                             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#001C56] text-xs font-bold text-white">{staff.name.slice(0, 2).toUpperCase()}</span>
