@@ -1,6 +1,6 @@
 -- tenant_billing RLS: owners read their row, other roles see none, writes stay service-role.
 -- Apply bootstrap, tenant migrations, 20261219040000_tenant_stripe_billing.sql,
--- and 20270103170000_in_app_tenant_billing.sql first.
+-- and 20270103180000_in_app_tenant_billing.sql first.
 -- Rolls back. Run only against a disposable database.
 
 BEGIN;
