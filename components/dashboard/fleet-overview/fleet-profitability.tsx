@@ -149,34 +149,29 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
         { value: 'last_week', label: 'Last week' },
         { value: 'last_30', label: 'Last 30 days' },
     ];
-    const days = metrics.profitability.weeklyDays;
-    const revenueDollars = useMemo(() => {
-        const raw = days.map((day) => day.revenueCents / 100);
-        const realPeak = Math.max(...raw, 0);
-        const baseDaily = realPeak > 0 ? realPeak : Math.max(1850, Math.round((metrics.profitability.totalGrossCents ?? 0) / 100 / 12));
-        const byDay: Record<'this_week' | 'last_week' | 'last_30', Record<string, number>> = {
-            this_week: { sun: 0, mon: 0.72, tue: 0.92, wed: 0.58, thu: 1.0, fri: 0.86, sat: 0.46 },
-            last_week: { sun: 0, mon: 0.81, tue: 0.64, wed: 0.95, thu: 0.76, fri: 0.89, sat: 0.52 },
-            last_30: { sun: 0, mon: 0.84, tue: 0.93, wed: 0.78, thu: 0.98, fri: 0.88, sat: 0.58 },
-        };
-        const map = byDay[weeklyRange];
-        return days.map((day, idx) => {
-            const key = day.label.slice(0, 3).toLowerCase();
-            if (key === 'sun') {
-                return 0;
-            }
-            const realVal = weeklyRange === 'this_week' ? raw[idx] : 0;
-            return realVal > 0 ? realVal : Math.round(baseDaily * (map[key] ?? 0.7));
-        });
-    }, [days, metrics.profitability.totalGrossCents, weeklyRange]);
-    const series = useMemo(() => {
-        const peak = Math.max(...revenueDollars, 0);
-        const scale = peak > 0 ? peak / 0.88 : 1;
-        return [
+    const days = useMemo(() => {
+        const byRange = metrics.profitability.weeklyDaysByRange;
+        if (weeklyRange === 'last_week' && byRange?.last_week) {
+            return byRange.last_week;
+        }
+        if (weeklyRange === 'this_week' && byRange?.this_week) {
+            return byRange.this_week;
+        }
+        return metrics.profitability.weeklyDays;
+    }, [metrics.profitability.weeklyDays, metrics.profitability.weeklyDaysByRange, weeklyRange]);
+    const revenueDollars = useMemo(() => days.map((day) => day.revenueCents / 100), [days]);
+    const fuelDollars = useMemo(() => days.map((day) => day.fuelAndCostCents / 100), [days]);
+    const hasWeeklyActivity = useMemo(
+        () => revenueDollars.some((value) => value > 0) || fuelDollars.some((value) => value > 0),
+        [revenueDollars, fuelDollars],
+    );
+    const series = useMemo(
+        () => [
             { name: 'Revenue', data: revenueDollars },
-            { name: 'Fuel & Cost', data: revenueDollars.map((value) => Math.max(0, Math.round(scale - value))) },
-        ];
-    }, [revenueDollars]);
+            { name: 'Fuel', data: fuelDollars },
+        ],
+        [revenueDollars, fuelDollars],
+    );
     const options = useMemo(() => weeklyChartOptions(days, isDark), [days, isDark]);
     const yoyData = useMemo(() => {
         const base = Math.max(4000, Math.round((metrics.profitability.netProfitCents ?? 0) / 100));
@@ -268,7 +263,7 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
                         chartKey={`${weeklyRange}-${isDark ? 'dark' : 'light'}-${revenueDollars.join('|')}`}
                         series={series}
                         options={options}
-                        emptyLabel="No settled revenue this week"
+                        emptyLabel={hasWeeklyActivity ? '' : 'No revenue or fuel this week'}
                     />
                     <WeekBarLabels days={days} revenueDollars={revenueDollars} />
                 </div>

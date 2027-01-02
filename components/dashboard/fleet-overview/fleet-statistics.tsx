@@ -117,22 +117,22 @@ export default function FleetStatistics({ metrics }: { metrics: FleetOverviewMet
         return () => observer.disconnect();
     }, []);
 
+    const expenseSlice = metrics.expenseByRange?.[range];
     const base = metrics.costBreakdown ?? {
         fixedMonthlyDollars: 0,
         variableMonthlyDollars: 0,
         fuelMonthlyDollars: 0,
         totalMonthlyDollars: 0,
     };
-
     const mult = rangeMultiplier(range);
-    const fixedDollars = Math.round(base.fixedMonthlyDollars * mult);
-    const variableDollars = Math.round(base.variableMonthlyDollars * mult);
-    const fuelDollars = Math.round(base.fuelMonthlyDollars * mult);
-    const totalDollars = fixedDollars + variableDollars + fuelDollars;
+    const fixedDollars = expenseSlice?.fixedDollars ?? Math.round(base.fixedMonthlyDollars * mult);
+    const variableDollars = expenseSlice?.variableDollars ?? Math.round(base.variableMonthlyDollars * mult);
+    const fuelDollars = expenseSlice?.fuelDollars ?? Math.round(base.fuelMonthlyDollars * mult);
+    const totalDollars = expenseSlice?.totalDollars ?? fixedDollars + variableDollars + fuelDollars;
 
     const activeOption = RANGE_OPTIONS.find((opt) => opt.value === range) ?? RANGE_OPTIONS[1];
     const hasValues = totalDollars > 0;
-    const series = hasValues ? [fixedDollars, variableDollars, fuelDollars] : [1, 1, 1];
+    const series = hasValues ? [fixedDollars, variableDollars, fuelDollars] : [0, 0, 0];
     const pct = (val: number) => (totalDollars > 0 ? Math.round((val / totalDollars) * 100) : 0);
 
     return (
@@ -158,6 +158,9 @@ export default function FleetStatistics({ metrics }: { metrics: FleetOverviewMet
                         chartKey={`cost-donut-${range}-${isDark ? 'dark' : 'light'}-${series.join('-')}`}
                     />
                 </div>
+                {!hasValues ? (
+                    <p className="mt-2 text-center text-[11px] font-semibold text-[#888ea8]">No expenses recorded for this period</p>
+                ) : null}
                 <div className="mt-2 grid w-full grid-cols-3 gap-2 border-t border-[#e0e6ed] pt-3 text-center text-xs dark:border-[#1b2e4b]">
                     <div>
                         <div className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-semibold text-[#64748b] dark:text-[#888ea8]">

@@ -36,7 +36,7 @@ const ComponentsDashboardFleetOverview = ({ metrics, showBreadcrumb = true, truc
                             <FleetKpiRow metrics={metrics} />
                             <div className="fleet-split">
                                 <div className="fleet-span-map">
-                                    <FleetMiniProfitMap states={metrics.stateProfits} />
+                                    <FleetMiniProfitMap metrics={metrics} />
                                     <TruckPositionList positions={truckPositions} />
                                 </div>
                                 <div className="fleet-span-revenue">

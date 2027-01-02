@@ -8,7 +8,7 @@ import { Provider } from 'react-redux';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime.js';
 import ComponentsDashboardFleetOverview from '../components/dashboard/components-dashboard-fleet-overview';
 import { formatKpiMoney } from '../lib/fleet-overview/empty-period';
-import { buildFleetOverviewMetrics, fleetKpiSnapshot, FUEL_COST_KPI_LABEL } from '../lib/fleet-overview/metrics';
+import { buildFleetOverviewMetrics, buildStateProfits, fleetKpiSnapshot, FUEL_COST_KPI_LABEL, routeStateCodesForLoad } from '../lib/fleet-overview/metrics';
 import { referenceSnapshotBenchmark } from '../lib/fuel/national-diesel-snapshot';
 import { buildFuelMpgSnapshot } from '../lib/fuel/snapshot';
 import { sumDieselAndDefSpendCents } from '../lib/fuel/calculations';
@@ -44,9 +44,9 @@ function load(patch: Partial<DispatchLoad> & Pick<DispatchLoad, 'id'>): Dispatch
         agentCode: 'TST',
         driverName: 'Driver',
         dispatchStatus: 'confirmed',
-        originCity: 'A',
-        originState: 'TX',
-        destinationCity: 'B',
+        originCity: 'Orlando',
+        originState: 'FL',
+        destinationCity: 'Jacksonville',
         destinationState: 'FL',
         pickupDate: '2027-01-01',
         deliveryDate: '2027-01-01',
@@ -105,6 +105,29 @@ test('Jan 1 late-evening ET diesel purchase lands in the correct tenant year bou
     assert.equal(instantInBounds(lateEtPurchase, prior2026), true);
 });
 
+test('profit map attributes origin and destination states in the selected period', () => {
+    const timeZone = 'America/New_York';
+    const now = new Date('2027-01-01T18:00:00-05:00');
+    const loads = [
+        load({ id: 'fl-fl', linehaulCents: 120_000 }),
+        load({
+            id: 'fl-sc',
+            originCity: 'Jacksonville',
+            originState: 'FL',
+            destinationCity: 'Columbia',
+            destinationState: 'SC',
+            linehaulCents: 109_000,
+            loadedMiles: 400,
+        }),
+    ];
+    const bounds = fleetDashboardPeriodBounds('ytd', now, timeZone);
+    const states = buildStateProfits(loads, bounds);
+    assert.deepEqual(routeStateCodesForLoad(loads[0]!), ['FL']);
+    assert.ok(states.find((row) => row.code === 'FL'));
+    assert.ok(states.find((row) => row.code === 'SC'));
+    assert.equal(states.find((row) => row.code === 'TX'), undefined);
+});
+
 test('seed-shaped Jan 1 totals sum diesel and DEF for populated dashboard state', () => {
     const purchases = [
         purchase(85897, 235, 'diesel', '2027-01-01T10:00:00-05:00'),
@@ -137,8 +160,10 @@ test('playwright: dashboard empty and populated fuel KPI screenshots', async () 
         compliance: { truckUnitLabel: '104', dotInspectionDueOn: null, pmServiceDueOn: null, pmServiceLabel: null, operators: [] },
         now: nowEmpty,
         timeZone: 'America/New_York',
-        fuelPurchases: [],
+        fuelPurchases: [purchase(258_700, 700, 'diesel', '2026-08-01T12:00:00-04:00')],
     });
+    const fuelNote = emptyMetrics.kpiByPeriod.ytd.fuelCost.emptyNote;
+    assert.match(fuelNote ?? '', /2026: \$2\.6K|2026: \$2,587/);
     emptyMetrics.fuelMpgSnapshot = buildFuelMpgSnapshot({
         loads: [],
         purchases: [],
@@ -152,7 +177,19 @@ test('playwright: dashboard empty and populated fuel KPI screenshots', async () 
         purchase(85897, 235, 'diesel', '2027-01-01T10:00:00-05:00'),
         purchase(3499, 5, 'def', '2027-01-01T10:05:00-05:00'),
     ];
-    const populatedLoads = [load({ id: 'jan1' })];
+    const populatedLoads = [
+        load({ id: 'fl-fl', linehaulCents: 120_000, bcoGrossCents: 90_000 }),
+        load({
+            id: 'fl-sc',
+            originCity: 'Jacksonville',
+            originState: 'FL',
+            destinationCity: 'Columbia',
+            destinationState: 'SC',
+            linehaulCents: 109_000,
+            bcoGrossCents: 89_600,
+            loadedMiles: 400,
+        }),
+    ];
     const populatedMetrics = buildFleetOverviewMetrics({
         loads: populatedLoads,
         fleetTruckCount: 1,
@@ -171,6 +208,11 @@ test('playwright: dashboard empty and populated fuel KPI screenshots', async () 
         timeZone: 'America/New_York',
     });
     assert.equal(populatedMetrics.kpiByPeriod.ytd.fuelCost.totalCostCents, 89396);
+    assert.ok(populatedMetrics.stateProfitsByPeriod.ytd.some((row) => row.code === 'FL'));
+    assert.ok(populatedMetrics.stateProfitsByPeriod.ytd.some((row) => row.code === 'SC'));
+    assert.ok(populatedMetrics.expenseByRange.ytd.fuelDollars >= 893);
+    assert.ok(populatedMetrics.profitability.weeklyDays.some((day) => day.revenueCents > 0));
+    assert.ok(populatedMetrics.profitability.weeklyDays.some((day) => day.fuelAndCostCents > 0));
 
     const artifactDir = '/opt/cursor/artifacts';
     mkdirSync(artifactDir, { recursive: true });
@@ -201,6 +243,7 @@ test('playwright: dashboard empty and populated fuel KPI screenshots', async () 
             );
             const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 820 }, colorScheme: 'dark' });
             await page.goto(`file://${htmlPath}`, { waitUntil: 'domcontentloaded', timeout: 15000 });
+            await page.waitForTimeout(800);
             await page.screenshot({ path: path.join(artifactDir, `${name}.png`), fullPage: false });
             await page.close();
         }

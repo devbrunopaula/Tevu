@@ -1,4 +1,4 @@
-import { DEFAULT_WEEK_DEFINITION, type WeekDefinition } from '@/lib/account/week-definition';
+import { DEFAULT_WEEK_DEFINITION, jsDayForWeekStart, type WeekDefinition } from '@/lib/account/week-definition';
 import { buildEmptyPeriodNote } from '@/lib/fleet-overview/empty-period';
 import type { FuelMpgSnapshot, FuelPurchaseRecord } from '@/lib/fuel/types';
 import { sumDieselAndDefSpendCents, sumDefSpendCents, sumDieselSpendCents } from '@/lib/fuel/calculations';
@@ -10,8 +10,12 @@ import { referenceSnapshotBenchmark } from '@/lib/fuel/national-diesel-snapshot'
 import {
     DEFAULT_TENANT_TIMEZONE,
     fleetDashboardPeriodBounds,
+    fleetExpenseRangeBounds,
     priorFleetDashboardPeriodBounds,
+    tenantWorkWeekBounds,
+    zonedWeekday,
     type FleetDashboardPeriod,
+    type FleetExpenseRange,
     zonedYmd,
 } from '@/lib/time/tenant-timezone';
 import {
@@ -91,7 +95,15 @@ export type FleetWeeklyProfitDay = {
     key: string;
     label: string;
     revenueCents: number;
+    /** Diesel + DEF spend for the day (cents). */
     fuelAndCostCents: number;
+};
+
+export type FleetExpenseBreakdown = {
+    fixedDollars: number;
+    variableDollars: number;
+    fuelDollars: number;
+    totalDollars: number;
 };
 
 export type FleetStateProfit = {
@@ -132,6 +144,10 @@ export type FleetOverviewMetrics = {
         totalGrossEmptyNote: string | null;
         fuelAndCostEmptyNote: string | null;
         weeklyDays: FleetWeeklyProfitDay[];
+        weeklyDaysByRange: {
+            this_week: FleetWeeklyProfitDay[];
+            last_week: FleetWeeklyProfitDay[];
+        };
         last7DaysRevenue: { label: string; revenueCents: number }[];
     };
     /** Month average RPM and fuel series for the Statistics card. */
@@ -141,8 +157,10 @@ export type FleetOverviewMetrics = {
         fuelCostCents: number | null;
         fuelSparkline: number[];
     };
-    /** Pickup-state profitability for the mini map. States with no loads are omitted. */
+    /** Route-state profitability for the mini map (origin + destination), scoped to dashboard period. */
     stateProfits: FleetStateProfit[];
+    stateProfitsByPeriod: Record<FleetKpiPeriod, FleetStateProfit[]>;
+    expenseByRange: Record<FleetExpenseRange, FleetExpenseBreakdown>;
     latestLoads: FleetLatestLoadRow[];
     complianceAlerts: FleetComplianceAlert[];
     recentDocuments: FleetDocumentRow[];
@@ -248,35 +266,86 @@ export function deriveFuelAndCostCents(totalGrossCents: number | null, netProfit
 
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
+function weekdayToFleetIndex(weekday: number, weekStartDay: WeekDefinition['weekStartDay']): number {
+    const start = jsDayForWeekStart(weekStartDay);
+    return (weekday - start + 7) % 7;
+}
+
+const EXPENSE_RANGES: FleetExpenseRange[] = ['week', 'month', 'quarter', 'ytd'];
+
 export function weeklyProfitDays(
     loads: readonly DispatchLoad[],
+    fuelPurchases: readonly FuelPurchaseRecord[],
     now: Date,
     weekDef: WeekDefinition = DEFAULT_WEEK_DEFINITION,
+    timeZone: string = DEFAULT_TENANT_TIMEZONE,
+    weekOffset = 0,
 ): FleetWeeklyProfitDay[] {
-    const bounds = periodInstantRange('week', now, weekDef);
-    if (!bounds) {
-        return WEEKDAY_LABELS.map((label, index) => ({ key: `d-${index}`, label, revenueCents: 0, fuelAndCostCents: 0 }));
-    }
+    const bounds = tenantWorkWeekBounds(now, timeZone, weekDef, weekOffset);
     const weekLoads = filterLoadsByInstantBounds(loads, bounds);
+    const weekPurchases = filterPurchasesInBounds(fuelPurchases, bounds);
     const buckets = new Map<number, DispatchLoad[]>();
+    const fuelBuckets = new Map<number, number>();
     for (let index = 0; index < 7; index += 1) {
         buckets.set(index, []);
+        fuelBuckets.set(index, 0);
     }
     for (const load of weekLoads) {
         const anchor = loadAnchorInstant(load);
         if (!anchor) {
             continue;
         }
-        const dayIndex = (anchor.getDay() + 6) % 7;
+        const dayIndex = weekdayToFleetIndex(zonedWeekday(anchor, timeZone), weekDef.weekStartDay);
         buckets.get(dayIndex)?.push(load);
+    }
+    for (const purchase of weekPurchases) {
+        const dayIndex = weekdayToFleetIndex(zonedWeekday(purchase.purchasedAt, timeZone), weekDef.weekStartDay);
+        fuelBuckets.set(dayIndex, (fuelBuckets.get(dayIndex) ?? 0) + Math.max(0, purchase.totalCents));
     }
     return WEEKDAY_LABELS.map((label, index) => {
         const dayLoads = buckets.get(index) ?? [];
-        const revenueCents = sumNetProfitCents(dayLoads) ?? 0;
-        const grossCents = sumTotalGrossCents(dayLoads) ?? 0;
-        const fuelAndCostCents = Math.max(0, grossCents - revenueCents);
+        const revenueCents = sumTotalGrossCents(dayLoads) ?? 0;
+        const fuelAndCostCents = fuelBuckets.get(index) ?? 0;
         return { key: `d-${index}`, label, revenueCents, fuelAndCostCents };
     });
+}
+
+function prorateMonthlyDollars(monthlyDollars: number, bounds: { start: Date; end: Date }, monthBounds: { start: Date; end: Date }): number {
+    const monthSpan = Math.max(monthBounds.end.getTime() - monthBounds.start.getTime() + 1, 1);
+    const overlapStart = Math.max(bounds.start.getTime(), monthBounds.start.getTime());
+    const overlapEnd = Math.min(bounds.end.getTime(), monthBounds.end.getTime());
+    if (overlapEnd < overlapStart) {
+        return 0;
+    }
+    const overlapMs = overlapEnd - overlapStart + 1;
+    return Math.round((monthlyDollars * overlapMs) / monthSpan);
+}
+
+export function buildExpenseByRange(input: {
+    now: Date;
+    timeZone: string;
+    weekDef: WeekDefinition;
+    fuelPurchases: readonly FuelPurchaseRecord[];
+    fixedMonthlyDollars: number;
+    variableMonthlyDollars: number;
+    profileFuelMonthlyDollars: number;
+}): Record<FleetExpenseRange, FleetExpenseBreakdown> {
+    const monthBounds = fleetDashboardPeriodBounds('month', input.now, input.timeZone);
+    const result = {} as Record<FleetExpenseRange, FleetExpenseBreakdown>;
+
+    for (const range of EXPENSE_RANGES) {
+        const bounds = fleetExpenseRangeBounds(range, input.now, input.timeZone, input.weekDef);
+        const periodFuelCents = sumDieselAndDefSpendCents(filterPurchasesInBounds(input.fuelPurchases, bounds));
+        const fuelDollars =
+            periodFuelCents > 0
+                ? Math.round(periodFuelCents / 100)
+                : prorateMonthlyDollars(input.profileFuelMonthlyDollars, bounds, monthBounds);
+        const fixedDollars = prorateMonthlyDollars(input.fixedMonthlyDollars, bounds, monthBounds);
+        const variableDollars = prorateMonthlyDollars(input.variableMonthlyDollars, bounds, monthBounds);
+        const totalDollars = fixedDollars + variableDollars + fuelDollars;
+        result[range] = { fixedDollars, variableDollars, fuelDollars, totalDollars };
+    }
+    return result;
 }
 
 const STATE_NAME_TO_CODE: Record<string, string> = {
@@ -358,16 +427,28 @@ export function stateProfitTone(avgRpm: number | null): FleetStateProfitTone {
     return 'weak';
 }
 
-export function buildStateProfits(loads: readonly DispatchLoad[]): FleetStateProfit[] {
+export function routeStateCodesForLoad(load: Pick<DispatchLoad, 'originState' | 'destinationState'>): string[] {
+    const codes = new Set<string>();
+    const origin = stateCodeFromLabel(load.originState);
+    const destination = stateCodeFromLabel(load.destinationState);
+    if (origin) {
+        codes.add(origin);
+    }
+    if (destination) {
+        codes.add(destination);
+    }
+    return Array.from(codes);
+}
+
+export function buildStateProfits(loads: readonly DispatchLoad[], bounds?: { start: Date; end: Date }): FleetStateProfit[] {
+    const scoped = bounds ? filterLoadsByInstantBounds(loads, bounds) : loads;
     const buckets = new Map<string, DispatchLoad[]>();
-    for (const load of loads) {
-        const code = stateCodeFromLabel(load.originState);
-        if (!code) {
-            continue;
+    for (const load of scoped) {
+        for (const code of routeStateCodesForLoad(load)) {
+            const list = buckets.get(code) ?? [];
+            list.push(load);
+            buckets.set(code, list);
         }
-        const list = buckets.get(code) ?? [];
-        list.push(load);
-        buckets.set(code, list);
     }
     return Array.from(buckets.entries())
         .map(([code, stateLoads]) => ({
@@ -629,11 +710,15 @@ export function fleetKpiSnapshot(
 
     const periodPurchases = filterPurchasesInBounds(fuelPurchases, bounds);
     const priorPurchases = filterPurchasesInBounds(fuelPurchases, priorMeta);
+    const priorYearLabel = priorMeta.labelYear != null ? String(priorMeta.labelYear) : null;
+    const ytdPriorYearBounds = period === 'ytd' ? fleetDashboardPeriodBounds('last_year', now, timeZone) : null;
+    const notePriorLabel = period === 'ytd' ? String(zonedYmd(now, timeZone).year - 1) : priorYearLabel;
+    const priorFuelBounds = ytdPriorYearBounds ?? priorMeta;
+    const priorFuelPurchases = filterPurchasesInBounds(fuelPurchases, priorFuelBounds);
     const dieselCostCents = sumDieselSpendCents(periodPurchases);
     const defCostCents = sumDefSpendCents(periodPurchases);
     const fuelCostCents = dieselCostCents + defCostCents;
-    const priorFuelCostCents = sumDieselAndDefSpendCents(priorPurchases);
-    const priorYearLabel = priorMeta.labelYear != null ? String(priorMeta.labelYear) : null;
+    const priorFuelCostCents = sumDieselAndDefSpendCents(priorFuelPurchases);
 
     const ratePerMile = computeRatePerMileWindow(current, period, timeZone);
     const fuelCost = {
@@ -644,6 +729,10 @@ export function fleetKpiSnapshot(
     const costPerMile = computeCostPerMileWindow(current, period, timeZone, fuelCostCents);
     const totalGrossCents = nonNegativeCents(sumTotalGrossCents(current));
     const priorGrossCents = nonNegativeCents(sumTotalGrossCents(prior));
+    const priorNoteLoads = ytdPriorYearBounds ? filterLoadsByInstantBounds(loads, ytdPriorYearBounds) : prior;
+    const priorNoteGrossCents =
+        ytdPriorYearBounds != null ? nonNegativeCents(sumTotalGrossCents(priorNoteLoads)) : priorGrossCents;
+    const priorNoteDelivered = ytdPriorYearBounds ? countDeliveredOrSettled(priorNoteLoads) : countDeliveredOrSettled(prior);
 
     return {
         trucksInRoute: {
@@ -652,7 +741,13 @@ export function fleetKpiSnapshot(
             comparison: compareNumericPeriods(active, countInRoute(prior)),
             emptyNote:
                 active === 0
-                    ? buildEmptyPeriodNote({ period, metric: 'loads', currentValue: 0, priorTotal: prior.length > 0 ? prior.length : null, priorLabel: priorYearLabel })
+                    ? buildEmptyPeriodNote({
+                          period,
+                          metric: 'loads',
+                          currentValue: 0,
+                          priorTotal: priorNoteLoads.length > 0 ? priorNoteLoads.length : null,
+                          priorLabel: notePriorLabel,
+                      })
                     : null,
         },
         revenue1099: {
@@ -662,8 +757,8 @@ export function fleetKpiSnapshot(
                 period,
                 metric: 'revenue',
                 currentValue: totalGrossCents,
-                priorTotal: priorGrossCents > 0 ? priorGrossCents : null,
-                priorLabel: priorYearLabel,
+                priorTotal: priorNoteGrossCents > 0 ? priorNoteGrossCents : null,
+                priorLabel: notePriorLabel,
             }),
         },
         ratePerMile: {
@@ -683,7 +778,7 @@ export function fleetKpiSnapshot(
                 metric: 'fuel',
                 currentValue: fuelCostCents,
                 priorTotal: priorFuelCostCents > 0 ? priorFuelCostCents : null,
-                priorLabel: priorYearLabel,
+                priorLabel: notePriorLabel,
             }),
         },
         costPerMile: {
@@ -704,8 +799,8 @@ export function fleetKpiSnapshot(
                 period,
                 metric: 'loads',
                 currentValue: current.length,
-                priorTotal: prior.length > 0 ? prior.length : null,
-                priorLabel: priorYearLabel,
+                priorTotal: priorNoteLoads.length > 0 ? priorNoteLoads.length : null,
+                priorLabel: notePriorLabel,
             }),
         },
         deliveredLoads: {
@@ -715,8 +810,8 @@ export function fleetKpiSnapshot(
                 period,
                 metric: 'loads',
                 currentValue: delivered,
-                priorTotal: countDeliveredOrSettled(prior) > 0 ? countDeliveredOrSettled(prior) : null,
-                priorLabel: priorYearLabel,
+                priorTotal: priorNoteDelivered > 0 ? priorNoteDelivered : null,
+                priorLabel: notePriorLabel,
             }),
         },
     };
@@ -757,8 +852,27 @@ export function buildFleetOverviewMetrics(input: {
     const priorMonthFuel = sumDieselAndDefSpendCents(priorMonthPurchases);
     const priorMonthGross = nonNegativeCents(sumTotalGrossCents(filterLoadsByInstantBounds(loads, priorMonthMeta)));
 
-    const weeklyDays = weeklyProfitDays(loads, now, weekDef);
+    const ytdBounds = fleetDashboardPeriodBounds('ytd', now, timeZone);
+    const lastYearBounds = fleetDashboardPeriodBounds('last_year', now, timeZone);
+    const last12Bounds = fleetDashboardPeriodBounds('last_12_months', now, timeZone);
+    const stateProfitsByPeriod = {
+        month: buildStateProfits(loads, monthBounds),
+        ytd: buildStateProfits(loads, ytdBounds),
+        last_year: buildStateProfits(loads, lastYearBounds),
+        last_12_months: buildStateProfits(loads, last12Bounds),
+    };
+    const weeklyDaysThisWeek = weeklyProfitDays(loads, fuelPurchases, now, weekDef, timeZone, 0);
+    const weeklyDaysLastWeek = weeklyProfitDays(loads, fuelPurchases, now, weekDef, timeZone, -1);
     const monthKpis = dispatchKpis(monthLoads);
+    const expenseByRange = buildExpenseByRange({
+        now,
+        timeZone,
+        weekDef,
+        fuelPurchases,
+        fixedMonthlyDollars: 0,
+        variableMonthlyDollars: 0,
+        profileFuelMonthlyDollars: 0,
+    });
 
     return {
         trucksInRoute: kpiByPeriod.ytd.trucksInRoute,
@@ -778,16 +892,22 @@ export function buildFleetOverviewMetrics(input: {
                 priorTotal: priorMonthGross > 0 ? priorMonthGross : null,
             }),
             fuelAndCostEmptyNote: null,
-            weeklyDays,
+            weeklyDays: weeklyDaysThisWeek,
+            weeklyDaysByRange: {
+                this_week: weeklyDaysThisWeek,
+                last_week: weeklyDaysLastWeek,
+            },
             last7DaysRevenue: buildLast7DaysRevenueSeries(loads, now),
         },
         pulse: {
             avgRpm: monthKpis.avgRpm,
             rpmSparkline: rpmSparklineSeries(monthLoads),
             fuelCostCents: monthFuelSpendCents,
-            fuelSparkline: weeklyDays.map((day) => Math.round(day.fuelAndCostCents / 100)),
+            fuelSparkline: weeklyDaysThisWeek.map((day) => Math.round(day.fuelAndCostCents / 100)),
         },
-        stateProfits: buildStateProfits(loads),
+        stateProfits: stateProfitsByPeriod.ytd,
+        stateProfitsByPeriod,
+        expenseByRange,
         latestLoads: buildLatestLoadRows(loads, input.members, input.truckUnitLabel),
         complianceAlerts: buildComplianceAlerts(input.compliance, now),
         recentDocuments: buildRecentDocuments(loads),

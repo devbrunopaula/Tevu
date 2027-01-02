@@ -67,7 +67,11 @@ export function buildEmptyPeriodNote(input: {
     if (input.priorTotal == null || input.priorTotal <= 0) {
         return `${prefix}`;
     }
-    const priorMoney = formatKpiMoney(input.priorTotal);
+    const priorMoney = new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        maximumFractionDigits: 0,
+    }).format(input.priorTotal / 100);
     if (input.priorLabel) {
         return `${prefix} · ${input.priorLabel}: ${priorMoney}`;
     }

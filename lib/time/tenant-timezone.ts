@@ -1,4 +1,16 @@
+import { jsDayForWeekStart, type WeekDefinition } from '@/lib/account/week-definition';
+
 export const DEFAULT_TENANT_TIMEZONE = 'America/New_York';
+
+const WEEKDAY_LONG_TO_JS: Record<string, number> = {
+    Sunday: 0,
+    Monday: 1,
+    Tuesday: 2,
+    Wednesday: 3,
+    Thursday: 4,
+    Friday: 5,
+    Saturday: 6,
+};
 
 export type ZonedYmd = { year: number; month: number; day: number };
 
@@ -153,4 +165,55 @@ export function priorFleetDashboardPeriodBounds(
 export function instantInBounds(instant: Date, bounds: { start: Date; end: Date }): boolean {
     const ms = instant.getTime();
     return ms >= bounds.start.getTime() && ms <= bounds.end.getTime();
+}
+
+export function zonedWeekday(instant: Date, timeZone: string): number {
+    const tz = normalizeTenantTimezone(timeZone);
+    const weekday = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long' }).format(instant);
+    return WEEKDAY_LONG_TO_JS[weekday] ?? 0;
+}
+
+/** Company work week containing `now`, interpreted in the tenant timezone. */
+export function tenantWorkWeekBounds(
+    now: Date,
+    timeZone: string,
+    weekDef: WeekDefinition,
+    weekOffset = 0,
+): { start: Date; end: Date } {
+    const tz = normalizeTenantTimezone(timeZone);
+    const anchor = weekOffset === 0 ? now : new Date(now.getTime() + weekOffset * 7 * 86_400_000);
+    const ymd = zonedYmd(anchor, tz);
+    const weekday = zonedWeekday(anchor, tz);
+    const weekStartDay = jsDayForWeekStart(weekDef.weekStartDay);
+    const daysBack = (weekday - weekStartDay + 7) % 7;
+    const startYmd = addCalendarDays(ymd, -daysBack);
+    const start = zonedDayStartUtc(startYmd.year, startYmd.month, startYmd.day, tz);
+    const endYmd = addCalendarDays(startYmd, 6);
+    const end = endOfZonedDayUtc(zonedDayStartUtc(endYmd.year, endYmd.month, endYmd.day, tz), tz);
+    return { start, end };
+}
+
+export type FleetExpenseRange = 'week' | 'month' | 'quarter' | 'ytd';
+
+export function fleetExpenseRangeBounds(
+    range: FleetExpenseRange,
+    now: Date,
+    timeZone: string,
+    weekDef: WeekDefinition,
+): { start: Date; end: Date } {
+    const tz = normalizeTenantTimezone(timeZone);
+    const today = zonedYmd(now, timeZone);
+    const end = endOfZonedDayUtc(now, tz);
+
+    if (range === 'week') {
+        return tenantWorkWeekBounds(now, timeZone, weekDef, 0);
+    }
+    if (range === 'month') {
+        return { start: zonedDayStartUtc(today.year, today.month, 1, tz), end };
+    }
+    if (range === 'ytd') {
+        return { start: zonedDayStartUtc(today.year, 1, 1, tz), end };
+    }
+    const quarterStartMonth = Math.floor((today.month - 1) / 3) * 3 + 1;
+    return { start: zonedDayStartUtc(today.year, quarterStartMonth, 1, tz), end };
 }
