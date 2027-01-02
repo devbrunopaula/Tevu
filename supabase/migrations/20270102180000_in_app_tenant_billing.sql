@@ -497,21 +497,43 @@ BEGIN
 END
 $grants$;
 
--- Add billing:read without replacing the scopes already allowed on api_keys.
--- Other open migrations also rewrite api_keys_scopes_check. Keep their values.
-DO $$
+-- API scopes lookup, same shape as PR #228. Either merge order is safe.
+-- Insert billing:read only. Do not recreate api_keys_scopes_check.
+CREATE TABLE IF NOT EXISTS public.api_scopes (
+  scope text PRIMARY KEY CHECK (char_length(scope) BETWEEN 3 AND 64),
+  description text
+);
+
+COMMENT ON TABLE public.api_scopes IS
+  'Allowed Tevu Public API key scopes. Feature migrations insert new rows; api_keys validate against this table.';
+
+ALTER TABLE public.api_scopes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.api_scopes FORCE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS api_scopes_select_authenticated ON public.api_scopes;
+CREATE POLICY api_scopes_select_authenticated
+  ON public.api_scopes
+  FOR SELECT
+  TO authenticated
+  USING (true);
+
+REVOKE ALL ON TABLE public.api_scopes FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.api_scopes TO authenticated;
+GRANT ALL ON TABLE public.api_scopes TO service_role;
+
+-- Keep scopes already allowed or already stored, so dropping the legacy check
+-- does not reject keys that #228 has not seeded yet.
+DO $api_scopes_keep_existing$
 DECLARE
-  constraint_name text;
   constraint_def text;
-  allowed text[] := ARRAY[]::text[];
-  scope text;
+  scope_name text;
 BEGIN
   IF to_regclass('public.api_keys') IS NULL THEN
     RETURN;
   END IF;
 
-  SELECT con.conname, pg_catalog.pg_get_constraintdef(con.oid)
-    INTO constraint_name, constraint_def
+  SELECT pg_catalog.pg_get_constraintdef(con.oid)
+    INTO constraint_def
   FROM pg_catalog.pg_constraint AS con
   JOIN pg_catalog.pg_class AS rel ON rel.oid = con.conrelid
   JOIN pg_catalog.pg_namespace AS nsp ON nsp.oid = rel.relnamespace
@@ -522,45 +544,106 @@ BEGIN
   LIMIT 1;
 
   IF constraint_def IS NOT NULL THEN
-    FOR scope IN
+    FOR scope_name IN
       SELECT match[1]
       FROM regexp_matches(constraint_def, '([a-z][a-z0-9_]*:[a-z][a-z0-9_]*)', 'g') AS match
     LOOP
-      IF NOT scope = ANY (allowed) THEN
-        allowed := array_append(allowed, scope);
+      IF char_length(scope_name) BETWEEN 3 AND 64 THEN
+        INSERT INTO public.api_scopes (scope)
+        VALUES (scope_name)
+        ON CONFLICT (scope) DO NOTHING;
       END IF;
     END LOOP;
   END IF;
 
-  FOR scope IN
+  FOR scope_name IN
     SELECT DISTINCT stored.scope
     FROM public.api_keys AS keys
     CROSS JOIN LATERAL unnest(keys.scopes) AS stored(scope)
   LOOP
-    IF scope IS NOT NULL AND NOT scope = ANY (allowed) THEN
-      allowed := array_append(allowed, scope);
+    IF scope_name IS NOT NULL AND char_length(scope_name) BETWEEN 3 AND 64 THEN
+      INSERT INTO public.api_scopes (scope)
+      VALUES (scope_name)
+      ON CONFLICT (scope) DO NOTHING;
     END IF;
   END LOOP;
+END
+$api_scopes_keep_existing$;
 
-  IF cardinality(allowed) = 0 THEN
-    RAISE EXCEPTION 'api_keys_scopes_check has no existing scopes to keep';
+INSERT INTO public.api_scopes (scope, description)
+VALUES ('billing:read', 'Read subscription, invoices, and payment methods')
+ON CONFLICT (scope) DO NOTHING;
+
+-- Same validator as PR #228, so dropping the legacy check still rejects unknown scopes.
+CREATE OR REPLACE FUNCTION public.validate_api_key_scopes()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+DECLARE
+  allowed text[];
+  unknown text[];
+BEGIN
+  IF NEW.scopes IS NULL OR cardinality(NEW.scopes) < 1 THEN
+    RAISE EXCEPTION 'api key must include at least one scope'
+      USING ERRCODE = '23514';
   END IF;
 
-  IF NOT 'billing:read' = ANY (allowed) THEN
-    allowed := array_append(allowed, 'billing:read');
+  SELECT coalesce(array_agg(s.scope), ARRAY[]::text[])
+  INTO allowed
+  FROM public.api_scopes AS s;
+
+  SELECT coalesce(array_agg(distinct u), ARRAY[]::text[])
+  INTO unknown
+  FROM unnest(NEW.scopes) AS u
+  WHERE NOT (u = ANY (allowed));
+
+  IF cardinality(unknown) > 0 THEN
+    RAISE EXCEPTION 'unknown api key scope(s): %', array_to_string(unknown, ', ')
+      USING ERRCODE = '23514';
   END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+COMMENT ON FUNCTION public.validate_api_key_scopes() IS
+  'Ensures api_keys.scopes is non-empty and each entry exists in public.api_scopes.';
+
+REVOKE ALL ON FUNCTION public.validate_api_key_scopes() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.validate_api_key_scopes() TO authenticated, service_role;
+
+DO $api_keys_scopes_trigger$
+DECLARE
+  constraint_name text;
+BEGIN
+  IF to_regclass('public.api_keys') IS NULL THEN
+    RETURN;
+  END IF;
+
+  SELECT con.conname
+    INTO constraint_name
+  FROM pg_catalog.pg_constraint AS con
+  JOIN pg_catalog.pg_class AS rel ON rel.oid = con.conrelid
+  JOIN pg_catalog.pg_namespace AS nsp ON nsp.oid = rel.relnamespace
+  WHERE nsp.nspname = 'public'
+    AND rel.relname = 'api_keys'
+    AND con.contype = 'c'
+    AND pg_catalog.pg_get_constraintdef(con.oid) ILIKE '%scopes%'
+  LIMIT 1;
 
   IF constraint_name IS NOT NULL THEN
     EXECUTE format('ALTER TABLE public.api_keys DROP CONSTRAINT %I', constraint_name);
   END IF;
 
-  EXECUTE format(
-    'ALTER TABLE public.api_keys ADD CONSTRAINT api_keys_scopes_check CHECK (cardinality(scopes) BETWEEN 1 AND %s AND scopes <@ %L::text[])',
-    cardinality(allowed),
-    allowed
-  );
+  DROP TRIGGER IF EXISTS trg_api_keys_validate_scopes ON public.api_keys;
+
+  CREATE TRIGGER trg_api_keys_validate_scopes
+    BEFORE INSERT OR UPDATE OF scopes ON public.api_keys
+    FOR EACH ROW
+    EXECUTE FUNCTION public.validate_api_key_scopes();
 END
-$$;
+$api_keys_scopes_trigger$;
 
 -- Keep the Tevu Dev admin console reading billing from public.tenant_billing.
 DO $admin_billing$

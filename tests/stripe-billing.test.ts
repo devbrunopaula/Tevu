@@ -519,9 +519,13 @@ test('billing migration lets owners read billing and only the service role write
     }
 });
 
-test('billing scope migration keeps scopes already allowed on api keys', async () => {
+test('billing migration adds billing:read without recreating the scopes check', async () => {
     const db = new PGlite({ extensions: { pgcrypto } });
     try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261219040000_tenant_stripe_billing.sql'));
         await db.exec(`
             CREATE TABLE public.api_keys (
               id integer PRIMARY KEY,
@@ -533,20 +537,74 @@ test('billing scope migration keeps scopes already allowed on api keys', async (
             );
             INSERT INTO public.api_keys (id, scopes) VALUES (1, ARRAY['contacts:write']);
         `);
-        await db.exec(readSql('supabase/migrations/20270102181000_api_keys_add_billing_read_scope.sql'));
-        await db.exec(readSql('supabase/migrations/20270102181000_api_keys_add_billing_read_scope.sql'));
+        await db.exec(readSql('supabase/migrations/20270102180000_in_app_tenant_billing.sql'));
 
-        const definition = await db.query<{ def: string }>(
-            "SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'api_keys_scopes_check'",
+        const scopes = await db.query<{ scope: string }>('SELECT scope FROM public.api_scopes ORDER BY scope');
+        const allowed = scopes.rows.map((row) => row.scope);
+        assert.ok(allowed.includes('audit:read'));
+        assert.ok(allowed.includes('contacts:write'));
+        assert.ok(allowed.includes('billing:read'));
+        assert.ok(allowed.includes('loads:read'));
+
+        const checks = await db.query<{ n: number }>(
+            "SELECT count(*)::int AS n FROM pg_constraint WHERE conname = 'api_keys_scopes_check'",
         );
-        const check = definition.rows[0]?.def ?? '';
-        assert.match(check, /audit:read/);
-        assert.match(check, /contacts:write/);
-        assert.match(check, /billing:read/);
-        assert.match(check, /loads:read/);
+        assert.equal(checks.rows[0]?.n, 0);
 
         await db.exec("INSERT INTO public.api_keys (id, scopes) VALUES (2, ARRAY['billing:read', 'contacts:write', 'audit:read'])");
         await assert.rejects(() => db.exec("INSERT INTO public.api_keys (id, scopes) VALUES (3, ARRAY['billing:write'])"));
+    } finally {
+        await db.close();
+    }
+});
+
+test('billing migration inserts billing:read when api_scopes already exists', async () => {
+    const db = new PGlite({ extensions: { pgcrypto } });
+    try {
+        await db.exec(readSql('supabase/tests/bootstrap_auth_stub.sql'));
+        await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
+        await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
+        await db.exec(readSql('supabase/migrations/20261219040000_tenant_stripe_billing.sql'));
+        await db.exec(`
+            CREATE TABLE public.api_scopes (
+              scope text PRIMARY KEY CHECK (char_length(scope) BETWEEN 3 AND 64),
+              description text
+            );
+            INSERT INTO public.api_scopes (scope, description)
+            VALUES ('contacts:read', 'Read company contacts'), ('contacts:write', 'Delete company contacts');
+            CREATE TABLE public.api_keys (
+              id integer PRIMARY KEY,
+              scopes text[] NOT NULL
+            );
+            CREATE FUNCTION public.validate_api_key_scopes()
+            RETURNS trigger
+            LANGUAGE plpgsql
+            SET search_path = ''
+            AS $$
+            BEGIN
+              RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER trg_api_keys_validate_scopes
+              BEFORE INSERT OR UPDATE OF scopes ON public.api_keys
+              FOR EACH ROW
+              EXECUTE FUNCTION public.validate_api_key_scopes();
+        `);
+        await db.exec(readSql('supabase/migrations/20270102180000_in_app_tenant_billing.sql'));
+
+        const scopes = await db.query<{ scope: string }>('SELECT scope FROM public.api_scopes ORDER BY scope');
+        const allowed = scopes.rows.map((row) => row.scope);
+        assert.ok(allowed.includes('billing:read'));
+        assert.ok(allowed.includes('contacts:read'));
+        assert.ok(allowed.includes('contacts:write'));
+
+        const checks = await db.query<{ n: number }>(
+            "SELECT count(*)::int AS n FROM pg_constraint WHERE conname = 'api_keys_scopes_check'",
+        );
+        assert.equal(checks.rows[0]?.n, 0);
+
+        await db.exec("INSERT INTO public.api_keys (id, scopes) VALUES (1, ARRAY['billing:read', 'contacts:write'])");
+        await assert.rejects(() => db.exec("INSERT INTO public.api_keys (id, scopes) VALUES (2, ARRAY['billing:write'])"));
     } finally {
         await db.close();
     }
