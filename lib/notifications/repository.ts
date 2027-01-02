@@ -131,7 +131,7 @@ export function createNotificationRepository(): NotificationRepository & {
         billing: {
             async find(tenantId) {
                 const service = createServiceRoleClient();
-                const { data, error } = await service.from('tenants').select('stripe_subscription_id, stripe_price_id, subscription_status, trial_ends_at').eq('id', tenantId).maybeSingle();
+                const { data, error } = await service.from('tenant_billing').select('stripe_subscription_id, stripe_price_id, status, trial_end, subscription_status, trial_ends_at').eq('tenant_id', tenantId).maybeSingle();
                 if (error) {
                     console.error('Notification billing lookup failed.');
                     throw new NotificationHttpError(500, 'Could not read billing status.');
@@ -144,12 +144,14 @@ export function createNotificationRepository(): NotificationRepository & {
                     stripe_price_id: string | null;
                     subscription_status: string | null;
                     trial_ends_at: string | null;
+                    status?: string | null;
+                    trial_end?: string | null;
                 };
                 return {
                     subscriptionId: row.stripe_subscription_id,
                     priceId: row.stripe_price_id,
-                    status: row.subscription_status,
-                    trialEndsAt: row.trial_ends_at,
+                    status: row.subscription_status ?? row.status ?? null,
+                    trialEndsAt: row.trial_ends_at ?? row.trial_end ?? null,
                 };
             },
         },

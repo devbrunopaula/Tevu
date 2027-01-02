@@ -46,6 +46,7 @@ export const API_SCOPES_DOCS = [
     { id: 'freight_intel:write', label: 'Freight Intel: write' },
     { id: 'integrations:read', label: 'Integrations: read' },
     { id: 'reports:read', label: 'Reports: read' },
+    { id: 'billing:read', label: 'Billing: read' },
     { id: 'webhooks:manage', label: 'Webhooks: manage' },
 ] as const;
 
@@ -84,6 +85,8 @@ export const WEBHOOK_EVENTS = [
     'equipment.pm_due',
     'equipment.dvir_defect_reported',
     'equipment.repair_logged',
+    'billing.subscription.updated',
+    'billing.payment_failed',
 ] as const;
 
 const loadExample = `{
@@ -628,6 +631,44 @@ export const RESOURCE_GROUPS: DocsResourceGroup[] = [
                 status: 'live',
                 scope: 'reports:read',
                 examples: ex('GET', '/reports/export?format=csv'),
+            },
+        ],
+    },
+    {
+        id: 'billing',
+        title: 'Billing',
+        status: 'live',
+        description: 'Company subscription, invoices, and payment methods. Requires `billing:read`. Plan changes stay in Settings.',
+        endpoints: [
+            {
+                id: 'billing-subscription',
+                method: 'GET',
+                path: '/billing/subscription',
+                title: 'Get subscription',
+                description: 'Current plan, status, trial end, and renewal date.',
+                status: 'live',
+                scope: 'billing:read',
+                examples: ex('GET', '/billing/subscription'),
+            },
+            {
+                id: 'billing-invoices',
+                method: 'GET',
+                path: '/billing/invoices',
+                title: 'List invoices',
+                description: 'Recent invoices for the company.',
+                status: 'live',
+                scope: 'billing:read',
+                examples: ex('GET', '/billing/invoices'),
+            },
+            {
+                id: 'billing-payment-methods',
+                method: 'GET',
+                path: '/billing/payment-methods',
+                title: 'List payment methods',
+                description: 'Saved cards and bank accounts. Full card numbers are never returned.',
+                status: 'live',
+                scope: 'billing:read',
+                examples: ex('GET', '/billing/payment-methods'),
             },
         ],
     },

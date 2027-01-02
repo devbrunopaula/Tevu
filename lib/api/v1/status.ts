@@ -23,6 +23,9 @@ export const LIVE_API_SUFFIXES = [
     '/reports/summary',
     '/reports/sheets',
     '/reports/export',
+    '/billing/subscription',
+    '/billing/invoices',
+    '/billing/payment-methods',
 ] as const;
 
 export type ApiStatusPayload = {

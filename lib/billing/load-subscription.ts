@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { cache } from '@/lib/react-cache';
 
 const BILLING_COLUMNS =
-    'plan_tier, stripe_customer_id, stripe_price_id, subscription_status, trial_ends_at, current_period_end, cancel_at_period_end';
+    'plan_tier, stripe_customer_id, stripe_price_id, subscription_status, trial_ends_at, current_period_end, cancel_at_period_end, status, trial_end, plan';
 
 function priceIds(): BillingPriceIds {
     return {
@@ -24,7 +24,7 @@ async function loadTenantSubscriptionUncached(tenantId: string | null): Promise<
     }
     try {
         const supabase = createClient();
-        const { data, error } = await supabase.from('tenant_billing').select(BILLING_COLUMNS).eq('id', tenantId).maybeSingle();
+        const { data, error } = await supabase.from('tenant_billing').select(BILLING_COLUMNS).eq('tenant_id', tenantId).maybeSingle();
         if (error) {
             console.error('Subscription status could not be read.');
             return snapshotFromBillingRow(null, priceIds());

@@ -75,7 +75,7 @@ export const createDocumentSchema = z
 export const createApiKeySchema = z
     .object({
         name: z.string().trim().min(1).max(80),
-        scopes: z.array(z.enum(API_SCOPES)).min(1).max(17),
+        scopes: z.array(z.enum(API_SCOPES)).min(1).max(19),
         expires_in: z.enum(['never', '90d', '1y']).default('never'),
     })
     .strict();

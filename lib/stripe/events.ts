@@ -313,13 +313,49 @@ export async function applyStripeBillingEvent(event: Stripe.Event, deps: Billing
                 customerId: customer.id,
                 metadataTenantId: tenantIdFromMetadata(customer.metadata?.tenant_id),
             });
-            if (!tenant || tenant.stripe_customer_id === customer.id) {
+            if (!tenant) {
                 return;
             }
             if (tenant.stripe_customer_id && tenant.stripe_customer_id !== customer.id) {
                 return;
             }
-            await deps.store.update(tenant.id, { stripe_customer_id: customer.id });
+            const address = customer.address
+                ? [customer.address.line1, customer.address.city, customer.address.state, customer.address.postal_code].filter(Boolean).join(', ')
+                : null;
+            await deps.store.update(tenant.id, {
+                stripe_customer_id: customer.id,
+                billing_email: customer.email,
+                billing_company: customer.name,
+                billing_address: address,
+                tax_id: customer.metadata?.tax_id ?? tenant.tax_id ?? null,
+            });
+            return;
+        }
+        case 'payment_method.attached':
+        case 'payment_method.detached': {
+            const method = event.data.object;
+            const customerId = typeof method.customer === 'string' ? method.customer : method.customer?.id ?? null;
+            const tenant = await resolveBillingTenant(deps.store, { customerId });
+            if (!tenant) {
+                return;
+            }
+            if (event.type === 'payment_method.detached') {
+                if (tenant.default_payment_method_last4 && method.card?.last4 === tenant.default_payment_method_last4) {
+                    await deps.store.update(tenant.id, {
+                        default_payment_method_brand: null,
+                        default_payment_method_last4: null,
+                        default_payment_method_exp_month: null,
+                        default_payment_method_exp_year: null,
+                    });
+                }
+                return;
+            }
+            await deps.store.update(tenant.id, {
+                default_payment_method_brand: method.card?.brand ?? (method.us_bank_account ? 'ach' : method.type),
+                default_payment_method_last4: method.card?.last4 ?? method.us_bank_account?.last4 ?? null,
+                default_payment_method_exp_month: method.card?.exp_month ?? null,
+                default_payment_method_exp_year: method.card?.exp_year ?? null,
+            });
             return;
         }
         case 'charge.dispute.created':

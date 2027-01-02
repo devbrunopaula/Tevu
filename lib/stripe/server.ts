@@ -7,10 +7,7 @@ export const STRIPE_API_VERSION = '2026-12-16.endive' as const;
 
 export const TRIAL_PERIOD_DAYS = 14;
 
-/** Dashboard label for this Checkout flow. The suffix is 8 letters. */
-export const CHECKOUT_INTEGRATION_IDENTIFIER = 'tevu_saas_billing_k9m2p7qx';
-
-/** Profile page that hosts the subscription tab. Portal and Checkout send users back here. */
+/** Profile page that hosts the subscription tab. */
 export const BILLING_SETTINGS_PATH = '/users/profile';
 
 export const PLAN_TIERS = ['solo', 'fleet', 'enterprise'] as const;
@@ -63,9 +60,27 @@ export function assertStripeSecretKey(key: string): void {
 }
 
 export function readStripeSecretKey(): string {
-    const secretKey = process.env.STRIPE_SECRET_KEY?.trim() ?? '';
+    const secretKey = process.env.STRIPE_SECRET_KEY?.trim() || process.env.TEVU_DEV_STRIPE_SECRET_KEY?.trim() || '';
     assertStripeSecretKey(secretKey);
     return secretKey;
+}
+
+export function readStripePublishableKey(): string {
+    const key =
+        process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ||
+        process.env.TEVU_DEV_STRIPE_PUBLISHABLE_KEY?.trim() ||
+        process.env.STRIPE_PUBLISHABLE_KEY?.trim() ||
+        '';
+    if (!key) {
+        throw new BillingConfigError('Stripe publishable key is not set.');
+    }
+    if (key.startsWith('pk_live_') && process.env.STRIPE_ALLOW_LIVE_MODE !== 'true') {
+        throw new BillingConfigError('Refusing a live Stripe publishable key. Use a pk_test_ key on this deployment.');
+    }
+    if (!key.startsWith('pk_test_') && !(key.startsWith('pk_live_') && process.env.STRIPE_ALLOW_LIVE_MODE === 'true')) {
+        throw new BillingConfigError('Stripe publishable key must start with pk_test_.');
+    }
+    return key;
 }
 
 export function readWebhookSecret(): string {
@@ -89,67 +104,31 @@ export function priceIdForPlan(planTier: PlanTier): string {
     return priceId;
 }
 
-/** Empty when the account default portal configuration should be used. */
-export function portalConfigurationId(): string | null {
-    const configurationId = process.env.STRIPE_PORTAL_CONFIGURATION_ID?.trim() ?? '';
-    return configurationId || null;
-}
-
-export function billingReturnUrls(origin: string): { successUrl: string; cancelUrl: string; portalReturnUrl: string } {
-    const portal = new URL(BILLING_SETTINGS_PATH, origin);
-    portal.searchParams.set('tab', 'subscription');
-    const success = new URL(portal.toString());
+export function billingReturnUrls(origin: string): { successUrl: string; cancelUrl: string; subscriptionUrl: string; paymentDetailsUrl: string } {
+    const subscription = new URL(BILLING_SETTINGS_PATH, origin);
+    subscription.searchParams.set('tab', 'subscription');
+    const success = new URL(subscription.toString());
     success.searchParams.set('billing', 'success');
-    const cancel = new URL(portal.toString());
+    const cancel = new URL(subscription.toString());
     cancel.searchParams.set('billing', 'canceled');
+    const payment = new URL(BILLING_SETTINGS_PATH, origin);
+    payment.searchParams.set('tab', 'payment-details');
     return {
         successUrl: success.toString(),
         cancelUrl: cancel.toString(),
-        portalReturnUrl: portal.toString(),
+        subscriptionUrl: subscription.toString(),
+        paymentDetailsUrl: payment.toString(),
     };
 }
 
-export function buildCheckoutSessionParams(input: {
-    customerId: string;
-    tenantId: string;
-    planTier: PlanTier;
-    priceId: string;
-    successUrl: string;
-    cancelUrl: string;
-}): Stripe.Checkout.SessionCreateParams {
-    return {
-        mode: 'subscription',
-        customer: input.customerId,
-        client_reference_id: input.tenantId,
-        payment_method_collection: 'always',
-        line_items: [{ price: input.priceId, quantity: 1 }],
-        subscription_data: {
-            trial_period_days: TRIAL_PERIOD_DAYS,
-            metadata: {
-                tenant_id: input.tenantId,
-                plan_tier: input.planTier,
-            },
-        },
-        metadata: {
-            tenant_id: input.tenantId,
-            plan_tier: input.planTier,
-        },
-        success_url: input.successUrl,
-        cancel_url: input.cancelUrl,
-        integration_identifier: CHECKOUT_INTEGRATION_IDENTIFIER,
-    };
+export function yearlyPriceIdForPlan(planTier: PlanTier): string | null {
+    const envName = `${PLAN_PRICE_ENV[planTier]}_YEARLY`;
+    const priceId = process.env[envName]?.trim() ?? '';
+    return priceId || null;
 }
 
-export function buildPortalSessionParams(input: { customerId: string; returnUrl: string }): Stripe.BillingPortal.SessionCreateParams {
-    const params: Stripe.BillingPortal.SessionCreateParams = {
-        customer: input.customerId,
-        return_url: input.returnUrl,
-    };
-    const configuration = portalConfigurationId();
-    if (configuration) {
-        params.configuration = configuration;
-    }
-    return params;
+export function yearlyPricesExist(): boolean {
+    return PLAN_TIERS.every((tier) => Boolean(yearlyPriceIdForPlan(tier)));
 }
 
 /**
@@ -179,25 +158,30 @@ export function billingClientFromStripe(stripe: Stripe): BillingStripeClient {
     return {
         customers: {
             create: (params, options) => stripe.customers.create(params, options),
-        },
-        checkout: {
-            sessions: {
-                create: (params, options) => stripe.checkout.sessions.create(params, options),
-            },
-        },
-        billingPortal: {
-            sessions: {
-                create: (params, options) => stripe.billingPortal.sessions.create(params, options),
-            },
+            retrieve: (id, params, options) => stripe.customers.retrieve(id, params, options),
+            update: (id, params, options) => stripe.customers.update(id, params, options),
         },
         webhooks: {
             constructEvent: (payload, header, secret) => stripe.webhooks.constructEvent(payload, header, secret),
         },
         subscriptions: {
             retrieve: (id, params, options) => stripe.subscriptions.retrieve(id, params, options),
+            create: (params, options) => stripe.subscriptions.create(params, options),
+            update: (id, params, options) => stripe.subscriptions.update(id, params, options),
         },
         invoices: {
             retrieve: (id, params, options) => stripe.invoices.retrieve(id, params, options),
+            list: (params, options) => stripe.invoices.list(params, options),
+            createPreview: (params, options) => stripe.invoices.createPreview(params, options),
+        },
+        setupIntents: {
+            create: (params, options) => stripe.setupIntents.create(params, options),
+        },
+        paymentMethods: {
+            list: (params, options) => stripe.paymentMethods.list(params, options),
+            retrieve: (id, params, options) => stripe.paymentMethods.retrieve(id, params, options),
+            detach: (id, params, options) => stripe.paymentMethods.detach(id, params, options),
+            attach: (id, params, options) => stripe.paymentMethods.attach(id, params, options),
         },
         charges: {
             retrieve: (id, params, options) => stripe.charges.retrieve(id, params, options),

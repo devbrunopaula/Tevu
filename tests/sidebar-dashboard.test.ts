@@ -237,7 +237,7 @@ body { margin: 0; }
 </body></html>`;
 }
 
-test('playwright: built Next CSS keeps Tevu lockup and Version 1.8.0 visible at 1180×820 dark mode', async () => {
+test('playwright: built Next CSS keeps Tevu lockup and Version 1.10.0 visible at 1180×820 dark mode', async () => {
     const { chromium } = await import('playwright');
     const artifactDir = '/opt/cursor/artifacts';
     mkdirSync(artifactDir, { recursive: true });
@@ -289,7 +289,7 @@ test('playwright: built Next CSS keeps Tevu lockup and Version 1.8.0 visible at 
             }
             const version = page.locator('[data-app-version]');
             await version.waitFor({ state: 'visible' });
-            assert.match(await version.innerText(), /Version 1\.8\.0/);
+            assert.match(await version.innerText(), new RegExp(APP_VERSION_LABEL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
             await page.screenshot({ path: path.join(artifactDir, `${shot.name}.png`), fullPage: false });
         }
     } finally {

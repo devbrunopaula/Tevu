@@ -9,7 +9,7 @@ import { decideAccess, type AppRole } from '../lib/auth/access';
 import type { BillingStripeClient } from '../lib/stripe/client';
 import { applyStripeBillingEvent } from '../lib/stripe/events';
 import { postCheckout, postPortal, postWebhook, type BillingActor } from '../lib/stripe/handlers';
-import { TRIAL_PERIOD_DAYS, assertStripeSecretKey, billingClientFromStripe, billingReturnUrls, buildCheckoutSessionParams, createStripeClient, isStripeTestKey } from '../lib/stripe/server';
+import { assertStripeSecretKey, billingClientFromStripe, billingReturnUrls, createStripeClient, isStripeTestKey } from '../lib/stripe/server';
 import type { TenantBillingRow, TenantBillingStore, TenantBillingUpdate } from '../lib/stripe/store';
 
 const root = process.cwd();
@@ -89,14 +89,6 @@ function memoryStore(seed: TenantBillingRow[]): TenantBillingStore & { rows: Ten
             Object.assign(row, patch);
         },
     };
-}
-
-function checkoutRequest(planTier: unknown) {
-    return new Request('https://dev.tevu.app/api/stripe/checkout', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ planTier }),
-    });
 }
 
 function subscriptionFixture(input: {
@@ -180,175 +172,23 @@ test('test-mode guard rejects live keys by default and accepts test keys', async
     });
 });
 
-test('portal and checkout return URLs land on the profile subscription tab', () => {
+test('billing settings URLs land on the profile subscription and payment tabs', () => {
     const urls = billingReturnUrls('https://dev.tevu.app');
-    assert.equal(urls.portalReturnUrl, 'https://dev.tevu.app/users/profile?tab=subscription');
+    assert.equal(urls.subscriptionUrl, 'https://dev.tevu.app/users/profile?tab=subscription');
+    assert.equal(urls.paymentDetailsUrl, 'https://dev.tevu.app/users/profile?tab=payment-details');
     assert.equal(urls.successUrl, 'https://dev.tevu.app/users/profile?tab=subscription&billing=success');
     assert.equal(urls.cancelUrl, 'https://dev.tevu.app/users/profile?tab=subscription&billing=canceled');
-    assert.equal(urls.portalReturnUrl.includes('/users/user-account-settings'), false);
-    assert.equal(urls.successUrl.includes('/users/user-account-settings'), false);
-    assert.equal(urls.cancelUrl.includes('/users/user-account-settings'), false);
+    assert.equal(urls.subscriptionUrl.includes('/users/user-account-settings'), false);
 });
 
-test('checkout payload collects a card, starts a 14-day trial, and omits payment_method_types', () => {
-    const params = buildCheckoutSessionParams({
-        customerId: 'cus_123',
-        tenantId: tenantA,
-        planTier: 'fleet',
-        priceId: 'price_fleet',
-        successUrl: 'https://dev.tevu.app/users/profile?tab=subscription&billing=success',
-        cancelUrl: 'https://dev.tevu.app/users/profile?tab=subscription&billing=canceled',
-    });
+test('hosted checkout and the customer portal are retired', async () => {
+    const checkout = await postCheckout();
+    assert.equal(checkout.status, 410);
+    assert.deepEqual(await checkout.json(), { error: 'Start or change a plan from Settings → Subscription.' });
 
-    assert.equal(params.mode, 'subscription');
-    assert.equal(params.payment_method_collection, 'always');
-    assert.equal(params.subscription_data?.trial_period_days, TRIAL_PERIOD_DAYS);
-    assert.equal(params.subscription_data?.trial_period_days, 14);
-    assert.deepEqual(params.line_items, [{ price: 'price_fleet', quantity: 1 }]);
-    assert.equal(params.integration_identifier, 'tevu_saas_billing_k9m2p7qx');
-    assert.equal(params.subscription_data?.metadata?.tenant_id, tenantA);
-    assert.equal(params.subscription_data?.metadata?.plan_tier, 'fleet');
-    assert.equal('payment_method_types' in params, false);
-    assert.equal(JSON.stringify(params).includes('payment_method_types'), false);
-});
-
-test('driver is rejected from checkout and an owner can start a subscription session', async () => {
-    const store = memoryStore([billingRow(tenantA)]);
-    const customers: Array<{ params: Stripe.CustomerCreateParams; options?: Stripe.RequestOptions }> = [];
-    const sessions: Stripe.Checkout.SessionCreateParams[] = [];
-    const stripe: Pick<BillingStripeClient, 'customers' | 'checkout'> = {
-        customers: {
-            async create(params, options) {
-                customers.push({ params, options });
-                return { id: 'cus_created' } as Stripe.Customer;
-            },
-        },
-        checkout: {
-            sessions: {
-                async create(params) {
-                    sessions.push(params);
-                    return { url: 'https://checkout.stripe.test/c/pay/cs_test_123' } as Stripe.Checkout.Session;
-                },
-            },
-        },
-    };
-
-    await withEnv({ STRIPE_PRICE_SOLO: 'price_solo', STRIPE_PRICE_FLEET: 'price_fleet', STRIPE_PORTAL_CONFIGURATION_ID: undefined }, async () => {
-        const driver = await postCheckout(checkoutRequest('solo'), {
-            actor: actor('driver', { id: tenantA, name: 'Demo Freight' }),
-            stripe,
-            store,
-        });
-        assert.equal(driver.status, 403);
-        assert.deepEqual(await driver.json(), { error: 'Only a tenant owner or platform admin can manage billing.' });
-        assert.equal(customers.length, 0);
-        assert.equal(sessions.length, 0);
-
-        const dispatcher = await postCheckout(checkoutRequest('solo'), {
-            actor: actor('dispatcher', { id: tenantA, name: 'Demo Freight' }),
-            stripe,
-            store,
-        });
-        assert.equal(dispatcher.status, 403);
-
-        const anonymous = await postCheckout(checkoutRequest('solo'), {
-            actor: { user: null, role: null, tenant: { id: tenantA, name: 'Demo Freight' } },
-            stripe,
-            store,
-        });
-        assert.equal(anonymous.status, 401);
-
-        const owner = await postCheckout(checkoutRequest('solo'), {
-            actor: actor('tenant_owner', { id: tenantA, name: 'Demo Freight' }),
-            stripe,
-            store,
-        });
-        assert.equal(owner.status, 200);
-        assert.deepEqual(await owner.json(), { url: 'https://checkout.stripe.test/c/pay/cs_test_123' });
-        assert.equal(customers.length, 1);
-        assert.equal(customers[0]?.params.email, 'owner@tevu.app');
-        const customerMetadata = customers[0]?.params.metadata;
-        assert.ok(customerMetadata && typeof customerMetadata !== 'string');
-        assert.equal(customerMetadata.tenant_id, tenantA);
-        assert.equal(customers[0]?.options?.idempotencyKey, `tevu_tenant_customer_${tenantA}`);
-        assert.equal(store.rows[0]?.stripe_customer_id, 'cus_created');
-
-        const params = sessions[0];
-        assert.ok(params);
-        assert.equal(params.mode, 'subscription');
-        assert.equal(params.customer, 'cus_created');
-        assert.equal(params.payment_method_collection, 'always');
-        assert.equal(params.subscription_data?.trial_period_days, 14);
-        assert.deepEqual(params.line_items, [{ price: 'price_solo', quantity: 1 }]);
-        assert.equal(params.integration_identifier, 'tevu_saas_billing_k9m2p7qx');
-        assert.equal(params.success_url, 'https://dev.tevu.app/users/profile?tab=subscription&billing=success');
-        assert.equal(params.cancel_url, 'https://dev.tevu.app/users/profile?tab=subscription&billing=canceled');
-        assert.equal('payment_method_types' in params, false);
-        assert.equal(JSON.stringify(params).includes('payment_method_types'), false);
-
-        const again = await postCheckout(checkoutRequest('fleet'), {
-            actor: actor('tenant_owner', { id: tenantA, name: 'Demo Freight' }),
-            stripe,
-            store,
-        });
-        assert.equal(again.status, 200);
-        assert.equal(customers.length, 1);
-        assert.equal(sessions[1]?.customer, 'cus_created');
-        assert.deepEqual(sessions[1]?.line_items, [{ price: 'price_fleet', quantity: 1 }]);
-
-        const admin = await postCheckout(checkoutRequest('solo'), {
-            actor: actor('platform_super_admin', null),
-            stripe,
-            store,
-        });
-        assert.equal(admin.status, 400);
-        assert.equal(customers.length, 1);
-    });
-});
-
-test('billing portal requires a Stripe customer and passes the portal configuration when set', async () => {
-    const store = memoryStore([billingRow(tenantA)]);
-    const sessions: Stripe.BillingPortal.SessionCreateParams[] = [];
-    const stripe: Pick<BillingStripeClient, 'billingPortal'> = {
-        billingPortal: {
-            sessions: {
-                async create(params) {
-                    sessions.push(params);
-                    return { url: 'https://billing.stripe.test/p/session/test' } as Stripe.BillingPortal.Session;
-                },
-            },
-        },
-    };
-    const owner = actor('tenant_owner', { id: tenantA, name: 'Demo Freight' });
-    const request = new Request('https://dev.tevu.app/api/stripe/portal', { method: 'POST' });
-
-    const missing = await postPortal(request, { actor: owner, stripe, store });
-    assert.equal(missing.status, 400);
-    assert.deepEqual(await missing.json(), { error: 'This tenant does not have a Stripe customer yet.' });
-    assert.equal(sessions.length, 0);
-
-    const driver = await postPortal(request, {
-        actor: actor('driver', { id: tenantA, name: 'Demo Freight' }),
-        stripe,
-        store: memoryStore([billingRow(tenantA, { stripe_customer_id: 'cus_ready' })]),
-    });
-    assert.equal(driver.status, 403);
-
-    store.rows[0]!.stripe_customer_id = 'cus_ready';
-    await withEnv({ STRIPE_PORTAL_CONFIGURATION_ID: 'bpc_test_config' }, async () => {
-        const opened = await postPortal(request, { actor: owner, stripe, store });
-        assert.equal(opened.status, 200);
-        assert.deepEqual(await opened.json(), { url: 'https://billing.stripe.test/p/session/test' });
-    });
-    assert.equal(sessions[0]?.customer, 'cus_ready');
-    assert.equal(sessions[0]?.configuration, 'bpc_test_config');
-    assert.equal(sessions[0]?.return_url, 'https://dev.tevu.app/users/profile?tab=subscription');
-
-    await withEnv({ STRIPE_PORTAL_CONFIGURATION_ID: undefined }, async () => {
-        const opened = await postPortal(request, { actor: owner, stripe, store });
-        assert.equal(opened.status, 200);
-    });
-    assert.equal('configuration' in (sessions[1] ?? {}), false);
+    const portal = await postPortal();
+    assert.equal(portal.status, 410);
+    assert.deepEqual(await portal.json(), { error: 'Manage billing from Settings → Subscription or Payment Details.' });
 });
 
 test('webhook signature rejects a tampered body and subscription events update the customer tenant', async () => {
@@ -629,15 +469,15 @@ test('invoice.payment_failed refreshes the subscription and a refund uses the ch
     assert.equal(store.rows[0]?.subscription_status, 'past_due');
 });
 
-test('webhook route stays public and checkout stays behind sign-in', () => {
+test('webhook routes stay public and retired checkout stays behind sign-in', () => {
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/api/stripe/webhook' }).allow, true);
+    assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/api/webhooks/stripe' }).allow, true);
     const checkout = decideAccess({ authenticated: false, role: null, pathname: '/api/stripe/checkout' });
     assert.equal(checkout.allow, false);
     if (!checkout.allow) {
         assert.match(checkout.redirectTo, /^\/auth\/login/);
     }
-    assert.equal(decideAccess({ authenticated: true, role: 'driver', pathname: '/api/stripe/checkout' }).allow, true);
-    assert.equal(decideAccess({ authenticated: true, role: 'tenant_owner', pathname: '/api/stripe/portal' }).allow, true);
+    assert.equal(decideAccess({ authenticated: true, role: 'tenant_owner', pathname: '/api/billing/overview' }).allow, true);
 });
 
 test('source does not contain a live Stripe key', () => {
@@ -670,6 +510,7 @@ test('billing migration lets owners read billing and only the service role write
         await db.exec(readSql('supabase/migrations/20261217183000_create_tenants.sql'));
         await db.exec(readSql('supabase/migrations/20261218043000_create_user_access.sql'));
         await db.exec(readSql('supabase/migrations/20261219040000_tenant_stripe_billing.sql'));
+        await db.exec(readSql('supabase/migrations/20270102180000_in_app_tenant_billing.sql'));
         await db.exec(readSql('supabase/tests/rls_billing.sql'));
 
         const tenants = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.tenants');

@@ -33,13 +33,6 @@ function planMarkup(snapshot: SubscriptionSnapshot) {
     return renderToStaticMarkup(createElement(SubscriptionPanel, { subscription: snapshot, notice: null }));
 }
 
-function buttonAttrs(html: string, tier: string) {
-    const pattern = new RegExp(`data-plan="${tier}" data-billing-action="([^"]*)" data-billing-label="([^"]*)"`);
-    const match = html.match(pattern);
-    assert.ok(match, `missing ${tier} button`);
-    return { action: match[1], label: match[2] };
-}
-
 test('subscription tab is visible to owners and platform admins and hidden from company drivers', () => {
     const ownerTabs = ['personal', 'company', 'payment-details', 'subscription', 'preferences'];
     assert.deepEqual(visibleAccountSettingsTabs('tenant_owner'), ownerTabs);
@@ -64,7 +57,8 @@ test('subscription tab is visible to owners and platform admins and hidden from 
     }
     const settings = readFileSync(path.join(process.cwd(), 'components/users/account-settings/components-users-account-settings-tabs.tsx'), 'utf8');
     assert.match(settings, /AccountSettingsTabBar/);
-    assert.match(settings, /showPaymentDetails && tabs === 'subscription'/);
+    assert.match(settings, /tabs === 'subscription'/);
+    assert.match(settings, /PaymentDetailsPanel/);
 });
 
 test('trial status uses tenant billing and never names the payment provider', () => {
@@ -124,19 +118,19 @@ test('no-card trial resolves plan from plan_tier when stripe_price_id is empty',
     );
     assert.equal(planButtonState(fleetNoCard, 'fleet').label, 'Current Plan');
     assert.equal(planButtonState(fleetNoCard, 'solo').label, 'Switch to Solo');
-    assert.equal(planButtonState(fleetNoCard, 'solo').action, 'portal');
+    assert.equal(planButtonState(fleetNoCard, 'solo').action, 'change');
 
     const loadSubscription = readFileSync(path.join(process.cwd(), 'lib/billing/load-subscription.ts'), 'utf8');
     assert.match(loadSubscription, /plan_tier/);
 });
 
-test('plan buttons follow the current subscription and do not start a second checkout', () => {
+test('plan buttons follow the current subscription and change plans in the app', () => {
     for (const tier of ['solo', 'fleet', 'enterprise'] as const) {
         const state = planButtonState(EMPTY_SUBSCRIPTION, tier);
         assert.equal(state.label, 'Start 14-Day Trial');
-        assert.equal(state.action, 'checkout');
+        assert.equal(state.action, 'change');
         assert.equal(state.disabled, false);
-        assert.deepEqual(billingActionForPlan(EMPTY_SUBSCRIPTION, tier), { kind: 'checkout', planTier: tier });
+        assert.deepEqual(billingActionForPlan(EMPTY_SUBSCRIPTION, tier), { kind: 'change', planTier: tier });
     }
     assert.equal(planButtonState(EMPTY_SUBSCRIPTION, 'fleet').tone, 'primary');
     assert.equal(planButtonState(EMPTY_SUBSCRIPTION, 'solo').tone, 'outline');
@@ -147,83 +141,58 @@ test('plan buttons follow the current subscription and do not start a second che
     assert.equal(planButtonState(soloTrial, 'solo').disabled, true);
     assert.equal(planButtonState(soloTrial, 'solo').action, 'none');
     assert.equal(planButtonState(soloTrial, 'fleet').label, 'Upgrade to Fleet');
-    assert.equal(planButtonState(soloTrial, 'fleet').action, 'portal');
+    assert.equal(planButtonState(soloTrial, 'fleet').action, 'change');
     assert.equal(planButtonState(soloTrial, 'enterprise').label, 'Upgrade to Enterprise');
-    assert.equal(planButtonState(soloTrial, 'enterprise').action, 'portal');
+    assert.equal(planButtonState(soloTrial, 'enterprise').action, 'change');
     assert.equal(billingActionForPlan(soloTrial, 'solo'), null);
-    assert.deepEqual(billingActionForPlan(soloTrial, 'fleet'), { kind: 'portal' });
+    assert.deepEqual(billingActionForPlan(soloTrial, 'fleet'), { kind: 'change', planTier: 'fleet' });
 
     const fleetActive = billing({ status: 'active', planTier: 'fleet', hasCustomer: true });
     assert.equal(planButtonState(fleetActive, 'fleet').label, 'Current Plan');
     assert.equal(planButtonState(fleetActive, 'solo').label, 'Switch to Solo');
-    assert.equal(planButtonState(fleetActive, 'solo').action, 'portal');
+    assert.equal(planButtonState(fleetActive, 'solo').action, 'change');
     assert.equal(planButtonState(fleetActive, 'enterprise').label, 'Upgrade to Enterprise');
 
     const pastDue = billing({ status: 'past_due', planTier: 'solo', hasCustomer: true });
     assert.equal(planButtonState(pastDue, 'solo').label, 'Current Plan');
-    assert.equal(planButtonState(pastDue, 'fleet').action, 'portal');
-    assert.notEqual(planButtonState(pastDue, 'fleet').action, 'checkout');
+    assert.equal(planButtonState(pastDue, 'fleet').action, 'change');
 
     const ended = billing({ status: 'canceled', planTier: 'fleet', hasCustomer: true });
     assert.equal(planButtonState(ended, 'fleet').label, 'Start 14-Day Trial');
-    assert.equal(planButtonState(ended, 'fleet').action, 'checkout');
+    assert.equal(planButtonState(ended, 'fleet').action, 'change');
 });
 
-test('rendered plan cards wire checkout and portal actions', () => {
+test('subscription tab renders in-app plan controls and never opens hosted billing', () => {
     const fresh = planMarkup(EMPTY_SUBSCRIPTION);
-    assert.equal(buttonAttrs(fresh, 'solo').label, 'Start 14-Day Trial');
-    assert.equal(buttonAttrs(fresh, 'solo').action, 'checkout');
-    assert.equal(buttonAttrs(fresh, 'fleet').action, 'checkout');
-    assert.equal(buttonAttrs(fresh, 'enterprise').label, 'Start 14-Day Trial');
-    assert.equal(fresh.includes('MOST POPULAR'), true);
-    assert.equal(fresh.includes('1 BCO truck &amp; driver') || fresh.includes('1 BCO truck & driver'), true);
-    assert.equal(fresh.includes('Everything in Solo plus'), true);
-    assert.equal(fresh.includes('Everything in Fleet plus'), true);
-    assert.equal(fresh.includes('/assets/images/subscription-check.svg'), true);
+    assert.match(fresh, /Subscription/);
+    assert.match(fresh, /Change plan/);
+    assert.equal(fresh.includes('Manage Billing'), false);
     assert.equal(/stripe/i.test(fresh), false);
-    const soloPrice = fresh.indexOf('$9.99');
-    const soloButton = fresh.indexOf('Start 14-Day Trial');
-    const soloHeading = fresh.indexOf('What');
-    assert.ok(soloPrice >= 0 && soloPrice < soloButton && soloButton < soloHeading);
+    assert.equal(fresh.includes('/api/stripe/checkout'), false);
+    assert.equal(fresh.includes('/api/stripe/portal'), false);
 
     const current = planMarkup(billing({ status: 'active', planTier: 'fleet', hasCustomer: true, currentPeriodEnd: '2027-02-01T00:00:00.000Z' }));
-    assert.equal(buttonAttrs(current, 'fleet').label, 'Current Plan');
-    assert.equal(buttonAttrs(current, 'fleet').action, 'none');
-    assert.equal(buttonAttrs(current, 'solo').label, 'Switch to Solo');
-    assert.equal(buttonAttrs(current, 'solo').action, 'portal');
-    assert.equal(buttonAttrs(current, 'enterprise').label, 'Upgrade to Enterprise');
-    assert.equal(buttonAttrs(current, 'enterprise').action, 'portal');
-    assert.match(current, /Fleet Plan \(\$39\.99\/mo\)/);
-    assert.match(current, /Renews Feb 1, 2027 · Card on file/);
-    assert.equal(current.includes('>Current Plan<'), true);
+    assert.match(current, /Fleet/);
+    assert.match(current, /Change plan/);
     assert.equal(/stripe/i.test(current), false);
 
-    const upgrade = planMarkup(billing({ status: 'trialing', planTier: 'solo', hasCustomer: true, trialEndsAt: '2027-01-01T00:00:00.000Z' }));
-    assert.equal(buttonAttrs(upgrade, 'solo').label, 'Current Plan');
-    assert.equal(buttonAttrs(upgrade, 'fleet').label, 'Upgrade to Fleet');
-    assert.equal(buttonAttrs(upgrade, 'fleet').action, 'portal');
-    assert.match(upgrade, /14-Day Free Trial/);
-    assert.match(upgrade, /Trial ends Jan 1, 2027 · Card on file/);
+    const restricted = renderToStaticMarkup(createElement(SubscriptionPanel, { subscription: EMPTY_SUBSCRIPTION, canManage: false }));
+    assert.match(restricted, /Billing is managed by your Account Owner/);
 });
 
-test('billing calls post to checkout or the portal and hide provider names', async () => {
+test('billing calls post to the in-app plan API and hide provider names', async () => {
     const calls: Array<{ url: string; body?: string }> = [];
     const fetchImpl: typeof fetch = async (input, init) => {
         calls.push({ url: String(input), body: typeof init?.body === 'string' ? init.body : undefined });
-        return new Response(JSON.stringify({ url: 'https://billing.example.test/session' }), { status: 200 });
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
     };
 
-    const checkout = await openBillingSession({ kind: 'checkout', planTier: 'solo' }, fetchImpl);
-    assert.deepEqual(checkout, { ok: true, url: 'https://billing.example.test/session' });
-    assert.equal(calls[0]?.url, '/api/stripe/checkout');
+    const started = await openBillingSession({ kind: 'change', planTier: 'solo' }, fetchImpl);
+    assert.deepEqual(started, { ok: true });
+    assert.equal(calls[0]?.url, '/api/billing/plan');
     assert.equal(calls[0]?.body, JSON.stringify({ planTier: 'solo' }));
 
-    const portal = await openBillingSession({ kind: 'portal' }, fetchImpl);
-    assert.equal(portal.ok, true);
-    assert.equal(calls[1]?.url, '/api/stripe/portal');
-    assert.equal(calls[1]?.body, undefined);
-
-    const missing = await openBillingSession({ kind: 'portal' }, async () => {
+    const missing = await openBillingSession({ kind: 'change', planTier: 'fleet' }, async () => {
         return new Response(JSON.stringify({ error: 'This tenant does not have a Stripe customer yet.' }), { status: 400 });
     });
     assert.equal(missing.ok, false);
@@ -236,19 +205,19 @@ test('billing calls post to checkout or the portal and hide provider names', asy
     const urls = billingReturnUrls('https://dev.tevu.app');
     const success = new URL(urls.successUrl);
     const cancel = new URL(urls.cancelUrl);
-    const portalReturn = new URL(urls.portalReturnUrl);
+    const subscription = new URL(urls.subscriptionUrl);
     assert.equal(success.pathname, '/users/profile');
     assert.equal(cancel.pathname, '/users/profile');
-    assert.equal(portalReturn.pathname, '/users/profile');
+    assert.equal(subscription.pathname, '/users/profile');
     assert.equal(urls.successUrl.includes('/users/user-account-settings'), false);
     assert.equal(urls.cancelUrl.includes('/users/user-account-settings'), false);
-    assert.equal(urls.portalReturnUrl.includes('/users/user-account-settings'), false);
+    assert.equal(urls.subscriptionUrl.includes('/users/user-account-settings'), false);
     assert.equal(success.searchParams.get('tab'), 'subscription');
     assert.equal(success.searchParams.get('billing'), 'success');
     assert.equal(success.searchParams.get('checkout'), null);
     assert.equal(cancel.searchParams.get('tab'), 'subscription');
     assert.equal(cancel.searchParams.get('billing'), 'canceled');
-    assert.equal(portalReturn.searchParams.get('tab'), 'subscription');
+    assert.equal(subscription.searchParams.get('tab'), 'subscription');
     const notice = billingReturnNotice('success', null);
     assert.equal(notice?.tone, 'success');
     assert.match(notice?.message ?? '', /confirmed/);

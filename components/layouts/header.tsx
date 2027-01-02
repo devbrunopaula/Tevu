@@ -21,6 +21,7 @@ import { navItems } from '@/components/layouts/nav-items';
 import HeaderQuickAdd from '@/components/layouts/header-quick-add';
 import TopbarNotices from '@/components/layouts/topbar-notices';
 import { TrialStatusBanner } from '@/components/layouts/trial-status-banner';
+import { PastDueBanner } from '@/components/billing/past-due-banner';
 import { useSyncedAvatarUrl } from '@/lib/account/use-avatar-sync';
 import { activeNavHref, canAccessPath, type AccountSummary } from '@/lib/auth/access';
 import { isCoreSignedInRoute } from '@/lib/navigation/core-routes';
@@ -39,7 +40,7 @@ import { useDispatch, useSelector } from 'react-redux';
 
 const iconButtonClass = 'inline-flex shrink-0 items-center justify-center rounded-full bg-white-light/40 p-2 hover:bg-white-light/90 hover:text-primary dark:bg-dark/40 dark:hover:bg-dark/60';
 
-const Header = ({ account, trial = null, userId = null }: { account: AccountSummary | null; trial?: TrialBannerModel | null; userId?: string | null }) => {
+const Header = ({ account, trial = null, pastDue = false, userId = null }: { account: AccountSummary | null; trial?: TrialBannerModel | null; pastDue?: boolean; userId?: string | null }) => {
     const pathname = usePathname();
     const dispatch = useDispatch();
     const router = useRouter();
@@ -291,6 +292,11 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                 </div>
 
                 <TrialStatusBanner trial={trial} />
+                {pastDue ? (
+                    <div className="px-3 pt-3 sm:px-4">
+                        <PastDueBanner compact />
+                    </div>
+                ) : null}
 
                 <ul className="horizontal-menu hidden border-t border-[#ebedf2] bg-white px-6 py-1.5 font-semibold text-black rtl:space-x-reverse dark:border-[#191e3a] dark:bg-black dark:text-white-dark lg:space-x-1.5 xl:space-x-8">
                     {visibleNav.map((item) => (

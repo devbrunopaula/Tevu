@@ -273,7 +273,8 @@ test('saving general information returns to the profile page with a fresh load',
     assert.match(profilePage, /billingReturnNotice/);
     assert.equal(profilePage.includes('href="/users/user-account-settings"'), false);
     assert.match(settings, /AccountSettingsTabBar/);
-    assert.match(settings, /showPaymentDetails && tabs === 'subscription'/);
+    assert.match(settings, /tabs === 'subscription'/);
+    assert.match(settings, /PaymentDetailsPanel/);
     assert.match(settings, /data-profile-full-name=\{card\.fullName\}/);
     assert.match(settings, /t\('profile_full_legal_name'\)/);
     assert.match(settings, /shown\(card\.fullName\)/);
