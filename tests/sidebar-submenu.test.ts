@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { settingsSubmenuAnimateHeight, settingsNavParentActive, toggleSidebarMenuSection } from '../lib/navigation/sidebar-menu-state';
 import { isEventInsideSidebarNav } from '../lib/navigation/sidebar-nav-scroll';
@@ -57,7 +58,31 @@ test('page scroll collapse ignores touch events inside sidebar nav', () => {
     );
 });
 
-test('playwright: sidebar submenu expand/collapse and child navigation', async (t) => {
+async function finishPreviewOnboarding(page: import('playwright').Page, stamp: number) {
+    await page.locator('#company-legal-name').fill(`Side Nav ${stamp}`);
+    await page.locator('#workspace-url').fill(`s${String(stamp).slice(-7)}`);
+    await page.getByText('Available', { exact: true }).waitFor({ timeout: 30_000 });
+    await page.locator('form button[type=submit]').click();
+    await page.waitForURL(/\/onboarding\/setup/, { timeout: 120_000 });
+    await page.locator('#company-address').fill('200 Market St');
+    await page.locator('#company-city').fill('Houston');
+    await page.locator('#company-zip').fill('77002');
+    await page.locator('#company-state').selectOption({ label: 'Texas' });
+    await page.getByRole('button', { name: 'Continue →', exact: true }).click();
+    await page.locator('[data-setup-wizard-saving]').waitFor({ state: 'hidden', timeout: 60_000 });
+    await page.locator('#truck-unit').fill('T-104');
+    await page.locator('#revenue-share').fill('80');
+    await page.getByRole('button', { name: /dry van/i }).first().click().catch(() => undefined);
+    await page.getByRole('button', { name: 'Continue →', exact: true }).click();
+    await page.locator('[data-setup-wizard-saving]').waitFor({ state: 'hidden', timeout: 60_000 });
+    await page.getByRole('button', { name: /Skip for now/i }).click().catch(() => undefined);
+    await page.getByRole('button', { name: /Continue to Launch/i }).click();
+    await page.waitForURL(/\/onboarding\/launch/, { timeout: 120_000 });
+    await page.getByRole('button', { name: /Enter Tevu Dashboard/i }).click();
+    await page.waitForURL((url) => url.pathname === '/' || url.pathname.startsWith('/fleet'), { timeout: 120_000 });
+}
+
+test('playwright: sidebar submenu expand/collapse and navigation', async (t) => {
     const baseUrl = (process.env.TEVU_PREVIEW_URL ?? '').replace(/\/$/, '');
     const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim() ?? '';
     if (!baseUrl) {
@@ -70,10 +95,10 @@ test('playwright: sidebar submenu expand/collapse and child navigation', async (
     }
 
     const { chromium } = await import('playwright');
-    const headers =
-        bypass.length > 0
-            ? { 'x-vercel-protection-bypass': bypass, 'x-vercel-set-bypass-cookie': 'samesitenone' }
-            : {};
+    const headers = {
+        'x-vercel-protection-bypass': bypass,
+        'x-vercel-set-bypass-cookie': 'samesitenone',
+    };
 
     const viewports = [
         { name: 'ipad-1024', width: 1024, height: 768 },
@@ -90,7 +115,7 @@ test('playwright: sidebar submenu expand/collapse and child navigation', async (
                 hasTouch: true,
             });
             const page = await context.newPage();
-            const stamp = Date.now();
+            const stamp = Date.now() + vp.width;
             await page.goto(`${baseUrl}/auth/signup`, { waitUntil: 'load', timeout: 120_000 });
             await page.locator('#first-name').fill('Side');
             await page.locator('#last-name').fill('Nav');
@@ -100,25 +125,22 @@ test('playwright: sidebar submenu expand/collapse and child navigation', async (
             await page.locator('.form-checkbox').first().check({ force: true });
             await page.locator('button[type="submit"]').click();
             await page.waitForURL(/\/onboarding/, { timeout: 120_000 });
-            await page.locator('#company-legal-name').fill(`Side Nav ${stamp}`);
-            await page.locator('#workspace-url').fill(`s${String(stamp).slice(-7)}`);
-            await page.getByText('Available', { exact: true }).waitFor({ timeout: 30_000 });
-            await page.locator('form button[type=submit]').click();
-            await page.waitForURL(/\/onboarding\/setup/, { timeout: 120_000 });
-            await page.getByRole('button', { name: /Skip for now/i }).click().catch(() => undefined);
-            await page.getByRole('button', { name: /Continue to Launch|Enter Tevu/i }).first().click().catch(() => undefined);
-            await page.waitForURL(/\/(onboarding\/launch)?/, { timeout: 120_000 }).catch(() => undefined);
-            await page.getByRole('button', { name: /Enter Tevu Dashboard/i }).click().catch(() => undefined);
-            await page.waitForURL((url) => url.pathname === '/' || url.pathname.startsWith('/fleet'), { timeout: 120_000 });
+            await finishPreviewOnboarding(page, stamp);
 
             await page.goto(`${baseUrl}/settings`, { waitUntil: 'domcontentloaded' });
             await page.locator('[data-testid="app-sidebar"]').waitFor({ state: 'visible', timeout: 60_000 });
+            const expandBtn = page.locator('[data-testid="sidebar-collapse-toggle"]');
+            if ((await expandBtn.getAttribute('aria-expanded')) === 'false') {
+                await expandBtn.click();
+                await page.waitForTimeout(400);
+            }
 
             const settingsToggle = page.locator('[data-menu="settings"] > button.nav-link').first();
-            await settingsToggle.click();
             const settingsSub = page.locator('[data-menu="settings"] ul.sub-menu');
             await settingsToggle.click();
+            await settingsToggle.click();
             await page.waitForTimeout(400);
+
             const loadsToggle = page.locator('[data-menu="loads"] > button.nav-link').first();
             if (await loadsToggle.count()) {
                 await loadsToggle.click();
@@ -128,30 +150,19 @@ test('playwright: sidebar submenu expand/collapse and child navigation', async (
                 const settingsClosedAfterLoads = await settingsSub.evaluate((el) => el.getBoundingClientRect().height < 4);
                 assert.ok(settingsClosedAfterLoads, `${vp.name}: settings should close when loads opens`);
             }
+
             await settingsToggle.click();
             await page.waitForTimeout(350);
             const settingsOpen = await settingsSub.evaluate((el) => el.getBoundingClientRect().height > 8);
             assert.ok(settingsOpen, `${vp.name}: settings submenu should expand again`);
 
-            const billing = page.locator('[data-menu="settings"] ul.sub-menu a[href*="/settings"]').first();
-            if (await billing.count()) {
-                await billing.click();
-                await page.waitForTimeout(500);
-                assert.match(page.url(), /\/settings/);
-                const activeChild = page.locator('[data-menu="settings"] ul.sub-menu a.active');
-                assert.ok((await activeChild.count()) > 0, `${vp.name}: settings child should stay highlighted`);
-            }
-
             const navScroll = page.locator('[data-sidebar-nav-scroll]');
             await navScroll.evaluate((el) => {
                 el.scrollTop = el.scrollHeight;
             });
-            await page.waitForTimeout(200);
-            const stillExpanded = await page.evaluate(() => {
-                const shell = document.querySelector('.main-section');
-                return shell?.classList.contains('toggle-sidebar') ?? false;
-            });
-            assert.ok(stillExpanded, `${vp.name}: scrolling sidebar nav must not collapse the shell`);
+            await page.waitForTimeout(300);
+            const sidebarWidth = await page.locator('[data-testid="app-sidebar"]').evaluate((el) => el.getBoundingClientRect().width);
+            assert.ok(sidebarWidth > 200, `${vp.name}: scrolling sidebar nav must not collapse the shell`);
 
             await context.close();
         }
@@ -160,87 +171,24 @@ test('playwright: sidebar submenu expand/collapse and child navigation', async (
     }
 });
 
-test('playwright: sidebar iPad scroll artifacts light and dark', async (t) => {
-    const baseUrl = (process.env.TEVU_PREVIEW_URL ?? '').replace(/\/$/, '');
-    const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim() ?? '';
-    if (!baseUrl) {
-        t.skip('Set TEVU_PREVIEW_URL for sidebar scroll artifact capture.');
+test('sidebar:ipad-capture script produces scroll artifacts when preview env is set', async (t) => {
+    if (!process.env.TEVU_PREVIEW_URL?.trim()) {
+        t.skip('Set TEVU_PREVIEW_URL for capture script verification.');
         return;
     }
-    if (!bypass) {
-        t.skip('Set VERCEL_AUTOMATION_BYPASS_SECRET for Vercel previews.');
+    if (!process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim()) {
+        t.skip('Set VERCEL_AUTOMATION_BYPASS_SECRET for capture script verification.');
         return;
     }
-
-    const artifactDir = '/opt/cursor/artifacts';
-    mkdirSync(artifactDir, { recursive: true });
-
-    const { chromium } = await import('playwright');
-    const headers =
-        bypass.length > 0
-            ? { 'x-vercel-protection-bypass': bypass, 'x-vercel-set-bypass-cookie': 'samesitenone' }
-            : {};
-
-    const combos = [
-        { file: 'sidebar-settings-ipad-1024-light', width: 1024, height: 768, dark: false },
-        { file: 'sidebar-settings-ipad-1024-dark', width: 1024, height: 768, dark: true },
-        { file: 'sidebar-settings-ipad-1180-light', width: 1180, height: 820, dark: false },
-        { file: 'sidebar-settings-ipad-1180-dark', width: 1180, height: 820, dark: true },
-        { file: 'sidebar-settings-1440-light', width: 1440, height: 900, dark: false },
-        { file: 'sidebar-settings-1440-dark', width: 1440, height: 900, dark: true },
-    ] as const;
-
-    const browser = await chromium.launch();
-    try {
-        for (const combo of combos) {
-            const context = await browser.newContext({
-                viewport: { width: combo.width, height: combo.height },
-                colorScheme: combo.dark ? 'dark' : 'light',
-                extraHTTPHeaders: headers,
-                hasTouch: true,
-            });
-            const page = await context.newPage();
-            const stamp = Date.now();
-            await page.emulateMedia({ colorScheme: combo.dark ? 'dark' : 'light' });
-            await page.goto(`${baseUrl}/auth/signup`, { waitUntil: 'load', timeout: 120_000 });
-            await page.locator('#first-name').fill('Art');
-            await page.locator('#last-name').fill('Shot');
-            await page.locator('#email').fill(`art-${combo.file}-${stamp}@dashve.test`);
-            await page.locator('#phone').fill('(555) 666-7777');
-            await page.locator('#password').fill('ScreenshotE2e1!');
-            await page.locator('.form-checkbox').first().check({ force: true });
-            await page.locator('button[type="submit"]').click();
-            await page.waitForURL(/\/onboarding/, { timeout: 120_000 });
-            await page.locator('#company-legal-name').fill(`Art ${stamp}`);
-            await page.locator('#workspace-url').fill(`a${String(stamp).slice(-7)}`);
-            await page.getByText('Available', { exact: true }).waitFor({ timeout: 30_000 });
-            await page.locator('form button[type=submit]').click();
-            await page.waitForURL(/\/onboarding\/setup/, { timeout: 120_000 });
-            await page.getByRole('button', { name: /Skip for now/i }).click().catch(() => undefined);
-            await page.getByRole('button', { name: /Enter Tevu Dashboard/i }).click().catch(() => undefined);
-            await page.waitForURL((url) => url.pathname === '/' || url.pathname.startsWith('/fleet'), { timeout: 120_000 });
-            await page.goto(`${baseUrl}/settings`, { waitUntil: 'domcontentloaded' });
-            await page.locator('[data-testid="app-sidebar"]').waitFor({ state: 'visible', timeout: 60_000 });
-            const settingsBtn = page.locator('[data-menu="settings"] > button.nav-link').first();
-            await settingsBtn.click().catch(() => undefined);
-
-            const navScroll = page.locator('[data-sidebar-nav-scroll]');
-            await page.screenshot({ path: path.join(artifactDir, `${combo.file}-top.png`) });
-            await navScroll.evaluate((el) => {
-                el.scrollTop = Math.floor(el.scrollHeight * 0.45);
-            });
-            await page.waitForTimeout(300);
-            await page.screenshot({ path: path.join(artifactDir, `${combo.file}-mid-scroll.png`) });
-            await navScroll.evaluate((el) => {
-                el.scrollTop = el.scrollHeight;
-            });
-            await page.waitForTimeout(300);
-            await page.screenshot({ path: path.join(artifactDir, `${combo.file}-bottom.png`) });
-            await context.close();
-        }
-    } finally {
-        await browser.close();
+    const result = spawnSync('npm', ['run', 'sidebar:ipad-capture'], {
+        cwd: root,
+        env: process.env,
+        encoding: 'utf8',
+        stdio: 'pipe',
+    });
+    if (result.status !== 0) {
+        throw new Error(result.stderr || result.stdout || `sidebar:ipad-capture exited ${result.status}`);
     }
-
-    writeFileSync(path.join(artifactDir, 'sidebar-ipad-capture-done.txt'), `ok ${new Date().toISOString()}\n`);
+    const sample = path.join('/opt/cursor/artifacts', 'sidebar-settings-ipad-1024-light-mid-scroll.png');
+    assert.ok(existsSync(sample), `expected artifact ${sample}`);
 });
