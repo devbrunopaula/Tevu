@@ -2,18 +2,41 @@
 
 import { AuthAlert, AuthField, AuthPasswordField, AuthSubmit, formatAuthError } from '@/components/auth/auth-field';
 import LegalDocumentModal, { type LegalDocument } from '@/components/auth/legal-document-modal';
+import { SignupProgressOverlay } from '@/components/auth/signup-progress-overlay';
 import { useTranslation } from '@/components/i18n/use-translation';
+import {
+    clearSignupDraft,
+    focusSignupEmailInput,
+    isEmailRelatedSignUpMessage,
+    readSignupDraft,
+    writeSignupDraft,
+    type SignupDraftFields,
+} from '@/lib/auth/signup-draft';
+import {
+    SIGNUP_COMPLETE_REDIRECT_DELAY_MS,
+    SIGNUP_PROGRESS_TOAST_ID,
+    signupNeedsWorkspaceStage,
+    signupStageMessageKey,
+    type SignupProgressStage,
+} from '@/lib/auth/signup-progress';
 import { isValidEmailFormat } from '@/lib/auth/email-format';
 import { emailConfirmationCallbackUrl } from '@/lib/auth/confirm-email-auto-redirect';
+import { registerActiveSessionFromBrowser } from '@/lib/auth/register-active-session-client';
 import { SIGNUP_EMAIL_SESSION_KEY } from '@/lib/auth/verified-email';
 import { formatUsPhoneInput, isCompleteUsPhone, usPhoneDigitsForStorage } from '@/lib/auth/us-phone';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { TOAST_DEFAULT_DURATION_MS, toast } from '@/lib/ui/toast';
 import { useRouter } from 'next/navigation';
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 
 const networkMessage = formatAuthError('Failed to fetch');
 
-const SignupForm = () => {
+type SignupFormProps = {
+    /** User returned from confirm-email to fix a typo. */
+    initialFixEmail?: boolean;
+};
+
+const SignupForm = ({ initialFixEmail = false }: SignupFormProps) => {
     const router = useRouter();
     const { t } = useTranslation();
     const [firstName, setFirstName] = useState('');
@@ -28,6 +51,10 @@ const SignupForm = () => {
     const [phoneError, setPhoneError] = useState<string | null>(null);
     const [termsError, setTermsError] = useState<string | null>(null);
     const [pending, setPending] = useState(false);
+    const [progressStage, setProgressStage] = useState<SignupProgressStage | null>(null);
+    const [hydrated, setHydrated] = useState(false);
+    const emailInputRef = useRef<HTMLInputElement>(null);
+    const pendingEmailFocus = useRef(false);
     const supabase = createBrowserSupabaseClient();
 
     const localize = (message: string) => {
@@ -55,10 +82,89 @@ const SignupForm = () => {
         return null;
     };
 
+    const draftSnapshot = (): SignupDraftFields => ({
+        firstName,
+        lastName,
+        email,
+        phone,
+        termsAccepted,
+    });
+
+    const applyEmailFieldError = (message: string) => {
+        setEmailError(message);
+        pendingEmailFocus.current = true;
+        setError(null);
+    };
+
+    const syncProgressToast = (stage: SignupProgressStage) => {
+        const message = t(signupStageMessageKey(stage));
+        if (stage === 'complete') {
+            toast.update(SIGNUP_PROGRESS_TOAST_ID, {
+                variant: 'success',
+                message: t('signup_success_welcome'),
+                durationMs: TOAST_DEFAULT_DURATION_MS,
+            });
+            return;
+        }
+        toast.loading(message, { id: SIGNUP_PROGRESS_TOAST_ID });
+    };
+
+    const clearSubmitProgress = () => {
+        setProgressStage(null);
+        toast.dismiss(SIGNUP_PROGRESS_TOAST_ID);
+    };
+
+    const finishSubmitFailure = (message: string, options?: { emailField?: boolean }) => {
+        clearSubmitProgress();
+        setPending(false);
+        if (options?.emailField) {
+            applyEmailFieldError(message);
+        } else {
+            setError(message);
+        }
+        toast.error(message);
+    };
+
+    useEffect(() => {
+        const draft = readSignupDraft(typeof window !== 'undefined' ? sessionStorage : null);
+        if (draft) {
+            setFirstName(draft.firstName);
+            setLastName(draft.lastName);
+            setEmail(draft.email);
+            setPhone(draft.phone);
+            setTermsAccepted(draft.termsAccepted);
+        }
+        if (initialFixEmail) {
+            setEmailError(t('signup_email_correct_prompt'));
+            pendingEmailFocus.current = true;
+        }
+        setHydrated(true);
+    }, [initialFixEmail]);
+
+    useEffect(() => {
+        if (!hydrated) {
+            return;
+        }
+        writeSignupDraft(typeof window !== 'undefined' ? sessionStorage : null, draftSnapshot());
+    }, [hydrated, firstName, lastName, email, phone, termsAccepted]);
+
+    useEffect(() => {
+        if (!pendingEmailFocus.current) {
+            return;
+        }
+        pendingEmailFocus.current = false;
+        const frame = window.requestAnimationFrame(() => {
+            focusSignupEmailInput(document, 'email');
+        });
+        return () => window.cancelAnimationFrame(frame);
+    }, [emailError, hydrated]);
+
     const submitForm = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         if (!supabase) {
-            setError(t('supabase_not_configured'));
+            const message = t('supabase_not_configured');
+            setError(message);
+            toast.error(message);
             return;
         }
 
@@ -73,28 +179,44 @@ const SignupForm = () => {
         setTermsError(termsAccepted ? null : t('signup_terms_required'));
 
         if (!trimmedFirst || !trimmedLast) {
-            setError(t('signup_name_required'));
+            const message = t('signup_name_required');
+            setError(message);
+            toast.error(message);
             return;
         }
-        if (nextEmailError || nextPhoneError) {
+        if (nextEmailError) {
+            applyEmailFieldError(nextEmailError);
+            toast.error(nextEmailError);
+            return;
+        }
+        if (nextPhoneError) {
             setError(null);
+            toast.error(nextPhoneError);
             return;
         }
         if (!password) {
-            setError(t('enter_email_and_password'));
+            const message = t('enter_email_and_password');
+            setError(message);
+            toast.error(message);
             return;
         }
         if (password.length < 8) {
-            setError(t('password_min_length'));
+            const message = t('password_min_length');
+            setError(message);
+            toast.error(message);
             return;
         }
         if (!termsAccepted) {
             setError(null);
+            toast.error(t('signup_terms_required'));
             return;
         }
 
         setPending(true);
         setError(null);
+        setProgressStage('creating');
+        syncProgressToast('creating');
+
         const origin = window.location.origin;
         const fullName = `${trimmedFirst} ${trimmedLast}`.trim();
         const phoneDigits = usPhoneDigitsForStorage(phone);
@@ -111,21 +233,48 @@ const SignupForm = () => {
                 emailRedirectTo: emailConfirmationCallbackUrl(origin),
             },
         });
-        setPending(false);
 
         if (signUpError) {
-            setError(localize(signUpError.message));
+            const message = localize(signUpError.message);
+            finishSubmitFailure(message, { emailField: isEmailRelatedSignUpMessage(signUpError.message) });
             return;
         }
 
         if (data.user?.identities?.length === 0) {
-            setError('An account with this email already exists. Please sign in.');
+            const message = 'An account with this email already exists. Please sign in.';
+            finishSubmitFailure(message, { emailField: true });
             return;
         }
 
-        if (data.session && data.user?.email_confirmed_at) {
-            router.push('/onboarding');
-            router.refresh();
+        writeSignupDraft(sessionStorage, draftSnapshot());
+
+        const immediateSession = Boolean(data.session && data.user?.email_confirmed_at);
+        if (signupNeedsWorkspaceStage(immediateSession, Boolean(data.user?.email_confirmed_at))) {
+            setProgressStage('workspace');
+            syncProgressToast('workspace');
+            await supabase.auth.getSession();
+        }
+
+        setProgressStage('complete');
+        syncProgressToast('complete');
+
+        await new Promise((resolve) => window.setTimeout(resolve, SIGNUP_COMPLETE_REDIRECT_DELAY_MS));
+
+        if (immediateSession) {
+            const stamped = await registerActiveSessionFromBrowser();
+            if (!stamped) {
+                finishSubmitFailure(t('session_start_failed'));
+                try {
+                    await supabase.auth.signOut({ scope: 'local' });
+                } catch {
+                    // best-effort
+                }
+                return;
+            }
+            clearSignupDraft(sessionStorage);
+            clearSubmitProgress();
+            setPending(false);
+            window.location.replace('/onboarding');
             return;
         }
 
@@ -134,11 +283,16 @@ const SignupForm = () => {
         } catch {
             // sessionStorage may be unavailable; query param still carries email.
         }
+        clearSubmitProgress();
+        setPending(false);
         router.push(`/auth/signup/confirm-email?email=${encodeURIComponent(trimmedEmail)}`);
     };
 
+    const overlayMessage = progressStage ? t(signupStageMessageKey(progressStage)) : '';
+
     return (
         <>
+            {progressStage ? <SignupProgressOverlay stage={progressStage} statusMessage={overlayMessage} /> : null}
             <form className="space-y-3 dark:text-white md:space-y-3.5" onSubmit={submitForm} noValidate>
                 {!supabase ? <AuthAlert tone="error">{t('supabase_env_missing')}</AuthAlert> : null}
                 {error ? <AuthAlert tone="error">{error}</AuthAlert> : null}
@@ -167,6 +321,7 @@ const SignupForm = () => {
                     />
                 </div>
                 <AuthField
+                    inputRef={emailInputRef}
                     id="email"
                     label={t('email')}
                     type="email"

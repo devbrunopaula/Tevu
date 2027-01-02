@@ -12,6 +12,7 @@ import Header from '@/components/layouts/header';
 import MainContainer from '@/components/layouts/main-container';
 import NavigationProgress from '@/components/layouts/navigation-progress';
 import PullToRefresh from '@/components/layouts/pull-to-refresh';
+import { SetupChecklistBanner } from '@/components/dashboard/setup-checklist-banner';
 import Overlay from '@/components/layouts/overlay';
 import RoutePrefetch from '@/components/layouts/route-prefetch';
 import Sidebar from '@/components/layouts/sidebar';
@@ -114,6 +115,7 @@ export default async function DefaultLayout({ children }: { children: React.Reac
                         <Suspense fallback={<Header account={shellAccount(account)} trial={null} userId={access.user.id} />}>
                             <ShellHeader userId={access.user.id} />
                         </Suspense>
+                        <SetupChecklistBanner />
                         {/* END TOP NAVBAR */}
 
                         {/* BEGIN CONTENT AREA */}
