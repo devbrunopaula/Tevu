@@ -40,16 +40,6 @@ export function billingFailureResponse(error: unknown): Response {
     return Response.json({ error: 'Billing request failed.' }, { status: 500 });
 }
 
-/** Hosted Checkout is no longer used. Plans start and change inside Tevu. */
-export async function postCheckout(): Promise<Response> {
-    return Response.json({ error: 'Start or change a plan from Settings → Subscription.' }, { status: 410 });
-}
-
-/** Hosted Customer Portal is not used. */
-export async function postPortal(): Promise<Response> {
-    return Response.json({ error: 'Manage billing from Settings → Subscription or Payment Details.' }, { status: 410 });
-}
-
 export async function postWebhook(
     request: Request,
     deps: {

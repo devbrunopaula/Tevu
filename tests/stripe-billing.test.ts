@@ -8,7 +8,7 @@ import type Stripe from 'stripe';
 import { decideAccess, type AppRole } from '../lib/auth/access';
 import type { BillingStripeClient } from '../lib/stripe/client';
 import { applyStripeBillingEvent } from '../lib/stripe/events';
-import { postCheckout, postPortal, postWebhook, type BillingActor } from '../lib/stripe/handlers';
+import { postWebhook, type BillingActor } from '../lib/stripe/handlers';
 import { assertStripeSecretKey, billingClientFromStripe, billingReturnUrls, createStripeClient, isStripeTestKey } from '../lib/stripe/server';
 import type { TenantBillingRow, TenantBillingStore, TenantBillingUpdate } from '../lib/stripe/store';
 
@@ -181,14 +181,13 @@ test('billing settings URLs land on the profile subscription and payment tabs', 
     assert.equal(urls.subscriptionUrl.includes('/users/user-account-settings'), false);
 });
 
-test('hosted checkout and the customer portal are retired', async () => {
-    const checkout = await postCheckout();
-    assert.equal(checkout.status, 410);
-    assert.deepEqual(await checkout.json(), { error: 'Start or change a plan from Settings → Subscription.' });
-
-    const portal = await postPortal();
-    assert.equal(portal.status, 410);
-    assert.deepEqual(await portal.json(), { error: 'Manage billing from Settings → Subscription or Payment Details.' });
+test('hosted checkout and the customer portal routes are removed', () => {
+    assert.equal(statSync(path.join(root, 'app/api/stripe/checkout/route.ts'), { throwIfNoEntry: false }), undefined);
+    assert.equal(statSync(path.join(root, 'app/api/stripe/portal/route.ts'), { throwIfNoEntry: false }), undefined);
+    const handlers = readFileSync(path.join(root, 'lib/stripe/handlers.ts'), 'utf8');
+    assert.equal(handlers.includes('postCheckout'), false);
+    assert.equal(handlers.includes('postPortal'), false);
+    assert.equal(handlers.includes('billingPortal'), false);
 });
 
 test('webhook signature rejects a tampered body and subscription events update the customer tenant', async () => {
@@ -469,13 +468,13 @@ test('invoice.payment_failed refreshes the subscription and a refund uses the ch
     assert.equal(store.rows[0]?.subscription_status, 'past_due');
 });
 
-test('webhook routes stay public and retired checkout stays behind sign-in', () => {
+test('webhook routes stay public and billing overview stays behind sign-in', () => {
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/api/stripe/webhook' }).allow, true);
     assert.equal(decideAccess({ authenticated: false, role: null, pathname: '/api/webhooks/stripe' }).allow, true);
-    const checkout = decideAccess({ authenticated: false, role: null, pathname: '/api/stripe/checkout' });
-    assert.equal(checkout.allow, false);
-    if (!checkout.allow) {
-        assert.match(checkout.redirectTo, /^\/auth\/login/);
+    const overview = decideAccess({ authenticated: false, role: null, pathname: '/api/billing/overview' });
+    assert.equal(overview.allow, false);
+    if (!overview.allow) {
+        assert.match(overview.redirectTo, /^\/auth\/login/);
     }
     assert.equal(decideAccess({ authenticated: true, role: 'tenant_owner', pathname: '/api/billing/overview' }).allow, true);
 });
