@@ -3,7 +3,8 @@
 import IconMapPin from '@/components/icon/icon-map-pin';
 import Link from 'next/link';
 import { useState } from 'react';
-import { stateProfitTone, type FleetStateProfit, type FleetStateProfitTone } from '@/lib/fleet-overview/metrics';
+import { useFleetDashboardPeriod } from '@/components/dashboard/fleet-overview/fleet-dashboard-period';
+import { stateProfitTone, type FleetStateProfit, type FleetStateProfitTone, type FleetOverviewMetrics } from '@/lib/fleet-overview/metrics';
 import { US_CONTIGUOUS_STATE_PATHS, US_MAP_VIEW_BOX } from './us-state-paths';
 
 const TONE_FILL: Record<Exclude<FleetStateProfitTone, 'empty'>, string> = {
@@ -77,7 +78,9 @@ const STATE_NAMES: Record<string, string> = {
     WY: 'Wyoming',
 };
 
-export default function FleetMiniProfitMap({ states }: { states: FleetStateProfit[] }) {
+export default function FleetMiniProfitMap({ metrics }: { metrics: FleetOverviewMetrics }) {
+    const { period } = useFleetDashboardPeriod();
+    const states = metrics.stateProfitsByPeriod?.[period] ?? metrics.stateProfits;
     const byCode = new Map(states.map((state) => [state.code, state]));
     const [hoveredCode, setHoveredCode] = useState<string | null>(null);
 

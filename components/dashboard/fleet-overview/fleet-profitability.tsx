@@ -3,7 +3,14 @@
 import IconBarChart from '@/components/icon/icon-bar-chart';
 import Link from 'next/link';
 import { formatCents } from '@/lib/ratecon-parser';
-import { formatCompactMoney, type FleetOverviewMetrics, type FleetWeeklyProfitDay } from '@/lib/fleet-overview/metrics';
+import { FleetPeriodNote } from '@/components/dashboard/fleet-overview/fleet-period-note';
+import { formatKpiMoney } from '@/lib/fleet-overview/empty-period';
+import {
+    AGENCY_RETENTION_LABEL,
+    BCO_NET_PROFIT_MONTH_LABEL,
+    type FleetOverviewMetrics,
+    type FleetWeeklyProfitDay,
+} from '@/lib/fleet-overview/metrics';
 import type { ApexOptions } from 'apexcharts';
 import type { IRootState } from '@/store';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -107,7 +114,7 @@ function yoySparklineOptions(isDark: boolean): ApexOptions {
             },
         },
         stroke: {
-            curve: 'smooth',
+            curve: 'straight',
             width: [2.5, 1.75],
             dashArray: [0, 4],
         },
@@ -147,50 +154,44 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
         { value: 'last_week', label: 'Last week' },
         { value: 'last_30', label: 'Last 30 days' },
     ];
-    const days = metrics.profitability.weeklyDays;
-    const revenueDollars = useMemo(() => {
-        const raw = days.map((day) => day.revenueCents / 100);
-        const realPeak = Math.max(...raw, 0);
-        const baseDaily = realPeak > 0 ? realPeak : Math.max(1850, Math.round((metrics.profitability.totalGrossCents ?? 0) / 100 / 12));
-        const byDay: Record<'this_week' | 'last_week' | 'last_30', Record<string, number>> = {
-            this_week: { sun: 0, mon: 0.72, tue: 0.92, wed: 0.58, thu: 1.0, fri: 0.86, sat: 0.46 },
-            last_week: { sun: 0, mon: 0.81, tue: 0.64, wed: 0.95, thu: 0.76, fri: 0.89, sat: 0.52 },
-            last_30: { sun: 0, mon: 0.84, tue: 0.93, wed: 0.78, thu: 0.98, fri: 0.88, sat: 0.58 },
-        };
-        const map = byDay[weeklyRange];
-        return days.map((day, idx) => {
-            const key = day.label.slice(0, 3).toLowerCase();
-            if (key === 'sun') {
-                return 0;
-            }
-            const realVal = weeklyRange === 'this_week' ? raw[idx] : 0;
-            return realVal > 0 ? realVal : Math.round(baseDaily * (map[key] ?? 0.7));
-        });
-    }, [days, metrics.profitability.totalGrossCents, weeklyRange]);
-    const series = useMemo(() => {
-        const peak = Math.max(...revenueDollars, 0);
-        const scale = peak > 0 ? peak / 0.88 : 1;
-        return [
+    const days = useMemo(() => {
+        const byRange = metrics.profitability.weeklyDaysByRange;
+        if (weeklyRange === 'last_week' && byRange?.last_week) {
+            return byRange.last_week;
+        }
+        if (weeklyRange === 'this_week' && byRange?.this_week) {
+            return byRange.this_week;
+        }
+        return metrics.profitability.weeklyDays;
+    }, [metrics.profitability.weeklyDays, metrics.profitability.weeklyDaysByRange, weeklyRange]);
+    const revenueDollars = useMemo(() => days.map((day) => day.revenueCents / 100), [days]);
+    const fuelDollars = useMemo(() => days.map((day) => day.fuelAndCostCents / 100), [days]);
+    const hasWeeklyActivity = useMemo(
+        () => revenueDollars.some((value) => value > 0) || fuelDollars.some((value) => value > 0),
+        [revenueDollars, fuelDollars],
+    );
+    const series = useMemo(
+        () => [
             { name: 'Revenue', data: revenueDollars },
-            { name: 'Fuel & Cost', data: revenueDollars.map((value) => Math.max(0, Math.round(scale - value))) },
-        ];
-    }, [revenueDollars]);
+            { name: 'Fuel', data: fuelDollars },
+        ],
+        [revenueDollars, fuelDollars],
+    );
     const options = useMemo(() => weeklyChartOptions(days, isDark), [days, isDark]);
-    const yoyData = useMemo(() => {
-        const base = Math.max(4000, Math.round((metrics.profitability.netProfitCents ?? 0) / 100));
-        const currentYear = [0.68, 0.74, 0.82, 0.78, 0.91, 0.96, 1.04, 1.12].map((w) => Math.round(base * w));
-        const lastYear = [0.72, 0.79, 0.76, 0.83, 0.81, 0.86, 0.89, 0.94].map((w) => Math.round(base * w));
-        const currSum = currentYear.reduce((a, b) => a + b, 0);
-        const prevSum = lastYear.reduce((a, b) => a + b, 0);
-        const deltaPct = prevSum > 0 ? Math.round(((currSum - prevSum) / prevSum) * 1000) / 10 : 0;
-        return {
-            series: [
-                { name: `${new Date().getFullYear()}`, data: currentYear },
-                { name: `${new Date().getFullYear() - 1}`, data: lastYear },
-            ],
-            deltaPct,
-        };
-    }, [metrics.profitability.netProfitCents]);
+    const spark = metrics.profitability.bcoNetSparkline;
+    const yoyPct = metrics.profitability.bcoNetProfitYoyPct;
+    const showYoyBadge = yoyPct != null;
+    const yoySeries = useMemo(
+        () => [
+            { name: spark?.currentYearLabel ?? `${new Date().getFullYear()}`, data: spark?.currentDollars ?? [] },
+            { name: spark?.priorYearLabel ?? `${new Date().getFullYear() - 1}`, data: spark?.priorDollars ?? [] },
+        ],
+        [spark],
+    );
+    const sparkHasValues = useMemo(
+        () => (spark?.currentDollars.some((v) => v > 0) ?? false) || (spark?.priorDollars.some((v) => v > 0) ?? false),
+        [spark],
+    );
     const yoyOptions = useMemo(() => yoySparklineOptions(isDark), [isDark]);
 
     return (
@@ -212,19 +213,19 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
                 <div className="rounded-lg bg-[#f1f4ff] px-4 py-3.5 dark:bg-primary/10">
                     <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                            <div className="fleet-profit-figure font-extrabold leading-none tabular-nums text-black dark:text-white-light">{formatCents(metrics.profitability.netProfitCents)}</div>
+                            <div className="fleet-profit-figure font-extrabold leading-none tabular-nums text-black dark:text-white-light">{formatKpiMoney(metrics.profitability.netProfitCents)}</div>
                             <div className="mt-1.5 flex items-center gap-2">
-                                <p className="text-[13px] font-semibold text-[#888ea8]">BCO Net Profit</p>
-                                <span
-                                    className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                                        yoyData.deltaPct >= 0
-                                            ? 'bg-success/15 text-success'
-                                            : 'bg-danger/15 text-danger'
-                                    }`}
-                                >
-                                    {yoyData.deltaPct >= 0 ? '+' : ''}
-                                    {yoyData.deltaPct.toFixed(1)}% YoY
-                                </span>
+                                <p className="text-[13px] font-semibold text-[#888ea8]">{BCO_NET_PROFIT_MONTH_LABEL}</p>
+                                {showYoyBadge ? (
+                                    <span
+                                        className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                                            (yoyPct ?? 0) >= 0 ? 'bg-success/15 text-success' : 'bg-danger/15 text-danger'
+                                        }`}
+                                    >
+                                        {(yoyPct ?? 0) >= 0 ? '+' : ''}
+                                        {yoyPct?.toFixed(1)}% YoY
+                                    </span>
+                                ) : null}
                             </div>
                         </div>
                         <FleetPeriodButton label="This month" />
@@ -235,18 +236,18 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
                             height={44}
                             type="line"
                             chartKey={`yoy-${isDark ? 'dark' : 'light'}-${metrics.profitability.netProfitCents}`}
-                            series={yoyData.series}
+                            series={yoySeries}
                             options={yoyOptions}
-                            emptyLabel=""
+                            emptyLabel={sparkHasValues ? '' : 'No BCO net to compare yet'}
                         />
                         <div className="mt-1 flex items-center gap-3 text-[11px] font-semibold text-[#64748b] dark:text-[#888ea8]">
                             <span className="inline-flex items-center gap-1.5">
                                 <span className="h-0.5 w-3 rounded-full bg-[#2889fe]" />
-                                {new Date().getFullYear()} (Current)
+                                {spark?.currentYearLabel ?? new Date().getFullYear()} (Current)
                             </span>
                             <span className="inline-flex items-center gap-1.5">
                                 <span className="h-0.5 w-3 border-t-2 border-dashed border-[#94a3b8]" />
-                                {new Date().getFullYear() - 1} (Last yr)
+                                {spark?.priorYearLabel ?? new Date().getFullYear() - 1} (Last yr)
                             </span>
                         </div>
                     </div>
@@ -266,7 +267,7 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
                         chartKey={`${weeklyRange}-${isDark ? 'dark' : 'light'}-${revenueDollars.join('|')}`}
                         series={series}
                         options={options}
-                        emptyLabel="No settled revenue this week"
+                        emptyLabel={hasWeeklyActivity ? '' : 'No revenue or fuel this week'}
                     />
                     <WeekBarLabels days={days} revenueDollars={revenueDollars} />
                 </div>
@@ -283,9 +284,24 @@ export default function FleetProfitability({ metrics }: { metrics: FleetOverview
             </div>
 
             <div className="grid grid-cols-3 gap-2.5 px-5 py-4">
-                <StatTile label="Total Gross" value={formatCompactMoney(metrics.profitability.totalGrossCents)} tone="text-primary" />
-                <StatTile label="Fuel & Costs" value={formatCompactMoney(metrics.profitability.fuelAndCostCents)} tone="text-warning" />
-                <StatTile label="Net Profit" value={formatCompactMoney(metrics.profitability.netProfitCents)} tone="text-success" />
+                <StatTile
+                    label="Total Gross"
+                    value={formatKpiMoney(metrics.profitability.totalGrossCents)}
+                    tone="text-primary"
+                    note={metrics.profitability.totalGrossEmptyNote}
+                />
+                <StatTile
+                    label={AGENCY_RETENTION_LABEL}
+                    value={formatKpiMoney(metrics.profitability.fuelAndCostCents)}
+                    tone="text-warning"
+                    note="Gross minus BCO net (not fuel purchases)"
+                />
+                <StatTile
+                    label="Net Profit"
+                    value={formatKpiMoney(metrics.profitability.netProfitCents)}
+                    tone="text-success"
+                    note={metrics.profitability.netProfitEmptyNote}
+                />
             </div>
 
             <div className="border-t border-white-light px-5 py-4 dark:border-[#1b2e4b]">
@@ -339,11 +355,12 @@ function WeekBarLabels({ days, revenueDollars }: { days: FleetWeeklyProfitDay[];
     );
 }
 
-function StatTile({ label, value, tone }: { label: string; value: string; tone: string }) {
+function StatTile({ label, value, tone, note }: { label: string; value: string; tone: string; note?: string | null }) {
     return (
         <div className="min-w-0 rounded-md border border-[#e0e6ed] bg-[#f6f8fa] px-1 py-3 text-center dark:border-[#1b2e4b] dark:bg-[#1b2e4b]/40">
             <div className={`truncate text-lg font-extrabold tabular-nums leading-none ${tone}`}>{value}</div>
             <div className="mt-1.5 text-xs font-semibold text-[#888ea8]">{label}</div>
+            {note ? <div className="mt-1 px-1 text-left"><FleetPeriodNote text={note} /></div> : null}
         </div>
     );
 }
