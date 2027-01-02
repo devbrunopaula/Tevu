@@ -120,6 +120,13 @@ export function decideActiveSession(input: {
 
     const cookie = readNonce(input.cookieNonce);
     const stored = readNonce(input.storedNonce);
+
+    if (input.lookupFailed !== true && stored === null) {
+        // No row for this user yet (new sign-up / first sign-in) or stamp pending.
+        // A stale tevu_active_session from another account must not count as displacement.
+        return { type: 'allow' };
+    }
+
     const matches = input.lookupFailed !== true && cookie !== null && stored !== null && nonceMatches(stored, cookie);
     if (matches) {
         return { type: 'allow' };

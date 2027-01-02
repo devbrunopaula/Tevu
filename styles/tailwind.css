@@ -97,6 +97,45 @@
         @apply text-primary before:bg-primary;
     }
 
+    .sidebar ul.sub-menu {
+        @apply relative my-0.5 overflow-hidden ltr:pl-0 rtl:pr-0;
+    }
+
+    .sidebar .sidebar-nav-scroll {
+        @apply overflow-x-hidden overscroll-y-contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    @media (hover: none), (pointer: coarse) {
+        .sidebar .sidebar-nav-scroll {
+            scrollbar-width: none;
+        }
+        .sidebar .sidebar-nav-scroll::-webkit-scrollbar {
+            @apply hidden;
+            width: 0;
+            height: 0;
+        }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .sidebar .sidebar-nav-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+        .dark .sidebar .sidebar-nav-scroll {
+            scrollbar-color: #334155 transparent;
+        }
+        .sidebar .sidebar-nav-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .sidebar .sidebar-nav-scroll::-webkit-scrollbar-thumb {
+            @apply rounded-full bg-[#cbd5e1] dark:bg-[#334155];
+        }
+        .sidebar .sidebar-nav-scroll::-webkit-scrollbar-track {
+            @apply bg-transparent;
+        }
+    }
+
     .sidebar .nav-item a div:first-child svg,
     .sidebar .nav-item button div:first-child svg {
         @apply h-5 w-5 text-black/50 dark:text-white/50;

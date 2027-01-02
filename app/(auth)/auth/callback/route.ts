@@ -4,6 +4,7 @@ import {
     resolveAuthCallbackFailureRedirect,
     resolveAuthCallbackSuccessRedirect,
 } from '@/lib/auth/auth-callback';
+import { resolvePostEmailConfirmRedirect } from '@/lib/auth/post-auth-redirect-server';
 import { stampSignInSessionWithWriter } from '@/lib/auth/active-session-server';
 import { secureCookie } from '@/lib/auth/active-session';
 import { safeNextPath } from '@/lib/auth/access';
@@ -50,7 +51,13 @@ async function completeAuthCallback(request: NextRequest, requestUrl: URL, nextP
     const secure = secureCookie(request.headers.get('x-forwarded-proto') ?? requestUrl.protocol.replace(':', ''));
 
     if (success) {
-        const destination = resolveAuthCallbackSuccessRedirect(nextParam);
+        let destination = resolveAuthCallbackSuccessRedirect(nextParam);
+        if (emailFlow || attemptedEmailConfirmation) {
+            const { data: userData } = await client.supabase.auth.getUser();
+            if (userData.user) {
+                destination = await resolvePostEmailConfirmRedirect(client.supabase, userData.user);
+            }
+        }
         const redirect = NextResponse.redirect(new URL(destination, publicOrigin(request, requestUrl.origin)));
         client.attachCookies(redirect);
         try {

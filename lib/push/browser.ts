@@ -1,3 +1,4 @@
+import { beginNotificationPermissionRequest, readBrowserWebPushEnvironment } from '@/lib/push/notification-environment';
 import { publicVapidStatus } from '@/lib/push/payload';
 
 export const PUSH_PROMPT_DISMISS_KEY = 'tevu-push-prompt-dismissed';
@@ -50,15 +51,14 @@ async function applicationKey(): Promise<Uint8Array | null> {
     return urlBase64ToUint8Array(status.publicKey);
 }
 
-export async function enablePushNotifications(): Promise<PushToggleResult> {
-    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+export async function subscribePushAfterPermission(permission: NotificationPermission): Promise<PushToggleResult> {
+    if (permission !== 'granted') {
+        return { ok: false, reason: 'denied' };
+    }
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
         return { ok: false, reason: 'unsupported' };
     }
     try {
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-            return { ok: false, reason: 'denied' };
-        }
         const applicationServerKey = await applicationKey();
         if (!applicationServerKey) {
             return { ok: false, reason: 'unconfigured' };
@@ -85,6 +85,40 @@ export async function enablePushNotifications(): Promise<PushToggleResult> {
     } catch {
         return { ok: false, reason: 'failed' };
     }
+}
+
+/** Request permission inside a user gesture, then register push. For settings toggles. */
+export async function enablePushNotifications(): Promise<PushToggleResult> {
+    if (readBrowserWebPushEnvironment() !== 'supported') {
+        return { ok: false, reason: 'unsupported' };
+    }
+    const started = beginNotificationPermissionRequest();
+    if (started.kind === 'unsupported') {
+        return { ok: false, reason: 'unsupported' };
+    }
+    try {
+        const permission = await started.promise;
+        return subscribePushAfterPermission(permission);
+    } catch {
+        return { ok: false, reason: 'failed' };
+    }
+}
+
+/** Call synchronously from a click handler: starts the permission prompt, then runs push subscribe. */
+export function enablePushNotificationsFromUserGesture(onSettled: (result: PushToggleResult) => void): void {
+    if (readBrowserWebPushEnvironment() !== 'supported') {
+        onSettled({ ok: false, reason: 'unsupported' });
+        return;
+    }
+    const started = beginNotificationPermissionRequest();
+    if (started.kind === 'unsupported') {
+        onSettled({ ok: false, reason: 'unsupported' });
+        return;
+    }
+    void started.promise
+        .then((permission) => subscribePushAfterPermission(permission))
+        .then(onSettled)
+        .catch(() => onSettled({ ok: false, reason: 'failed' }));
 }
 
 export async function disablePushNotifications(): Promise<PushToggleResult> {

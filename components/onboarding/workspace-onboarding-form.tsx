@@ -7,19 +7,7 @@ import type { SubscriptionPlanTier } from '@/lib/billing/subscription';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 
-const OnboardingProgress = ({ step }: { step: 1 | 2 }) => (
-    <ol className="mb-3 flex items-center justify-center gap-3 text-sm font-semibold">
-        <li className={`flex items-center gap-2 ${step === 1 ? 'text-primary' : 'text-success'}`}>
-            <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${step === 1 ? 'bg-primary text-white' : 'bg-success text-white'}`}>1</span>
-            Workspace
-        </li>
-        <span className="h-px w-8 bg-[#e0e6ed]" />
-        <li className="flex items-center gap-2 text-white-dark">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#e0e6ed] text-xs font-bold">2</span>
-            Launch
-        </li>
-    </ol>
-);
+import SignupFlowProgress from '@/components/onboarding/signup-flow-progress';
 
 const WorkspaceOnboardingForm = () => {
     const router = useRouter();
@@ -79,25 +67,24 @@ const WorkspaceOnboardingForm = () => {
             return;
         }
         setPending(true);
-        const response = await fetch('/api/onboarding/workspace', {
-            method: 'POST',
+        const response = await fetch('/api/onboarding/draft', {
+            method: 'PATCH',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ name: companyName.trim(), slug, planTier: plan }),
-            redirect: 'manual',
+            body: JSON.stringify({
+                currentStep: 'setup',
+                answers: {
+                    workspace: { name: companyName.trim(), slug, planTier: plan },
+                    setupWizardStep: 1,
+                },
+            }),
         });
-        const contentType = response.headers.get('content-type') ?? '';
-        if (response.redirected || response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400) || !contentType.includes('application/json')) {
-            setPending(false);
-            setError('Could not create your workspace. Try again.');
-            return;
-        }
-        const payload = (await response.json().catch(() => null)) as { error?: string; tenantId?: string } | null;
+        const payload = (await response.json().catch(() => null)) as { error?: string; resumePath?: string } | null;
         setPending(false);
-        if (!response.ok || !payload?.tenantId) {
-            setError(payload?.error ?? 'Could not create your workspace. Try again.');
+        if (!response.ok) {
+            setError(payload?.error ?? 'Could not save your workspace. Try again.');
             return;
         }
-        router.push('/onboarding/launch');
+        router.push(payload?.resumePath ?? '/onboarding/setup?step=1');
         router.refresh();
     };
 
@@ -113,7 +100,7 @@ const WorkspaceOnboardingForm = () => {
                     14-Day Free Trial — No Credit Card Needed
                 </span>
             </div>
-            <OnboardingProgress step={1} />
+            <SignupFlowProgress step={2} />
             <section>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
                     <div>

@@ -74,7 +74,7 @@ test('email confirmation auto-redirect helpers and wiring', () => {
     assert.equal(isEmailConfirmRedirectParam('1'), true);
     assert.equal(isEmailConfirmRedirectParam('true'), true);
     assert.equal(isEmailConfirmRedirectParam(''), false);
-    assert.match(emailConfirmationCallbackUrl('https://tevu.test'), /next=%2Fauth%2Fsignup%2Fconfirm-email%3Fconfirmed%3D1/);
+    assert.match(emailConfirmationCallbackUrl('https://tevu.test'), /next=%2Fonboarding/);
     assert.equal(CONFIRM_EMAIL_REDIRECT_DELAY_MS, 1500);
     assert.equal(CONFIRM_EMAIL_VERIFICATION_POLL_MS, 3500);
     assert.equal(ONBOARDING_AFTER_EMAIL_CONFIRM_PATH, '/onboarding');
@@ -85,7 +85,8 @@ test('email confirmation auto-redirect helpers and wiring', () => {
     assert.match(screen, /CONFIRM_EMAIL_VERIFICATION_POLL_MS/);
     assert.match(screen, /CONFIRM_EMAIL_REDIRECT_DELAY_MS/);
     assert.match(screen, /confirm_email_redirecting/);
-    assert.match(screen, /window\.location\.assign\(ONBOARDING_AFTER_EMAIL_CONFIRM_PATH\)/);
+    assert.match(screen, /resolveClientSignInRedirect/);
+    assert.match(screen, /withEmailConfirmedQuery/);
 
     const confirmedPage = read('app/(auth)/auth/signup/confirm-email/page.tsx');
     assert.match(confirmedPage, /isEmailConfirmRedirectParam/);

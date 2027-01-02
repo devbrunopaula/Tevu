@@ -119,9 +119,13 @@ test('first-visit setup UI wiring and banned jargon', () => {
     assert.match(modal, /grid-cols-3 gap-2 sm:grid-cols-6/);
     assert.match(modal, /Company \/ Pool Trailer/);
     assert.match(modal, /Enable Face ID/);
-    assert.match(modal, /Notification\.requestPermission/);
+    assert.match(modal, /beginNotificationPermissionRequest/);
+    assert.match(modal, /IosHomeScreenNotificationsCard/);
     assert.match(modal, /Skip for now/);
     assert.match(modal, /Finish Setup/);
+    assert.match(modal, /SetupWizardStepSaving/);
+    assert.match(modal, /← Back/);
+    assert.match(modal, /useSetupWizardStepUrl/);
     assert.match(host, /shouldShowFirstVisitSetupModal/);
     assert.doesNotMatch(page, /DashboardTruckShareNudge/);
     assert.match(page, /DashboardFirstVisitSetup/);
