@@ -1,3 +1,4 @@
+import ErrorReporter from '@/components/errors/error-reporter';
 import { LaunchLoader } from '@/components/layouts/launch-loader';
 import { RootAccessProviders } from '@/components/layouts/root-access-providers';
 import { supportedLocales, type Locale } from '@/i18n';
@@ -64,6 +65,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <html lang={locale}>
             <body className={`${nunito.variable}${boot.colorScheme === 'dark' ? ' dark' : ''}`} data-color-scheme={boot.colorScheme} suppressHydrationWarning>
                 <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_BOOT }} />
+                <ErrorReporter />
                 <Suspense fallback={<LaunchLoader />}>
                     <RootAccessProviders>{children}</RootAccessProviders>
                 </Suspense>

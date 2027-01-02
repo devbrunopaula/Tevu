@@ -252,6 +252,7 @@
     "account_tab_payment_details": "Dados de pagamento",
     "account_tab_subscription": "Assinatura",
     "account_tab_preferences": "Preferências",
+    "account_tab_audit_log": "Registro de auditoria",
     "account_tab_security": "Segurança",
     "account_tab_danger_zone": "Zona de risco",
     "security_change_password_eyebrow": "Alterar senha",

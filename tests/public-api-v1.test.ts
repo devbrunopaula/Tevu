@@ -337,10 +337,10 @@ test('customer and admin screens avoid internal jargon', () => {
         'components/api/api-docs.tsx',
         'components/api/docs/docs-portal.tsx',
         'app/(defaults)/settings/api/page.tsx',
-        'app/(defaults)/admin/api/page.tsx',
+        'app/(admin)/admin/api/page.tsx',
         'components/admin/bruno-ai-screen.tsx',
         'components/admin/bruno-article-editor.tsx',
-        'app/(defaults)/admin/bruno-ai/page.tsx',
+        'app/(admin)/admin/bruno-ai/page.tsx',
         'app/docs/page.tsx',
     ];
     const banned = /\b(tenant|RLS|Row-Level Security|PostgreSQL|Landstar|multi-tenant)\b/i;

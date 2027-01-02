@@ -1203,6 +1203,40 @@ export const openApiPaths = {
             responses: { '200': { description: 'Exported file.' }, '403': { $ref: '#/components/responses/Forbidden' } },
         },
     },
+    '/activity': {
+        get: {
+            tags: ['Audit Log'],
+            operationId: 'listActivity',
+            summary: 'List audit log activity',
+            description: 'Tenant-visible activity for the company that owns the API key. Staff actions appear as Tevu Support. Requires `audit:read`.',
+            'x-status': 'live',
+            parameters: [
+                { name: 'area', in: 'query', schema: { type: 'string' } },
+                { name: 'action', in: 'query', schema: { type: 'string' } },
+                { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100 } },
+                { name: 'offset', in: 'query', schema: { type: 'integer', minimum: 0 } },
+            ],
+            responses: {
+                '200': { description: 'Activity rows for this company.' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+            },
+        },
+    },
+    '/admin/{resource}': {
+        get: {
+            tags: ['Admin Console'],
+            operationId: 'getAdminResource',
+            summary: 'Read an admin console resource',
+            description: 'Platform staff session required. `resource` is `plans`, `billing`, `health`, `settings`, or `notifications`. Tenant API keys receive 403.',
+            'x-status': 'live',
+            security: [],
+            parameters: [{ name: 'resource', in: 'path', required: true, schema: { type: 'string', enum: ['plans', 'billing', 'health', 'settings', 'notifications'] } }],
+            responses: {
+                '200': { description: 'Admin resource payload.' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+            },
+        },
+    },
     '/webhooks/{id}': {
         delete: {
             tags: ['Webhooks'],

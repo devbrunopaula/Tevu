@@ -1,9 +1,27 @@
 -- Allow company API keys to include Cost Per Mile scopes.
 
+-- Add scopes through public.api_scopes when that table exists.
+-- Never recreate api_keys_scopes_check once the lookup table is present.
 DO $$
 DECLARE
   constraint_name text;
 BEGIN
+  IF to_regclass('public.api_scopes') IS NOT NULL THEN
+    INSERT INTO public.api_scopes (scope)
+    VALUES
+    ('costs:read'),
+    ('costs:write')
+    ON CONFLICT (scope) DO NOTHING;
+  END IF;
+
+  IF to_regclass('public.api_keys') IS NULL THEN
+    RETURN;
+  END IF;
+
+  IF to_regclass('public.api_scopes') IS NULL THEN
+    RETURN;
+  END IF;
+
   SELECT con.conname INTO constraint_name
   FROM pg_catalog.pg_constraint AS con
   JOIN pg_catalog.pg_class AS rel ON rel.oid = con.conrelid
@@ -19,8 +37,3 @@ BEGIN
 END
 $$;
 
-ALTER TABLE public.api_keys
-  ADD CONSTRAINT api_keys_scopes_check CHECK (
-    cardinality(scopes) BETWEEN 1 AND 6
-    AND scopes <@ ARRAY['loads:read', 'loads:write', 'documents:read', 'documents:write', 'costs:read', 'costs:write']::text[]
-  );

@@ -277,7 +277,7 @@ test('admin routes, APIs, and copy stay free of internal names', () => {
         'components/admin/bruno-ai-screen.tsx',
         'components/admin/bruno-article-editor.tsx',
         'lib/assistant/copy.ts',
-        'app/(defaults)/admin/page.tsx',
+        'app/(admin)/admin/page.tsx',
     ];
     for (const file of files) {
         const source = quotedCopy(read(file));

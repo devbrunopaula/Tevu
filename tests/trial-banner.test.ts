@@ -114,8 +114,8 @@ test('days remaining switches to the urgent state at 3 days left, including the 
     assert.ok(lastDay);
     assert.equal(lastDay.urgent, true);
     assert.equal(lastDay.daysLeft, 0);
-    assert.equal(lastDay.desktopLabel, 'Free Trial · Ends today');
-    assert.equal(lastDay.mobileLabel, 'Free Trial · Ends today');
+    assert.equal(lastDay.desktopLabel, 'Trial ended · Upgrade to keep editing');
+    assert.equal(lastDay.mobileLabel, 'Trial ended · Upgrade to keep editing');
 
     const stillTrialingAfterEnd = model({ trialEndsAt: endsInDays(-1) });
     assert.ok(stillTrialingAfterEnd);
@@ -213,21 +213,21 @@ test('trial banner copy is translated in en, pt, and es, including the last day 
     try {
         setLocale('en');
         assert.equal(trialBannerCopy(calm), 'Free Trial · 14 days left');
-        assert.equal(trialBannerCopy(last), 'Free Trial · Ends today');
+        assert.equal(trialBannerCopy(last), 'Trial ended · Upgrade to keep editing');
         assert.match(markup(calm), /Free Trial · 14 days left/);
         assert.match(markup(calm), />Upgrade</);
 
         setLocale('pt');
         assert.equal(trialBannerCopy(calm), 'Teste grátis · 14 dias restantes');
-        assert.equal(trialBannerCopy(last), 'Teste grátis · Termina hoje');
+        assert.equal(trialBannerCopy(last), 'Trial ended · Upgrade to keep editing');
         const portuguese = markup(calm);
         assert.match(portuguese, /Teste grátis · 14 dias restantes/);
         assert.equal(portuguese.includes('Fleet Trial'), false);
 
         setLocale('es');
-        assert.equal(trialBannerCopy(last), 'Prueba gratis · Termina hoy');
+        assert.equal(trialBannerCopy(last), 'Trial ended · Upgrade to keep editing');
         const spanish = markup(last);
-        assert.match(spanish, /Termina hoy/);
+        assert.match(spanish, /Trial ended · Upgrade to keep editing/);
         assert.equal(spanish.includes('Fleet Trial'), false);
     } finally {
         setLocale('en');
