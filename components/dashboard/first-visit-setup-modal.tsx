@@ -19,7 +19,6 @@ import { beginNotificationPermissionRequest, readBrowserWebPushEnvironment, type
 import { subscribePushAfterPermission } from '@/lib/push/browser';
 import { SetupWizardStepSaving } from '@/components/onboarding/setup-wizard-step-saving';
 import { useSetupWizardStepUrl } from '@/hooks/use-setup-wizard-step-url';
-import { flushSync } from 'react-dom';
 import {
     inferMaxReachableSetupStep,
     setupWizardStepHeadingId,
@@ -140,8 +139,8 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed,
     }, []);
 
     const navigateToStep = useCallback(
-        (target: SetupWizardStep, historyMode: 'push' | 'replace' = 'push') => {
-            goToStep(target, historyMode);
+        (target: SetupWizardStep, historyMode: 'push' | 'replace' = 'push', reachCap?: SetupWizardStep) => {
+            goToStep(target, historyMode, reachCap ?? target);
             focusStepHeading(target);
         },
         [focusStepHeading, goToStep],
@@ -319,7 +318,7 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed,
 
     const goStep2 = async () => {
         setStep1Touched(true);
-        if (Object.keys(step1Errors).length > 0) {
+        if (Object.keys(validateCompanyStep(companyFields())).length > 0) {
             return;
         }
         const saved = await runStepSave(companyFields(), {
@@ -332,14 +331,14 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed,
                 toast.error(draftSaved.error);
                 return;
             }
-            flushSync(() => bumpMaxReachable(2));
-            navigateToStep(2);
+            bumpMaxReachable(2);
+            navigateToStep(2, 'push', 2);
         }
     };
 
     const goStep3 = async () => {
         setStep2Touched(true);
-        if (Object.keys(step2Errors).length > 0) {
+        if (Object.keys(validateTruckStep(truckFields())).length > 0) {
             return;
         }
         const saved = await runStepSave({ ...companyFields(), ...truckFields() }, {
@@ -352,8 +351,8 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed,
                 toast.error(draftSaved.error);
                 return;
             }
-            flushSync(() => bumpMaxReachable(3));
-            navigateToStep(3);
+            bumpMaxReachable(3);
+            navigateToStep(3, 'push', 3);
         }
     };
 

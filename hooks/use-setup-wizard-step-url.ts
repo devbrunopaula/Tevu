@@ -41,8 +41,9 @@ export function useSetupWizardStepUrl(open: boolean, maxReachable: SetupWizardSt
     );
 
     const goToStep = useCallback(
-        (next: SetupWizardStep, historyMode: 'push' | 'replace' = 'push') => {
-            const clamped = clampSetupWizardStep(next, maxReachable);
+        (next: SetupWizardStep, historyMode: 'push' | 'replace' = 'push', reachCap?: SetupWizardStep) => {
+            const cap = reachCap ?? maxReachable;
+            const clamped = clampSetupWizardStep(next, cap);
             setStep(clamped);
             writeHistoryStep(clamped, historyMode);
         },
