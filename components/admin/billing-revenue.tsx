@@ -12,6 +12,7 @@ type Revenue = {
     trialing: number;
     pastDue: number;
     stripeReady: boolean;
+    stripeError: string | null;
     accounts: Array<{ id: string; name: string; plan_tier: string; status: string; trial_ends_at: string | null; current_period_end: string | null }>;
     invoices: Array<{ id: string; number: string | null; account: string; amount: number; status: string | null; pdf: string | null }>;
     failed: Array<{ id: string; account: string; amount: number; reason: string }>;
@@ -48,6 +49,7 @@ export default function BillingRevenue({ data, canEdit }: { data: Revenue; canEd
                 ))}
             </div>
             {!data.stripeReady ? <p className="text-sm text-white-dark">Stripe test mode is not configured in this environment. Account counts still come from Tevu.</p> : null}
+            {data.stripeError ? <p className="text-sm text-danger">{data.stripeError}</p> : null}
             <div className="panel overflow-x-auto">
                 <h2 className="mb-2 font-semibold">Subscriptions</h2>
                 <table className="w-full text-sm">

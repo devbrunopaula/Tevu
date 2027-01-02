@@ -201,23 +201,38 @@ export async function reactivateTenantSubscription(tenantId: string) {
     await recordBillingActivity(tenantId, 'billing.subscription_reactivated', 'Subscription reactivated.', true);
 }
 
+export function stripeBillingReadError(error: unknown): string {
+    const message = error instanceof Error ? error.message : '';
+    if (message.includes('invoice_read') || message.includes('Invoices Read')) {
+        return 'The Stripe test key cannot read invoices. Enable Invoices Read on the restricted key.';
+    }
+    return 'Stripe test mode could not load billing data.';
+}
+
 export async function listTenantInvoices(tenantId: string) {
     const stripe = adminStripe();
     const billing = await loadTenantBilling(tenantId);
     const customerId = typeof billing?.stripe_customer_id === 'string' ? billing.stripe_customer_id : null;
     if (!stripe || !customerId) {
-        return [];
+        return { invoices: [], error: null as string | null };
     }
-    const invoices = await stripe.invoices.list({ customer: customerId, limit: 12 });
-    return invoices.data.map((invoice) => ({
-        id: invoice.id,
-        number: invoice.number,
-        status: invoice.status,
-        amountDue: invoice.amount_due,
-        amountPaid: invoice.amount_paid,
-        pdf: invoice.invoice_pdf ?? null,
-        created: invoice.created,
-    }));
+    try {
+        const invoices = await stripe.invoices.list({ customer: customerId, limit: 12 });
+        return {
+            invoices: invoices.data.map((invoice) => ({
+                id: invoice.id,
+                number: invoice.number,
+                status: invoice.status,
+                amountDue: invoice.amount_due,
+                amountPaid: invoice.amount_paid,
+                pdf: invoice.invoice_pdf ?? null,
+                created: invoice.created,
+            })),
+            error: null as string | null,
+        };
+    } catch (error) {
+        return { invoices: [], error: stripeBillingReadError(error) };
+    }
 }
 
 export async function refundTenantInvoice(tenantId: string, invoiceId: string, amountCents: number | null, reason: string) {

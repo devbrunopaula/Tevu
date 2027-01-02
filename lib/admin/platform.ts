@@ -1,4 +1,4 @@
-import { adminStripe } from '@/lib/billing/admin';
+import { adminStripe, stripeBillingReadError } from '@/lib/billing/admin';
 import { createServiceRoleClient } from '@/lib/supabase/service-role';
 import { createClient } from '@/lib/supabase/server';
 
@@ -141,24 +141,29 @@ export async function fetchBillingRevenue() {
     const stripe = adminStripe();
     let invoices: Array<{ id: string; number: string | null; customer: string | null; amount: number; status: string | null; pdf: string | null }> = [];
     let failed: Array<{ id: string; customer: string | null; amount: number; reason: string }> = [];
+    let stripeError: string | null = null;
     if (stripe) {
-        const listed = await stripe.invoices.list({ limit: 20 });
-        invoices = listed.data.map((invoice) => ({
-            id: invoice.id,
-            number: invoice.number,
-            customer: typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id ?? null,
-            amount: invoice.amount_due,
-            status: invoice.status,
-            pdf: invoice.invoice_pdf ?? null,
-        }));
-        failed = listed.data
-            .filter((invoice) => invoice.status === 'open' && invoice.attempted)
-            .map((invoice) => ({
+        try {
+            const listed = await stripe.invoices.list({ limit: 20 });
+            invoices = listed.data.map((invoice) => ({
                 id: invoice.id,
+                number: invoice.number,
                 customer: typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id ?? null,
                 amount: invoice.amount_due,
-                reason: invoice.last_finalization_error?.message ?? 'Payment failed',
+                status: invoice.status,
+                pdf: invoice.invoice_pdf ?? null,
             }));
+            failed = listed.data
+                .filter((invoice) => invoice.status === 'open' && invoice.attempted)
+                .map((invoice) => ({
+                    id: invoice.id,
+                    customer: typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id ?? null,
+                    amount: invoice.amount_due,
+                    reason: invoice.last_finalization_error?.message ?? 'Payment failed',
+                }));
+        } catch (error) {
+            stripeError = stripeBillingReadError(error);
+        }
     }
     const customerNames = new Map(accounts.filter((row) => row.stripe_customer_id).map((row) => [row.stripe_customer_id as string, row.name]));
     return {
@@ -170,6 +175,7 @@ export async function fetchBillingRevenue() {
         invoices: invoices.map((invoice) => ({ ...invoice, account: invoice.customer ? customerNames.get(invoice.customer) ?? 'Stripe customer' : '—' })),
         failed: failed.map((row) => ({ ...row, account: row.customer ? customerNames.get(row.customer) ?? 'Stripe customer' : '—' })),
         stripeReady: Boolean(stripe),
+        stripeError,
     };
 }
 

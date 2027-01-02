@@ -29,6 +29,7 @@ export default function AccountDetail({
     initialTab,
     userFilter,
     invoices,
+    invoiceError,
     cardBrand,
     cardLast4,
     cancelAtPeriodEnd,
@@ -42,6 +43,7 @@ export default function AccountDetail({
     initialTab?: string;
     userFilter?: string;
     invoices: Array<{ id: string; number: string | null; status: string | null; amountDue: number; amountPaid: number; pdf: string | null }>;
+    invoiceError?: string | null;
     cardBrand: string | null;
     cardLast4: string | null;
     cancelAtPeriodEnd: boolean;
@@ -163,6 +165,7 @@ export default function AccountDetail({
                         cardBrand={cardBrand}
                         cardLast4={cardLast4}
                         invoices={invoices}
+                        invoiceError={invoiceError ?? null}
                         canEdit={can('billing.edit')}
                         canRefund={can('billing.refund')}
                         canChangePlan={can('billing.edit') || can('accounts.change_plan')}

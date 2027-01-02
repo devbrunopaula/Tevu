@@ -27,6 +27,7 @@ export default function AccountBillingPanel({
     cardBrand,
     cardLast4,
     invoices,
+    invoiceError,
     canEdit,
     canRefund,
     canChangePlan,
@@ -40,6 +41,7 @@ export default function AccountBillingPanel({
     cardBrand: string | null;
     cardLast4: string | null;
     invoices: Invoice[];
+    invoiceError: string | null;
     canEdit: boolean;
     canRefund: boolean;
     canChangePlan: boolean;
@@ -187,6 +189,7 @@ export default function AccountBillingPanel({
             </div>
             <div className="panel overflow-x-auto">
                 <h3 className="mb-2 font-semibold">Invoices</h3>
+                {invoiceError ? <p className="mb-2 text-sm text-danger">{invoiceError}</p> : null}
                 <table className="w-full text-sm">
                     <thead>
                         <tr className="text-left text-white-dark">
