@@ -3,7 +3,7 @@
 import IconDownload from '@/components/icon/icon-download';
 import IconInfoCircle from '@/components/icon/icon-info-circle';
 import IconShield from '@/components/icon/icon-shield';
-import { activityActionLabel, activityDiffRows, formatActivityTimestamp } from '@/lib/activity/format';
+import { activityActionLabel, activityDiffRows, formatActivityDay, formatActivityTimestampUtc, resolveTimeZone } from '@/lib/activity/format';
 import { toCsv } from '@/lib/admin/format';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { toast } from '@/lib/ui/toast';
@@ -45,14 +45,6 @@ function areaChipClass(area: string) {
     return 'bg-[#e0e6ed] text-[#0e1726]';
 }
 
-function formatWhen(value: string) {
-    const date = new Date(value);
-    return {
-        day: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-        time: date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
-    };
-}
-
 function initials(name: string) {
     return name
         .split(/\s+/)
@@ -62,7 +54,8 @@ function initials(name: string) {
         .join('');
 }
 
-export function AuditLogPanel({ tenantId, companyName }: { tenantId: string; companyName: string }) {
+export function AuditLogPanel({ tenantId, companyName, timeZone }: { tenantId: string; companyName: string; timeZone?: string | null }) {
+    const zone = resolveTimeZone(timeZone);
     const [from, setFrom] = useState('');
     const [to, setTo] = useState('');
     const [actorId, setActorId] = useState('');
@@ -147,9 +140,9 @@ export function AuditLogPanel({ tenantId, companyName }: { tenantId: string; com
         }
         const payload = (data ?? {}) as { rows?: ActivityRow[] };
         const csv = toCsv(
-            ['When', 'Who', 'Role', 'Email', 'IP', 'Device', 'Request ID', 'Area', 'Action', 'Details'],
+            ['When (UTC)', 'Who', 'Role', 'Email', 'IP', 'Device', 'Request ID', 'Area', 'Action', 'Details'],
             (payload.rows ?? []).map((row) => [
-                formatActivityTimestamp(row.created_at),
+                formatActivityTimestampUtc(row.created_at),
                 row.actor_name,
                 row.actor_label,
                 row.actor_email ?? '',
@@ -265,7 +258,7 @@ export function AuditLogPanel({ tenantId, companyName }: { tenantId: string; com
                     </thead>
                     <tbody>
                         {rows.map((row) => {
-                            const when = formatWhen(row.created_at);
+                            const when = formatActivityDay(row.created_at, zone);
                             const open = openId === row.id;
                             const diff = activityDiffRows(row.before, row.after);
                             return (
@@ -295,7 +288,7 @@ export function AuditLogPanel({ tenantId, companyName }: { tenantId: string; com
             </div>
             <div className="space-y-[10px] md:hidden">
                 {rows.map((row) => {
-                    const when = formatWhen(row.created_at);
+                    const when = formatActivityDay(row.created_at, zone);
                     const open = openId === row.id;
                     const diff = activityDiffRows(row.before, row.after);
                     return (
@@ -349,17 +342,41 @@ export function AuditLogPanel({ tenantId, companyName }: { tenantId: string; com
 }
 
 function actorTitle(row: ActivityRow) {
-    return [row.actor_email, row.ip_address, row.device ?? row.user_agent, formatActivityTimestamp(row.created_at)].filter(Boolean).join(' · ');
+    return [row.actor_email, row.ip_address, row.device ?? row.user_agent, formatActivityTimestampUtc(row.created_at)].filter(Boolean).join(' · ');
 }
 
 function ActorDetail({ row }: { row: ActivityRow }) {
     return (
-        <p className="mb-2 text-xs text-white-dark">
-            {row.actor_email ? `${row.actor_email} · ` : ''}
-            {row.ip_address ? `${row.ip_address} · ` : ''}
-            {row.device || row.user_agent ? `${row.device || row.user_agent} · ` : ''}
-            {formatActivityTimestamp(row.created_at)}
-        </p>
+        <dl className="mb-2 space-y-1 text-xs text-white-dark">
+            {row.actor_email ? (
+                <div>
+                    <dt className="font-semibold text-[#0e1726]">Email</dt>
+                    <dd>{row.actor_email}</dd>
+                </div>
+            ) : null}
+            {row.ip_address ? (
+                <div>
+                    <dt className="font-semibold text-[#0e1726]">IP</dt>
+                    <dd>{row.ip_address}</dd>
+                </div>
+            ) : null}
+            {row.device || row.user_agent ? (
+                <div>
+                    <dt className="font-semibold text-[#0e1726]">Device</dt>
+                    <dd>{row.device || row.user_agent}</dd>
+                </div>
+            ) : null}
+            <div>
+                <dt className="font-semibold text-[#0e1726]">Time (UTC)</dt>
+                <dd>{formatActivityTimestampUtc(row.created_at)}</dd>
+            </div>
+            {row.request_id ? (
+                <div>
+                    <dt className="font-semibold text-[#0e1726]">Request ID</dt>
+                    <dd>{row.request_id}</dd>
+                </div>
+            ) : null}
+        </dl>
     );
 }
 

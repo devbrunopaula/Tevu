@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { activityRoleLabel, staffShortName, tenantActorLabel } from '../lib/activity/format';
-import { activityActionLabel, activityDiffRows } from '../lib/activity/format';
+import { activityActionLabel, activityDiffRows, activityRoleLabel, formatActivityTimestamp, formatActivityTimestampUtc, staffShortName, tenantActorLabel } from '../lib/activity/format';
 import { visibleAccountSettingsTabs } from '../lib/billing/subscription';
 import { API_SCOPES } from '../lib/api/v1/types';
 
@@ -60,4 +59,11 @@ test('key tenant actions write activity through the shared helper', () => {
     assert.match(read('components/users/account-settings/audit-log-panel.tsx'), /ip_address/);
     assert.match(read('components/admin/audit-table.tsx'), /Filter by user/);
     assert.match(read('components/admin/account-detail.tsx'), /actor_name/);
+    assert.match(read('components/admin/audit-table.tsx'), /account_name/);
+    assert.match(read('components/admin/audit-table.tsx'), /Request ID/);
+    assert.match(read('components/admin/audit-table.tsx'), /\/admin\/accounts\//);
+    assert.doesNotMatch(read('components/admin/audit-table.tsx'), /row\.target \?\? row\.tenant_id/);
+    assert.equal(formatActivityTimestamp('2027-01-01T23:58:00.000Z', 'America/New_York').includes('6:58'), true);
+    assert.match(formatActivityTimestampUtc('2027-01-01T23:58:00.000Z'), /UTC/);
+    assert.match(read('supabase/migrations/20280101160000_tenant_timezone.sql'), /America\/New_York/);
 });

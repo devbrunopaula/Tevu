@@ -72,7 +72,28 @@ function formatDiffValue(value: unknown): string {
     return JSON.stringify(value);
 }
 
-export function formatActivityTimestamp(value: string): string {
+export const DEFAULT_TENANT_TIMEZONE = 'America/New_York';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isUuid(value: string | null | undefined): boolean {
+    return Boolean(value && UUID_PATTERN.test(value.trim()));
+}
+
+export function resolveTimeZone(value: string | null | undefined, fallback = DEFAULT_TENANT_TIMEZONE): string {
+    const zone = value?.trim();
+    if (!zone) {
+        return fallback;
+    }
+    try {
+        new Intl.DateTimeFormat('en-US', { timeZone: zone }).format(new Date());
+        return zone;
+    } catch {
+        return fallback;
+    }
+}
+
+export function formatActivityTimestamp(value: string, timeZone?: string): string {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) {
         return value;
@@ -83,6 +104,23 @@ export function formatActivityTimestamp(value: string): string {
         year: 'numeric',
         hour: 'numeric',
         minute: '2-digit',
+        timeZone: timeZone ? resolveTimeZone(timeZone) : undefined,
         timeZoneName: 'short',
     }).format(date);
+}
+
+export function formatActivityTimestampUtc(value: string): string {
+    return formatActivityTimestamp(value, 'UTC');
+}
+
+export function formatActivityDay(value: string, timeZone: string): { day: string; time: string } {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        return { day: value, time: '' };
+    }
+    const zone = resolveTimeZone(timeZone);
+    return {
+        day: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: zone }).format(date),
+        time: new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone, timeZoneName: 'short' }).format(date),
+    };
 }

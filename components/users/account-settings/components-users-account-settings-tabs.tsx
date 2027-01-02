@@ -372,6 +372,7 @@ const ComponentsUsersAccountSettingsTabs = ({
     titleKey,
     tenantId = null,
     tenantName = null,
+    tenantTimeZone = null,
     subscription = EMPTY_SUBSCRIPTION,
     billingNotice = null,
 }: {
@@ -382,6 +383,7 @@ const ComponentsUsersAccountSettingsTabs = ({
     titleKey?: string;
     tenantId?: string | null;
     tenantName?: string | null;
+    tenantTimeZone?: string | null;
     subscription?: SubscriptionSnapshot;
     billingNotice?: BillingReturnNotice | null;
 }) => {
@@ -1323,7 +1325,7 @@ const ComponentsUsersAccountSettingsTabs = ({
                 ''
             )}
             {showCompanySettings && tabs === 'company' && tenantId ? <CompanyTabPanel tenantId={tenantId} role={account.role} preload={companyPreload} /> : null}
-            {tabs === 'audit-log' && tenantId ? <AuditLogPanel tenantId={tenantId} companyName={tenantName || profile.companyName || 'Your company'} /> : null}
+            {tabs === 'audit-log' && tenantId ? <AuditLogPanel tenantId={tenantId} companyName={tenantName || profile.companyName || 'Your company'} timeZone={tenantTimeZone} /> : null}
         </div>
     );
 };

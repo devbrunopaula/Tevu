@@ -1,12 +1,13 @@
 'use client';
 
-import { activityRoleLabel, formatActivityTimestamp } from '@/lib/activity/format';
+import { activityRoleLabel, formatActivityTimestamp, formatActivityTimestampUtc, isUuid } from '@/lib/activity/format';
 import { toCsv } from '@/lib/admin/format';
 import { toast } from '@/lib/ui/toast';
-import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
 
 function actorName(row: Record<string, unknown>) {
-    return String(row.actor_name ?? row.actor_id ?? 'Unknown actor');
+    return String(row.actor_name ?? 'Unknown actor');
 }
 
 function initials(name: string) {
@@ -18,10 +19,17 @@ function initials(name: string) {
         .join('');
 }
 
-function actorDetail(row: Record<string, unknown>) {
-    return [row.actor_email, row.ip_address ?? row.ip, row.device ?? row.user_agent, formatActivityTimestamp(String(row.created_at)), row.request_id]
-        .filter(Boolean)
-        .join(' · ');
+function accountName(row: Record<string, unknown>) {
+    const name = String(row.account_name ?? '').trim();
+    return name || 'Platform';
+}
+
+function targetLabel(row: Record<string, unknown>) {
+    const target = String(row.target ?? '').trim();
+    if (!target || isUuid(target) || target === accountName(row)) {
+        return '';
+    }
+    return target;
 }
 
 export default function AuditTable({ rows }: { rows: Array<Record<string, unknown>> }) {
@@ -34,9 +42,22 @@ export default function AuditTable({ rows }: { rows: Array<Record<string, unknow
     const [from, setFrom] = useState('');
     const [to, setTo] = useState('');
     const [openId, setOpenId] = useState<string | null>(null);
+    const [timeZone, setTimeZone] = useState('America/New_York');
+    useEffect(() => {
+        setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York');
+    }, []);
     const actions = useMemo(() => Array.from(new Set(rows.map((row) => String(row.action)))), [rows]);
     const areas = useMemo(() => Array.from(new Set(rows.map((row) => String(row.area ?? 'admin')))), [rows]);
-    const accounts = useMemo(() => Array.from(new Set(rows.map((row) => String(row.target ?? row.tenant_id ?? '')).filter(Boolean))), [rows]);
+    const accounts = useMemo(() => {
+        const seen = new Map<string, string>();
+        for (const row of rows) {
+            const id = String(row.tenant_id ?? '');
+            if (id) {
+                seen.set(id, accountName(row));
+            }
+        }
+        return Array.from(seen.entries());
+    }, [rows]);
     const actors = useMemo(() => {
         const seen = new Map<string, string>();
         for (const row of rows) {
@@ -53,19 +74,19 @@ export default function AuditTable({ rows }: { rows: Array<Record<string, unknow
         if (actor !== 'all' && actorId !== actor) return false;
         if (action !== 'all' && row.action !== action) return false;
         if (area !== 'all' && row.area !== area) return false;
-        if (account !== 'all' && String(row.target ?? row.tenant_id ?? '') !== account) return false;
+        if (account !== 'all' && String(row.tenant_id ?? '') !== account) return false;
         const created = new Date(String(row.created_at)).getTime();
         if (from && created < new Date(from).getTime()) return false;
         if (to && created > new Date(`${to}T23:59:59`).getTime()) return false;
-        const hay = `${row.summary ?? ''} ${row.action ?? ''} ${row.target ?? ''} ${actorName(row)} ${row.actor_email ?? ''}`.toLowerCase();
+        const hay = `${row.summary ?? ''} ${row.action ?? ''} ${row.target ?? ''} ${accountName(row)} ${actorName(row)} ${row.actor_email ?? ''}`.toLowerCase();
         return hay.includes(query.toLowerCase());
     });
 
     function exportCsv() {
         const csv = toCsv(
-            ['Time', 'Actor type', 'Name', 'Email', 'Role', 'IP', 'Device', 'Request ID', 'Action', 'Account', 'Area', 'Reason'],
+            ['Time (UTC)', 'Actor type', 'Name', 'Email', 'Role', 'IP', 'Device', 'Request ID', 'Action', 'Account', 'Target', 'Area', 'Reason'],
             filtered.map((row) => [
-                formatActivityTimestamp(String(row.created_at)),
+                formatActivityTimestampUtc(String(row.created_at)),
                 row.actor_type,
                 actorName(row),
                 row.actor_email,
@@ -74,7 +95,8 @@ export default function AuditTable({ rows }: { rows: Array<Record<string, unknow
                 row.device ?? row.user_agent,
                 row.request_id,
                 row.action,
-                row.tenant_id,
+                accountName(row),
+                targetLabel(row) || row.target,
                 row.area,
                 row.reason,
             ]),
@@ -133,11 +155,11 @@ export default function AuditTable({ rows }: { rows: Array<Record<string, unknow
                         </option>
                     ))}
                 </select>
-                <select value={account} onChange={(event) => setAccount(event.target.value)} className="form-select w-auto">
+                <select value={account} onChange={(event) => setAccount(event.target.value)} className="form-select w-auto" aria-label="Filter by account">
                     <option value="all">Account: All</option>
-                    {accounts.map((item) => (
-                        <option key={item} value={item}>
-                            {item}
+                    {accounts.map(([id, name]) => (
+                        <option key={id} value={id}>
+                            {name}
                         </option>
                     ))}
                 </select>
@@ -159,11 +181,13 @@ export default function AuditTable({ rows }: { rows: Array<Record<string, unknow
                         {filtered.map((row) => {
                             const id = String(row.id);
                             const open = openId === id;
+                            const tenantId = String(row.tenant_id ?? '');
+                            const target = targetLabel(row);
                             return (
                                 <tr key={id} className="border-t border-[#e0e6ed]">
-                                    <td className="py-2">{formatActivityTimestamp(String(row.created_at))}</td>
+                                    <td className="py-2">{formatActivityTimestamp(String(row.created_at), timeZone)}</td>
                                     <td>
-                                        <button type="button" className="flex items-center gap-2 text-left" title={actorDetail(row)} onClick={() => setOpenId(open ? null : id)}>
+                                        <button type="button" className="flex items-center gap-2 text-left" onClick={() => setOpenId(open ? null : id)}>
                                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#001C56] text-xs font-bold text-white">{initials(actorName(row))}</span>
                                             <span>
                                                 <span className="block font-semibold">
@@ -172,10 +196,56 @@ export default function AuditTable({ rows }: { rows: Array<Record<string, unknow
                                                 <span className="block text-xs text-white-dark">{row.actor_email ? String(row.actor_email) : String(row.actor_type)}</span>
                                             </span>
                                         </button>
-                                        {open ? <p className="mt-1 text-xs text-white-dark">{actorDetail(row)}</p> : null}
+                                        {open ? (
+                                            <dl className="mt-2 space-y-1 text-xs text-white-dark">
+                                                {row.actor_email ? (
+                                                    <div>
+                                                        <dt className="font-semibold text-[#0e1726]">Email</dt>
+                                                        <dd>{String(row.actor_email)}</dd>
+                                                    </div>
+                                                ) : null}
+                                                {row.ip_address || row.ip ? (
+                                                    <div>
+                                                        <dt className="font-semibold text-[#0e1726]">IP</dt>
+                                                        <dd>{String(row.ip_address ?? row.ip)}</dd>
+                                                    </div>
+                                                ) : null}
+                                                {row.device || row.user_agent ? (
+                                                    <div>
+                                                        <dt className="font-semibold text-[#0e1726]">Device</dt>
+                                                        <dd>{String(row.device ?? row.user_agent)}</dd>
+                                                    </div>
+                                                ) : null}
+                                                <div>
+                                                    <dt className="font-semibold text-[#0e1726]">Time (UTC)</dt>
+                                                    <dd>{formatActivityTimestampUtc(String(row.created_at))}</dd>
+                                                </div>
+                                                {row.request_id ? (
+                                                    <div>
+                                                        <dt className="font-semibold text-[#0e1726]">Request ID</dt>
+                                                        <dd>{String(row.request_id)}</dd>
+                                                    </div>
+                                                ) : null}
+                                                {tenantId ? (
+                                                    <div>
+                                                        <dt className="font-semibold text-[#0e1726]">Account ID</dt>
+                                                        <dd>{tenantId}</dd>
+                                                    </div>
+                                                ) : null}
+                                            </dl>
+                                        ) : null}
                                     </td>
                                     <td>{String(row.summary)}</td>
-                                    <td>{String(row.target ?? row.tenant_id ?? '—')}</td>
+                                    <td>
+                                        {tenantId ? (
+                                            <Link href={`/admin/accounts/${tenantId}`} className="font-semibold text-primary">
+                                                {accountName(row)}
+                                            </Link>
+                                        ) : (
+                                            <span>{accountName(row)}</span>
+                                        )}
+                                        {target ? <span className="block text-xs text-white-dark">{target}</span> : null}
+                                    </td>
                                     <td>{String(row.reason ?? '—')}</td>
                                 </tr>
                             );

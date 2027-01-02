@@ -9,12 +9,12 @@ import {
     reactivateAccountAction,
     resendOwnerInviteAction,
 } from '@/lib/admin/actions';
-import { activityRoleLabel, formatActivityTimestamp } from '@/lib/activity/format';
+import { activityRoleLabel, formatActivityTimestamp, formatActivityTimestampUtc } from '@/lib/activity/format';
 import { formatDate, formatMoney, formatRelative, planLabel, sourceLabel } from '@/lib/admin/format';
 import { platformHasPermission, type PlatformStaffRole } from '@/lib/admin/permissions';
 import { toast } from '@/lib/ui/toast';
 import Link from 'next/link';
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 
 type Tab = 'overview' | 'billing' | 'users' | 'activity' | 'notes' | 'errors';
 
@@ -40,6 +40,11 @@ export default function AccountDetail({
     const [tab, setTab] = useState<Tab>((initialTab as Tab) || 'overview');
     const [modal, setModal] = useState(false);
     const [userId, setUserId] = useState(userFilter ?? '');
+    const [openActivityId, setOpenActivityId] = useState<string | null>(null);
+    const [timeZone, setTimeZone] = useState('America/New_York');
+    useEffect(() => {
+        setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York');
+    }, []);
     const tenantId = String(account.id);
     const status = String(account.status);
     const can = (permission: Parameters<typeof platformHasPermission>[1]) => platformHasPermission(role, permission);
@@ -242,13 +247,11 @@ export default function AccountDetail({
                     <ul className="space-y-2 text-sm">
                         {filteredActivity.map((row) => {
                             const name = String(row.actor_name ?? 'Unknown actor');
-                            const detail = [row.actor_email, row.ip_address ?? row.ip, row.device ?? row.user_agent, formatActivityTimestamp(String(row.created_at)), row.request_id]
-                                .filter(Boolean)
-                                .join(' · ');
+                            const open = openActivityId === String(row.id);
                             return (
                                 <li key={String(row.id)} className="border-t border-[#e0e6ed] pt-2">
                                     <span className="font-semibold">{String(row.summary)}</span>
-                                    <span className="mt-1 flex items-center gap-2">
+                                    <button type="button" className="mt-1 flex items-center gap-2 text-left" onClick={() => setOpenActivityId(open ? null : String(row.id))}>
                                         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#001C56] text-xs font-bold text-white">
                                             {name
                                                 .split(/\s+/)
@@ -257,13 +260,45 @@ export default function AccountDetail({
                                                 .map((part) => part[0]?.toUpperCase() ?? '')
                                                 .join('')}
                                         </span>
-                                        <span title={detail}>
+                                        <span>
                                             <span className="block font-semibold">
                                                 {name} · {activityRoleLabel(String(row.actor_type ?? ''), String(row.actor_role ?? row.actor_type ?? ''))}
                                             </span>
-                                            <span className="block text-xs text-white-dark">{detail}</span>
+                                            <span className="block text-xs text-white-dark">{formatActivityTimestamp(String(row.created_at), timeZone)}</span>
                                         </span>
-                                    </span>
+                                    </button>
+                                    {open ? (
+                                        <dl className="mt-2 space-y-1 text-xs text-white-dark">
+                                            {row.actor_email ? (
+                                                <div>
+                                                    <dt className="font-semibold text-[#0e1726]">Email</dt>
+                                                    <dd>{String(row.actor_email)}</dd>
+                                                </div>
+                                            ) : null}
+                                            {row.ip_address || row.ip ? (
+                                                <div>
+                                                    <dt className="font-semibold text-[#0e1726]">IP</dt>
+                                                    <dd>{String(row.ip_address ?? row.ip)}</dd>
+                                                </div>
+                                            ) : null}
+                                            {row.device || row.user_agent ? (
+                                                <div>
+                                                    <dt className="font-semibold text-[#0e1726]">Device</dt>
+                                                    <dd>{String(row.device ?? row.user_agent)}</dd>
+                                                </div>
+                                            ) : null}
+                                            <div>
+                                                <dt className="font-semibold text-[#0e1726]">Time (UTC)</dt>
+                                                <dd>{formatActivityTimestampUtc(String(row.created_at))}</dd>
+                                            </div>
+                                            {row.request_id ? (
+                                                <div>
+                                                    <dt className="font-semibold text-[#0e1726]">Request ID</dt>
+                                                    <dd>{String(row.request_id)}</dd>
+                                                </div>
+                                            ) : null}
+                                        </dl>
+                                    ) : null}
                                 </li>
                             );
                         })}
