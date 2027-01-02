@@ -16,7 +16,7 @@ import {
 } from '@/lib/auth/active-session';
 import { loadAccount } from '@/lib/auth/account';
 import { userFromAccessClaims } from '@/lib/auth/access-claims';
-import { decideAccess, isUngatedAssetPath, type AppRole } from '@/lib/auth/access';
+import { decideAccess, isUngatedAssetPath, normalizePath, type AppRole } from '@/lib/auth/access';
 import { settleTwo } from '@/lib/auth/parallel-lookups';
 import { isEmailVerified } from '@/lib/auth/verified-email';
 import { avatarUrlFromMetadata, encodeForwardedSession, FORWARDED_SESSION_HEADER } from '@/lib/auth/forwarded-session';
@@ -212,6 +212,7 @@ export async function middleware(request: NextRequest) {
     }
 
     let role: AppRole | null = null;
+    let pendingApproval = false;
     if (user) {
         const verifiedUser = user;
         try {
@@ -220,6 +221,7 @@ export async function middleware(request: NextRequest) {
                 role = 'unassigned';
             } else {
                 role = account.role;
+                pendingApproval = account.pendingApproval === true;
                 requestHeaders.set(
                     FORWARDED_SESSION_HEADER,
                     encodeForwardedSession({
@@ -237,6 +239,14 @@ export async function middleware(request: NextRequest) {
             () => undefined,
             () => undefined,
         );
+    }
+
+    if (pendingApproval) {
+        const pendingPath = normalizePath(pathWithSearch);
+        if (pendingPath !== '/pending-approval' && !pendingPath.startsWith('/auth/') && !pendingPath.startsWith('/api/auth/')) {
+            const redirectUrl = new URL('/pending-approval', publicOrigin(request));
+            return finalizeMiddlewareResponse(request, withSessionCookies(client.getResponse(), NextResponse.redirect(redirectUrl)));
+        }
     }
 
     const decision = decideAccess({

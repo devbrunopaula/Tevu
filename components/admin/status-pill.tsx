@@ -1,6 +1,6 @@
 import { statusLabel } from '@/lib/admin/format';
 
-export default function StatusPill({ status }: { status: string }) {
+export default function StatusPill({ status, label }: { status: string; label?: string }) {
     const tone =
         status === 'active'
             ? 'bg-[#00ab55]/10 text-[#00ab55]'
@@ -9,5 +9,5 @@ export default function StatusPill({ status }: { status: string }) {
               : status === 'past_due'
                 ? 'bg-[#e2a03f]/10 text-[#e2a03f]'
                 : 'bg-[#e7515a]/10 text-[#e7515a]';
-    return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>{statusLabel(status)}</span>;
+    return <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>{label ?? statusLabel(status)}</span>;
 }

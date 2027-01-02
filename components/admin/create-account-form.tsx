@@ -65,6 +65,14 @@ export default function CreateAccountForm() {
                     Trial days
                     <input name="trialDays" type="number" defaultValue={14} className="form-input mt-1" />
                 </label>
+                <label className="text-sm">
+                    Stripe test billing
+                    <select name="startStripe" className="form-select mt-1" defaultValue="trial">
+                        <option value="">Do not start Stripe billing</option>
+                        <option value="trial">Start a trial</option>
+                        <option value="paid">Start a paid subscription</option>
+                    </select>
+                </label>
                 <button type="submit" className="btn btn-primary" disabled={pending}>
                     Create account & send invite
                 </button>

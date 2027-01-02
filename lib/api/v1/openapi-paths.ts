@@ -1203,6 +1203,21 @@ export const openApiPaths = {
             },
         },
     },
+    '/admin/{resource}': {
+        get: {
+            tags: ['Admin Console'],
+            operationId: 'getAdminResource',
+            summary: 'Read an admin console resource',
+            description: 'Platform staff session required. `resource` is `plans`, `billing`, `health`, `settings`, or `notifications`. Tenant API keys receive 403.',
+            'x-status': 'live',
+            security: [],
+            parameters: [{ name: 'resource', in: 'path', required: true, schema: { type: 'string', enum: ['plans', 'billing', 'health', 'settings', 'notifications'] } }],
+            responses: {
+                '200': { description: 'Admin resource payload.' },
+                '403': { $ref: '#/components/responses/Forbidden' },
+            },
+        },
+    },
     '/webhooks/{id}': {
         delete: {
             tags: ['Webhooks'],

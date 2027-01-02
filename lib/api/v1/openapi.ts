@@ -21,7 +21,7 @@ export const openApiDocument = {
         title: 'Tevu Public API',
         version: '1.0.0',
         description:
-            'Tevu Inc. REST API for loads, Profit Map, Freight Intel, Cost Per Mile, fuel, ELD ingestion, IFTA, settlements, equipment and maintenance, the company audit log, and webhooks. Operations marked **Live** are available today; **Planned** operations are documented for roadmap visibility. Admin Console operations stay internal to platform staff sessions and are not part of this public API.',
+            'Tevu Inc. REST API for loads, Profit Map, Freight Intel, Cost Per Mile, fuel, ELD ingestion, IFTA, settlements, equipment and maintenance, the company audit log, and webhooks. Operations marked **Live** are available today; **Planned** operations are documented for roadmap visibility. Admin Console read endpoints under /admin require a signed-in platform staff session. Tenant API keys cannot call them.',
         contact: {
             name: 'Tevu Inc.',
             url: 'https://tevu.app',
@@ -50,6 +50,7 @@ export const openApiDocument = {
         { name: 'Integrations', description: 'Marketplace connection status for the company. Tokens are never returned. **Live**', 'x-status': 'live' },
         { name: 'Reports', description: 'Company performance reports, sheet rows, and exports. **Live**', 'x-status': 'live' },
         { name: 'Audit Log', description: 'Company activity visible to the account. **Live**', 'x-status': 'live' },
+        { name: 'Admin Console', description: 'Platform staff reads. Requires a staff session, not a tenant API key. **Live**', 'x-status': 'live' },
         { name: 'Webhooks', description: 'Signed outbound event delivery. **Planned**', 'x-status': 'planned' },
     ],
     components: openApiComponents,

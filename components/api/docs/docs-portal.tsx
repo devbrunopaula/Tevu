@@ -110,7 +110,7 @@ export default function DocsPortal() {
                             settlements, and webhooks are on the roadmap and documented here with <StatusBadge status="planned" /> badges.
                         </p>
                         <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                            Admin Console operations stay internal. They use signed-in platform staff sessions, not public API keys, and they are not published under /api/v1.
+                            Admin Console read endpoints live under /api/v1/admin. They require a signed-in platform staff session. Tenant API keys receive 403.
                         </p>
                         <h3 className="mt-6 text-sm font-semibold uppercase tracking-wide text-slate-500">Base URLs</h3>
                         <ul className="mt-2 space-y-2 text-sm">

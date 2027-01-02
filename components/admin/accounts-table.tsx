@@ -36,7 +36,7 @@ export default function AccountsTable({ accounts, role }: { accounts: AdminAccou
             if (status === 'active' && account.status !== 'active') return false;
             if (status === 'past_due' && account.status !== 'past_due') return false;
             if (status === 'deactivated' && !['deactivated', 'suspended', 'canceled'].includes(account.status)) return false;
-            if (status === 'pending') return false;
+            if (status === 'pending' && account.status !== 'pending') return false;
             if (plan !== 'all' && account.plan_tier !== plan) return false;
             if (mode !== 'all' && account.operating_mode !== mode) return false;
             if (source !== 'all' && account.signup_source !== source) return false;
@@ -51,7 +51,7 @@ export default function AccountsTable({ accounts, role }: { accounts: AdminAccou
         active: accounts.filter((row) => row.status === 'active').length,
         past_due: accounts.filter((row) => row.status === 'past_due').length,
         deactivated: accounts.filter((row) => ['deactivated', 'suspended', 'canceled'].includes(row.status)).length,
-        pending: 0,
+        pending: accounts.filter((row) => row.status === 'pending').length,
     };
 
     const pageRows = filtered.slice((page - 1) * pageSize, page * pageSize);

@@ -351,6 +351,10 @@ export function decideAccess(input: {
         return { allow: true };
     }
 
+    if (pathname === '/pending-approval') {
+        return { allow: true };
+    }
+
     if (canAccessPath(role, pathname)) {
         return { allow: true };
     }

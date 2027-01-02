@@ -22,6 +22,7 @@ export const PLATFORM_PERMISSIONS = [
     'accounts.anonymize',
     'billing.view',
     'billing.edit',
+    'billing.refund',
     'audit.view',
     'activity.view',
     'errors.view',
@@ -48,6 +49,7 @@ const ROLE_PERMISSIONS: Record<PlatformStaffRole, readonly PlatformPermission[] 
         'accounts.view_as',
         'accounts.resend_invite',
         'billing.view',
+        'billing.edit',
         'audit.view',
         'activity.view',
         'errors.view',
@@ -55,9 +57,9 @@ const ROLE_PERMISSIONS: Record<PlatformStaffRole, readonly PlatformPermission[] 
         'errors.resolve',
         'staff.view',
     ],
-    support: ['accounts.view', 'accounts.notes', 'accounts.view_as', 'accounts.resend_invite', 'audit.view', 'activity.view', 'errors.view', 'staff.view'],
-    billing: ['accounts.view', 'billing.view', 'audit.view', 'activity.view', 'errors.view', 'staff.view'],
-    readonly: ['accounts.view', 'audit.view', 'activity.view', 'errors.view', 'staff.view'],
+    support: ['accounts.view', 'accounts.notes', 'accounts.view_as', 'accounts.resend_invite', 'audit.view', 'activity.view', 'errors.view', 'staff.view', 'billing.view'],
+    billing: ['accounts.view', 'accounts.change_plan', 'accounts.extend_trial', 'billing.view', 'billing.edit', 'billing.refund', 'audit.view', 'activity.view', 'errors.view', 'staff.view'],
+    readonly: ['accounts.view', 'audit.view', 'activity.view', 'errors.view', 'staff.view', 'billing.view'],
 };
 
 export function isPlatformStaffRole(value: string | null | undefined): value is PlatformStaffRole {
@@ -106,6 +108,8 @@ export const PERMISSION_MATRIX_ROWS: Array<{ permission: PlatformPermission; lab
     { permission: 'accounts.view_as', label: 'Read-only view-as' },
     { permission: 'accounts.resend_invite', label: 'Resend owner invite' },
     { permission: 'billing.view', label: 'View billing' },
+    { permission: 'billing.edit', label: 'Edit billing' },
+    { permission: 'billing.refund', label: 'Refund or credit' },
     { permission: 'errors.view', label: 'View error log' },
     { permission: 'errors.stack', label: 'View error stacks' },
     { permission: 'errors.resolve', label: 'Resolve or ignore errors' },

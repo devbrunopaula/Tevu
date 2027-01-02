@@ -13,6 +13,35 @@ export function formatDate(value: string | null | undefined): string {
     return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+export function formatTenantDate(value: string | null | undefined, timeZone = 'America/New_York'): string {
+    if (!value) {
+        return '—';
+    }
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        return '—';
+    }
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone });
+}
+
+export function cardLabel(brand: string | null | undefined, last4: string | null | undefined): string {
+    if (!brand || !last4) {
+        return 'No card on file';
+    }
+    const name = brand.charAt(0).toUpperCase() + brand.slice(1).toLowerCase();
+    return `${name} •••• ${last4}`;
+}
+
+export function billingStatusLabel(status: string | null | undefined): string {
+    if (!status) {
+        return 'None';
+    }
+    return status
+        .split('_')
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(' ');
+}
+
 export function formatRelative(value: string | null | undefined): string {
     if (!value) {
         return 'Never';
@@ -66,6 +95,8 @@ export function statusLabel(status: string | null | undefined): string {
             return 'Deactivated';
         case 'canceled':
             return 'Canceled';
+        case 'pending':
+            return 'Pending approval';
         default:
             return status || 'Unknown';
     }

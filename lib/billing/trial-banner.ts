@@ -78,7 +78,7 @@ export function trialBannerModel(input: { role: AppRole; status: SubscriptionSta
     const planName = input.planTier ? planByTier(input.planTier).name : null;
     const daysLeft = trialDaysRemaining(input.trialEndsAt, input.now);
     const urgent = daysLeft !== null && daysLeft <= TRIAL_ENDING_SOON_DAYS;
-    const label = trialStatusEnglish(daysLeft);
+    const label = daysLeft === 0 ? 'Trial ended · Upgrade to keep editing' : trialStatusEnglish(daysLeft);
     return {
         planName,
         daysLeft,

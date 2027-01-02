@@ -231,8 +231,23 @@ export async function createAccountAction(formData: FormData): Promise<AdminActi
             }
         }
 
+        const stripeChoice = String(formData.get('startStripe') ?? '');
+        let message = 'Account created.';
+        if (stripeChoice === 'trial' || stripeChoice === 'paid') {
+            const { startTenantSubscription } = await import('@/lib/billing/admin');
+            const started = await startTenantSubscription({
+                tenantId: data,
+                name,
+                email: ownerEmail || null,
+                plan: plan === 'fleet' || plan === 'enterprise' ? plan : 'solo',
+                trialDays: Number.isFinite(trialDays) ? trialDays : 14,
+                paid: stripeChoice === 'paid',
+            });
+            message = `Account created. ${started.message}`;
+        }
+
         refresh(data);
-        return { ok: true, message: 'Account created.', id: data };
+        return { ok: true, message, id: data };
     } catch (error) {
         return fail(error, 'Could not create the account.');
     }
