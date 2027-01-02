@@ -338,7 +338,15 @@ export default function FirstVisitSetupModal({ tenantId, initialSetup, onClosed,
 
     const goStep3 = async () => {
         setStep2Touched(true);
-        if (Object.keys(validateTruckStep(truckFields())).length > 0) {
+        const truckValidation = validateTruckStep({
+            truckUnitNumber,
+            revenueSharePercent,
+            equipmentChip,
+            customEquipment: equipmentChip === 'Other' ? customEquipment : '',
+            trailerMode,
+            trailerNumber: trailerMode === 'own' ? trailerNumber : '',
+        });
+        if (Object.keys(truckValidation).length > 0) {
             return;
         }
         const saved = await runStepSave({ ...companyFields(), ...truckFields() }, {
