@@ -2,13 +2,13 @@
 
 import InviteTeamModal from '@/components/team/invite-team-modal';
 import { AuthSubmit } from '@/components/auth/auth-field';
-import OnboardingProgress from '@/components/onboarding/onboarding-progress';
+import SignupFlowProgress from '@/components/onboarding/signup-flow-progress';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 type LaunchOnboardingPanelProps = {
     workspaceSlug: string;
-    tenantId: string;
+    tenantId: string | null;
 };
 
 const LaunchOnboardingPanel = ({ workspaceSlug, tenantId }: LaunchOnboardingPanelProps) => {
@@ -20,7 +20,7 @@ const LaunchOnboardingPanel = ({ workspaceSlug, tenantId }: LaunchOnboardingPane
     const enterDashboard = async () => {
         setPending(true);
         setError(null);
-        const response = await fetch('/api/onboarding/launch', { method: 'POST' });
+        const response = await fetch('/api/onboarding/complete', { method: 'POST' });
         setPending(false);
         if (!response.ok) {
             const payload = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -33,7 +33,7 @@ const LaunchOnboardingPanel = ({ workspaceSlug, tenantId }: LaunchOnboardingPane
 
     return (
         <>
-            <OnboardingProgress step={2} />
+            <SignupFlowProgress step={3} />
             <div className="text-center">
                 <h1 className="text-2xl font-extrabold text-black dark:text-white-light">You&apos;re ready to launch</h1>
                 <p className="mt-3 text-base font-semibold text-black dark:text-white-light">Your 14-day free trial is active</p>
@@ -48,17 +48,19 @@ const LaunchOnboardingPanel = ({ workspaceSlug, tenantId }: LaunchOnboardingPane
                         {error}
                     </p>
                 ) : null}
-                <div className="mt-9 flex flex-col items-center gap-3 rounded-lg border border-[#e0e6ed] bg-[#f9fafb] px-4 py-4 sm:flex-row sm:justify-between dark:border-[#1b2e4b] dark:bg-[#121c2c]">
-                    <div className="text-start">
-                        <p className="font-bold text-black dark:text-white-light">Invite your team</p>
-                        <p className="text-sm text-white-dark">Add dispatch, accounting, and drivers when you&apos;re ready.</p>
+                {tenantId ? (
+                    <div className="mt-9 flex flex-col items-center gap-3 rounded-lg border border-[#e0e6ed] bg-[#f9fafb] px-4 py-4 sm:flex-row sm:justify-between dark:border-[#1b2e4b] dark:bg-[#121c2c]">
+                        <div className="text-start">
+                            <p className="font-bold text-black dark:text-white-light">Invite your team</p>
+                            <p className="text-sm text-white-dark">Add dispatch, accounting, and drivers when you&apos;re ready.</p>
+                        </div>
+                        <button type="button" className="btn btn-outline-primary shrink-0 px-4" onClick={() => setInviteOpen(true)}>
+                            Invite team member
+                        </button>
                     </div>
-                    <button type="button" className="btn btn-outline-primary shrink-0 px-4" onClick={() => setInviteOpen(true)}>
-                        Invite team member
-                    </button>
-                </div>
+                ) : null}
             </div>
-            <InviteTeamModal open={inviteOpen} tenantId={tenantId} onClose={() => setInviteOpen(false)} />
+            {tenantId ? <InviteTeamModal open={inviteOpen} tenantId={tenantId} onClose={() => setInviteOpen(false)} /> : null}
         </>
     );
 };

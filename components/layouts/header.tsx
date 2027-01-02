@@ -1,5 +1,6 @@
 'use client';
 import AccountAvatar from '@/components/account/account-avatar';
+import { SetupAccountIndicator } from '@/components/account/setup-account-indicator';
 import SignOutButton from '@/components/auth/sign-out-button';
 import { TevuHorizontalLockup, TevuIcon } from '@/components/brand/tevu-mark';
 import Dropdown from '@/components/dropdown';
@@ -232,10 +233,11 @@ const Header = ({ account, trial = null, userId = null }: { account: AccountSumm
                                     placement={`${isRtl ? 'bottom-start' : 'bottom-end'}`}
                                     btnClassName="group relative block"
                                     button={
-                                        <>
+                                        <span className="relative inline-flex">
                                             <AccountAvatar name={account?.name ?? ''} src={avatarUrl} userId={userId} className="h-9 w-9 rounded-full text-sm saturate-50 group-hover:saturate-100" />
+                                            <SetupAccountIndicator />
                                             <span className="sr-only">{account?.name ?? t('account')}</span>
-                                        </>
+                                        </span>
                                     }
                                 >
                                     <ul className="w-[230px] !py-0 font-semibold text-dark dark:text-white-dark dark:text-white-light/90">
